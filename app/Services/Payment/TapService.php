@@ -138,7 +138,7 @@ class TapService
             'currency' => 'SAR', // Default currency, should be dynamic based on original charge
             'reason' => 'Customer requested refund',
             'metadata' => [
-                'refund_source' => 'oliv_platform',
+                'refund_source' => 'yottocode_platform',
                 'created_at' => now()->toISOString(),
             ],
         ];
@@ -196,7 +196,7 @@ class TapService
             'metadata' => [
                 'session_uuid' => $session->session_uuid,
                 'customer_email' => $session->customer_email,
-                'platform' => 'oliv',
+                'platform' => 'yottocode',
             ],
             'reference' => [
                 'transaction' => 'txn_'.$session->session_uuid,
@@ -307,7 +307,7 @@ class TapService
      *
      * @param  string  $amount  Formatted to 2 decimal places (e.g. "118.00")
      * @param  string  $currency  ISO currency code uppercase (e.g. "AED")
-     * @param  string  $transactionReference  Unique ref from the app (e.g. "oliv_1776077904637")
+     * @param  string  $transactionReference  Unique ref from the app (e.g. "yottocode_1776077904637")
      * @param  string  $postUrl  Webhook URL or empty string
      * @return string HMAC-SHA256 hex digest
      */

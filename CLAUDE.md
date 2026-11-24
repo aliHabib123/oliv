@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Oliv-Tech is a Laravel 12 multi-tenant SaaS that lets businesses run mobile e-commerce apps backed by Shopify. There are two distinct surfaces in one codebase:
+YottoCode is a Laravel 12 multi-tenant SaaS that lets businesses run mobile e-commerce apps backed by Shopify. There are two distinct surfaces in one codebase:
 
 1. **Mobile app API** (`routes/api.php`, `app/Http/Controllers/Api/`) — the JSON backend consumed by tenant mobile apps. Catalog/orders live in Shopify; this layer adds carts, native checkout, multiple regional payment service providers (PSPs), push notifications, and per-tenant content/config.
 2. **Filament admin panel + subscription billing** (`routes/web.php`, `app/Filament/`, `SubscriptionController`) — staff manage tenants/packages/addons; tenants sign up and pay for the *platform subscription* via Stripe. This Stripe billing is unrelated to the customer-facing checkout PSPs in surface #1.
@@ -67,3 +67,12 @@ CI deploys on push to the **`release`** branch only (`.github/workflows/deploy.y
 ## Reference docs in-repo
 
 `PROJECT_INDEX.md` (full model/route/controller map), `API_DOCUMENTATION.md` (endpoint request/response examples), `documentation/` (checkout flow, Apple Pay setup, mobile SDK guide, Postman guide), `.kiro/specs/` (native-checkout feature specs).
+
+## Two-repo workflow (roadmap, agents, skills)
+
+The mobile app lives in `~/projects/yottocode-app` (its own CLAUDE.md). Work is planned in `documentation/ROADMAP.md` with status in `documentation/ROADMAP_STATUS.md` and daily updates in `documentation/daily-updates/`.
+
+- Agents (`.claude/agents/`): `backend-dev`, `portal-ui`, `flutter-dev`, `contract-keeper` (API ↔ app JSON contract in `contracts/`), `qa-reviewer` (read-only gate).
+- Skills (`.claude/skills/`): `next-card` (one unattended work cycle; run as `/loop /next-card`), `daily-update`, `section-type`, `new-theme`, `commerce-adapter`, `figma-to-flutter`.
+- Card work happens in git worktrees under `~/projects/yottocode-worktrees/`, on local `card/<id>-<slug>` branches. Agents never push, open PRs or merge into `main`; Ali reviews and merges. This checkout may hold Ali's uncommitted work, so agents don't edit code here.
+- The product is named **YottoCode** (formerly Oliv). Don't introduce "Oliv" anywhere; in code the account model stays `Tenant`, on screen it's "Client".

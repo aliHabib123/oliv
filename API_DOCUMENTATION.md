@@ -787,7 +787,7 @@ Content-Type: application/json
 {
   "amount": "118.00",
   "currency": "AED",
-  "transaction_reference": "oliv_1776077904637",
+  "transaction_reference": "yottocode_1776077904637",
   "post_url": ""
 }
 ```
@@ -795,7 +795,7 @@ Content-Type: application/json
 **Parameters:**
 - `amount` (required): Payment amount formatted to 2 decimal places (e.g., "118.00")
 - `currency` (required): 3-letter ISO currency code uppercase (e.g., "AED")
-- `transaction_reference` (optional): Unique transaction reference from the app (e.g., "oliv_1776077904637")
+- `transaction_reference` (optional): Unique transaction reference from the app (e.g., "yottocode_1776077904637")
 - `post_url` (optional): Webhook URL or empty string
 
 **Response:**

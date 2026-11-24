@@ -36,7 +36,7 @@ class TapController extends Controller
             properties: [
                 new OA\Property(property: 'amount', type: 'string', example: '118.00', description: 'Payment amount (formatted to 2 decimal places)'),
                 new OA\Property(property: 'currency', type: 'string', example: 'AED', description: 'ISO currency code (3 letters)'),
-                new OA\Property(property: 'transaction_reference', type: 'string', example: 'oliv_1776077904637', description: 'Unique transaction reference from the app'),
+                new OA\Property(property: 'transaction_reference', type: 'string', example: 'yottocode_1776077904637', description: 'Unique transaction reference from the app'),
                 new OA\Property(property: 'post_url', type: 'string', example: '', description: 'Webhook URL or empty string'),
             ]
         )

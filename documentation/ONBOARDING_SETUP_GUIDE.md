@@ -58,7 +58,7 @@ shared by all tenants and live in the server `.env` (not per-tenant).
 
 ### 3.1 Create the app
 1. Dev Dashboard → **Apps** → **Create app** → **Start from Dev Dashboard**.
-2. Name it (e.g. "Oliv Mobile Apps") → **Create**.
+2. Name it (e.g. "YottoCode Mobile Apps") → **Create**.
 
 ### 3.2 Configure URLs, scopes & install flow (the **Versions** tab)
 Config lives under the app's **Versions** tab and **only takes effect when you click

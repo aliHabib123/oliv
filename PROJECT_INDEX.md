@@ -1,8 +1,8 @@
-# Oliv-Tech Project Index
+# YottoCode Project Index
 
 ## Overview
 
-Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and manage mobile e-commerce applications. The platform integrates with Shopify for product and order management, supports multi-tenancy, and provides a comprehensive admin interface using Filament.
+YottoCode is a Laravel-based SaaS platform that enables businesses to create and manage mobile e-commerce applications. The platform integrates with Shopify for product and order management, supports multi-tenancy, and provides a comprehensive admin interface using Filament.
 
 **Key Features:**
 - Multi-tenant architecture

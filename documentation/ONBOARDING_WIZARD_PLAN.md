@@ -163,7 +163,7 @@ Skipped sections remain editable later under *App Settings* (no data loss; same
 - Routes (`routes/web.php`, prefix `onboarding`): `onboarding.shopify.show` (signed),
   `onboarding.shopify.connect` (POST), `onboarding.shopify.callback`.
 - View: `resources/views/onboarding/shopify.blade.php` (connect + connected states,
-  step indicator, Oliv branding).
+  step indicator, YottoCode branding).
 - Handoff: `SubscriptionController::success()` resolves the tenant from the Stripe
   session and links into the signed wizard URL; success page CTA updated.
 
@@ -210,7 +210,7 @@ drive the standalone OAuth flow — see `ONBOARDING_SETUP_GUIDE.md` §5c).
 - `App\Http\Controllers\Onboarding\BrandingController` — `show` / `save`.
   - `show` requires Shopify to be connected (else bounces back to Step 1), pre-fills
     from saved `AppConfiguration['basic']` first, then Shopify brand assets, then
-    Oliv defaults.
+    YottoCode defaults.
   - `save` validates and writes `app_name`, `primary_color`, `secondary_color`, `logo`
     into `AppConfiguration['basic']`. Logo precedence: uploaded file > download of the
     suggested Shopify brand logo > keep existing. Uploaded/downloaded logos go to the
@@ -248,7 +248,7 @@ config persistence, uploaded-logo + downloaded-logo paths).
     `basic.sync_level_0_categories = true` (the flag the app uses to surface category tabs).
 - Routes: `onboarding.categories.show` (signed), `onboarding.categories.save` (POST).
 - View: `resources/views/onboarding/categories.blade.php` — collection checklist with
-  thumbnails, step indicator (Step 3 active), Oliv branding.
+  thumbnails, step indicator (Step 3 active), YottoCode branding.
 - Step 2's "Save & continue" now flows into Step 3.
 
 **Tests:** `tests/Feature/CategoriesOnboardingTest.php` (signed-route + connection guards,

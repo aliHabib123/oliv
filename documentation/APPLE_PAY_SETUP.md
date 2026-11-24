@@ -39,7 +39,7 @@
 
 ### Step 4: Configure in Admin Panel
 
-In Oliv Admin → Payment Gateways → Edit APS:
+In YottoCode Admin → Payment Gateways → Edit APS:
 
 | Field | Value |
 |-------|-------|
@@ -70,7 +70,7 @@ Tap Payments handles most of the Apple Pay setup. Contact Tap support to:
 
 ### Step 2: Configure in Admin Panel
 
-In Oliv Admin → Payment Gateways → Edit Tap:
+In YottoCode Admin → Payment Gateways → Edit Tap:
 
 | Field | Value |
 |-------|-------|

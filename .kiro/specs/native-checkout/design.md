@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Native Checkout system extends the existing Oliv BFF to support end-to-end native payment flows via Tabby and Tamara. Rather than redirecting users to Shopify's hosted checkout, the mobile app initializes a PSP session server-side, presents the PSP's native SDK to the user, and the BFF verifies the payment before creating a Shopify order via the Admin GraphQL API. The system is multi-tenant by design, idempotent, and includes a fallback path to Shopify's hosted checkout URL.
+The Native Checkout system extends the existing YottoCode BFF to support end-to-end native payment flows via Tabby and Tamara. Rather than redirecting users to Shopify's hosted checkout, the mobile app initializes a PSP session server-side, presents the PSP's native SDK to the user, and the BFF verifies the payment before creating a Shopify order via the Admin GraphQL API. The system is multi-tenant by design, idempotent, and includes a fallback path to Shopify's hosted checkout URL.
 
 ---
 

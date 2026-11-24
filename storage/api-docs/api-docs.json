@@ -1,8 +1,8 @@
 {
     "openapi": "3.0.0",
     "info": {
-        "title": "Oliv API",
-        "description": "API for Oliv mobile app",
+        "title": "YottoCode API",
+        "description": "API for YottoCode mobile app",
         "version": "1.0.0"
     },
     "servers": [
@@ -686,7 +686,6 @@
                         "application/json": {
                             "schema": {
                                 "required": [
-                                    "line_items",
                                     "customer",
                                     "shipping_address",
                                     "amount",
@@ -694,10 +693,12 @@
                                 ],
                                 "properties": {
                                     "line_items": {
+                                        "description": "Line items (optional if cart_id provided)",
                                         "type": "array",
                                         "items": {
                                             "type": "object"
-                                        }
+                                        },
+                                        "nullable": true
                                     },
                                     "customer": {
                                         "type": "object"
@@ -710,6 +711,11 @@
                                     },
                                     "currency": {
                                         "type": "string"
+                                    },
+                                    "cart_id": {
+                                        "description": "Shopify cart ID - if provided without line_items, items are fetched from cart. Cart is cleared after successful payment.",
+                                        "type": "string",
+                                        "nullable": true
                                     }
                                 },
                                 "type": "object"
@@ -764,7 +770,9 @@
                                         "type": "string",
                                         "enum": [
                                             "tap",
-                                            "aps"
+                                            "aps",
+                                            "tabby",
+                                            "tamara"
                                         ]
                                     },
                                     "psp_transaction_id": {
@@ -1157,6 +1165,91 @@
                 ]
             }
         },
+        "/v1/orders/{order_id}/status": {
+            "get": {
+                "tags": [
+                    "Orders"
+                ],
+                "summary": "Get order status including fulfillment, financial, and tracking info",
+                "operationId": "1e649d36b6943140351a9bdb8af5a0d0",
+                "parameters": [
+                    {
+                        "name": "order_id",
+                        "in": "path",
+                        "description": "Shopify order ID (gid://shopify/Order/...) or order name (#1234)",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Order status retrieved",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "order_id": {
+                                            "type": "string"
+                                        },
+                                        "order_name": {
+                                            "type": "string"
+                                        },
+                                        "financial_status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "pending",
+                                                "authorized",
+                                                "paid",
+                                                "partially_refunded",
+                                                "refunded",
+                                                "voided"
+                                            ]
+                                        },
+                                        "fulfillment_status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "unfulfilled",
+                                                "partially_fulfilled",
+                                                "fulfilled",
+                                                "scheduled"
+                                            ]
+                                        },
+                                        "tracking_status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "order_placed",
+                                                "out_for_delivery",
+                                                "delivered"
+                                            ]
+                                        },
+                                        "fulfillments": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Order not found"
+                    }
+                },
+                "security": [
+                    {
+                        "AppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/pay": {
             "post": {
                 "tags": [
@@ -1459,6 +1552,96 @@
                 }
             }
         },
+        "/v1/payments/tap/hash": {
+            "post": {
+                "tags": [
+                    "Payment"
+                ],
+                "summary": "Generate HMAC-SHA256 hash for Tap SDK authentication",
+                "operationId": "8a7a3cd65291f349115b3d7f8c3f0bf2",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "amount",
+                                    "currency"
+                                ],
+                                "properties": {
+                                    "amount": {
+                                        "description": "Payment amount (formatted to 2 decimal places)",
+                                        "type": "string",
+                                        "example": "118.00"
+                                    },
+                                    "currency": {
+                                        "description": "ISO currency code (3 letters)",
+                                        "type": "string",
+                                        "example": "AED"
+                                    },
+                                    "transaction_reference": {
+                                        "description": "Unique transaction reference from the app",
+                                        "type": "string",
+                                        "example": "yottocode_1776077904637"
+                                    },
+                                    "post_url": {
+                                        "description": "Webhook URL or empty string",
+                                        "type": "string",
+                                        "example": ""
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Hash generated successfully"
+                    },
+                    "400": {
+                        "description": "Gateway not configured"
+                    }
+                },
+                "security": [
+                    {
+                        "AppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/payments/tap/status/{charge_id}": {
+            "get": {
+                "tags": [
+                    "Payment"
+                ],
+                "summary": "[DEBUG] Check Tap payment status by charge ID",
+                "operationId": "75091fd4919b97ae9bb849a424ddceeb",
+                "parameters": [
+                    {
+                        "name": "charge_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Payment status retrieved"
+                    },
+                    "400": {
+                        "description": "Gateway not configured"
+                    }
+                },
+                "security": [
+                    {
+                        "AppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/payments/tap/initialize": {
             "post": {
                 "tags": [
@@ -1664,6 +1847,10 @@
         {
             "name": "Device Tokens",
             "description": "Device Tokens"
+        },
+        {
+            "name": "Orders",
+            "description": "Orders"
         },
         {
             "name": "Products",
