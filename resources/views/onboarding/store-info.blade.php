@@ -48,7 +48,7 @@
                 <p class="text-gray-500 mt-1">Contact details, social links and policies. All optional — you can add these later.</p>
             </div>
 
-            <form method="POST" action="{{ route('onboarding.store-info.save', $tenant) }}" id="storeInfoForm">
+            <form method="POST" action="{{ $saveUrl }}" id="storeInfoForm">
                 @csrf
 
                 {{-- Contact --}}

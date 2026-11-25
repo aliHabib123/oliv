@@ -4,6 +4,25 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php` and `WelcomeV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-25 — S1 security hardening: breaking request changes (card S1)
+
+No schema or fixture change (sections, themes, home and welcome are untouched). These change what the app must
+send. The product isn't launched, so there is no old-build compatibility.
+
+- **`X-Device-ID` is required** on every cart and checkout route: `GET /v1/cart`, `POST /v1/cart/{add,remove,update,clear}`,
+  `POST /v1/checkout/{create,session,record-payment,confirm}`. It's the app's random device id (a UUID): 8–255 of
+  `A-Z a-z 0-9 . _ : -`. Missing or malformed: 422 `{"ok": false, "error": "device_id_required", "message": ...}`.
+- **Order status needs the shopper's contact**: `GET /v1/orders/{id}/status?phone=...` or `?email=...`. Phone in any
+  format (`+971 50 123 4567`, `0501234567`), email in any case. Neither sent: 422 `{"ok": false, "error": "contact_required"}`.
+  A wrong phone or email gets the same 404 `{"ok": false, "error": "Order not found"}` as an unknown order.
+  Limits: 10 a minute per client and IP (429). After 20 wrong phone/email attempts on one order in an hour, from any
+  IP, that order answers 429 `{"ok": false, "error": "too_many_attempts"}` with `Retry-After` (seconds) until the hour is up.
+- **`X-App-Key` must be the key as issued** (a UUID; letter case and surrounding spaces don't matter). Any other form,
+  such as fullwidth characters, gets the same 404 as an unknown key.
+  Additive: the response now has the order's contact `phone` (top level and `data.phone`).
+- **The tracking override is no longer public**: `POST /v1/orders/{id}/tracking-status` needs a server-to-server
+  `X-Staff-Secret` and is off (404) unless the server sets one. The app must not call it.
+
 ## 2026-12-02 — welcome v1, themes v1.2 (card 3.2)
 
 New contract plus one additive theme field. Sections stay v1.2; theme and section `version` stay 1, and existing

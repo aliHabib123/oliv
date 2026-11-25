@@ -216,7 +216,7 @@ class ShopifyProviderErrorsTest extends TestCase
         $this->tenant->update(['commerce_platform' => 'shopify']);
         Http::fake(['*' => Http::response(['errors' => [['message' => 'Internal detail for tenant '.$this->tenant->id]]])]);
 
-        $this->getJson('/api/v1/orders/%231142/status', ['X-App-Key' => $this->tenant->app_key])
+        $this->getJson('/api/v1/orders/%231142/status?email=sara%40example.com', ['X-App-Key' => $this->tenant->app_key])
             ->assertStatus(502)
             ->assertExactJson(['ok' => false, 'error' => 'The store could not complete the request.']);
     }
@@ -228,6 +228,6 @@ class ShopifyProviderErrorsTest extends TestCase
 
         $this->getJson('/api/v1/catalog/product?id=not-a-gid', $headers)->assertNotFound();
         $this->getJson('/api/v1/catalog/products?collection_id=nope', $headers)->assertNotFound();
-        $this->getJson('/api/v1/orders/not-an-order/status', $headers)->assertNotFound()->assertJson(['error' => 'Order not found']);
+        $this->getJson('/api/v1/orders/not-an-order/status?email=sara%40example.com', $headers)->assertNotFound()->assertJson(['error' => 'Order not found']);
     }
 }

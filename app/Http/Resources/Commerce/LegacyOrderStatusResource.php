@@ -46,6 +46,7 @@ class LegacyOrderStatusResource
                 'currency' => $order->total?->currency ?? 'AED',
             ],
             'email' => $order->email,
+            'phone' => $order->phone,
             'shipping_address' => $address ? [
                 'firstName' => $address->firstName,
                 'lastName' => $address->lastName,

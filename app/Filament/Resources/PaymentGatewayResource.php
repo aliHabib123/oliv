@@ -270,10 +270,11 @@ class PaymentGatewayResource extends Resource
         return ScopesToClient::apply(parent::getEloquentQuery());
     }
 
-    // Gateways always belong to the creating user's client; staff have none to create for.
+    // Gateways always belong to the creating user's client; staff have none to create for. Who may open
+    // Payments at all (not editors: PSP secrets) lives in PaymentGatewayPolicy.
     public static function canCreate(): bool
     {
-        return ScopesToClient::tenantId() !== null;
+        return parent::canCreate() && ScopesToClient::tenantId() !== null;
     }
 
     public static function getNavigationBadge(): ?string

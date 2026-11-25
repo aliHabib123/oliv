@@ -30,6 +30,9 @@ class CommerceContextApiTest extends TestCase
     {
         parent::setUp();
 
+        // Cart and checkout routes need the shopper's device id (card S1).
+        $this->withHeader('X-Device-ID', 'test-device-1');
+
         $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'commerce_platform' => 'fake']);
 
         $test = $this;

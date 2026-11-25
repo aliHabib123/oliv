@@ -64,7 +64,7 @@ class CategoriesOnboardingTest extends TestCase
     public function test_save_requires_a_selection(): void
     {
         $this->from(CategoriesController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.categories.save', $this->tenant), [])
+            ->post(CategoriesController::signedSaveUrl($this->tenant), [])
             ->assertSessionHasErrors('selected_ids');
     }
 
@@ -81,7 +81,7 @@ class CategoriesOnboardingTest extends TestCase
                 ->andReturn(['menu_id' => 'gid://shopify/Menu/9']);
         });
 
-        $this->post(route('onboarding.categories.save', $this->tenant), [
+        $this->post(CategoriesController::signedSaveUrl($this->tenant), [
             'selected_ids' => ['gid://shopify/Collection/2', 'gid://shopify/Collection/1'],
         ])->assertRedirectContains('/onboarding/'.$this->tenant->id.'/store-info');
 
@@ -101,7 +101,7 @@ class CategoriesOnboardingTest extends TestCase
         });
 
         $this->from(CategoriesController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.categories.save', $this->tenant), [
+            ->post(CategoriesController::signedSaveUrl($this->tenant), [
                 'selected_ids' => ['gid://shopify/Collection/1'],
             ])
             ->assertSessionHasErrors('selected_ids');

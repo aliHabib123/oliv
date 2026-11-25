@@ -78,21 +78,29 @@
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
                         </a>
 
-                        <form method="POST" action="{{ route('onboarding.shopify.connect', $tenant) }}" class="mt-4">
-                            @csrf
-                            <input type="hidden" name="shop_domain" value="">
-                            <button type="button"
-                                onclick="document.getElementById('reconnect').classList.toggle('hidden')"
-                                class="text-sm text-gray-500 hover:text-gray-700 transition">
-                                Connect a different store
-                            </button>
-                            <div id="reconnect" class="hidden mt-4 flex gap-2">
-                                <input type="text" name="shop_domain" placeholder="your-store.myshopify.com"
-                                    class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2"
-                                    style="--tw-ring-color: var(--yc-blue-strong);">
-                                <button type="submit" class="yc-btn px-4 py-2 text-sm font-semibold">Reconnect</button>
-                            </div>
-                        </form>
+                        @error('shop_domain')
+                            <p class="mt-4 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+
+                        @if ($canConnect)
+                            <form method="POST" action="{{ $connectUrl }}" class="mt-4">
+                                @csrf
+                                <input type="hidden" name="shop_domain" value="">
+                                <button type="button"
+                                    onclick="document.getElementById('reconnect').classList.toggle('hidden')"
+                                    class="text-sm text-gray-500 hover:text-gray-700 transition">
+                                    Connect a different store
+                                </button>
+                                <div id="reconnect" class="hidden mt-4 flex gap-2">
+                                    <input type="text" name="shop_domain" placeholder="your-store.myshopify.com"
+                                        class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2"
+                                        style="--tw-ring-color: var(--yc-blue-strong);">
+                                    <button type="submit" class="yc-btn px-4 py-2 text-sm font-semibold">Reconnect</button>
+                                </div>
+                            </form>
+                        @else
+                            <p class="mt-4 text-sm text-gray-500">To connect a different store, sign in to the portal as the client's owner, or contact support.</p>
+                        @endif
                     </div>
                 @else
                     {{-- ───────────── Connect state ───────────── --}}
@@ -130,7 +138,7 @@
                             <h1 class="text-xl font-bold text-gray-900 mb-1">Enter your store address</h1>
                             <p class="text-sm text-gray-500 mb-6">You'll be redirected to Shopify to approve access.</p>
 
-                            <form method="POST" action="{{ route('onboarding.shopify.connect', $tenant) }}">
+                            <form method="POST" action="{{ $connectUrl }}">
                                 @csrf
                                 <label for="shop_domain" class="block text-sm font-medium text-gray-700 mb-2">Shopify store URL</label>
                                 <div class="flex rounded-lg shadow-sm @error('shop_domain') ring-1 ring-red-400 @enderror">

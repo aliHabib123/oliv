@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\HomePreview;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -67,11 +67,11 @@ class ThemeController extends Controller
 
     public static function signedShowUrl(Tenant $tenant): string
     {
-        return URL::signedRoute('onboarding.theme.show', ['tenant' => $tenant->id]);
+        return OnboardingLink::to('onboarding.theme.show', $tenant);
     }
 
     public static function signedSaveUrl(Tenant $tenant): string
     {
-        return URL::signedRoute('onboarding.theme.save', ['tenant' => $tenant->id]);
+        return OnboardingLink::to('onboarding.theme.save', $tenant);
     }
 }

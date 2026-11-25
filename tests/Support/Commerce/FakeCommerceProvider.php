@@ -105,6 +105,7 @@ class FakeCommerceProvider implements CommerceProvider
             tax: new Money(0, 'AED'),
             paymentStatus: PaymentStatus::Paid,
             fulfillmentStatus: FulfillmentStatus::Unfulfilled,
+            email: 'sara@example.com',
             lines: [new OrderLine('Linen Shirt', 1, new Money(14900, 'AED'), 'S', variantId: 'fake-product-1-v1')],
         );
 

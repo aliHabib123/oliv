@@ -72,7 +72,8 @@ class OrderStatusApiTest extends TestCase
 
     private function orderStatus(string $orderId, ?Tenant $tenant = null)
     {
-        return $this->getJson('/api/v1/orders/'.rawurlencode($orderId).'/status', ['X-App-Key' => ($tenant ?? $this->tenant)->app_key]);
+        // Every sample order is the shopper's own: the fake store's orders carry this email.
+        return $this->getJson('/api/v1/orders/'.rawurlencode($orderId).'/status?email=sara%40example.com', ['X-App-Key' => ($tenant ?? $this->tenant)->app_key]);
     }
 
     public function test_requires_a_client(): void
@@ -96,6 +97,7 @@ class OrderStatusApiTest extends TestCase
             'cancel_reason' => null,
             'total' => ['subtotal' => '298.00', 'shipping' => '15.00', 'tax' => '10.50', 'total' => '323.50', 'currency' => 'AED'],
             'email' => 'sara@example.com',
+            'phone' => null,
             'shipping_address' => [
                 'firstName' => 'Sara', 'lastName' => 'Haddad', 'address1' => 'Marina Walk 12', 'address2' => null,
                 'city' => 'Dubai', 'province' => 'Dubai', 'country' => 'United Arab Emirates', 'zip' => '00000', 'phone' => '+971500000000',
@@ -166,7 +168,7 @@ class OrderStatusApiTest extends TestCase
 
     public function test_tracking_override_is_scoped_to_the_client(): void
     {
-        $this->postJson('/api/v1/orders/%231001/tracking-status', ['tracking_status' => 'delivered'], ['X-App-Key' => $this->tenant->app_key])
+        $this->postJson('/api/v1/orders/%231001/tracking-status', ['tracking_status' => 'delivered'], $this->staffHeaders())
             ->assertOk()
             ->assertJson(['ok' => true, 'order_id' => 'fake-order-1', 'tracking_status' => 'delivered']);
 
@@ -176,7 +178,7 @@ class OrderStatusApiTest extends TestCase
 
     public function test_tracking_override_needs_a_known_order(): void
     {
-        $this->postJson('/api/v1/orders/fake-order-404/tracking-status', ['tracking_status' => 'delivered'], ['X-App-Key' => $this->tenant->app_key])
+        $this->postJson('/api/v1/orders/fake-order-404/tracking-status', ['tracking_status' => 'delivered'], $this->staffHeaders())
             ->assertNotFound();
     }
 
@@ -187,7 +189,7 @@ class OrderStatusApiTest extends TestCase
 
         foreach ($attempts as $attempt) {
             $this->orderStatus($attempt)->assertNotFound()->assertJson(['ok' => false, 'error' => 'Order not found']);
-            $this->postJson('/api/v1/orders/'.rawurlencode($attempt).'/tracking-status', ['tracking_status' => 'delivered'], ['X-App-Key' => $this->tenant->app_key])
+            $this->postJson('/api/v1/orders/'.rawurlencode($attempt).'/tracking-status', ['tracking_status' => 'delivered'], $this->staffHeaders())
                 ->assertNotFound();
         }
 
@@ -195,6 +197,13 @@ class OrderStatusApiTest extends TestCase
 
         $this->orderStatus('#A-1142')->assertNotFound();
         $this->assertSame(['A-1142'], $store->orderNumberLookups);
+    }
+
+    private function staffHeaders(): array
+    {
+        config(['commerce.tracking_override_secret' => 'staff-secret']);
+
+        return ['X-App-Key' => $this->tenant->app_key, 'X-Staff-Secret' => 'staff-secret'];
     }
 
     public function test_order_status_is_rate_limited_per_app_key(): void

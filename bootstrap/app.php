@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ResolveTenantFromAppKey;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\Exceptions\RateLimitedException;
@@ -9,6 +10,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Rate limits count per resolved client, so the client must be known before throttling.
+        $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: ResolveTenantFromAppKey::class);
+
         $middleware->validateCsrfTokens(except: [
             '/webhooks/stripe',
             'api/webhooks/tabby',

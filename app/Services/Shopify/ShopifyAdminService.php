@@ -164,7 +164,8 @@ class ShopifyAdminService
      *   tracking_status: string,
      *   fulfillments: array,
      *   total: array,
-     *   email: ?string
+     *   email: ?string,
+     *   phone: ?string
      * }
      */
     public function getOrderStatus(Tenant $tenant, string $shopifyOrderId): array
@@ -192,6 +193,7 @@ class ShopifyAdminService
                         shopMoney { amount currencyCode }
                     }
                     email
+                    phone
                     shippingAddress {
                         firstName
                         lastName
@@ -289,6 +291,7 @@ class ShopifyAdminService
                 'currency' => $order['totalPriceSet']['shopMoney']['currencyCode'] ?? 'AED',
             ],
             'email' => $order['email'] ?? null,
+            'phone' => $order['phone'] ?? null,
             'shipping_address' => $order['shippingAddress'] ?? null,
             'line_items' => collect($order['lineItems']['edges'] ?? [])->map(fn ($edge) => [
                 'title' => $edge['node']['title'],

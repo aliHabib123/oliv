@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Services\Shopify\ShopifyAdminService;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
 class CategoriesController extends Controller
@@ -43,6 +43,7 @@ class CategoriesController extends Controller
 
         return view('onboarding.categories', [
             'tenant' => $tenant,
+            'saveUrl' => self::signedSaveUrl($tenant),
             'collections' => $collections,
             'selectedIds' => $this->savedSelection($tenant),
             'loadError' => $error,
@@ -122,6 +123,11 @@ class CategoriesController extends Controller
 
     public static function signedShowUrl(Tenant $tenant): string
     {
-        return URL::signedRoute('onboarding.categories.show', ['tenant' => $tenant->id]);
+        return OnboardingLink::to('onboarding.categories.show', $tenant);
+    }
+
+    public static function signedSaveUrl(Tenant $tenant): string
+    {
+        return OnboardingLink::to('onboarding.categories.save', $tenant);
     }
 }

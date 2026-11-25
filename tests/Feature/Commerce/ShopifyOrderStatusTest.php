@@ -38,7 +38,7 @@ class ShopifyOrderStatusTest extends TestCase
         $legacy = app(ShopifyAdminService::class)->getOrderStatus($this->tenant, ShopifyFixtures::ORDER_ID);
 
         foreach (['#1142', '1142'] as $orderId) {
-            $response = $this->getJson('/api/v1/orders/'.rawurlencode($orderId).'/status', ['X-App-Key' => $this->tenant->app_key])->assertOk();
+            $response = $this->getJson('/api/v1/orders/'.rawurlencode($orderId).'/status?phone=%2B971500000000', ['X-App-Key' => $this->tenant->app_key])->assertOk();
 
             $this->assertSame($this->normaliseAmounts(['ok' => true, ...$legacy]), $this->normaliseAmounts(collect($response->json())->except('data')->all()), $orderId);
         }

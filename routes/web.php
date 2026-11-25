@@ -8,6 +8,7 @@ use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Http\Controllers\Onboarding\ThemeController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TenantAddonController;
+use App\Http\Middleware\EnsureOnboardingOpen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -27,48 +28,56 @@ Route::get('/subscriptions/payment/{tenant}/{subscription}', [SubscriptionContro
 Route::get('/subscriptions/success', [SubscriptionController::class, 'success'])->name('subscriptions.success');
 Route::post('/webhooks/stripe', [SubscriptionController::class, 'webhook'])->name('webhooks.stripe');
 
-// Onboarding wizard — Step 1: connect Shopify (post-payment, no auth yet).
-// The show route is signed to prevent tenant enumeration; the OAuth callback is
-// verified via state + HMAC instead (Shopify cannot carry our signature).
+// Onboarding wizard (post-payment, no auth yet). Every step and form action is a temporary
+// signed link bound to one client (OnboardingLink); completed onboarding is locked. The OAuth
+// callback is verified via state + HMAC instead (Shopify cannot carry our signature).
 Route::prefix('onboarding')->name('onboarding.')->group(function () {
+    $open = EnsureOnboardingOpen::class;
+    $ownerMayReconnect = EnsureOnboardingOpen::class.':'.EnsureOnboardingOpen::ALLOW_OWNER;
+
+    // Step 1: connect Shopify.
     Route::get('/{tenant}/shopify', [ShopifyOnboardingController::class, 'show'])
         ->name('shopify.show')
-        ->middleware('signed');
+        ->middleware(['signed', $ownerMayReconnect]);
     Route::post('/{tenant}/shopify/connect', [ShopifyOnboardingController::class, 'connect'])
-        ->name('shopify.connect');
+        ->name('shopify.connect')
+        ->middleware(['signed', $ownerMayReconnect]);
     Route::get('/shopify/callback', [ShopifyOnboardingController::class, 'callback'])
         ->name('shopify.callback');
 
-    // Step 2: theme (Fashion or Grocery). Both routes are signed: the form posts to a signed URL.
+    // Step 2: theme (Fashion or Grocery).
     Route::get('/{tenant}/theme', [ThemeController::class, 'show'])
         ->name('theme.show')
-        ->middleware('signed');
+        ->middleware(['signed', $open]);
     Route::post('/{tenant}/theme', [ThemeController::class, 'save'])
         ->name('theme.save')
-        ->middleware('signed');
+        ->middleware(['signed', $open]);
 
     // Step 3: branding (app name, logo, colors) — pre-filled from Shopify brand assets.
     Route::get('/{tenant}/branding', [BrandingController::class, 'show'])
         ->name('branding.show')
-        ->middleware('signed');
+        ->middleware(['signed', $open]);
     Route::post('/{tenant}/branding', [BrandingController::class, 'save'])
-        ->name('branding.save');
+        ->name('branding.save')
+        ->middleware(['signed', $open]);
 
     // Step 4: categories — pick collections; builds the Shopify `flutter-menu`.
     Route::get('/{tenant}/categories', [CategoriesController::class, 'show'])
         ->name('categories.show')
-        ->middleware('signed');
+        ->middleware(['signed', $open]);
     Route::post('/{tenant}/categories', [CategoriesController::class, 'save'])
-        ->name('categories.save');
+        ->name('categories.save')
+        ->middleware(['signed', $open]);
 
-    // Step 5: store info — contact, social, policy URLs (all optional).
+    // Step 5: store info — contact, social, policy URLs (all optional). Saving completes onboarding.
     Route::get('/{tenant}/store-info', [StoreInfoController::class, 'show'])
         ->name('store-info.show')
-        ->middleware('signed');
+        ->middleware(['signed', $open]);
     Route::post('/{tenant}/store-info', [StoreInfoController::class, 'save'])
-        ->name('store-info.save');
+        ->name('store-info.save')
+        ->middleware(['signed', $open]);
 
-    // Step 6: finish — completion screen.
+    // Step 6: finish — completion screen (read-only, so it stays reachable after completion).
     Route::get('/{tenant}/finish', [FinishController::class, 'show'])
         ->name('finish.show')
         ->middleware('signed');

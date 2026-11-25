@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\ShopifyWebhookController;
 use App\Http\Controllers\Api\TabbyController;
 use App\Http\Controllers\Api\TamaraController;
 use App\Http\Controllers\Api\TapController;
+use App\Http\Middleware\RequireDeviceId;
 use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Middleware\ResolveTenantFromAppKey;
 use Illuminate\Support\Facades\Route;
@@ -53,18 +54,19 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
             Route::get('v1/catalog/brands', [CatalogController::class, 'brands']);
         });
 
-        // Cart endpoints
-        Route::post('v1/cart/add', [CartController::class, 'add']);
-        Route::post('v1/cart/remove', [CartController::class, 'remove']);
-        Route::post('v1/cart/update', [CartController::class, 'update']);
-        Route::post('v1/cart/clear', [CartController::class, 'clear']);
-        Route::get('v1/cart', [CartController::class, 'get']);
+        // Cart and checkout endpoints: every shopper's cart is keyed by their X-Device-ID
+        Route::middleware(RequireDeviceId::class)->group(function () {
+            Route::post('v1/cart/add', [CartController::class, 'add']);
+            Route::post('v1/cart/remove', [CartController::class, 'remove']);
+            Route::post('v1/cart/update', [CartController::class, 'update']);
+            Route::post('v1/cart/clear', [CartController::class, 'clear']);
+            Route::get('v1/cart', [CartController::class, 'get']);
 
-        // Checkout endpoints
-        Route::post('v1/checkout/create', [CheckoutController::class, 'create']);
-        Route::post('v1/checkout/session', [CheckoutSessionController::class, 'create']);
-        Route::post('v1/checkout/record-payment', [CheckoutSessionController::class, 'recordPayment']);
-        Route::post('v1/checkout/confirm', [CheckoutSessionController::class, 'confirm']);
+            Route::post('v1/checkout/create', [CheckoutController::class, 'create']);
+            Route::post('v1/checkout/session', [CheckoutSessionController::class, 'create']);
+            Route::post('v1/checkout/record-payment', [CheckoutSessionController::class, 'recordPayment']);
+            Route::post('v1/checkout/confirm', [CheckoutSessionController::class, 'confirm']);
+        });
     });
 
     // Payment endpoints
@@ -90,9 +92,10 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::post('v1/payments/tap/refund', [TapController::class, 'refund']);
     Route::post('v1/payments/tap/apple-pay', [TapController::class, 'applePay']);
 
-    // Orders
+    // Orders. Status needs the shopper's phone or email; the tracking override is a staff
+    // testing tool behind a server-to-server secret (commerce.tracking_override_secret).
     Route::middleware('throttle:commerce-orders')->group(function () {
-        Route::get('v1/orders/{order_id}/status', [OrderController::class, 'status']);
+        Route::get('v1/orders/{order_id}/status', [OrderController::class, 'status'])->middleware('throttle:commerce-order-status');
         Route::post('v1/orders/{order_id}/tracking-status', [OrderController::class, 'overrideTrackingStatus']);
     });
 

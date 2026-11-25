@@ -31,6 +31,7 @@ class CartController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceLanguage')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\RequestBody(
         required: true,
@@ -99,6 +100,7 @@ class CartController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceLanguage')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\RequestBody(
         required: true,
@@ -158,6 +160,7 @@ class CartController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceLanguage')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\RequestBody(
         required: true,
@@ -220,6 +223,7 @@ class CartController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceLanguage')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\Response(
         response: 200,
@@ -265,6 +269,7 @@ class CartController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceLanguage')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\Response(
         response: 200,

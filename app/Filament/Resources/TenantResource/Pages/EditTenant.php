@@ -3,6 +3,10 @@
 namespace App\Filament\Resources\TenantResource\Pages;
 
 use App\Filament\Resources\TenantResource;
+use App\Models\Tenant;
+use App\Support\Onboarding\OnboardingLink;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
 class EditTenant extends EditRecord
@@ -25,6 +29,26 @@ class EditTenant extends EditRecord
         'shopify_client_id',
         'home_layout',
     ];
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            // Staff issue a fresh onboarding link when the client lost theirs or it expired.
+            Action::make('onboardingLink')
+                ->label('Onboarding link')
+                ->icon('heroicon-o-link')
+                ->visible(fn (): bool => TenantResource::isStaff())
+                ->authorize(fn (): bool => TenantResource::isStaff())
+                ->action(function (Tenant $record): void {
+                    Notification::make()
+                        ->title('Onboarding link, valid for '.config('onboarding.link_ttl_hours', 72).' hours')
+                        ->body(OnboardingLink::start($record))
+                        ->success()
+                        ->persistent()
+                        ->send();
+                }),
+        ];
+    }
 
     protected function mutateFormDataBeforeFill(array $data): array
     {

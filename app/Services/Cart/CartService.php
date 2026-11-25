@@ -230,6 +230,11 @@ class CartService
 
     private function findCart(Tenant $tenant, array $customerInfo): ?Cart
     {
+        // Never match carts without an owner (RequireDeviceId guards the routes too).
+        if (empty($customerInfo['shopify_customer_id']) && blank($customerInfo['device_id'] ?? null)) {
+            return null;
+        }
+
         $query = Cart::where('tenant_id', $tenant->id);
 
         // Priority: shopify_customer_id > device_id

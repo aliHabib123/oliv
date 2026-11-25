@@ -44,10 +44,10 @@
                 <p class="text-gray-500 mt-1">We pulled these from your store — tweak anything you like.</p>
             </div>
 
-            <form method="POST" action="{{ route('onboarding.branding.save', $tenant) }}" enctype="multipart/form-data">
+            <form method="POST" action="{{ $saveUrl }}" enctype="multipart/form-data">
                 @csrf
                 @if ($suggestedLogoUrl)
-                    <input type="hidden" name="suggested_logo_url" value="{{ $suggestedLogoUrl }}">
+                    <input type="hidden" name="use_suggested_logo" value="1">
                 @endif
 
                 <div class="grid md:grid-cols-2 gap-6">
@@ -75,7 +75,7 @@
                             </div>
                             <label class="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
                                 Upload logo
-                                <input type="file" name="logo" accept="image/*" class="hidden" onchange="previewLogo(this)">
+                                <input type="file" name="logo" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="previewLogo(this)">
                             </label>
                         </div>
                         @if ($suggestedLogoUrl)

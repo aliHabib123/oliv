@@ -128,6 +128,7 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'payment_status', type: 'string', enum: ['pending', 'authorized', 'paid', 'partially_paid', 'partially_refunded', 'refunded', 'voided', 'expired', 'unknown']),
     new OA\Property(property: 'fulfillment_status', type: 'string', enum: ['unfulfilled', 'scheduled', 'on_hold', 'in_progress', 'partially_fulfilled', 'fulfilled', 'restocked', 'unknown']),
     new OA\Property(property: 'email', type: 'string', nullable: true),
+    new OA\Property(property: 'phone', type: 'string', nullable: true),
     new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true),
     new OA\Property(property: 'cancelled_at', type: 'string', format: 'date-time', nullable: true),
     new OA\Property(property: 'cancel_reason', type: 'string', nullable: true),

@@ -54,7 +54,7 @@
                 <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</div>
             @enderror
 
-            <form method="POST" action="{{ route('onboarding.categories.save', $tenant) }}">
+            <form method="POST" action="{{ $saveUrl }}">
                 @csrf
 
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8">

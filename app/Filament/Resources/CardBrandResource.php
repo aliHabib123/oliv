@@ -163,10 +163,11 @@ class CardBrandResource extends Resource
         return ScopesToClient::apply(parent::getEloquentQuery());
     }
 
-    // Card brands always belong to the creating user's client; staff have none to create for.
+    // Card brands always belong to the creating user's client; staff have none to create for. Who may open
+    // Card brands at all (not editors) lives in CardBrandPolicy.
     public static function canCreate(): bool
     {
-        return ScopesToClient::tenantId() !== null;
+        return parent::canCreate() && ScopesToClient::tenantId() !== null;
     }
 
     public static function getNavigationBadge(): ?string

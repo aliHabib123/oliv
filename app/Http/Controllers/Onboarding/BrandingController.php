@@ -5,19 +5,22 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Services\Onboarding\RemoteLogoImporter;
 use App\Services\Shopify\ShopifyStorefrontService;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
+use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 
 class BrandingController extends Controller
 {
+    /** getimagesize() types accepted for an uploaded logo (never SVG). */
+    private const UPLOAD_TYPES = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
+
     public function __construct(
-        private ShopifyStorefrontService $storefront
+        private ShopifyStorefrontService $storefront,
+        private RemoteLogoImporter $logos,
     ) {}
 
     /**
@@ -45,6 +48,7 @@ class BrandingController extends Controller
 
         return view('onboarding.branding', [
             'tenant' => $tenant,
+            'saveUrl' => self::signedSaveUrl($tenant),
             'appName' => $basic['app_name'] ?? $suggested['name'],
             'primaryColor' => $basic['primary_color'] ?? $suggested['primary_color'] ?? '#252621',
             'secondaryColor' => $basic['secondary_color'] ?? $suggested['secondary_color'] ?? '#B98B69',
@@ -66,8 +70,10 @@ class BrandingController extends Controller
             'app_name' => ['required', 'string', 'max:255'],
             'primary_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'secondary_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'logo' => ['nullable', 'image', 'max:4096'],
-            'suggested_logo_url' => ['nullable', 'url'],
+            'logo' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:4096', $this->uploadedImageRule()],
+            'use_suggested_logo' => ['nullable', 'boolean'],
+        ], [
+            'logo.mimes' => 'Upload a JPEG, PNG or WebP image.',
         ]);
 
         $config = AppConfiguration::firstOrCreate(['tenant_id' => $tenant->id], ['config' => []]);
@@ -78,7 +84,7 @@ class BrandingController extends Controller
         $basic['primary_color'] = $validated['primary_color'] ?? ($basic['primary_color'] ?? null);
         $basic['secondary_color'] = $validated['secondary_color'] ?? ($basic['secondary_color'] ?? null);
 
-        $logoPath = $this->resolveLogo($request, $validated, $basic['logo'] ?? null);
+        $logoPath = $this->resolveLogo($request, $tenant, $basic['logo'] ?? null);
         if ($logoPath) {
             $basic['logo'] = $logoPath;
         }
@@ -92,46 +98,41 @@ class BrandingController extends Controller
     }
 
     /**
-     * Decide which logo to store: an uploaded file wins, otherwise pull the
-     * suggested Shopify brand logo into local storage, otherwise keep existing.
+     * Decide which logo to store: an uploaded file wins, otherwise copy the logo from the
+     * store's Shopify brand assets (looked up again here, never taken from the form),
+     * otherwise keep the existing one.
      */
-    private function resolveLogo(Request $request, array $validated, ?string $existing): ?string
+    private function resolveLogo(Request $request, Tenant $tenant, ?string $existing): ?string
     {
         if ($request->hasFile('logo')) {
-            return $request->file('logo')->store('app-settings', 'public');
+            return $request->file('logo')->store(RemoteLogoImporter::DIRECTORY.'/'.$tenant->id, 'public');
         }
 
-        if (blank($existing) && ! empty($validated['suggested_logo_url'])) {
-            return $this->downloadRemoteLogo($validated['suggested_logo_url']);
+        if (blank($existing) && $request->boolean('use_suggested_logo')) {
+            $url = $this->storefront->getBrandAssets($tenant)['logo_url'] ?? null;
+
+            return is_string($url) && $url !== '' ? $this->logos->import($tenant, $url) : null;
         }
 
         return $existing;
     }
 
-    private function downloadRemoteLogo(string $url): ?string
+    /** The upload is a JPEG, PNG or WebP image by content, at most 4000 px a side, like SectionImageUpload. */
+    private function uploadedImageRule(): \Closure
     {
-        try {
-            $response = Http::timeout(15)->get($url);
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $size = $value instanceof UploadedFile ? @getimagesize($value->getRealPath()) : false;
 
-            if (! $response->ok()) {
-                return null;
+            if ($size === false || ! in_array($size[2] ?? null, self::UPLOAD_TYPES, true)) {
+                $fail('Upload a JPEG, PNG or WebP image.');
+
+                return;
             }
 
-            $extension = match (strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION))) {
-                'png' => 'png',
-                'jpg', 'jpeg' => 'jpg',
-                'webp' => 'webp',
-                'svg' => 'svg',
-                default => 'png',
-            };
-
-            $path = 'app-settings/'.Str::uuid().'.'.$extension;
-            Storage::disk('public')->put($path, $response->body());
-
-            return $path;
-        } catch (\Throwable $e) {
-            return null;
-        }
+            if ($size[0] > RemoteLogoImporter::MAX_SIDE || $size[1] > RemoteLogoImporter::MAX_SIDE) {
+                $fail('This logo is too large ('.$size[0].' × '.$size[1].'). Use one at most '.RemoteLogoImporter::MAX_SIDE.' × '.RemoteLogoImporter::MAX_SIDE.'.');
+            }
+        };
     }
 
     private function isShopifyConnected(Tenant $tenant): bool
@@ -148,6 +149,11 @@ class BrandingController extends Controller
 
     public static function signedShowUrl(Tenant $tenant): string
     {
-        return URL::signedRoute('onboarding.branding.show', ['tenant' => $tenant->id]);
+        return OnboardingLink::to('onboarding.branding.show', $tenant);
+    }
+
+    public static function signedSaveUrl(Tenant $tenant): string
+    {
+        return OnboardingLink::to('onboarding.branding.save', $tenant);
     }
 }

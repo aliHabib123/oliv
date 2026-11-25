@@ -380,6 +380,9 @@
                         "$ref": "#/components/parameters/CommerceCountryHeader"
                     },
                     {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    },
+                    {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
                     }
                 ],
@@ -469,6 +472,9 @@
                         "$ref": "#/components/parameters/CommerceCountryHeader"
                     },
                     {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    },
+                    {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
                     }
                 ],
@@ -543,6 +549,9 @@
                     },
                     {
                         "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
                     },
                     {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
@@ -626,6 +635,9 @@
                         "$ref": "#/components/parameters/CommerceCountryHeader"
                     },
                     {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    },
+                    {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
                     }
                 ],
@@ -682,6 +694,9 @@
                     },
                     {
                         "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
                     },
                     {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
@@ -1361,6 +1376,9 @@
                 "operationId": "c1d2a5635ae3f88ba0f9d8cfc556b264",
                 "parameters": [
                     {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    },
+                    {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
                     }
                 ],
@@ -1442,6 +1460,9 @@
                 "summary": "Create a checkout session",
                 "operationId": "780e187ca52941adecce5d943a8782df",
                 "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    },
                     {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
                     },
@@ -1529,6 +1550,11 @@
                 "summary": "Record a payment transaction from mobile SDK",
                 "description": "Records a payment transaction after the mobile SDK has processed the payment. This links the PSP transaction to the checkout session.",
                 "operationId": "82477fc7ef4aca0bff2b4d8c241e14fd",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -1594,6 +1620,9 @@
                 "summary": "Confirm checkout and create the store order",
                 "operationId": "63f0e6fd9bfee9fac03bf949e2b8b64f",
                 "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    },
                     {
                         "$ref": "#/components/parameters/CommerceCustomerToken"
                     }
@@ -2149,6 +2178,7 @@
                     "Orders"
                 ],
                 "summary": "Get order status including fulfillment, financial, and tracking info",
+                "description": "The shopper proves the order is theirs with the phone number or email on it. A wrong phone or email gets the same 404 as an unknown order. Limited to 10 requests a minute per client and IP. After 20 wrong phone/email attempts on one order in an hour (from any IP), that order answers 429 until the hour is up.",
                 "operationId": "1e649d36b6943140351a9bdb8af5a0d0",
                 "parameters": [
                     {
@@ -2158,6 +2188,25 @@
                         "required": true,
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "phone",
+                        "in": "query",
+                        "description": "Phone number on the order, any format (+971 50 123 4567, 0501234567). Phone or email is required.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "email",
+                        "in": "query",
+                        "description": "Email on the order, any case. Phone or email is required.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "email"
                         }
                     }
                 ],
@@ -2238,7 +2287,13 @@
                         }
                     },
                     "404": {
-                        "description": "Order not found"
+                        "description": "Order not found, or the phone or email does not match it"
+                    },
+                    "422": {
+                        "description": "Error \"contact_required\": neither phone nor email was sent"
+                    },
+                    "429": {
+                        "description": "Too many requests, or error \"too_many_attempts\": too many wrong phone/email attempts on this order (Retry-After header, seconds)"
                     }
                 },
                 "security": [
@@ -3356,6 +3411,10 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "phone": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time",
@@ -3514,6 +3573,16 @@
                 "required": false,
                 "schema": {
                     "type": "string"
+                }
+            },
+            "CommerceDeviceId": {
+                "name": "X-Device-ID",
+                "in": "header",
+                "description": "The app's random device id (a UUID), which keys the shopper's cart: 8 to 255 letters, digits or . _ : -. Required on every cart and checkout route; missing or malformed returns 422 with error \"device_id_required\".",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },

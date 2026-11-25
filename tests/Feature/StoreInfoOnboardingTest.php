@@ -49,7 +49,7 @@ class StoreInfoOnboardingTest extends TestCase
 
     public function test_save_persists_info_and_completes_onboarding(): void
     {
-        $this->post(route('onboarding.store-info.save', $this->tenant), [
+        $this->post(StoreInfoController::signedSaveUrl($this->tenant), [
             'contact' => ['email' => 'shop@example.com', 'phone' => '+97150000000'],
             'social_media' => ['instagram' => 'https://instagram.com/shop'],
             'static_pages' => ['privacy_policy' => 'https://shop.com/privacy'],
@@ -64,7 +64,7 @@ class StoreInfoOnboardingTest extends TestCase
 
     public function test_save_allows_skipping_all_fields(): void
     {
-        $this->post(route('onboarding.store-info.save', $this->tenant), [])
+        $this->post(StoreInfoController::signedSaveUrl($this->tenant), [])
             ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/finish');
 
         $config = AppConfiguration::where('tenant_id', $this->tenant->id)->first()->config;
@@ -74,7 +74,7 @@ class StoreInfoOnboardingTest extends TestCase
     public function test_save_rejects_invalid_email_and_url(): void
     {
         $this->from(StoreInfoController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.store-info.save', $this->tenant), [
+            ->post(StoreInfoController::signedSaveUrl($this->tenant), [
                 'contact' => ['email' => 'not-an-email'],
                 'social_media' => ['facebook' => 'not-a-url'],
             ])

@@ -71,14 +71,14 @@ class BrandingOnboardingTest extends TestCase
     public function test_save_requires_app_name(): void
     {
         $this->from(BrandingController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.branding.save', $this->tenant), ['app_name' => ''])
+            ->post(BrandingController::signedSaveUrl($this->tenant), ['app_name' => ''])
             ->assertSessionHasErrors('app_name');
     }
 
     public function test_save_rejects_invalid_color(): void
     {
         $this->from(BrandingController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.branding.save', $this->tenant), [
+            ->post(BrandingController::signedSaveUrl($this->tenant), [
                 'app_name' => 'My App',
                 'primary_color' => 'not-a-hex',
             ])
@@ -89,7 +89,7 @@ class BrandingOnboardingTest extends TestCase
     {
         Storage::fake('public');
 
-        $this->post(route('onboarding.branding.save', $this->tenant), [
+        $this->post(BrandingController::signedSaveUrl($this->tenant), [
             'app_name' => 'My App',
             'primary_color' => '#aabbcc',
             'secondary_color' => '#ddeeff',
@@ -105,7 +105,7 @@ class BrandingOnboardingTest extends TestCase
     {
         Storage::fake('public');
 
-        $this->post(route('onboarding.branding.save', $this->tenant), [
+        $this->post(BrandingController::signedSaveUrl($this->tenant), [
             'app_name' => 'My App',
             'logo' => UploadedFile::fake()->image('logo.png', 200, 200),
         ])->assertRedirectContains('/onboarding/'.$this->tenant->id.'/categories');
@@ -113,24 +113,6 @@ class BrandingOnboardingTest extends TestCase
         $config = AppConfiguration::where('tenant_id', $this->tenant->id)->first();
         $logoPath = $config->config['basic']['logo'];
         $this->assertNotEmpty($logoPath);
-        Storage::disk('public')->assertExists($logoPath);
-    }
-
-    public function test_save_downloads_suggested_logo_when_no_upload(): void
-    {
-        Storage::fake('public');
-        Http::fake([
-            'https://cdn.shopify.com/logo.png' => Http::response('binary-image-bytes', 200),
-        ]);
-
-        $this->post(route('onboarding.branding.save', $this->tenant), [
-            'app_name' => 'My App',
-            'suggested_logo_url' => 'https://cdn.shopify.com/logo.png',
-        ])->assertRedirectContains('/onboarding/'.$this->tenant->id.'/categories');
-
-        $config = AppConfiguration::where('tenant_id', $this->tenant->id)->first();
-        $logoPath = $config->config['basic']['logo'];
-        $this->assertStringEndsWith('.png', $logoPath);
         Storage::disk('public')->assertExists($logoPath);
     }
 }

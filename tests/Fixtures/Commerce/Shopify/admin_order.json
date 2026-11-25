@@ -33,6 +33,7 @@
         }
       },
       "email": "sara@example.com",
+      "phone": "+971500000000",
       "shippingAddress": {
         "firstName": "Sara",
         "lastName": "Haddad",

@@ -53,11 +53,26 @@ class AppServiceProvider extends ServiceProvider
 
         foreach (['catalog', 'orders'] as $name) {
             RateLimiter::for("commerce-{$name}", fn (Request $request) => Limit::perMinute(config("commerce.rate_limits.{$name}"))
-                ->by($request->header('X-App-Key', '').'|'.$request->ip()));
+                ->by(self::clientKey($request).'|'.$request->ip()));
         }
 
+        // Failed contact checks per order are counted in OrderController, on the order's own id.
+        RateLimiter::for('commerce-order-status', fn (Request $request) => Limit::perMinute(config('commerce.rate_limits.order_status'))
+            ->by(self::clientKey($request).'|'.$request->ip()));
+
         RateLimiter::for('commerce-scoped-search', fn (Request $request) => $request->filled('collection_id') || $request->filled('collection_slug')
-            ? Limit::perMinute(config('commerce.rate_limits.scoped_search'))->by($request->header('X-App-Key', '').'|'.$request->ip())
+            ? Limit::perMinute(config('commerce.rate_limits.scoped_search'))->by(self::clientKey($request).'|'.$request->ip())
             : Limit::none());
+    }
+
+    /**
+     * Rate limits count per client, not per X-App-Key spelling (ResolveTenantFromAppKey runs
+     * first, see bootstrap/app.php). The lowercased header is only a fallback.
+     */
+    private static function clientKey(Request $request): string
+    {
+        $tenant = $request->attributes->get('tenant');
+
+        return $tenant ? 'client:'.$tenant->id : 'key:'.strtolower((string) $request->header('X-App-Key', ''));
     }
 }

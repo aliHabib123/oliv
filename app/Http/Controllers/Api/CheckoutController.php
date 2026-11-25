@@ -23,6 +23,7 @@ class CheckoutController extends Controller
         summary: 'Create Shopify checkout',
         security: [['XAppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\RequestBody(
         required: true,

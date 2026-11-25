@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Services\Shopify\ShopifyOAuthService;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -18,15 +18,19 @@ class ShopifyOnboardingController extends Controller
         private ShopifyOAuthService $oauth
     ) {}
 
+    public const ALREADY_CONNECTED = 'This client is already connected to a Shopify store. To connect a different store, sign in to the portal as the client\'s owner and open this link again, or contact support.';
+
     /**
      * Step 1 of onboarding — connect the tenant's Shopify store.
      * Reached via a signed URL after successful subscription payment.
      */
-    public function show(Tenant $tenant): View
+    public function show(Request $request, Tenant $tenant): View
     {
         return view('onboarding.shopify', [
             'tenant' => $tenant,
             'connected' => filled($tenant->shopify_shop_domain) && filled($tenant->shopify_admin_token),
+            'canConnect' => $this->mayConnect($request, $tenant),
+            'connectUrl' => self::signedConnectUrl($tenant),
         ]);
     }
 
@@ -35,6 +39,10 @@ class ShopifyOnboardingController extends Controller
      */
     public function connect(Request $request, Tenant $tenant): RedirectResponse
     {
+        if (! $this->mayConnect($request, $tenant)) {
+            return redirect()->to(self::signedShowUrl($tenant))->withErrors(['shop_domain' => self::ALREADY_CONNECTED]);
+        }
+
         $validated = $request->validate([
             'shop_domain' => ['required', 'string', 'max:255'],
         ]);
@@ -91,6 +99,13 @@ class ShopifyOnboardingController extends Controller
             return $this->failRedirect($session['tenant_id'] ?? null, 'We could not complete the connection. Please try again.');
         }
 
+        // Checked again here: the client may have been connected since the attempt started.
+        if (! $this->mayConnect($request, $tenant)) {
+            Log::warning('Shopify OAuth callback refused: client already connected', ['shop' => $shop, 'tenant_id' => $tenant->id]);
+
+            return $this->failRedirect($tenant->id, self::ALREADY_CONNECTED);
+        }
+
         // Verify the request genuinely came from Shopify.
         if (! $this->oauth->verifyHmac($request->query())) {
             Log::warning('Shopify OAuth callback HMAC verification failed', ['shop' => $shop, 'tenant_id' => $tenant->id]);
@@ -125,6 +140,15 @@ class ShopifyOnboardingController extends Controller
         return redirect()->to(ThemeController::signedShowUrl($tenant));
     }
 
+    /**
+     * A client with an admin token is connected; only its owner or staff, signed in to the
+     * portal, may replace the store (stops a Shopify-connection takeover from an onboarding link).
+     */
+    private function mayConnect(Request $request, Tenant $tenant): bool
+    {
+        return blank($tenant->shopify_admin_token) || OnboardingLink::mayReconnect($request->user(), $tenant);
+    }
+
     private function failRedirect(?int $tenantId, string $message): RedirectResponse
     {
         $tenant = $tenantId ? Tenant::find($tenantId) : null;
@@ -141,6 +165,11 @@ class ShopifyOnboardingController extends Controller
      */
     public static function signedShowUrl(Tenant $tenant): string
     {
-        return URL::signedRoute('onboarding.shopify.show', ['tenant' => $tenant->id]);
+        return OnboardingLink::to('onboarding.shopify.show', $tenant);
+    }
+
+    public static function signedConnectUrl(Tenant $tenant): string
+    {
+        return OnboardingLink::to('onboarding.shopify.connect', $tenant);
     }
 }

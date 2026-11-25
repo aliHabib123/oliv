@@ -41,6 +41,7 @@ class CheckoutSessionController extends Controller
         summary: 'Create a checkout session',
         security: [['AppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\HeaderParameter(name: 'Idempotency-Key', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))]
     #[OA\RequestBody(
@@ -155,6 +156,7 @@ class CheckoutSessionController extends Controller
         description: 'Records a payment transaction after the mobile SDK has processed the payment. This links the PSP transaction to the checkout session.',
         security: [['AppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\RequestBody(
         required: true,
         content: new OA\JsonContent(
@@ -315,6 +317,7 @@ class CheckoutSessionController extends Controller
         summary: 'Confirm checkout and create the store order',
         security: [['AppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\RequestBody(
         required: true,

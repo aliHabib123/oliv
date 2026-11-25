@@ -27,6 +27,7 @@ final readonly class Order implements Arrayable
         public PaymentStatus $paymentStatus = PaymentStatus::Unknown,
         public FulfillmentStatus $fulfillmentStatus = FulfillmentStatus::Unknown,
         public ?string $email = null,
+        public ?string $phone = null,
         public ?string $createdAt = null,
         public ?string $cancelledAt = null,
         public ?string $cancelReason = null,

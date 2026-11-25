@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
 class StoreInfoController extends Controller
@@ -26,6 +26,7 @@ class StoreInfoController extends Controller
 
         return view('onboarding.store-info', [
             'tenant' => $tenant,
+            'saveUrl' => self::signedSaveUrl($tenant),
             'contact' => $config['contact'] ?? [],
             'social' => $config['social_media'] ?? [],
             'pages' => $config['static_pages'] ?? [],
@@ -76,6 +77,11 @@ class StoreInfoController extends Controller
 
     public static function signedShowUrl(Tenant $tenant): string
     {
-        return URL::signedRoute('onboarding.store-info.show', ['tenant' => $tenant->id]);
+        return OnboardingLink::to('onboarding.store-info.show', $tenant);
+    }
+
+    public static function signedSaveUrl(Tenant $tenant): string
+    {
+        return OnboardingLink::to('onboarding.store-info.save', $tenant);
     }
 }

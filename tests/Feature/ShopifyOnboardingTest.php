@@ -126,14 +126,14 @@ class ShopifyOnboardingTest extends TestCase
     public function test_connect_rejects_invalid_domain(): void
     {
         $this->from(ShopifyOnboardingController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.shopify.connect', $this->tenant), ['shop_domain' => 'not a domain!'])
+            ->post(ShopifyOnboardingController::signedConnectUrl($this->tenant), ['shop_domain' => 'not a domain!'])
             ->assertSessionHasErrors('shop_domain');
     }
 
     public function test_connect_redirects_to_shopify_and_stores_state(): void
     {
         $response = $this->post(
-            route('onboarding.shopify.connect', $this->tenant),
+            ShopifyOnboardingController::signedConnectUrl($this->tenant),
             ['shop_domain' => 'mystore']
         );
 

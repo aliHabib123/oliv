@@ -238,6 +238,7 @@ final class ShopifyMapper
             paymentStatus: PaymentStatus::tryFrom($data['financial_status'] ?? '') ?? PaymentStatus::Unknown,
             fulfillmentStatus: $this->fulfillmentStatus($data['fulfillment_status'] ?? ''),
             email: $data['email'] ?? null,
+            phone: $data['phone'] ?? null,
             createdAt: $data['created_at'] ?? null,
             cancelledAt: $data['cancelled_at'] ?? null,
             cancelReason: isset($data['cancel_reason']) ? strtolower($data['cancel_reason']) : null,
