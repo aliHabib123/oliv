@@ -117,7 +117,8 @@
       "banner_strip": "11:3",
       "banner_third": "6:5",
       "tile_wide": "7:5",
-      "tile_portrait": "14:15"
+      "tile_portrait": "14:15",
+      "welcome": "3:4"
     },
     "allowed_sections": [
       {

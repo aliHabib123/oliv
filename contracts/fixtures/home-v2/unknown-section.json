@@ -80,7 +80,8 @@
       "banner": "16:9",
       "banner_half": "3:4",
       "tile": "3:4",
-      "logo": "1:1"
+      "logo": "1:1",
+      "welcome": "3:4"
     },
     "allowed_sections": [
       {

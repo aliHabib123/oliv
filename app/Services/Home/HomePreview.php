@@ -31,6 +31,7 @@ class HomePreview
     private const RATIO_FALLBACKS = [
         'hero' => '4:5', 'banner' => '16:9', 'banner_half' => '3:4', 'tile' => '3:4', 'logo' => '1:1',
         'product' => '3:4', 'banner_strip' => '11:3', 'banner_third' => '6:5', 'tile_wide' => '7:5', 'tile_portrait' => '14:15',
+        'welcome' => '3:4',
     ];
 
     /** banner_grid: ratio name by the number of banners in a row (as in the editor). */
@@ -44,10 +45,10 @@ class HomePreview
      */
     public function build(Tenant $tenant, array $sections, string $locale = 'en', ?Carbon $now = null): array
     {
-        $locale = in_array($locale, self::LOCALES, true) ? $locale : 'en';
+        $screen = $this->screen($tenant, $locale);
+        $locale = $screen['locale'];
         $now ??= Carbon::now();
         $this->railReads = 0;
-        $theme = ($tenant->theme ?? Theme::default())?->toContract();
 
         $items = [];
 
@@ -63,6 +64,29 @@ class HomePreview
             }
         }
 
+        return [...$screen, 'sections' => $items];
+    }
+
+    /**
+     * The phone screen for the client's theme in a language: direction, theme tokens as CSS
+     * custom properties and the theme font. Shared with the Welcome screens preview.
+     *
+     * @return array{locale: string, dir: string, style: string, font_url: ?string}
+     */
+    public function screen(Tenant $tenant, string $locale = 'en'): array
+    {
+        return $this->themeScreen($tenant->theme ?? Theme::default(), $locale);
+    }
+
+    /**
+     * The phone screen for a theme, before any client uses it (onboarding theme choice).
+     *
+     * @return array{locale: string, dir: string, style: string, font_url: ?string}
+     */
+    public function themeScreen(?Theme $theme, string $locale = 'en'): array
+    {
+        $locale = in_array($locale, self::LOCALES, true) ? $locale : 'en';
+        $theme = $theme?->toContract();
         $font = $this->fontFamily($theme, $locale);
 
         return [
@@ -70,7 +94,6 @@ class HomePreview
             'dir' => $locale === 'ar' ? 'rtl' : 'ltr',
             'style' => $this->style($theme, $font),
             'font_url' => $font ? 'https://fonts.bunny.net/css?family='.str_replace(' ', '-', strtolower($font)).':400,500,600,700&display=swap' : null,
-            'sections' => $items,
         ];
     }
 
@@ -365,7 +388,7 @@ class HomePreview
         return null;
     }
 
-    private static function image(mixed $image): ?string
+    public static function image(mixed $image): ?string
     {
         $url = is_array($image) ? ($image['url'] ?? null) : $image;
 

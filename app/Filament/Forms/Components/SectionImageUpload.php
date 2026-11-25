@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Storage;
  *
  * Only JPEG, PNG and WebP are accepted, checked on the file's content (never SVG: it can
  * carry script and would be served from the portal's domain). Images are at most 4000 px a
- * side and are stored per client under home-screen/{tenant_id}/.
+ * side and are stored per client under home-screen/{tenant_id}/ (or another top folder,
+ * see baseDirectory()).
  */
 class SectionImageUpload extends Component
 {
@@ -36,6 +37,9 @@ class SectionImageUpload extends Component
     public const MAX_SIDE = 4000;
 
     protected ?int $tenantId = null;
+
+    /** Top folder for this kind of image (home sections by default; welcome screens use their own). */
+    protected string $baseDirectory = self::DIRECTORY;
 
     protected string $view = 'filament-schemas::components.grid';
 
@@ -62,6 +66,7 @@ class SectionImageUpload extends Component
         'banner_third' => 360,
         'tile_wide' => 720,
         'tile_portrait' => 540,
+        'welcome' => 1080,
     ];
 
     private const DEFAULT_TARGET_WIDTH = 1080;
@@ -144,9 +149,19 @@ class SectionImageUpload extends Component
         return $this;
     }
 
+    /**
+     * The top folder uploads go to; the client's id is added below it.
+     */
+    public function baseDirectory(string $directory): static
+    {
+        $this->baseDirectory = trim($directory, '/');
+
+        return $this;
+    }
+
     public function directory(): string
     {
-        return $this->tenantId ? self::DIRECTORY.'/'.$this->tenantId : self::DIRECTORY;
+        return $this->tenantId ? $this->baseDirectory.'/'.$this->tenantId : $this->baseDirectory;
     }
 
     public function label(string $label): static

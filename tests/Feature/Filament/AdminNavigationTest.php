@@ -2,12 +2,11 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\Introduction;
+use App\Filament\Pages\WelcomeScreens;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -145,32 +144,32 @@ class AdminNavigationTest extends TestCase
 
     public function test_client_can_save_welcome_screens(): void
     {
-        Storage::fake('public');
-        Storage::disk('public')->put('intro/banner.jpg', 'image');
-
-        // intro_config is not mass assignable on Tenant.
-        $this->tenant->intro_config = [
-            'banner_image' => 'intro/banner.jpg',
-            'welcome_title' => 'Old title',
-            'welcome_text' => 'Old text',
-            'feature_sections' => [],
+        // Card 3.2: the editor works on welcome_screens (welcome/v1); the old intro is migrated.
+        $this->tenant->welcome_screens = [
+            'version' => 1,
+            'enabled' => true,
+            'preset' => 'single_hero',
+            'screens' => [[
+                'image' => ['url' => 'https://cdn.example.com/hero.jpg', 'ratio' => 'welcome'],
+                'title' => ['en' => 'Old title', 'ar' => null],
+                'text' => ['en' => 'Old text', 'ar' => null],
+                'button_label' => ['en' => 'Get started', 'ar' => null],
+            ]],
         ];
         $this->tenant->save();
 
         $this->actingAs($this->client());
 
-        Livewire::test(Introduction::class)
-            ->set('welcome_title', 'Welcome to Acme')
-            ->set('welcome_text', 'Fresh picks every day')
-            ->call('save')
+        Livewire::test(WelcomeScreens::class)
+            ->set('data.screens.0.title.en', 'Welcome to Acme')
+            ->call('publish')
             ->assertHasNoErrors()
-            ->assertNotified('Welcome screens saved');
+            ->assertNotified('Welcome screens published');
 
-        $config = $this->tenant->fresh()->intro_config;
-
-        $this->assertSame('Welcome to Acme', $config['welcome_title']);
-        $this->assertSame('Fresh picks every day', $config['welcome_text']);
-        $this->assertSame('intro/banner.jpg', $config['banner_image']);
+        $welcome = $this->tenant->fresh()->welcome_screens;
+        $this->assertSame('single_hero', $welcome['preset']);
+        $this->assertSame(['en' => 'Welcome to Acme', 'ar' => null], $welcome['screens'][0]['title']);
+        $this->assertSame('https://cdn.example.com/hero.jpg', $welcome['screens'][0]['image']['url']);
     }
 
     public function test_old_admin_urls_redirect_to_new_ones(): void

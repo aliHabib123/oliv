@@ -5,6 +5,7 @@ use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\FinishController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
+use App\Http\Controllers\Onboarding\ThemeController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TenantAddonController;
 use Illuminate\Http\Request;
@@ -38,28 +39,36 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
     Route::get('/shopify/callback', [ShopifyOnboardingController::class, 'callback'])
         ->name('shopify.callback');
 
-    // Step 2: branding (app name, logo, colors) — pre-filled from Shopify brand assets.
+    // Step 2: theme (Fashion or Grocery). Both routes are signed: the form posts to a signed URL.
+    Route::get('/{tenant}/theme', [ThemeController::class, 'show'])
+        ->name('theme.show')
+        ->middleware('signed');
+    Route::post('/{tenant}/theme', [ThemeController::class, 'save'])
+        ->name('theme.save')
+        ->middleware('signed');
+
+    // Step 3: branding (app name, logo, colors) — pre-filled from Shopify brand assets.
     Route::get('/{tenant}/branding', [BrandingController::class, 'show'])
         ->name('branding.show')
         ->middleware('signed');
     Route::post('/{tenant}/branding', [BrandingController::class, 'save'])
         ->name('branding.save');
 
-    // Step 3: categories — pick collections; builds the Shopify `flutter-menu`.
+    // Step 4: categories — pick collections; builds the Shopify `flutter-menu`.
     Route::get('/{tenant}/categories', [CategoriesController::class, 'show'])
         ->name('categories.show')
         ->middleware('signed');
     Route::post('/{tenant}/categories', [CategoriesController::class, 'save'])
         ->name('categories.save');
 
-    // Step 4: store info — contact, social, policy URLs (all optional).
+    // Step 5: store info — contact, social, policy URLs (all optional).
     Route::get('/{tenant}/store-info', [StoreInfoController::class, 'show'])
         ->name('store-info.show')
         ->middleware('signed');
     Route::post('/{tenant}/store-info', [StoreInfoController::class, 'save'])
         ->name('store-info.save');
 
-    // Step 5: finish — completion screen.
+    // Step 6: finish — completion screen.
     Route::get('/{tenant}/finish', [FinishController::class, 'show'])
         ->name('finish.show')
         ->middleware('signed');

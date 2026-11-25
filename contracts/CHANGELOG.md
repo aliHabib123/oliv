@@ -2,7 +2,28 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php` and `WelcomeV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-12-02 — welcome v1, themes v1.2 (card 3.2)
+
+New contract plus one additive theme field. Sections stay v1.2; theme and section `version` stay 1, and existing
+payloads and fixtures stay valid.
+
+- Added `welcome/v1/welcome.schema.json` for `GET /v1/welcome`: `{ok, version: 1, enabled, preset, screens[]}`.
+  - `preset`: `single_hero` (1 screen: `image`, `title`, `text`, `button_label`), `carousel` (3 slides: `image`, `title`, `text`)
+    or `benefits` (1 screen: `title`, `text`, optional `image`, 3–6 `items` of `{icon, title, text?}`).
+  - `enabled: false` means the app skips the welcome screens. `preset` is null (and `screens` empty) only when the client
+    never set them up.
+  - Text is `{en, ar|null}`; images are `{url, ratio}` (common image) cropped to the theme ratio `welcome`.
+  - `icon` is a key from a fixed set: `truck, return, secure, wallet, gift, star, support, clock, tag, leaf, heart, check`
+    (never a URL). Apps draw keys they don't know as `check`, so keys can be added without a new version.
+  - Apps should render however many carousel slides arrive, so the count of 3 can be relaxed later.
+- Themes v1.2: `image_ratios.welcome` documented (optional); both built-in themes set it to `3:4`. The home fixtures'
+  themes gain `"welcome": "3:4"`.
+- `GET /v1/introduction` (old shape) keeps answering until the app has moved to `/v1/welcome` (removed in backlog B5).
+  Each client's old intro was converted: banner + welcome text -> `single_hero`; a feature section with 3+ items ->
+  `benefits` (icons guessed from the item titles).
+- Fixtures: `fixtures/welcome-v1/` (`single-hero`, `carousel`, `benefits`, `disabled`, `not-set-up`).
 
 ## 2026-12-01 — /v1/home: published content only, unknown country ignored (card 3.1)
 

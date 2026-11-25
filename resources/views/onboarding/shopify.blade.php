@@ -19,7 +19,7 @@
 
             {{-- Step indicator --}}
             <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; @endphp
+                @php $steps = ['Connect store', 'Theme', 'Branding', 'Categories', 'Store info', 'Finish']; @endphp
                 @foreach ($steps as $i => $label)
                     <div class="flex items-center gap-2">
                         <span class="flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold
@@ -72,9 +72,9 @@
                             </ul>
                         </div>
 
-                        <a href="{{ \App\Http\Controllers\Onboarding\BrandingController::signedShowUrl($tenant) }}"
+                        <a href="{{ \App\Http\Controllers\Onboarding\ThemeController::signedShowUrl($tenant) }}"
                             class="yc-btn inline-flex w-full items-center justify-center gap-2 py-3.5 px-6 transition font-semibold">
-                            Continue to branding
+                            Continue to theme
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
                         </a>
 

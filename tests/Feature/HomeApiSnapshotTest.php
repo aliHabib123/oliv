@@ -19,6 +19,7 @@ use Tests\TestCase;
  * Re-record only on purpose: UPDATE_SNAPSHOTS=1 php artisan test --filter HomeApiSnapshotTest
  * Re-recorded on card M3.1: only the theme block of v2-legacy-tenant.json changed (the grocery
  * theme moved to the Figma values); every other file and all sections are as recorded before.
+ * Re-recorded on card 3.2: only the theme image_ratios gained `welcome` (3:4) in all four v2 files.
  */
 class HomeApiSnapshotTest extends TestCase
 {

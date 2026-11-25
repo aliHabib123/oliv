@@ -502,7 +502,8 @@ class HomeScreen extends Page
      */
     public function refreshPreview(): void
     {
-        $this->previewSections = $this->toSections($this->previewState($this->data['sections'] ?? []), []);
+        // Stored sections carry schedules (not edited here), so the preview can say when one shows.
+        $this->previewSections = $this->toSections($this->previewState($this->data['sections'] ?? []), $this->storedSections($this->openTab()));
 
         $this->dispatch(HomeScreenPreview::EVENT, sections: $this->previewSections);
     }

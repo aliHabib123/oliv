@@ -17,9 +17,9 @@
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
         <div class="max-w-4xl mx-auto">
 
-            {{-- Step indicator (step 2 active) --}}
+            {{-- Step indicator (step 3 active) --}}
             <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 1; @endphp
+                @php $steps = ['Connect store', 'Theme', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 2; @endphp
                 @foreach ($steps as $i => $label)
                     <div class="flex items-center gap-2">
                         <span class="flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold
@@ -137,7 +137,7 @@
                 </div>
 
                 <div class="mt-6 flex items-center justify-between gap-4">
-                    <a href="{{ \App\Http\Controllers\Onboarding\ShopifyOnboardingController::signedShowUrl($tenant) }}"
+                    <a href="{{ \App\Http\Controllers\Onboarding\ThemeController::signedShowUrl($tenant) }}"
                         class="text-sm font-medium text-gray-500 hover:text-gray-700 transition">← Back</a>
                     <button type="submit"
                         class="yc-btn inline-flex items-center justify-center gap-2 py-3 px-8 transition font-semibold">

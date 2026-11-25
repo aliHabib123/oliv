@@ -1,0 +1,297 @@
+<?php
+
+namespace App\Services\Welcome;
+
+use Illuminate\Support\Str;
+
+/**
+ * Moves welcome screens between the welcome/v1 document (contracts/welcome/v1) and the
+ * Welcome screens editor, and works out what a preset switch keeps and drops.
+ *
+ * Editor screens use the document's field names (image, title, text, button_label, items),
+ * so the form's state paths are data.screens.{n}.{field}. Images in the editor are the
+ * raw file-upload state ({url: [key => file]}); they are moved as-is, never read, so an
+ * image uploaded but not saved yet survives a switch too.
+ */
+class WelcomeEditor
+{
+    public const SLIDES = 3;
+
+    public const MIN_BENEFITS = 3;
+
+    public const MAX_BENEFITS = 6;
+
+    /** Client-facing preset names. */
+    public const PRESET_LABELS = [
+        'single_hero' => 'Single screen',
+        'carousel' => 'Three slides',
+        'benefits' => 'Benefits list',
+    ];
+
+    /**
+     * Editor state (screens) for a stored document. Optional fields missing from the
+     * document come back empty.
+     *
+     * @param  array<string, mixed>  $welcome
+     * @return list<array<string, mixed>>
+     */
+    public static function toEditor(array $welcome): array
+    {
+        $preset = $welcome['preset'] ?? null;
+
+        if (! in_array($preset, WelcomeScreens::PRESETS, true)) {
+            return [];
+        }
+
+        $stored = array_values(array_filter(is_array($welcome['screens'] ?? null) ? $welcome['screens'] : [], 'is_array'));
+        $screens = [];
+
+        foreach (range(0, self::screenCount($preset) - 1) as $index) {
+            $screen = self::blankScreen($preset);
+            $from = $stored[$index] ?? [];
+
+            foreach (['title', 'text', 'button_label'] as $key) {
+                if (array_key_exists($key, $screen) && is_array($from[$key] ?? null)) {
+                    $screen[$key] = $from[$key];
+                }
+            }
+
+            if (is_array($from['image'] ?? null)) {
+                $screen['image'] = $from['image'];
+            }
+
+            if ($preset === 'benefits') {
+                $items = array_values(array_filter(is_array($from['items'] ?? null) ? $from['items'] : [], 'is_array'));
+                $screen['items'] = self::padItems(array_map(fn (array $item): array => [
+                    'icon' => in_array($item['icon'] ?? null, WelcomeScreens::ICONS, true) ? $item['icon'] : WelcomeScreens::DEFAULT_ICON,
+                    'title' => is_array($item['title'] ?? null) ? $item['title'] : null,
+                    'text' => is_array($item['text'] ?? null) ? $item['text'] : null,
+                ], array_slice($items, 0, self::MAX_BENEFITS)));
+            }
+
+            $screens[] = $screen;
+        }
+
+        return $screens;
+    }
+
+    /**
+     * The welcome/v1 document for the editor's validated (dehydrated) state. Optional
+     * fields left empty are left out; required ones stay null so validation names them.
+     *
+     * @param  array<int|string, mixed>  $screens
+     * @return array<string, mixed>
+     */
+    public static function toDocument(bool $enabled, string $preset, array $screens): array
+    {
+        $document = [];
+
+        foreach (array_slice(array_values(array_filter($screens, 'is_array')), 0, self::screenCount($preset)) as $screen) {
+            $document[] = match ($preset) {
+                'single_hero' => [
+                    'image' => $screen['image'] ?? null,
+                    'title' => $screen['title'] ?? null,
+                    'text' => $screen['text'] ?? null,
+                    'button_label' => $screen['button_label'] ?? null,
+                ],
+                'carousel' => [
+                    'image' => $screen['image'] ?? null,
+                    'title' => $screen['title'] ?? null,
+                    'text' => $screen['text'] ?? null,
+                ],
+                'benefits' => array_filter([
+                    'image' => $screen['image'] ?? null,
+                    'title' => $screen['title'] ?? null,
+                    'text' => $screen['text'] ?? null,
+                    'items' => array_map(fn (array $item): array => array_filter([
+                        'icon' => $item['icon'] ?? WelcomeScreens::DEFAULT_ICON,
+                        'title' => $item['title'] ?? null,
+                        'text' => $item['text'] ?? null,
+                    ], fn ($value, string $key) => $value !== null || $key === 'title', ARRAY_FILTER_USE_BOTH), array_values(array_filter(is_array($screen['items'] ?? null) ? $screen['items'] : [], 'is_array'))),
+                ], fn ($value, string $key) => $value !== null || $key !== 'image', ARRAY_FILTER_USE_BOTH),
+            };
+        }
+
+        return ['version' => 1, 'enabled' => $enabled, 'preset' => $preset, 'screens' => $document];
+    }
+
+    /**
+     * Editor screens for a new preset, built from the current ones: images, titles and texts
+     * move to the place that fits them in the new preset. Returns what can't move (and
+     * would be lost on save), for the client, in screen order.
+     *
+     * - Single screen and the benefits screen share image, title and text with slide 1.
+     * - Slides 2 and 3 become benefits (title and text; their images can't come along), and
+     *   the first two benefits become slides 2 and 3 (without their icons).
+     * - The button label exists only on the single screen.
+     *
+     * @param  list<array<string, mixed>>  $screens  current editor screens (raw state)
+     * @return array{screens: list<array<string, mixed>>, dropped: list<string>}
+     */
+    public static function switchPreset(?string $from, string $to, array $screens): array
+    {
+        $screens = array_values(array_filter($screens, 'is_array'));
+
+        if (! in_array($from, WelcomeScreens::PRESETS, true) || $screens === []) {
+            return ['screens' => self::blankScreens($to), 'dropped' => []];
+        }
+
+        if ($from === $to) {
+            return ['screens' => $screens, 'dropped' => []];
+        }
+
+        // The content in reading order: the first screen, then the parts after it.
+        $first = $screens[0];
+        $rest = [];
+        $dropped = [];
+
+        if ($from === 'carousel') {
+            foreach (array_slice($screens, 1, self::SLIDES - 1) as $offset => $slide) {
+                $rest[] = ['label' => 'Slide '.($offset + 2), 'image' => $slide['image'] ?? null, 'title' => $slide['title'] ?? null, 'text' => $slide['text'] ?? null, 'icon' => null];
+            }
+        }
+
+        if ($from === 'benefits') {
+            foreach (array_values(array_filter(is_array($first['items'] ?? null) ? $first['items'] : [], 'is_array')) as $index => $item) {
+                $rest[] = ['label' => self::benefitLabel($index, $item), 'image' => null, 'title' => $item['title'] ?? null, 'text' => $item['text'] ?? null, 'icon' => $item['icon'] ?? null];
+            }
+        }
+
+        $rest = array_values(array_filter($rest, fn (array $part): bool => self::hasImage($part['image']) || self::hasText($part['title']) || self::hasText($part['text'])));
+
+        $target = self::blankScreens($to);
+        $target[0]['image'] = $first['image'] ?? $target[0]['image'];
+        $target[0]['title'] = $first['title'] ?? null;
+        $target[0]['text'] = $first['text'] ?? null;
+
+        if ($from === 'single_hero' && $to !== 'single_hero' && self::hasText($first['button_label'] ?? null) && ($first['button_label'] ?? null) !== self::defaultButtonLabel()) {
+            $dropped[] = 'The button label';
+        }
+
+        if ($to === 'single_hero') {
+            foreach ($rest as $part) {
+                $dropped[] = $part['label'];
+            }
+        }
+
+        if ($to === 'carousel') {
+            $movedIcons = false;
+
+            foreach ($rest as $index => $part) {
+                if ($index >= self::SLIDES - 1) {
+                    $dropped[] = $part['label'];
+
+                    continue;
+                }
+
+                $target[$index + 1]['title'] = $part['title'];
+                $target[$index + 1]['text'] = $part['text'];
+                $movedIcons = $movedIcons || ($part['icon'] !== null && $part['icon'] !== WelcomeScreens::DEFAULT_ICON);
+            }
+
+            if ($movedIcons) {
+                $dropped[] = 'The icons of the benefits that become slides 2 and 3';
+            }
+        }
+
+        if ($to === 'benefits') {
+            $items = [];
+
+            foreach ($rest as $part) {
+                if (self::hasImage($part['image'])) {
+                    $dropped[] = $part['label'].' image';
+                }
+
+                $items[] = ['icon' => WelcomeScreens::DEFAULT_ICON, 'title' => $part['title'], 'text' => $part['text']];
+            }
+
+            $target[0]['items'] = self::padItems($items);
+        }
+
+        return ['screens' => $target, 'dropped' => $dropped];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function blankScreens(string $preset): array
+    {
+        return array_map(fn () => self::blankScreen($preset), range(1, self::screenCount($preset)));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function blankScreen(string $preset): array
+    {
+        return match ($preset) {
+            'single_hero' => ['image' => null, 'title' => null, 'text' => null, 'button_label' => self::defaultButtonLabel()],
+            'benefits' => ['image' => null, 'title' => null, 'text' => null, 'items' => self::padItems([])],
+            default => ['image' => null, 'title' => null, 'text' => null],
+        };
+    }
+
+    public static function screenCount(string $preset): int
+    {
+        return $preset === 'carousel' ? self::SLIDES : 1;
+    }
+
+    /**
+     * @return array{en: string, ar: string}
+     */
+    public static function defaultButtonLabel(): array
+    {
+        return LegacyIntroConverter::BUTTON_LABEL;
+    }
+
+    public static function hasText(mixed $text): bool
+    {
+        if (is_string($text)) {
+            return trim($text) !== '';
+        }
+
+        return is_array($text) && collect(['en', 'ar'])->contains(fn (string $key): bool => is_string($text[$key] ?? null) && trim($text[$key]) !== '');
+    }
+
+    public static function hasImage(mixed $image): bool
+    {
+        $url = is_array($image) ? ($image['url'] ?? null) : $image;
+
+        if (is_array($url)) {
+            return collect($url)->contains(fn ($file): bool => is_object($file) || (is_string($file) && trim($file) !== ''));
+        }
+
+        return is_object($url) || (is_string($url) && trim($url) !== '');
+    }
+
+    /**
+     * At least MIN_BENEFITS items, keyed like a repeater's items.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return array<string, array<string, mixed>>
+     */
+    private static function padItems(array $items): array
+    {
+        while (count($items) < self::MIN_BENEFITS) {
+            $items[] = ['icon' => WelcomeScreens::DEFAULT_ICON, 'title' => null, 'text' => null];
+        }
+
+        $keyed = [];
+
+        foreach (array_slice($items, 0, self::MAX_BENEFITS) as $item) {
+            $keyed[(string) Str::uuid()] = $item;
+        }
+
+        return $keyed;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private static function benefitLabel(int $index, array $item): string
+    {
+        $title = $item['title']['en'] ?? null;
+
+        return 'Benefit '.($index + 1).(is_string($title) && trim($title) !== '' ? ' ('.Str::limit(trim($title), 40).')' : '');
+    }
+}

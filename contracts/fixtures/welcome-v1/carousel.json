@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "version": 1,
+  "enabled": true,
+  "preset": "carousel",
+  "screens": [
+    {
+      "image": { "url": "https://cdn.yottocode.com/acme/welcome/slide-1.jpg", "ratio": "welcome" },
+      "title": { "en": "Fresh every morning", "ar": "طازج كل صباح" },
+      "text": { "en": "Fruit, vegetables and bakery picked the same day.", "ar": "فواكه وخضار ومخبوزات تُختار في نفس اليوم." }
+    },
+    {
+      "image": { "url": "https://cdn.yottocode.com/acme/welcome/slide-2.jpg", "ratio": "welcome" },
+      "title": { "en": "Delivered in 30 minutes", "ar": null },
+      "text": { "en": "Order before 10 pm for delivery tonight.", "ar": null }
+    },
+    {
+      "image": { "url": "https://cdn.yottocode.com/acme/welcome/slide-3.jpg", "ratio": "welcome", "alt": { "en": "A basket of groceries", "ar": "سلة مشتريات" } },
+      "title": { "en": "Pay your way", "ar": "ادفع بطريقتك" },
+      "text": { "en": "Card, Apple Pay or cash on delivery.", "ar": "بطاقة أو Apple Pay أو الدفع عند الاستلام." }
+    }
+  ]
+}

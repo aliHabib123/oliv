@@ -14,6 +14,7 @@ use App\Models\HomeTab;
 use App\Services\Home\HomeScreenService;
 use App\Services\Home\HomeTabCache;
 use App\Services\Shopify\ShopifyStorefrontService;
+use App\Services\Welcome\WelcomeScreens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -206,7 +207,7 @@ class ContentController extends Controller
     #[OA\Get(
         path: '/v1/introduction',
         tags: ['Content'],
-        summary: 'Get introduction configuration',
+        summary: 'Get introduction configuration (old shape; use /v1/welcome)',
         security: [['XAppKey' => []]]
     )]
     #[OA\Response(
@@ -234,6 +235,69 @@ class ContentController extends Controller
         return response()->json([
             'ok' => true,
             'introduction' => new IntroductionResource($tenant->intro_config ?? []),
+        ]);
+    }
+
+    #[OA\Get(
+        path: '/v1/welcome',
+        tags: ['Content'],
+        summary: 'Get the welcome screens (first-launch intro)',
+        description: 'Response follows contracts/welcome/v1/welcome.schema.json. preset is single_hero (1 screen: image, title, text, button_label), carousel (3 slides: image, title, text) or benefits (1 screen: title, text, optional image, 3-6 items of icon key, title, optional text). When enabled is false the app skips the welcome screens; preset is null and screens empty when the client never set them up. Text is {en, ar|null}; images are absolute URLs with the theme ratio name `welcome`; icons are keys from a fixed set (truck, return, secure, wallet, gift, star, support, clock, tag, leaf, heart, check). Replaces /v1/introduction, which stays until the app has moved.',
+        security: [['XAppKey' => []]]
+    )]
+    #[OA\Response(
+        response: 200,
+        description: 'Welcome screens',
+        content: new OA\JsonContent(
+            properties: [
+                new OA\Property(property: 'ok', type: 'boolean', example: true),
+                new OA\Property(property: 'version', type: 'integer', example: 1),
+                new OA\Property(property: 'enabled', type: 'boolean', example: true),
+                new OA\Property(property: 'preset', type: 'string', nullable: true, enum: ['single_hero', 'carousel', 'benefits'], example: 'single_hero'),
+                new OA\Property(
+                    property: 'screens',
+                    type: 'array',
+                    items: new OA\Items(
+                        properties: [
+                            new OA\Property(property: 'image', type: 'object', description: '{url, ratio}; single_hero and carousel; optional on benefits'),
+                            new OA\Property(property: 'title', type: 'object', description: '{en, ar|null}'),
+                            new OA\Property(property: 'text', type: 'object', description: '{en, ar|null}'),
+                            new OA\Property(property: 'button_label', type: 'object', description: '{en, ar|null}; single_hero only'),
+                            new OA\Property(
+                                property: 'items',
+                                type: 'array',
+                                description: 'benefits only',
+                                items: new OA\Items(
+                                    properties: [
+                                        new OA\Property(property: 'icon', type: 'string', example: 'truck'),
+                                        new OA\Property(property: 'title', type: 'object', description: '{en, ar|null}'),
+                                        new OA\Property(property: 'text', type: 'object', description: '{en, ar|null}; optional'),
+                                    ],
+                                    type: 'object'
+                                )
+                            ),
+                        ],
+                        type: 'object'
+                    )
+                ),
+            ]
+        )
+    )]
+    #[OA\Response(response: 404, description: 'Tenant not resolved')]
+    public function welcome(Request $request, WelcomeScreens $welcomeScreens): JsonResponse
+    {
+        $tenant = $request->attributes->get('tenant');
+
+        if (! $tenant) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Tenant not resolved.',
+            ], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            ...$welcomeScreens->forTenant($tenant),
         ]);
     }
 

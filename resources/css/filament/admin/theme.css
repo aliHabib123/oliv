@@ -580,6 +580,7 @@
     .yc-app-ratio-banner-half { aspect-ratio: var(--yc-app-ratio-banner-half, 3 / 4); }
     .yc-app-ratio-tile { aspect-ratio: var(--yc-app-ratio-tile, 3 / 4); }
     .yc-app-ratio-logo { aspect-ratio: var(--yc-app-ratio-logo, 1 / 1); }
+    .yc-app-ratio-product { aspect-ratio: var(--yc-app-ratio-product, 3 / 4); }
 
     .yc-app-announcement {
         display: flex;
@@ -872,6 +873,294 @@
         background-color: var(--yc-app-primary);
         color: var(--yc-app-on-primary);
         font-weight: 700;
+    }
+
+    /* ---------- Welcome screens (layout picker, icon picker, phone preview) ---------- */
+
+    .yc-preset-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 1rem;
+    }
+
+    .yc-preset-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: var(--radius-xl);
+        background-color: var(--color-white);
+        box-shadow: var(--yc-shadow-card);
+        text-align: start;
+        transition: border-color 150ms, box-shadow 150ms;
+
+        &:hover,
+        &:focus-visible {
+            border-color: var(--yc-blue);
+            box-shadow: var(--yc-glow);
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+            background-color: var(--color-gray-900);
+            box-shadow: none;
+        }
+    }
+
+    .yc-preset-card-on {
+        outline: 2px solid var(--yc-blue-strong);
+        outline-offset: -1px;
+    }
+
+    .yc-preset-card-text {
+        display: grid;
+        gap: 0.25rem;
+    }
+
+    .yc-preset-card-name {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: var(--font-heading);
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-preset-card-description {
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    /* A tiny phone drawing of each layout. */
+    .yc-preset-thumb {
+        display: flex;
+        flex: 0 0 4rem;
+        flex-direction: column;
+        gap: 0.25rem;
+        height: 6.5rem;
+        padding: 0.375rem;
+        border: 2px solid var(--yc-navy);
+        border-radius: 0.75rem;
+        background-color: var(--yc-light-blue);
+
+        &:where(.dark, .dark *) {
+            border-color: var(--color-gray-500);
+            background-color: rgb(255 255 255 / 0.04);
+        }
+    }
+
+    /* Children of the flex boxes below are blockified, so plain spans draw as boxes. */
+    .yc-preset-thumb-image {
+        flex: 1 1 auto;
+        border-radius: 0.25rem;
+        background-color: var(--yc-blue);
+        opacity: 0.55;
+    }
+
+    .yc-preset-thumb-line {
+        height: 0.25rem;
+        border-radius: 9999px;
+        background-color: var(--color-gray-400);
+    }
+
+    .yc-preset-thumb-line-short {
+        width: 60%;
+    }
+
+    .yc-preset-thumb-button {
+        height: 0.5rem;
+        border-radius: 9999px;
+        background-color: var(--yc-navy);
+
+        &:where(.dark, .dark *) {
+            background-color: var(--yc-blue);
+        }
+    }
+
+    .yc-preset-thumb-slides {
+        display: flex;
+        flex: 1 1 auto;
+        gap: 0.125rem;
+
+        & .yc-preset-thumb-image:not(:first-child) {
+            flex: 0 0 15%;
+            opacity: 0.3;
+        }
+    }
+
+    .yc-preset-thumb-dots {
+        display: flex;
+        justify-content: center;
+        gap: 0.125rem;
+
+        & span {
+            width: 0.25rem;
+            height: 0.25rem;
+            border-radius: 9999px;
+            background-color: var(--color-gray-400);
+        }
+
+        & span:first-child {
+            background-color: var(--yc-navy);
+        }
+    }
+
+    .yc-preset-thumb-benefit {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+
+        & span:first-child {
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 9999px;
+            background-color: var(--yc-blue);
+        }
+
+        & span:last-child {
+            flex: 1 1 auto;
+            height: 0.25rem;
+            border-radius: 9999px;
+            background-color: var(--color-gray-300);
+        }
+    }
+
+    /* Benefit icon picker: icon buttons in a wrapping row. */
+    .yc-icon-picker {
+        flex-wrap: wrap;
+    }
+
+    /* Phone preview of the welcome screens. */
+    .yc-app-ratio-welcome { aspect-ratio: var(--yc-app-ratio-welcome, 3 / 4); }
+
+    .yc-welcome {
+        padding-bottom: 1.25rem;
+    }
+
+    .yc-welcome-off {
+        top: 2.75rem;
+    }
+
+    .yc-welcome-screen {
+        position: relative;
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding-inline: 1rem;
+    }
+
+    .yc-welcome-body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .yc-welcome-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        text-align: center;
+
+        & p {
+            color: var(--yc-app-text-secondary);
+        }
+    }
+
+    .yc-welcome-banner {
+        max-height: 9rem;
+    }
+
+    .yc-welcome-button {
+        align-self: stretch;
+        text-align: center;
+    }
+
+    .yc-welcome-skip {
+        align-self: flex-end;
+        font-size: var(--yc-app-label-size, 12px);
+        color: var(--yc-app-text-secondary);
+    }
+
+    .yc-welcome .yc-app-dots button {
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .yc-welcome-benefits {
+        display: grid;
+        gap: 0.625rem;
+
+        & li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.625rem;
+        }
+    }
+
+    .yc-welcome-benefit-icon {
+        display: flex;
+        flex: 0 0 2rem;
+        height: 2rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9999px;
+        background-color: var(--yc-app-surface);
+        color: var(--yc-app-primary);
+
+        & svg {
+            width: 1.125rem;
+            height: 1.125rem;
+        }
+    }
+
+    .yc-welcome-benefit-text {
+        display: grid;
+        gap: 0.125rem;
+    }
+
+    /* ---------- Onboarding: theme choice (resources/views/onboarding/theme.blade.php) ---------- */
+
+    .yc-onboarding-theme {
+        outline: 2px solid transparent;
+        outline-offset: -2px;
+        transition: outline-color 150ms, box-shadow 150ms;
+
+        &:hover {
+            box-shadow: var(--yc-glow);
+        }
+
+        &:has(input:checked) {
+            outline-color: var(--yc-blue-strong);
+        }
+
+        & input {
+            accent-color: var(--yc-blue-strong);
+        }
+    }
+
+    /* A shorter phone for the sample home screen. */
+    .yc-phone-sample {
+        align-self: center;
+        width: 18rem;
+        height: 26rem;
+        border-radius: 2.25rem;
+
+        & .yc-phone-screen {
+            border-radius: 1.75rem;
+            pointer-events: none;
+        }
     }
 
     /* Arabic inputs read right to left. */

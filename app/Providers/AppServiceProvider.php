@@ -6,6 +6,7 @@ use App\Http\Middleware\ResolveCommerceContext;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
+use BladeUI\Icons\Factory as IconFactory;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -29,6 +30,12 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $app->make(CommerceManager::class)->forTenant($tenant, $app['request']->attributes->get(ResolveCommerceContext::ATTRIBUTE));
+        });
+
+        // Icons heroicons doesn't have (resources/svg), used as "yc-<name>", e.g. the welcome
+        // screens' leaf icon.
+        $this->callAfterResolving(IconFactory::class, function (IconFactory $icons): void {
+            $icons->add('yottocode', ['path' => resource_path('svg'), 'prefix' => 'yc']);
         });
     }
 

@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "version": 1,
+  "enabled": true,
+  "preset": "single_hero",
+  "screens": [
+    {
+      "image": { "url": "https://cdn.yottocode.com/acme/welcome/hero.jpg", "ratio": "welcome" },
+      "title": { "en": "Welcome to Acme", "ar": "أهلاً بك في أكمي" },
+      "text": { "en": "New arrivals every week, delivered to your door.", "ar": "تشكيلات جديدة كل أسبوع تصلك حتى باب بيتك." },
+      "button_label": { "en": "Start shopping", "ar": "ابدأ التسوق" }
+    }
+  ]
+}

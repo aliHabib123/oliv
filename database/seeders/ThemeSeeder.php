@@ -97,6 +97,7 @@ class ThemeSeeder extends Seeder
                     'banner_half' => '3:4',
                     'tile' => '3:4',
                     'logo' => '1:1',
+                    'welcome' => '3:4',
                 ],
                 'allowed_sections' => [
                     ['type' => 'announcement_bar', 'max' => 1],
@@ -189,6 +190,7 @@ class ThemeSeeder extends Seeder
                     'banner_third' => '6:5',
                     'tile_wide' => '7:5',
                     'tile_portrait' => '14:15',
+                    'welcome' => '3:4',
                 ],
                 'allowed_sections' => [
                     ['type' => 'announcement_bar', 'max' => 1],

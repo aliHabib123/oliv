@@ -114,7 +114,7 @@
       }
     },
     "image_ratios": {
-      "description": "Named crop ratios (width:height). Section images reference these names. Any name matching ratio_name is allowed; the names listed here are the ones the app knows (v1.0: hero, banner, banner_half, tile, logo; v1.1 adds product, product_gallery, banner_strip, banner_third, tile_wide, tile_portrait). None is required.",
+      "description": "Named crop ratios (width:height). Section images reference these names. Any name matching ratio_name is allowed; the names listed here are the ones the app knows (v1.0: hero, banner, banner_half, tile, logo; v1.1 adds product, product_gallery, banner_strip, banner_third, tile_wide, tile_portrait; v1.2 adds welcome). None is required.",
       "type": "object",
       "minProperties": 1,
       "propertyNames": { "$ref": "../../sections/v1/common.schema.json#/$defs/ratio_name" },
@@ -129,7 +129,8 @@
         "banner_strip": { "$ref": "#/$defs/ratio", "description": "v1.1. Full-width short banner (banner_grid row of 1)." },
         "banner_third": { "$ref": "#/$defs/ratio", "description": "v1.1. Third-width banner (banner_grid row of 3)." },
         "tile_wide": { "$ref": "#/$defs/ratio", "description": "v1.1. Landscape tile (e.g. a 3-column category grid)." },
-        "tile_portrait": { "$ref": "#/$defs/ratio", "description": "v1.1. Portrait tile (tile_rail)." }
+        "tile_portrait": { "$ref": "#/$defs/ratio", "description": "v1.1. Portrait tile (tile_rail)." },
+        "welcome": { "$ref": "#/$defs/ratio", "description": "v1.2 (card 3.2). Welcome screen images (welcome/v1)." }
       },
       "additionalProperties": { "$ref": "#/$defs/ratio" }
     },

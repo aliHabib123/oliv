@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Home\HomeTabCache;
+use App\Services\Welcome\WelcomeScreens;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,6 +38,10 @@ class Tenant extends Model
     protected $casts = [
         'home_layout' => 'array',
         'intro_config' => 'array',
+        'welcome_screens' => 'array',
+        'welcome_screens_draft' => 'array',
+        'welcome_screens_draft_saved_at' => 'datetime',
+        'welcome_screens_published_at' => 'datetime',
         'shopify_admin_token_expires_at' => 'datetime',
     ];
 
@@ -59,6 +64,10 @@ class Tenant extends Model
         static::updated(function (Tenant $tenant): void {
             if ($tenant->wasChanged(['theme_id', 'home_layout'])) {
                 DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));
+            }
+
+            if ($tenant->wasChanged('welcome_screens')) {
+                DB::afterCommit(fn () => WelcomeScreens::forget($tenant->id));
             }
         });
     }

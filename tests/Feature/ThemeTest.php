@@ -133,6 +133,8 @@ class ThemeTest extends TestCase
         $grocery = Theme::where('key', 'grocery')->firstOrFail();
         $fashion = Theme::where('key', 'fashion')->firstOrFail()->toContract();
         $figma = self::fixtureTheme('grocery');
+        // The welcome ratio is added by a later migration (card 3.2), not by the Figma values.
+        unset($figma['image_ratios']['welcome']);
 
         $migration->down();
 
@@ -152,6 +154,30 @@ class ThemeTest extends TestCase
         $this->assertSame($figma, json_decode(json_encode($grocery->fresh()->toContract()), true));
         $this->assertSame($fashion, Theme::where('key', 'fashion')->firstOrFail()->toContract());
         $this->assertSame(2, Theme::count());
+    }
+
+    public function test_welcome_ratio_migration_adds_the_ratio_once_and_rolls_back(): void
+    {
+        $migration = require database_path('migrations/2026_12_02_100000_add_welcome_ratio_to_themes.php');
+
+        foreach (['fashion', 'grocery'] as $key) {
+            $this->assertSame('3:4', Theme::where('key', $key)->value('image_ratios')['welcome'] ?? null, $key);
+        }
+
+        $migration->down();
+
+        foreach (['fashion', 'grocery'] as $key) {
+            $this->assertArrayNotHasKey('welcome', Theme::where('key', $key)->firstOrFail()->image_ratios);
+        }
+
+        $migration->up();
+        $grocery = Theme::where('key', 'grocery')->firstOrFail();
+        $grocery->image_ratios = [...$grocery->image_ratios, 'welcome' => '9:16'];
+        $grocery->save();
+        $migration->up();
+
+        $this->assertSame(self::fixtureTheme('fashion'), Theme::where('key', 'fashion')->firstOrFail()->toContract());
+        $this->assertSame('9:16', $grocery->fresh()->image_ratios['welcome'], 'A ratio staff changed is kept.');
     }
 
     public function test_new_tenant_defaults_to_fashion_theme(): void

@@ -1819,7 +1819,7 @@
                 "tags": [
                     "Content"
                 ],
-                "summary": "Get introduction configuration",
+                "summary": "Get introduction configuration (old shape; use /v1/welcome)",
                 "operationId": "31d597efef19cfa0e80a3ba62a24aeea",
                 "responses": {
                     "200": {
@@ -1833,6 +1833,105 @@
                                         },
                                         "introduction": {
                                             "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Tenant not resolved"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/welcome": {
+            "get": {
+                "tags": [
+                    "Content"
+                ],
+                "summary": "Get the welcome screens (first-launch intro)",
+                "description": "Response follows contracts/welcome/v1/welcome.schema.json. preset is single_hero (1 screen: image, title, text, button_label), carousel (3 slides: image, title, text) or benefits (1 screen: title, text, optional image, 3-6 items of icon key, title, optional text). When enabled is false the app skips the welcome screens; preset is null and screens empty when the client never set them up. Text is {en, ar|null}; images are absolute URLs with the theme ratio name `welcome`; icons are keys from a fixed set (truck, return, secure, wallet, gift, star, support, clock, tag, leaf, heart, check). Replaces /v1/introduction, which stays until the app has moved.",
+                "operationId": "21138773788ace3434a552110790df66",
+                "responses": {
+                    "200": {
+                        "description": "Welcome screens",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "version": {
+                                            "type": "integer",
+                                            "example": 1
+                                        },
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "preset": {
+                                            "type": "string",
+                                            "example": "single_hero",
+                                            "nullable": true,
+                                            "enum": [
+                                                "single_hero",
+                                                "carousel",
+                                                "benefits"
+                                            ]
+                                        },
+                                        "screens": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "image": {
+                                                        "description": "{url, ratio}; single_hero and carousel; optional on benefits",
+                                                        "type": "object"
+                                                    },
+                                                    "title": {
+                                                        "description": "{en, ar|null}",
+                                                        "type": "object"
+                                                    },
+                                                    "text": {
+                                                        "description": "{en, ar|null}",
+                                                        "type": "object"
+                                                    },
+                                                    "button_label": {
+                                                        "description": "{en, ar|null}; single_hero only",
+                                                        "type": "object"
+                                                    },
+                                                    "items": {
+                                                        "description": "benefits only",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "properties": {
+                                                                "icon": {
+                                                                    "type": "string",
+                                                                    "example": "truck"
+                                                                },
+                                                                "title": {
+                                                                    "description": "{en, ar|null}",
+                                                                    "type": "object"
+                                                                },
+                                                                "text": {
+                                                                    "description": "{en, ar|null}; optional",
+                                                                    "type": "object"
+                                                                }
+                                                            },
+                                                            "type": "object"
+                                                        }
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
                                         }
                                     },
                                     "type": "object"
