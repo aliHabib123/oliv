@@ -3,14 +3,18 @@
 namespace App\Filament\Pages\Settings;
 
 use App\Filament\Resources\PaymentGatewayResource;
+use App\Support\CurrencyExponent;
 use BackedEnum;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Arr;
 
 class CheckoutOptions extends AppConfigurationPage
 {
@@ -33,7 +37,90 @@ class CheckoutOptions extends AppConfigurationPage
             'ecommerce.tabby_text',
             'ecommerce.tamara_enabled',
             'ecommerce.tamara_text',
+            'checkout.currency',
+            'checkout.minimum_order_amount',
+            'checkout.free_delivery_threshold',
         ];
+    }
+
+    public static function optionalFields(): array
+    {
+        return [
+            'checkout.currency',
+            'checkout.minimum_order_amount',
+            'checkout.free_delivery_threshold',
+        ];
+    }
+
+    /**
+     * Currencies the portal offers for the basket amounts. Only ones CurrencyExponent knows the
+     * decimals of (2, or 3 for KWD / BHD / OMR).
+     */
+    public const CURRENCIES = ['AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'USD', 'EUR', 'GBP'];
+
+    private const AMOUNTS = ['checkout.minimum_order_amount', 'checkout.free_delivery_threshold'];
+
+    private static function currency(Get $get): string
+    {
+        $currency = $get('checkout.currency');
+
+        return is_string($currency) && $currency !== '' ? $currency : CurrencyExponent::DEFAULT_CURRENCY;
+    }
+
+    /**
+     * Typed in the store currency ("60", "10.500"), stored in its minor units (6000, 10500)
+     * together with checkout.currency, so the amounts are never ambiguous.
+     */
+    private static function amountField(string $path): TextInput
+    {
+        return TextInput::make($path)
+            ->numeric()
+            ->minValue(0)
+            ->maxValue(1_000_000)
+            ->step(fn (Get $get): float => 10 ** -CurrencyExponent::for(self::currency($get)))
+            ->prefix(fn (Get $get): string => self::currency($get))
+            ->rules([
+                fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                    $currency = self::currency($get);
+                    $decimals = CurrencyExponent::for($currency);
+
+                    if (filled($value) && ! preg_match('/^\d+(\.\d{0,'.$decimals.'})?$/', trim((string) $value))) {
+                        $fail("{$currency} amounts have at most {$decimals} decimals.");
+                    }
+                },
+            ]);
+    }
+
+    /** Stored minor units -> what the client typed, in the saved currency. */
+    protected function prepareForForm(array $config): array
+    {
+        $currency = Arr::get($config, 'checkout.currency') ?: CurrencyExponent::DEFAULT_CURRENCY;
+        Arr::set($config, 'checkout.currency', $currency);
+
+        foreach (self::AMOUNTS as $path) {
+            $minor = Arr::get($config, $path);
+            Arr::set($config, $path, is_int($minor) ? CurrencyExponent::fromMinor($minor, $currency) : null);
+        }
+
+        return $config;
+    }
+
+    /** Amounts -> minor units of the chosen currency; the currency is kept only next to an amount. */
+    protected function prepareForStorage(array $state): array
+    {
+        $currency = Arr::get($state, 'checkout.currency') ?: CurrencyExponent::DEFAULT_CURRENCY;
+        $any = false;
+
+        foreach (self::AMOUNTS as $path) {
+            $value = Arr::get($state, $path);
+            $minor = filled($value) ? CurrencyExponent::toMinor((string) $value, $currency) : null;
+            Arr::set($state, $path, $minor);
+            $any = $any || $minor !== null;
+        }
+
+        Arr::set($state, 'checkout.currency', $any ? $currency : null);
+
+        return $state;
     }
 
     protected function savedMessage(): string
@@ -61,6 +148,30 @@ class CheckoutOptions extends AppConfigurationPage
                             ->disk('public')
                             ->directory('app-settings/payment-options')
                             ->helperText('An image of the payment methods you accept.'),
+                    ]),
+
+                Section::make('Basket')
+                    ->description('Amounts are what the basket costs after discounts, before delivery. Leave a field empty to turn it off.')
+                    ->columns(2)
+                    ->schema([
+                        Select::make('checkout.currency')
+                            ->label('Store currency')
+                            ->options(array_combine(self::CURRENCIES, self::CURRENCIES))
+                            ->default(CurrencyExponent::DEFAULT_CURRENCY)
+                            ->selectablePlaceholder(false)
+                            ->live()
+                            ->helperText('Use the currency your Shopify store sells in. The amounts below are in it.')
+                            ->columnSpanFull(),
+
+                        self::amountField('checkout.minimum_order_amount')
+                            ->label('Minimum order')
+                            ->placeholder('e.g., 60')
+                            ->helperText('Shoppers can\'t check out until their basket reaches this amount.'),
+
+                        self::amountField('checkout.free_delivery_threshold')
+                            ->label('Free delivery from')
+                            ->placeholder('e.g., 150')
+                            ->helperText('The basket tells shoppers how much more to add for free delivery.'),
                     ]),
 
                 Section::make('Pay later')

@@ -13,6 +13,9 @@
       "additionalProperties": false,
       "properties": {
         "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+        "layout": { "type": "string", "enum": ["carousel", "grid"], "description": "Added in v1.1 (optional). carousel = one horizontal row; grid = rows of `columns` tiles. App default when absent: carousel (the v1.0 look)." },
+        "columns": { "type": "integer", "enum": [3, 4], "description": "Added in v1.1 (optional). Tiles per row when layout is grid; ignored for carousel. App default when absent: 4." },
+        "show_view_all": { "type": "boolean", "description": "Added in v1.1 (optional). Adds a last 'View all' tile that opens the app's Categories tab. App default when absent: false." },
         "items": {
           "type": "array",
           "minItems": 1,

@@ -7,64 +7,79 @@
     "name": "Grocery",
     "tokens": {
       "colors": {
-        "primary": "#1B8A4B",
+        "primary": "#1D1D1B",
         "on_primary": "#FFFFFF",
-        "secondary": "#FFC727",
-        "on_secondary": "#1F2933",
-        "background": "#F6F8F7",
+        "secondary": "#FFED00",
+        "on_secondary": "#1D1D1B",
+        "background": "#F9F9F9",
         "surface": "#FFFFFF",
-        "on_surface": "#1F2933",
-        "text_primary": "#1F2933",
-        "text_secondary": "#5F6B76",
-        "border": "#E1E7E4",
-        "accent": "#FF7A00",
-        "sale": "#E53935",
-        "success": "#1B8A4B",
+        "on_surface": "#1D1D1B",
+        "text_primary": "#1D1D1B",
+        "text_secondary": "#777777",
+        "border": "#D9D9D9",
+        "accent": "#FFED00",
+        "sale": "#DA2929",
+        "success": "#008000",
         "warning": "#F59E0B",
-        "error": "#DC2626"
+        "error": "#DA2929",
+        "sale_surface": "#FFECEC",
+        "surface_variant": "#E9E9E9",
+        "info": "#004AB0",
+        "app_bar": "#1D1D1B",
+        "on_app_bar": "#FFFFFF"
       },
       "typography": {
         "font_family": {
-          "en": "Poppins",
+          "en": "Nunito Sans",
           "ar": "Cairo"
         },
         "scale": {
           "display": {
-            "size": 28,
-            "weight": 700,
-            "line_height": 1.2
+            "size": 24,
+            "weight": 800,
+            "line_height": 1.17
           },
           "headline": {
-            "size": 22,
-            "weight": 700,
-            "line_height": 1.25
+            "size": 20,
+            "weight": 800,
+            "line_height": 1.2
           },
           "title": {
             "size": 16,
-            "weight": 600,
-            "line_height": 1.3
+            "weight": 800,
+            "line_height": 1.25
           },
           "body": {
             "size": 14,
             "weight": 400,
-            "line_height": 1.45
+            "line_height": 1.29
           },
           "label": {
             "size": 12,
-            "weight": 600,
-            "line_height": 1.3
+            "weight": 800,
+            "line_height": 1.33
           },
           "caption": {
-            "size": 11,
+            "size": 10,
             "weight": 400,
-            "line_height": 1.3
+            "line_height": 1.2
+          },
+          "button": {
+            "size": 14,
+            "weight": 800,
+            "line_height": 1.29
+          },
+          "button_small": {
+            "size": 12,
+            "weight": 800,
+            "line_height": 1.33
           }
         }
       },
       "radius": {
-        "sm": 6,
-        "md": 12,
-        "lg": 16,
+        "sm": 4,
+        "md": 8,
+        "lg": 12,
         "pill": 999
       },
       "spacing": {
@@ -73,14 +88,36 @@
         "md": 12,
         "lg": 16,
         "xl": 24
+      },
+      "elevation": {
+        "card": {
+          "x": 0,
+          "y": 4,
+          "blur": 7,
+          "spread": -1,
+          "color": "#6363630A"
+        },
+        "bar": {
+          "x": 0,
+          "y": -4,
+          "blur": 7,
+          "spread": -1,
+          "color": "#6363630A"
+        }
       }
     },
     "image_ratios": {
-      "hero": "16:9",
-      "banner": "2:1",
-      "banner_half": "1:1",
+      "hero": "12:5",
+      "banner": "7:3",
+      "banner_half": "9:5",
       "tile": "1:1",
-      "logo": "1:1"
+      "logo": "1:1",
+      "product": "9:8",
+      "product_gallery": "3:2",
+      "banner_strip": "11:3",
+      "banner_third": "6:5",
+      "tile_wide": "7:5",
+      "tile_portrait": "14:15"
     },
     "allowed_sections": [
       {
@@ -89,11 +126,15 @@
       },
       {
         "type": "hero",
-        "max": 1
+        "max": 2
+      },
+      {
+        "type": "tile_rail",
+        "max": 3
       },
       {
         "type": "shop_by_category",
-        "max": 1
+        "max": 2
       },
       {
         "type": "shop_by_brand",
@@ -110,36 +151,26 @@
       {
         "type": "banner_pair",
         "max": 2
+      },
+      {
+        "type": "banner_grid",
+        "max": 4
       }
     ],
     "default_order": [
-      "announcement_bar",
       "hero",
+      "tile_rail",
       "shop_by_category",
       "product_rail",
       "promo_banner",
       "product_rail",
-      "banner_pair",
+      "banner_grid",
+      "product_rail",
+      "promo_banner",
       "product_rail"
     ]
   },
   "sections": [
-    {
-      "id": "sec_announce",
-      "type": "announcement_bar",
-      "version": 1,
-      "visible": true,
-      "props": {
-        "messages": [
-          {
-            "text": {
-              "en": "Delivery in 60 minutes across Dubai",
-              "ar": "توصيل خلال 60 دقيقة في دبي"
-            }
-          }
-        ]
-      }
-    },
     {
       "id": "sec_hero",
       "type": "hero",
@@ -164,6 +195,85 @@
               "type": "category",
               "value": "fruits-vegetables"
             }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/hero-weekly.jpg",
+              "ratio": "hero"
+            },
+            "link": {
+              "type": "collection",
+              "value": "weekly-offers"
+            }
+          }
+        ],
+        "autoplay_seconds": 5,
+        "style": "full"
+      }
+    },
+    {
+      "id": "sec_tiles",
+      "type": "tile_rail",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "label_style": "below",
+        "items": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-deals.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "Deals",
+              "ar": "العروض"
+            },
+            "link": {
+              "type": "collection",
+              "value": "daily-deals"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-house-brands.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "House brands",
+              "ar": "علاماتنا"
+            },
+            "link": {
+              "type": "collection",
+              "value": "house-brands"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-bakery.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "Fresh bakery",
+              "ar": "مخبز طازج"
+            },
+            "link": {
+              "type": "category",
+              "value": "bakery"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-organic.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "Organic",
+              "ar": null
+            },
+            "link": {
+              "type": "collection",
+              "value": "organic"
+            }
           }
         ]
       }
@@ -174,6 +284,13 @@
       "version": 1,
       "visible": true,
       "props": {
+        "title": {
+          "en": "Shop by category",
+          "ar": "تسوق حسب الفئة"
+        },
+        "layout": "grid",
+        "columns": 4,
+        "show_view_all": true,
         "items": [
           {
             "link": {
@@ -230,29 +347,71 @@
               "url": "https://cdn.example.com/yottocode/demo/grocery/cat-drinks.png",
               "ratio": "tile"
             }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "meat-poultry"
+            },
+            "title": {
+              "en": "Meat & poultry",
+              "ar": "لحوم ودواجن"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-meat.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "snacks"
+            },
+            "title": {
+              "en": "Snacks",
+              "ar": "وجبات خفيفة"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-snacks.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "frozen"
+            },
+            "title": {
+              "en": "Frozen",
+              "ar": null
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-frozen.png",
+              "ratio": "tile"
+            }
           }
         ]
       }
     },
     {
-      "id": "sec_rail_deals",
+      "id": "sec_rail_new",
       "type": "product_rail",
       "version": 1,
       "visible": true,
       "props": {
         "title": {
-          "en": "Today's deals",
-          "ar": "عروض اليوم"
+          "en": "New arrivals",
+          "ar": "وصل حديثاً"
         },
         "source": {
-          "type": "collection",
-          "value": "daily-deals"
+          "type": "newest"
         },
-        "limit": 12,
+        "limit": 10,
         "see_all": {
           "type": "collection",
-          "value": "daily-deals"
-        }
+          "value": "new-arrivals"
+        },
+        "layout": "card"
       }
     },
     {
@@ -284,6 +443,154 @@
       }
     },
     {
+      "id": "sec_rail_deals",
+      "type": "product_rail",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Deals you can't miss!",
+          "ar": "عروض لا تفوتها!"
+        },
+        "source": {
+          "type": "collection",
+          "value": "daily-deals"
+        },
+        "limit": 12,
+        "see_all": {
+          "type": "collection",
+          "value": "daily-deals"
+        },
+        "countdown_ends_at": "2027-02-28T20:00:00Z",
+        "background": "sale_surface"
+      }
+    },
+    {
+      "id": "sec_grid_discover",
+      "type": "banner_grid",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Discover more",
+          "ar": "اكتشف المزيد"
+        },
+        "gap": "sm",
+        "rows": [
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-strip-weekend.jpg",
+                  "ratio": "banner_strip"
+                },
+                "link": {
+                  "type": "collection",
+                  "value": "weekend-offers"
+                }
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-half-snacks.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "snacks"
+                }
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-half-drinks.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "beverages"
+                }
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-baby.jpg",
+                  "ratio": "banner_third"
+                },
+                "title": {
+                  "en": "Baby",
+                  "ar": "الأطفال"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "baby"
+                }
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-pets.jpg",
+                  "ratio": "banner_third"
+                },
+                "title": {
+                  "en": "Pets",
+                  "ar": "الحيوانات الأليفة"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "pets"
+                }
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-home.jpg",
+                  "ratio": "banner_third"
+                },
+                "title": {
+                  "en": "Home care",
+                  "ar": null
+                },
+                "link": {
+                  "type": "category",
+                  "value": "home-care"
+                }
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-bento-coffee.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "collection",
+                  "value": "coffee"
+                },
+                "flex": 2
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-bento-breakfast.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "collection",
+                  "value": "breakfast"
+                },
+                "flex": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "sec_rail_dairy",
       "type": "product_rail",
       "version": 1,
@@ -297,90 +604,54 @@
           "type": "category",
           "value": "dairy-eggs"
         },
-        "limit": 10
+        "limit": 10,
+        "layout": "compact"
       }
     },
     {
-      "id": "sec_pair_brands",
-      "type": "banner_pair",
+      "id": "sec_hero_offers",
+      "type": "hero",
       "version": 1,
       "visible": true,
       "props": {
-        "items": [
+        "slides": [
           {
             "image": {
-              "url": "https://cdn.example.com/yottocode/demo/grocery/pair-organic.jpg",
-              "ratio": "banner_half"
+              "url": "https://cdn.example.com/yottocode/demo/grocery/offer-fruit.jpg",
+              "ratio": "banner"
             },
             "link": {
-              "type": "brand",
-              "value": "green-valley"
+              "type": "collection",
+              "value": "fruit-offers"
             }
           },
           {
             "image": {
-              "url": "https://cdn.example.com/yottocode/demo/grocery/pair-bakery.jpg",
-              "ratio": "banner_half"
+              "url": "https://cdn.example.com/yottocode/demo/grocery/offer-cleaning.jpg",
+              "ratio": "banner"
             },
             "link": {
-              "type": "category",
-              "value": "bakery"
+              "type": "collection",
+              "value": "cleaning-offers"
             }
           }
-        ]
+        ],
+        "style": "peek"
       }
     },
     {
-      "id": "sec_brands",
-      "type": "shop_by_brand",
-      "version": 1,
-      "visible": true,
-      "props": {
-        "items": [
-          {
-            "link": {
-              "type": "brand",
-              "value": "green-valley"
-            },
-            "title": {
-              "en": "Green Valley",
-              "ar": "الوادي الأخضر"
-            },
-            "image": {
-              "url": "https://cdn.example.com/yottocode/demo/grocery/brand-gv.png",
-              "ratio": "logo"
-            }
-          },
-          {
-            "link": {
-              "type": "brand",
-              "value": "al-marai"
-            },
-            "title": {
-              "en": "Al Marai",
-              "ar": "المراعي"
-            },
-            "image": {
-              "url": "https://cdn.example.com/yottocode/demo/grocery/brand-almarai.png",
-              "ratio": "logo"
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "sec_rail_new",
+      "id": "sec_rail_snacks",
       "type": "product_rail",
       "version": 1,
       "visible": true,
       "props": {
         "title": {
-          "en": "New on the shelf",
+          "en": "Snacks",
           "ar": null
         },
         "source": {
-          "type": "brand",
-          "value": "green-valley"
+          "type": "category",
+          "value": "snacks"
         },
         "limit": 8
       }

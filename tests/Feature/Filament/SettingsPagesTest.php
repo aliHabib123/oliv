@@ -73,6 +73,11 @@ class SettingsPagesTest extends TestCase
         'addons.whatsapp_chat_number' => '+971500000001',
     ];
 
+    /** Keys added on card M3.1 (Grocery extras); stored only when filled. */
+    private const M31_FIELDS = [
+        'checkout.currency', 'checkout.minimum_order_amount', 'checkout.free_delivery_threshold', 'store.delivery_eta_text',
+    ];
+
     private const PAGES = [Branding::class, StoreDetails::class, CheckoutOptions::class];
 
     private Tenant $tenant;
@@ -89,9 +94,11 @@ class SettingsPagesTest extends TestCase
     public function test_the_three_pages_cover_every_old_field_exactly_once(): void
     {
         $fields = array_merge(...array_map(fn (string $page) => $page::fields(), self::PAGES));
+        $optional = array_merge(...array_map(fn (string $page) => $page::optionalFields(), self::PAGES));
 
         $this->assertSame(count($fields), count(array_unique($fields)), 'A field is on two pages.');
-        $this->assertEqualsCanonicalizing(self::OLD_APP_SETTINGS_FIELDS, $fields);
+        $this->assertEqualsCanonicalizing([...self::OLD_APP_SETTINGS_FIELDS, ...self::M31_FIELDS], $fields);
+        $this->assertEqualsCanonicalizing(self::M31_FIELDS, $optional, 'Only the new fields are left out when empty.');
     }
 
     public function test_client_pages_load(): void
@@ -99,8 +106,8 @@ class SettingsPagesTest extends TestCase
         $this->actingAs($this->makeClient($this->tenant));
 
         $this->get('/admin/branding')->assertOk()->assertSee('App name')->assertSee('Theme');
-        $this->get('/admin/store-details')->assertOk()->assertSee('WhatsApp number')->assertSee('Privacy policy');
-        $this->get('/admin/checkout-options')->assertOk()->assertSee('Shipping promise')->assertSee('Offer Tabby');
+        $this->get('/admin/store-details')->assertOk()->assertSee('WhatsApp number')->assertSee('Privacy policy')->assertSee('Delivery time (English)');
+        $this->get('/admin/checkout-options')->assertOk()->assertSee('Shipping promise')->assertSee('Offer Tabby')->assertSee('Minimum order')->assertSee('Free delivery from');
     }
 
     public function test_saving_all_three_pages_stores_what_the_old_page_stored(): void
@@ -110,7 +117,7 @@ class SettingsPagesTest extends TestCase
         foreach (self::PAGES as $page) {
             $component = Livewire::test($page);
 
-            foreach ($page::fields() as $field) {
+            foreach (array_intersect($page::fields(), self::OLD_APP_SETTINGS_FIELDS) as $field) {
                 $component->set("data.{$field}", self::INPUT[$field]);
             }
 
@@ -205,6 +212,130 @@ class SettingsPagesTest extends TestCase
 
         $this->assertFalse($ecommerce['tabby_enabled']);
         $this->assertArrayNotHasKey('tabby_text', $ecommerce);
+    }
+
+    public function test_grocery_extras_round_trip_through_the_portal_and_app_config(): void
+    {
+        AppConfiguration::create([
+            'tenant_id' => $this->tenant->id,
+            'config' => ['ecommerce' => ['shipping_promise' => 'Kept'], 'contact' => ['email' => 'kept@acme.test']],
+        ]);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(CheckoutOptions::class)
+            ->set('data.checkout.minimum_order_amount', '60')
+            ->set('data.checkout.free_delivery_threshold', '150.5')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Livewire::test(StoreDetails::class)
+            ->set('data.store.delivery_eta_text.en', '  Delivery in 60 minutes ')
+            ->set('data.store.delivery_eta_text.ar', 'التوصيل خلال 60 دقيقة')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $config = AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config;
+
+        // No currency picked: AED (2 decimals), stored next to the amounts.
+        $this->assertSame(['currency' => 'AED', 'minimum_order_amount' => 6000, 'free_delivery_threshold' => 15050], $config['checkout']);
+        $this->assertSame(['delivery_eta_text' => ['en' => 'Delivery in 60 minutes', 'ar' => 'التوصيل خلال 60 دقيقة']], $config['store']);
+        $this->assertSame('Kept', $config['ecommerce']['shipping_promise']);
+
+        $response = $this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])->assertOk();
+        $this->assertSame(6000, $response->json('config.checkout.minimum_order_amount'));
+        $this->assertSame(15050, $response->json('config.checkout.free_delivery_threshold'));
+        $this->assertSame(['en' => 'Delivery in 60 minutes', 'ar' => 'التوصيل خلال 60 دقيقة'], $response->json('config.store.delivery_eta_text'));
+
+        // Reopening the pages shows the amounts in currency units and the text as saved.
+        Livewire::test(CheckoutOptions::class)
+            ->assertSet('data.checkout.currency', 'AED')
+            ->assertSet('data.checkout.minimum_order_amount', '60')
+            ->assertSet('data.checkout.free_delivery_threshold', '150.5');
+        Livewire::test(StoreDetails::class)
+            ->assertSet('data.store.delivery_eta_text.en', 'Delivery in 60 minutes');
+
+        // English only: Arabic is stored as null (the app falls back to English).
+        Livewire::test(StoreDetails::class)
+            ->set('data.store.delivery_eta_text.ar', '')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(['en' => 'Delivery in 60 minutes', 'ar' => null], AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config['store']['delivery_eta_text']);
+
+        // Emptying them removes the keys (and their groups) again.
+        Livewire::test(CheckoutOptions::class)
+            ->set('data.checkout.minimum_order_amount', null)
+            ->set('data.checkout.free_delivery_threshold', '')
+            ->call('save')
+            ->assertHasNoErrors();
+        Livewire::test(StoreDetails::class)
+            ->set('data.store.delivery_eta_text.en', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $config = AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config;
+        $this->assertArrayNotHasKey('checkout', $config);
+        $this->assertArrayNotHasKey('store', $config);
+        $this->assertSame('Kept', $config['ecommerce']['shipping_promise']);
+        $this->assertNull($this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])->json('config.checkout'));
+    }
+
+    public function test_amounts_use_the_decimals_of_the_store_currency(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        // AED: 2 decimals.
+        Livewire::test(CheckoutOptions::class)
+            ->assertSet('data.checkout.currency', 'AED')
+            ->assertSee('AED')
+            ->set('data.checkout.minimum_order_amount', '60.25')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(['currency' => 'AED', 'minimum_order_amount' => 6025], AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config['checkout']);
+
+        // KWD: 3 decimals, so 10.505 is 10505 fils.
+        Livewire::test(CheckoutOptions::class)
+            ->set('data.checkout.currency', 'KWD')
+            ->set('data.checkout.minimum_order_amount', '10.505')
+            ->set('data.checkout.free_delivery_threshold', '25')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(
+            ['currency' => 'KWD', 'minimum_order_amount' => 10505, 'free_delivery_threshold' => 25000],
+            AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config['checkout'],
+        );
+        $this->assertSame(10505, $this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])->json('config.checkout.minimum_order_amount'));
+
+        Livewire::test(CheckoutOptions::class)
+            ->assertSet('data.checkout.currency', 'KWD')
+            ->assertSet('data.checkout.minimum_order_amount', '10.505')
+            ->assertSet('data.checkout.free_delivery_threshold', '25')
+            ->assertSee('KWD');
+    }
+
+    public function test_grocery_extras_are_validated(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(CheckoutOptions::class)
+            ->set('data.checkout.minimum_order_amount', '-5')
+            ->set('data.checkout.free_delivery_threshold', '10.505')
+            ->call('save')
+            ->assertHasErrors(['data.checkout.minimum_order_amount', 'data.checkout.free_delivery_threshold']);
+
+        // Too many decimals for the currency: 3 is fine for KWD, 4 is not.
+        Livewire::test(CheckoutOptions::class)
+            ->set('data.checkout.currency', 'KWD')
+            ->set('data.checkout.minimum_order_amount', '10.5055')
+            ->call('save')
+            ->assertHasErrors(['data.checkout.minimum_order_amount'])
+            ->assertSee('KWD amounts have at most 3 decimals.');
+
+        Livewire::test(StoreDetails::class)
+            ->set('data.store.delivery_eta_text.ar', 'التوصيل خلال 60 دقيقة')
+            ->call('save')
+            ->assertHasErrors(['data.store.delivery_eta_text.en' => 'required']);
+
+        $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first()?->config['checkout'] ?? null);
     }
 
     public function test_app_name_is_required(): void

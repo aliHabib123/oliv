@@ -54,6 +54,9 @@ class ThemeSwitchTest extends TestCase
                 $this->section('rail-1', 'product_rail', 'New in'),
                 $this->section('cats-2', 'shop_by_category', 'Men'),
                 $this->section('pair-1', 'banner_pair'),
+                $this->section('pair-2', 'banner_pair'),
+                // Grocery shows at most 2 banner pairs per tab; Fashion has no cap.
+                $this->section('pair-3', 'banner_pair', 'Summer'),
             ],
         ]);
     }
@@ -96,8 +99,8 @@ class ThemeSwitchTest extends TestCase
 
         $this->assertSame([[
             'tab' => 'Default tab',
-            'section' => 'Shop by category: Men',
-            'reason' => 'Grocery shows up to 1 Shop by category section per tab',
+            'section' => 'Banner pair: Summer',
+            'reason' => 'Grocery shows up to 2 Banner pair sections per tab',
         ]], $hidden);
 
         $this->assertSame([], app(ThemeSwitchPreview::class)->hiddenSections($this->tenant, $this->fashion), 'Current theme hides nothing new.');
@@ -114,11 +117,11 @@ class ThemeSwitchTest extends TestCase
 
         $hidden = app(ThemeSwitchPreview::class)->hiddenSections($this->tenant, $minimal);
 
-        $this->assertSame([[
+        $this->assertSame(array_map(fn (string $section) => [
             'tab' => 'Default tab',
-            'section' => 'Banner pair',
+            'section' => $section,
             'reason' => 'Minimal doesn\'t use Banner pair sections',
-        ]], $hidden);
+        ], ['Banner pair', 'Banner pair', 'Banner pair: Summer']), $hidden);
     }
 
     public function test_client_switches_theme_from_branding_and_back(): void
@@ -126,28 +129,28 @@ class ThemeSwitchTest extends TestCase
         $this->actingAs($this->makeClient($this->tenant));
 
         // Warm the cache with the Fashion response first.
-        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1'], $this->homeSectionIds());
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
 
         Livewire::test(Branding::class)
             ->assertSee('Grocery')
-            ->assertSee('Poppins')
+            ->assertSee('Nunito Sans')
             ->assertActionVisible($this->switchAction($this->grocery))
             ->assertSee('Current theme')
             ->assertDontSee('Use Fashion')
             ->mountAction($this->switchAction($this->grocery))
-            ->assertMountedActionModalSee(['Default tab', 'Shop by category: Men', 'Grocery shows up to 1 Shop by category section per tab', 'Nothing is deleted', 'Switch back to Fashion'])
+            ->assertMountedActionModalSee(['Default tab', 'Banner pair: Summer', 'Grocery shows up to 2 Banner pair sections per tab', 'Nothing is deleted', 'Switch back to Fashion'])
             ->callMountedAction()
             ->assertHasNoActionErrors()
             ->assertNotified('Theme switched to Grocery');
 
         $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
 
-        // Cache was bumped: /v1/home serves Grocery and hides the second category section...
+        // Cache was bumped: /v1/home serves Grocery and hides the third banner pair...
         $this->assertSame('grocery', $this->homeThemeKey());
-        $this->assertSame(['cats-1', 'rail-1', 'pair-1'], $this->homeSectionIds());
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2'], $this->homeSectionIds());
 
         // ...which is still stored.
-        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1'], array_column(HomeTab::where('tenant_id', $this->tenant->id)->sole()->sections, 'id'));
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], array_column(HomeTab::where('tenant_id', $this->tenant->id)->sole()->sections, 'id'));
 
         Livewire::test(Branding::class)
             ->mountAction($this->switchAction($this->fashion))
@@ -156,7 +159,7 @@ class ThemeSwitchTest extends TestCase
             ->assertNotified('Theme switched to Fashion');
 
         $this->assertSame('fashion', $this->homeThemeKey());
-        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1'], $this->homeSectionIds());
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
     }
 
     public function test_staff_switches_theme_on_the_client_form(): void
@@ -167,12 +170,12 @@ class ThemeSwitchTest extends TestCase
 
         Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
             ->mountAction($this->switchAction($this->grocery, 'form'))
-            ->assertMountedActionModalSee('Shop by category: Men')
+            ->assertMountedActionModalSee('Banner pair: Summer')
             ->callMountedAction()
             ->assertNotified('Theme switched to Grocery');
 
         $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
-        $this->assertSame(['cats-1', 'rail-1', 'pair-1'], $this->homeSectionIds());
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2'], $this->homeSectionIds());
     }
 
     public function test_client_cannot_change_another_clients_theme(): void

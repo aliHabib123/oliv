@@ -44,6 +44,30 @@ abstract class AppConfigurationPage extends Page implements HasForms
     /** Notification title after a successful save. */
     abstract protected function savedMessage(): string;
 
+    /**
+     * Keys added after card 2.3 (subset of fields()). They are stored only when filled: an empty
+     * one is removed, with its group when that group ends up empty, so a client who never fills
+     * them keeps exactly the config (and /v1/app-config) they had.
+     *
+     * @return list<string>
+     */
+    public static function optionalFields(): array
+    {
+        return [];
+    }
+
+    /** Turn stored config into form state (e.g. minor units into a typed amount). */
+    protected function prepareForForm(array $config): array
+    {
+        return $config;
+    }
+
+    /** Last chance to tidy the form state before it is written (e.g. turn an empty pair into null). */
+    protected function prepareForStorage(array $state): array
+    {
+        return $state;
+    }
+
     public static function canAccess(): bool
     {
         return (bool) auth()->user()?->hasAnyRole(['super_admin', 'owner', 'admin']);
@@ -63,7 +87,7 @@ abstract class AppConfigurationPage extends Page implements HasForms
             return;
         }
 
-        $this->form->fill($this->configuration()->config ?? []);
+        $this->form->fill($this->prepareForForm($this->configuration()->config ?? []));
     }
 
     /**
@@ -91,18 +115,24 @@ abstract class AppConfigurationPage extends Page implements HasForms
 
     public function save(): void
     {
-        $state = $this->form->getState();
+        $state = $this->prepareForStorage($this->form->getState());
 
         $configuration = $this->configuration();
         $config = $configuration->config ?? [];
 
         foreach (static::fields() as $path) {
+            $optional = in_array($path, static::optionalFields(), true);
+
             // A field that is hidden (e.g. Tabby text while Tabby is off) is not in the
             // state; the old single page dropped it on save, so this does too.
-            if (Arr::has($state, $path)) {
+            if (Arr::has($state, $path) && ! ($optional && Arr::get($state, $path) === null)) {
                 Arr::set($config, $path, Arr::get($state, $path));
             } else {
                 Arr::forget($config, $path);
+
+                if ($optional) {
+                    self::forgetEmptyParents($config, $path);
+                }
             }
         }
 
@@ -127,7 +157,23 @@ abstract class AppConfigurationPage extends Page implements HasForms
         'static_pages' => ['privacy_policy', 'return_policy', 'shipping_policy', 'payment_policy', 'about_us'],
         'ecommerce' => ['shipping_promise', 'payment_options_image', 'tabby_enabled', 'tabby_text', 'tamara_enabled', 'tamara_text'],
         'addons' => ['whatsapp_chat_number'],
+        // Card M3.1 (Grocery); only present once a client fills them.
+        'checkout' => ['currency', 'minimum_order_amount', 'free_delivery_threshold'],
+        'store' => ['delivery_eta_text'],
     ];
+
+    private static function forgetEmptyParents(array &$config, string $path): void
+    {
+        while (str_contains($path, '.')) {
+            $path = substr($path, 0, strrpos($path, '.'));
+
+            if (Arr::get($config, $path) !== []) {
+                return;
+            }
+
+            Arr::forget($config, $path);
+        }
+    }
 
     private static function inFormOrder(array $config): array
     {

@@ -18,12 +18,16 @@ class HomeTabPresetMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** The four card 2.3 migrations, newest last. */
-    private const STEPS = 4;
+    /** The first of the four card 2.3 migrations. */
+    private const FIRST_CARD_23_MIGRATION = '2026_11_25_100000_rename_home_layouts_to_home_tabs';
 
+    /** Rolls back the card 2.3 migrations and every migration that came after them. */
     private function rollBackCard23(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => self::STEPS]);
+        $steps = DB::table('migrations')->where('migration', '>=', self::FIRST_CARD_23_MIGRATION)->count();
+        $this->assertGreaterThanOrEqual(4, $steps);
+
+        Artisan::call('migrate:rollback', ['--step' => $steps]);
     }
 
     public function test_rollback_restores_old_tables_and_migrating_again_keeps_the_data(): void

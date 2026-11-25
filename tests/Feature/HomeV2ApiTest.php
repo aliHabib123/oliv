@@ -180,22 +180,71 @@ class HomeV2ApiTest extends TestCase
         $category = fn (string $id) => $this->section($id, 'shop_by_category', ['props' => ['items' => [
             ['link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/1'], 'title' => ['en' => 'Fruit', 'ar' => null]],
         ]]]);
-        $layout = $this->layout($tenant, ['layout_data' => [], 'sections' => [$category('cats_1'), $category('cats_2')]]);
+        $layout = $this->layout($tenant, ['layout_data' => [], 'sections' => [$category('cats_1'), $category('cats_2'), $category('cats_3')]]);
 
-        $this->assertSame(['cats_1'], array_column($this->home($tenant)->json('sections'), 'id'));
+        $this->assertSame(['cats_1', 'cats_2'], array_column($this->home($tenant)->json('sections'), 'id'));
         $this->home($tenant);
 
         Log::shouldHaveReceived('warning')
             ->once()
             ->withArgs(fn (string $message, array $context) => $context['tenant_id'] === $tenant->id
                 && $context['home_tab_id'] === $layout->id
-                && $context['section_id'] === 'cats_2'
+                && $context['section_id'] === 'cats_3'
                 && str_contains($context['reason'], 'grocery'));
 
         $layout->update(['name' => 'Renamed']);
         $this->home($tenant);
 
         Log::shouldHaveReceived('warning')->twice();
+    }
+
+    public function test_grocery_serves_tile_rail_and_banner_grid_with_their_v1_1_props(): void
+    {
+        $grocery = self::fixture('grocery-default');
+        $byType = fn (string $type) => collect($grocery['sections'])->firstWhere('type', $type);
+        $sections = [
+            $byType('tile_rail'),
+            $byType('banner_grid'),
+            ...collect($grocery['sections'])->whereIn('id', ['sec_hero_offers', 'sec_rail_deals', 'sec_categories'])->values()->all(),
+        ];
+        $tenant = $this->tenant('grocery');
+        $this->layout($tenant, ['layout_data' => [], 'sections' => $sections]);
+
+        $response = $this->home($tenant)->assertOk();
+
+        $this->assertMatchesHomeSchema($response->json());
+        $this->assertSame($sections, $response->json('sections'));
+        $this->assertSame('peek', $response->json('sections.4.props.style'));
+        $this->assertSame('2027-02-28T20:00:00Z', $response->json('sections.3.props.countdown_ends_at'));
+        $this->assertSame('sale_surface', $response->json('sections.3.props.background'));
+        $this->assertSame(['grid', 4, true], [
+            $response->json('sections.2.props.layout'),
+            $response->json('sections.2.props.columns'),
+            $response->json('sections.2.props.show_view_all'),
+        ]);
+        $this->assertSame('#FFECEC', $response->json('theme.tokens.colors.sale_surface'));
+        $this->assertSame(['x' => 0, 'y' => -4, 'blur' => 7, 'spread' => -1, 'color' => '#6363630A'], $response->json('theme.tokens.elevation.bar'));
+    }
+
+    public function test_new_section_types_follow_the_theme_caps_and_are_hidden_on_fashion(): void
+    {
+        $grocery = self::fixture('grocery-default');
+        $tiles = collect($grocery['sections'])->firstWhere('type', 'tile_rail');
+        $grid = collect($grocery['sections'])->firstWhere('type', 'banner_grid');
+        $copies = fn (array $section, string $prefix, int $count) => array_map(fn (int $i) => [...$section, 'id' => "{$prefix}_{$i}"], range(1, $count));
+        $sections = [...$copies($tiles, 'tiles', 4), ...$copies($grid, 'grid', 5), $this->section('rail')];
+
+        $groceryTenant = $this->tenant('grocery');
+        $this->layout($groceryTenant, ['layout_data' => [], 'sections' => $sections]);
+        $fashionTenant = $this->tenant('fashion');
+        $this->layout($fashionTenant, ['layout_data' => [], 'sections' => $sections]);
+
+        $this->assertSame(
+            ['tiles_1', 'tiles_2', 'tiles_3', 'grid_1', 'grid_2', 'grid_3', 'grid_4', 'rail'],
+            array_column($this->home($groceryTenant)->json('sections'), 'id'),
+        );
+        // Fashion does not allow the v1.1 types (yet), so its shoppers only get the rail.
+        $this->assertSame(['rail'], array_column($this->home($fashionTenant)->json('sections'), 'id'));
     }
 
     public function test_unknown_category_handles_share_the_default_cache_entry(): void

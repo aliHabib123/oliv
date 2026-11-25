@@ -15,6 +15,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Arr;
 
 class StoreDetails extends AppConfigurationPage
 {
@@ -48,7 +49,25 @@ class StoreDetails extends AppConfigurationPage
             'basic.use_multiple_home_layouts',
             'basic.show_level_0_tabs',
             'basic.show_category_selection_screen',
+            'store.delivery_eta_text',
         ];
+    }
+
+    public static function optionalFields(): array
+    {
+        return ['store.delivery_eta_text'];
+    }
+
+    /** The ETA is localized text ({en, ar|null}) or nothing: no English means no strip. */
+    protected function prepareForStorage(array $state): array
+    {
+        $eta = Arr::get($state, 'store.delivery_eta_text');
+        $en = trim((string) ($eta['en'] ?? ''));
+        $ar = trim((string) ($eta['ar'] ?? ''));
+
+        Arr::set($state, 'store.delivery_eta_text', $en === '' ? null : ['en' => $en, 'ar' => $ar === '' ? null : $ar]);
+
+        return $state;
     }
 
     protected function savedMessage(): string
@@ -90,6 +109,25 @@ class StoreDetails extends AppConfigurationPage
                             ->maxLength(255)
                             ->placeholder('+1234567890')
                             ->helperText('Shoppers can chat with you on WhatsApp from the app.'),
+                    ]),
+
+                Section::make('Delivery')
+                    ->description('A short line under the app header, e.g. "Delivery in 60 minutes". Leave it empty to hide it.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('store.delivery_eta_text.en')
+                            ->label('Delivery time (English)')
+                            ->maxLength(60)
+                            ->placeholder('e.g., Delivery in 60 minutes')
+                            ->required(fn (Get $get): bool => filled($get('store.delivery_eta_text.ar')))
+                            ->validationMessages(['required' => 'Add the English text too; the app shows it when there\'s no Arabic.']),
+
+                        TextInput::make('store.delivery_eta_text.ar')
+                            ->label('Delivery time (Arabic)')
+                            ->maxLength(60)
+                            ->extraInputAttributes(['dir' => 'rtl'])
+                            ->placeholder('مثلاً: التوصيل خلال 60 دقيقة')
+                            ->helperText('Optional. Shoppers using Arabic see the English text when this is empty.'),
                     ]),
 
                 Section::make('Social media')

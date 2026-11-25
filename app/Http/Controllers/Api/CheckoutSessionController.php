@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
 use App\Http\Controllers\Controller;
 use App\Jobs\CreateShopifyOrderJob;
@@ -51,6 +52,7 @@ class CheckoutSessionController extends Controller
                 new OA\Property(property: 'customer', type: 'object'),
                 new OA\Property(property: 'shipping_address', type: 'object'),
                 new OA\Property(property: 'amount', type: 'string'),
+                new OA\Property(property: 'subtotal', type: 'string', nullable: true, description: 'Basket subtotal after discounts, before delivery, in the session currency. Checked against the client\'s minimum order; amount is used when absent.'),
                 new OA\Property(property: 'currency', type: 'string'),
                 new OA\Property(property: 'cart_id', type: 'string', nullable: true, description: 'Cart id from /v1/cart - if provided without line_items, items are fetched from cart. Cart is cleared after successful payment.'),
             ]
@@ -58,7 +60,10 @@ class CheckoutSessionController extends Controller
     )]
     #[OA\Response(response: 201, description: 'Session created')]
     #[OA\Response(response: 409, description: 'Duplicate idempotency key')]
-    #[OA\Response(response: 422, description: 'Validation error')]
+    #[OA\Response(
+        response: 422,
+        description: 'Validation error, or error "minimum_order_not_met" with minimum_order_amount, subtotal_amount (minor units) and currency',
+    )]
     public function create(Request $request): JsonResponse
     {
         $tenant = $request->attributes->get('tenant');
@@ -82,6 +87,7 @@ class CheckoutSessionController extends Controller
             'shipping_address.zip' => 'required|string',
             'shipping_address.phone' => 'nullable|string',
             'amount' => 'required|numeric|min:0.01',
+            'subtotal' => 'nullable|numeric|min:0',
             'currency' => 'required|string|size:3',
             'cart_id' => 'nullable|string',
         ]);
@@ -116,16 +122,21 @@ class CheckoutSessionController extends Controller
             ], $cart->lines);
         }
 
-        $session = $this->sessionService->createSession(
-            tenant: $tenant,
-            lineItems: $lineItems,
-            customer: $validated['customer'],
-            shippingAddress: $validated['shipping_address'],
-            idempotencyKey: $idempotencyKey,
-            currency: $validated['currency'],
-            amount: $validated['amount'],
-            shopifyCartId: $cartId,
-        );
+        try {
+            $session = $this->sessionService->createSession(
+                tenant: $tenant,
+                lineItems: $lineItems,
+                customer: $validated['customer'],
+                shippingAddress: $validated['shipping_address'],
+                idempotencyKey: $idempotencyKey,
+                currency: $validated['currency'],
+                amount: (string) $validated['amount'],
+                shopifyCartId: $cartId,
+                subtotal: isset($validated['subtotal']) ? (string) $validated['subtotal'] : null,
+            );
+        } catch (MinimumOrderNotMetException $e) {
+            return response()->json($e->toResponse(), 422);
+        }
 
         return response()->json([
             'ok' => true,

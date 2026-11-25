@@ -17,6 +17,8 @@ use Tests\TestCase;
  * not depend on model class names.
  *
  * Re-record only on purpose: UPDATE_SNAPSHOTS=1 php artisan test --filter HomeApiSnapshotTest
+ * Re-recorded on card M3.1: only the theme block of v2-legacy-tenant.json changed (the grocery
+ * theme moved to the Figma values); every other file and all sections are as recorded before.
  */
 class HomeApiSnapshotTest extends TestCase
 {

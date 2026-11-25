@@ -10,16 +10,24 @@ use Tests\TestCase;
 
 /**
  * Validates the shared API <-> app contract in contracts/:
- * section schemas v1, theme schema v1, the /v1/home v2 response schema,
+ * section schemas v1, theme schema v1 (v1.1 since card M3.1), the /v1/home v2 response schema,
  * and every fixture the mobile app will also be tested against.
  */
 class HomeV2ContractTest extends TestCase
 {
     private const BASE_URI = 'https://contracts.yottocode.com/';
 
-    private const SECTION_TYPES = [
+    /** Section types of sections v1.0 (card 2.2). The Fashion fixture covers all of them. */
+    private const SECTION_TYPES_V1_0 = [
         'announcement_bar', 'hero', 'shop_by_category', 'shop_by_brand', 'product_rail', 'promo_banner', 'banner_pair',
     ];
+
+    /** Section types added in sections v1.1 (card M3.1, Grocery). */
+    private const SECTION_TYPES_V1_1 = ['tile_rail', 'banner_grid'];
+
+    private const SECTION_TYPES = [...self::SECTION_TYPES_V1_0, ...self::SECTION_TYPES_V1_1];
+
+    private const THEME_SCHEMA = self::BASE_URI.'themes/v1/theme.schema.json';
 
     private const HOME_SCHEMA = self::BASE_URI.'home/v2/home.schema.json';
 
@@ -134,10 +142,61 @@ class HomeV2ContractTest extends TestCase
         }
     }
 
-    public function test_fashion_fixture_covers_every_section_type(): void
+    public function test_fashion_fixture_covers_every_v1_0_section_type(): void
     {
         $types = array_unique(array_map(fn ($s) => $s->type, self::read('fixtures/home-v2/fashion-default.json')->sections));
-        $this->assertEqualsCanonicalizing(self::SECTION_TYPES, array_values($types));
+        $this->assertEqualsCanonicalizing(self::SECTION_TYPES_V1_0, array_values($types));
+    }
+
+    public function test_grocery_fixture_covers_the_v1_1_section_types_and_fields(): void
+    {
+        $home = self::read('fixtures/home-v2/grocery-default.json');
+        $types = array_map(fn ($s) => $s->type, $home->sections);
+        $props = fn (string $type) => collect($home->sections)->where('type', $type)->map(fn ($s) => get_object_vars($s->props));
+
+        $this->assertSame([], array_diff(self::SECTION_TYPES_V1_1, $types));
+        $this->assertEqualsCanonicalizing(['full', 'peek'], $props('hero')->pluck('style')->filter()->unique()->values()->all());
+        $this->assertEqualsCanonicalizing(['card', 'compact'], $props('product_rail')->pluck('layout')->filter()->unique()->values()->all());
+        $this->assertContains('sale_surface', $props('product_rail')->pluck('background')->all());
+        $this->assertNotEmpty($props('product_rail')->pluck('countdown_ends_at')->filter()->all());
+        $this->assertSame(['grid', 4, true], $props('shop_by_category')->map(fn ($p) => [$p['layout'] ?? null, $p['columns'] ?? null, $p['show_view_all'] ?? null])->first());
+
+        $tokens = $home->theme->tokens;
+        foreach (['sale_surface', 'surface_variant', 'info', 'app_bar', 'on_app_bar'] as $color) {
+            $this->assertObjectHasProperty($color, $tokens->colors);
+        }
+        $this->assertObjectHasProperty('card', $tokens->elevation);
+        $this->assertObjectHasProperty('bar', $tokens->elevation);
+        $this->assertObjectHasProperty('button', $tokens->typography->scale);
+        $this->assertObjectHasProperty('button_small', $tokens->typography->scale);
+        foreach (['product', 'product_gallery', 'banner_strip', 'banner_third', 'tile_wide', 'tile_portrait'] as $ratio) {
+            $this->assertObjectHasProperty($ratio, $home->theme->image_ratios);
+        }
+    }
+
+    public function test_v1_0_theme_without_any_v1_1_token_is_still_valid(): void
+    {
+        $theme = self::read('fixtures/home-v2/grocery-default.json')->theme;
+        foreach (['sale_surface', 'surface_variant', 'info', 'app_bar', 'on_app_bar'] as $color) {
+            unset($theme->tokens->colors->{$color});
+        }
+        unset($theme->tokens->elevation, $theme->tokens->typography->scale->button, $theme->tokens->typography->scale->button_small);
+        $theme->image_ratios = (object) ['hero' => '16:9', 'custom_name' => '5:4'];
+
+        $this->assertSame([], $this->validator->validate($theme, self::THEME_SCHEMA));
+    }
+
+    public function test_v1_0_sections_without_any_v1_1_prop_are_still_valid(): void
+    {
+        $home = self::read('fixtures/home-v2/grocery-default.json');
+        $home->sections = array_values(array_filter($home->sections, fn ($s) => in_array($s->type, self::SECTION_TYPES_V1_0, true)));
+        foreach ($home->sections as $section) {
+            foreach (['style', 'layout', 'columns', 'show_view_all', 'countdown_ends_at', 'background'] as $prop) {
+                unset($section->props->{$prop});
+            }
+        }
+
+        $this->assertSame([], $this->validator->validate($home, self::HOME_SCHEMA));
     }
 
     public static function brokenPayloads(): array
@@ -198,6 +257,87 @@ class HomeV2ContractTest extends TestCase
                 $h->theme->image_ratios->hero = '1.25';
             }, 'does not match'],
         ];
+    }
+
+    /** Broken v1.1 fields, applied to the Grocery fixture (which uses all of them). */
+    public static function brokenGroceryPayloads(): array
+    {
+        $first = fn (string $type) => fn (stdClass $home) => collect($home->sections)->firstWhere('type', $type);
+        $deals = fn (stdClass $home) => collect($home->sections)->firstWhere('id', 'sec_rail_deals');
+
+        return [
+            'unknown hero style' => [function (stdClass $h) use ($first) {
+                $first('hero')($h)->props->style = 'fullscreen';
+            }, 'must be one of'],
+            'unknown rail layout' => [function (stdClass $h) use ($first) {
+                $first('product_rail')($h)->props->layout = 'grid';
+            }, 'must be one of'],
+            'countdown not in UTC' => [function (stdClass $h) use ($deals) {
+                $deals($h)->props->countdown_ends_at = '2027-02-28T23:59:00+04:00';
+            }, 'does not match Z$'],
+            'countdown null' => [function (stdClass $h) use ($deals) {
+                $deals($h)->props->countdown_ends_at = null;
+            }, 'expected string'],
+            'unknown rail background' => [function (stdClass $h) use ($deals) {
+                $deals($h)->props->background = '#FFECEC';
+            }, 'must be one of'],
+            'category grid with 5 columns' => [function (stdClass $h) use ($first) {
+                $first('shop_by_category')($h)->props->columns = 5;
+            }, 'must be one of'],
+            'show_view_all as string' => [function (stdClass $h) use ($first) {
+                $first('shop_by_category')($h)->props->show_view_all = 'yes';
+            }, 'expected boolean'],
+            'tile without link' => [function (stdClass $h) use ($first) {
+                unset($first('tile_rail')($h)->props->items[0]->link);
+            }, "missing required 'link'"],
+            'tile rail without items' => [function (stdClass $h) use ($first) {
+                $first('tile_rail')($h)->props->items = [];
+            }, 'needs at least 1 items'],
+            'unknown tile label style' => [function (stdClass $h) use ($first) {
+                $first('tile_rail')($h)->props->label_style = 'overlay';
+            }, 'must be one of'],
+            'banner grid row with 4 items' => [function (stdClass $h) use ($first) {
+                $row = $first('banner_grid')($h)->props->rows[2];
+                $row->items[] = clone $row->items[0];
+            }, 'allows at most 3 items'],
+            'banner grid flex 0' => [function (stdClass $h) use ($first) {
+                $first('banner_grid')($h)->props->rows[3]->items[0]->flex = 0;
+            }, 'below minimum 1'],
+            'banner grid gap in pixels' => [function (stdClass $h) use ($first) {
+                $first('banner_grid')($h)->props->gap = 8;
+            }, 'expected string'],
+            'banner grid item without image' => [function (stdClass $h) use ($first) {
+                unset($first('banner_grid')($h)->props->rows[0]->items[0]->image);
+            }, "missing required 'image'"],
+            'shadow without color' => [function (stdClass $h) {
+                unset($h->theme->tokens->elevation->card->color);
+            }, "missing required 'color'"],
+            'unknown elevation key' => [function (stdClass $h) {
+                $h->theme->tokens->elevation->dialog = clone $h->theme->tokens->elevation->card;
+            }, "unexpected property 'dialog'"],
+            'bad new color token' => [function (stdClass $h) {
+                $h->theme->tokens->colors->app_bar = 'black';
+            }, 'does not match'],
+            'bad new ratio' => [function (stdClass $h) {
+                $h->theme->image_ratios->tile_portrait = '0.93';
+            }, 'does not match'],
+        ];
+    }
+
+    #[DataProvider('brokenGroceryPayloads')]
+    public function test_schema_rejects_broken_v1_1_payload(Closure $break, string $expectedError): void
+    {
+        $home = self::read('fixtures/home-v2/grocery-default.json');
+        $this->assertSame([], $this->validator->validate($home, self::HOME_SCHEMA));
+        $break($home);
+
+        $errors = $this->validator->validate($home, self::HOME_SCHEMA);
+
+        $this->assertNotSame([], $errors);
+        $this->assertTrue(
+            collect($errors)->contains(fn ($e) => str_contains($e, $expectedError)),
+            "Expected an error containing \"{$expectedError}\", got:\n".implode("\n", $errors)
+        );
     }
 
     #[DataProvider('brokenPayloads')]

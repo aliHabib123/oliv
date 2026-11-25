@@ -3,13 +3,16 @@
 namespace App\Services\Checkout;
 
 use App\Exceptions\InvalidStateTransitionException;
+use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
+use App\Models\AppConfiguration;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Order;
+use App\Support\CurrencyExponent;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -122,6 +125,11 @@ class CheckoutSessionService
 
     /**
      * Create a new checkout session with idempotency support.
+     *
+     * @param  string|null  $subtotal  Basket subtotal after discounts, before delivery (session currency).
+     *                                 Falls back to $amount when the app does not send it.
+     *
+     * @throws MinimumOrderNotMetException
      */
     public function createSession(
         Tenant $tenant,
@@ -133,6 +141,7 @@ class CheckoutSessionService
         string $amount,
         ?string $shopifyCartId = null,
         ?string $fallbackUrl = null,
+        ?string $subtotal = null,
     ): CheckoutSession {
         // Check for existing session with same idempotency key
         $existing = CheckoutSession::where('tenant_id', $tenant->id)
@@ -142,6 +151,8 @@ class CheckoutSessionService
         if ($existing) {
             return $existing;
         }
+
+        $this->ensureMinimumOrder($tenant, $subtotal ?? $amount, strtoupper($currency));
 
         return DB::transaction(function () use (
             $tenant, $lineItems, $customer, $shippingAddress,
@@ -173,6 +184,45 @@ class CheckoutSessionService
                 'expires_at' => now()->addMinutes(30),
             ]);
         });
+    }
+
+    /**
+     * Card M3.1: the client's minimum order (portal > Checkout options). No setting, no check.
+     * The setting is in minor units of checkout.currency; a session in another currency can't be
+     * compared, so it is let through and logged rather than blocked on a guess.
+     *
+     * @throws MinimumOrderNotMetException
+     */
+    private function ensureMinimumOrder(Tenant $tenant, string $subtotal, string $currency): void
+    {
+        $checkout = AppConfiguration::where('tenant_id', $tenant->id)->value('config')['checkout'] ?? [];
+        $minimum = $checkout['minimum_order_amount'] ?? null;
+
+        if (! is_int($minimum) || $minimum <= 0) {
+            return;
+        }
+
+        $minimumCurrency = strtoupper($checkout['currency'] ?? CurrencyExponent::DEFAULT_CURRENCY);
+
+        if ($minimumCurrency !== $currency) {
+            Log::warning('Minimum order not checked: session currency differs from the minimum order currency', [
+                'tenant_id' => $tenant->id,
+                'session_currency' => $currency,
+                'minimum_order_currency' => $minimumCurrency,
+            ]);
+
+            return;
+        }
+
+        if (CurrencyExponent::compare($subtotal, $minimum, $currency) < 0) {
+            $exponent = CurrencyExponent::for($currency);
+
+            throw new MinimumOrderNotMetException(
+                minimumAmount: $minimum,
+                subtotalAmount: (int) bcmul($subtotal, bcpow('10', (string) $exponent), 0),
+                currency: $currency,
+            );
+        }
     }
 
     /**

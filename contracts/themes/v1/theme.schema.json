@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/themes/v1/theme.schema.json",
   "title": "Theme v1",
-  "description": "An industry theme (fashion, grocery, ...): design tokens, image ratios, which section types a client may use and their default order. Colors in the /v1/home response are already merged with the client's branding.",
+  "description": "An industry theme (fashion, grocery, ...): design tokens, image ratios, which section types a client may use and their default order. Colors in the /v1/home response are already merged with the client's branding. v1.1 (card M3.1) adds optional color, elevation and text-style tokens and more ratio names; all of them are optional, so v1.0 themes stay valid, and apps ignore tokens they do not know.",
   "type": "object",
   "required": ["key", "version", "name", "tokens", "image_ratios", "allowed_sections", "default_order"],
   "additionalProperties": false,
@@ -37,7 +37,12 @@
             "sale": { "$ref": "#/$defs/color" },
             "success": { "$ref": "#/$defs/color" },
             "warning": { "$ref": "#/$defs/color" },
-            "error": { "$ref": "#/$defs/color" }
+            "error": { "$ref": "#/$defs/color" },
+            "sale_surface": { "$ref": "#/$defs/color", "description": "v1.1, optional. Soft tint behind discount labels, deal bands and the minimum-order message. App default when absent: sale at low opacity over surface." },
+            "surface_variant": { "$ref": "#/$defs/color", "description": "v1.1, optional. Neutral filled surface for pills, panels and dividers. App default when absent: border." },
+            "info": { "$ref": "#/$defs/color", "description": "v1.1, optional. Links and informational messages. App default when absent: primary." },
+            "app_bar": { "$ref": "#/$defs/color", "description": "v1.1, optional. App bar / header background. App default when absent: surface." },
+            "on_app_bar": { "$ref": "#/$defs/color", "description": "v1.1, optional. Text and icons on app_bar. App default when absent: on_surface." }
           }
         },
         "typography": {
@@ -65,7 +70,9 @@
                 "title": { "$ref": "#/$defs/text_style" },
                 "body": { "$ref": "#/$defs/text_style" },
                 "label": { "$ref": "#/$defs/text_style" },
-                "caption": { "$ref": "#/$defs/text_style" }
+                "caption": { "$ref": "#/$defs/text_style" },
+                "button": { "$ref": "#/$defs/text_style", "description": "v1.1, optional. Button text. App default when absent: label." },
+                "button_small": { "$ref": "#/$defs/text_style", "description": "v1.1, optional. Small button text. App default when absent: button, then label." }
               }
             }
           }
@@ -94,15 +101,37 @@
             "lg": { "type": "number", "minimum": 0 },
             "xl": { "type": "number", "minimum": 0 }
           }
+        },
+        "elevation": {
+          "description": "v1.1, optional. Drop shadows. App default when absent (or when a key is absent): the platform default.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "card": { "$ref": "#/$defs/shadow", "description": "Product, cart and info cards." },
+            "bar": { "$ref": "#/$defs/shadow", "description": "Bottom nav and sticky bottom bars (usually a negative y, casting upwards)." }
+          }
         }
       }
     },
     "image_ratios": {
-      "description": "Named crop ratios (width:height). Section images reference these names.",
+      "description": "Named crop ratios (width:height). Section images reference these names. Any name matching ratio_name is allowed; the names listed here are the ones the app knows (v1.0: hero, banner, banner_half, tile, logo; v1.1 adds product, product_gallery, banner_strip, banner_third, tile_wide, tile_portrait). None is required.",
       "type": "object",
       "minProperties": 1,
       "propertyNames": { "$ref": "../../sections/v1/common.schema.json#/$defs/ratio_name" },
-      "additionalProperties": { "type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$" }
+      "properties": {
+        "hero": { "$ref": "#/$defs/ratio", "description": "Hero slides." },
+        "banner": { "$ref": "#/$defs/ratio", "description": "Promo banners." },
+        "banner_half": { "$ref": "#/$defs/ratio", "description": "Half-width banners (banner_pair; banner_grid rows of 2)." },
+        "tile": { "$ref": "#/$defs/ratio", "description": "Category tiles." },
+        "logo": { "$ref": "#/$defs/ratio", "description": "Brand logos." },
+        "product": { "$ref": "#/$defs/ratio", "description": "v1.1. Product card image." },
+        "product_gallery": { "$ref": "#/$defs/ratio", "description": "v1.1. Product page gallery." },
+        "banner_strip": { "$ref": "#/$defs/ratio", "description": "v1.1. Full-width short banner (banner_grid row of 1)." },
+        "banner_third": { "$ref": "#/$defs/ratio", "description": "v1.1. Third-width banner (banner_grid row of 3)." },
+        "tile_wide": { "$ref": "#/$defs/ratio", "description": "v1.1. Landscape tile (e.g. a 3-column category grid)." },
+        "tile_portrait": { "$ref": "#/$defs/ratio", "description": "v1.1. Portrait tile (tile_rail)." }
+      },
+      "additionalProperties": { "$ref": "#/$defs/ratio" }
     },
     "allowed_sections": {
       "description": "Section types a client on this theme may use. max = how many of that type one layout may hold (null = no cap).",
@@ -126,6 +155,20 @@
   },
   "$defs": {
     "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" },
+    "ratio": { "type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$" },
+    "shadow": {
+      "description": "v1.1. One drop shadow, in logical pixels.",
+      "type": "object",
+      "required": ["x", "y", "blur", "spread", "color"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number", "description": "Horizontal offset." },
+        "y": { "type": "number", "description": "Vertical offset; positive casts down." },
+        "blur": { "type": "number", "minimum": 0 },
+        "spread": { "type": "number" },
+        "color": { "$ref": "#/$defs/color", "description": "Usually #RRGGBBAA with a low alpha." }
+      }
+    },
     "text_style": {
       "type": "object",
       "required": ["size", "weight", "line_height"],

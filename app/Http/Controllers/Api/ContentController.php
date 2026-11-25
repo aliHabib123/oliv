@@ -242,7 +242,11 @@ class ContentController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'config', type: 'object'),
+                new OA\Property(
+                    property: 'config',
+                    type: 'object',
+                    description: 'Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}).',
+                ),
             ]
         )
     )]

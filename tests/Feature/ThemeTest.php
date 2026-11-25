@@ -102,6 +102,58 @@ class ThemeTest extends TestCase
         $this->assertSame(self::fixtureTheme($key), $serialized);
     }
 
+    #[DataProvider('seededThemes')]
+    public function test_seeder_values_equal_fixture_theme(string $key): void
+    {
+        $seeded = collect(ThemeSeeder::themes())->firstWhere('key', $key);
+
+        $this->assertSame(self::fixtureTheme($key), json_decode(json_encode($seeded), true));
+    }
+
+    public function test_grocery_has_the_figma_tokens(): void
+    {
+        $grocery = Theme::where('key', 'grocery')->firstOrFail();
+        $colors = $grocery->tokens['colors'];
+
+        $this->assertSame(['#1D1D1B', '#FFED00', '#F9F9F9', '#F59E0B'], [$colors['primary'], $colors['secondary'], $colors['background'], $colors['warning']]);
+        $this->assertSame(['en' => 'Nunito Sans', 'ar' => 'Cairo'], $grocery->tokens['typography']['font_family']);
+        $this->assertSame(['sm' => 4, 'md' => 8, 'lg' => 12, 'pill' => 999], $grocery->tokens['radius']);
+        $this->assertSame(['xs' => 4, 'sm' => 8, 'md' => 12, 'lg' => 16, 'xl' => 24], $grocery->tokens['spacing']);
+        $this->assertSame(['12:5', '7:3', '9:5'], [$grocery->image_ratios['hero'], $grocery->image_ratios['banner'], $grocery->image_ratios['banner_half']]);
+        $this->assertSame(['hero', 'tile_rail', 'shop_by_category'], array_slice($grocery->default_order, 0, 3));
+        $this->assertNotContains('announcement_bar', $grocery->default_order);
+        $this->assertNotContains('shop_by_brand', $grocery->default_order);
+        $this->assertContains('announcement_bar', array_column($grocery->allowed_sections, 'type'));
+        $this->assertContains('shop_by_brand', array_column($grocery->allowed_sections, 'type'));
+    }
+
+    public function test_figma_migration_updates_only_the_grocery_row_and_rolls_back_to_v1(): void
+    {
+        $migration = require database_path('migrations/2026_11_26_100000_update_grocery_theme_from_figma.php');
+        $grocery = Theme::where('key', 'grocery')->firstOrFail();
+        $fashion = Theme::where('key', 'fashion')->firstOrFail()->toContract();
+        $figma = self::fixtureTheme('grocery');
+
+        $migration->down();
+
+        $v1 = $grocery->fresh();
+        $this->assertSame($grocery->id, $v1->id);
+        $this->assertSame('Poppins', $v1->tokens['typography']['font_family']['en']);
+        $this->assertSame('#1B8A4B', $v1->tokens['colors']['primary']);
+        $this->assertArrayNotHasKey('elevation', $v1->tokens);
+        $this->assertNotContains('tile_rail', array_column($v1->allowed_sections, 'type'));
+        $this->assertSame([], (new JsonSchemaValidator(self::BASE_URI, self::contractsDir()))
+            ->validate(json_decode(json_encode($v1->toContract()), false), self::THEME_SCHEMA), 'v1 values are valid v1.1');
+
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame($grocery->id, $grocery->fresh()->id);
+        $this->assertSame($figma, json_decode(json_encode($grocery->fresh()->toContract()), true));
+        $this->assertSame($fashion, Theme::where('key', 'fashion')->firstOrFail()->toContract());
+        $this->assertSame(2, Theme::count());
+    }
+
     public function test_new_tenant_defaults_to_fashion_theme(): void
     {
         $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);

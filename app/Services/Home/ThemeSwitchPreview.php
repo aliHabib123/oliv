@@ -27,6 +27,8 @@ class ThemeSwitchPreview
         'product_rail' => 'Product rail',
         'promo_banner' => 'Promo banner',
         'banner_pair' => 'Banner pair',
+        'tile_rail' => 'Tile rail',
+        'banner_grid' => 'Banner grid',
     ];
 
     public function __construct(private LegacyBlockConverter $converter) {}

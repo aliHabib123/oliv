@@ -15,7 +15,10 @@
         "title": { "$ref": "common.schema.json#/$defs/localized_text" },
         "source": { "$ref": "common.schema.json#/$defs/product_source" },
         "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
-        "see_all": { "$ref": "common.schema.json#/$defs/link", "description": "Target of the 'See all' action; hidden when absent." }
+        "see_all": { "$ref": "common.schema.json#/$defs/link", "description": "Target of the 'See all' action; hidden when absent." },
+        "layout": { "type": "string", "enum": ["card", "compact"], "description": "Added in v1.1 (optional). card = full product cards; compact = small square thumbnails with an add button. App default when absent: card." },
+        "countdown_ends_at": { "type": "string", "format": "date-time", "pattern": "Z$", "description": "Added in v1.1 (optional). ISO 8601 UTC end of a deal; the app shows a countdown next to the title and hides the timer (not the rail) once it reaches zero." },
+        "background": { "type": "string", "enum": ["default", "sale_surface"], "description": "Added in v1.1 (optional). sale_surface paints the rail on the theme's colors.sale_surface (a deals band). App default when absent: default." }
       }
     }
   }

@@ -93,17 +93,35 @@ class AppConfigApiSnapshotTest extends TestCase
         return Tenant::where('app_key', $appKey)->sole();
     }
 
-    private function saveThroughPortal(Tenant $tenant): void
+    /** Card M3.1 fields, by form path, for the test that fills them. */
+    private const M31_INPUT = [
+        'checkout.minimum_order_amount' => '60',
+        'checkout.free_delivery_threshold' => '150',
+        'store.delivery_eta_text.en' => 'Delivery in 60 minutes',
+        'store.delivery_eta_text.ar' => 'التوصيل خلال 60 دقيقة',
+    ];
+
+    /**
+     * @param  array<string, mixed>  $extra  form path => value for fields added after the split
+     */
+    private function saveThroughPortal(Tenant $tenant, array $extra = []): void
     {
-        $user = User::create(['tenant_id' => $tenant->id, 'name' => 'Owner', 'email' => 'owner@store.test', 'password' => 'secret']);
+        $user = User::create(['tenant_id' => $tenant->id, 'name' => 'Owner', 'email' => "owner{$tenant->id}@store.test", 'password' => 'secret']);
         $user->assignRole('owner');
         $this->actingAs($user);
 
         foreach ([Branding::class, StoreDetails::class, CheckoutOptions::class] as $page) {
             $component = Livewire::test($page);
 
-            foreach ($page::fields() as $field) {
+            // Only the old form's fields: keys added later (card M3.1) stay empty, as for every existing client.
+            foreach (array_intersect($page::fields(), array_keys(self::INPUT)) as $field) {
                 $component->set("data.{$field}", self::formValue($field));
+            }
+
+            foreach ($extra as $path => $value) {
+                if (collect($page::fields())->contains(fn (string $field) => $path === $field || str_starts_with($path, "{$field}."))) {
+                    $component->set("data.{$path}", $value);
+                }
             }
 
             $component->call('save')->assertHasNoErrors();
@@ -131,11 +149,38 @@ class AppConfigApiSnapshotTest extends TestCase
         $this->assertMatchesSnapshot('portal', $portal);
     }
 
+    /**
+     * Card M3.1 adds checkout.minimum_order_amount, checkout.free_delivery_threshold and
+     * store.delivery_eta_text. Filling them adds only those keys: every key the app read
+     * before is byte-for-byte the same as in the pre-split snapshot.
+     */
+    public function test_filling_the_new_settings_adds_keys_and_keeps_every_existing_key(): void
+    {
+        $portal = $this->client('33333333-3333-3333-3333-333333333333');
+        $this->saveThroughPortal($portal, self::M31_INPUT);
+
+        $response = $this->getJson('/api/v1/app-config', ['X-App-Key' => $portal->app_key])->assertOk();
+        $config = $response->json('config');
+
+        $this->assertSame(['currency' => 'AED', 'minimum_order_amount' => 6000, 'free_delivery_threshold' => 15000], $config['checkout']);
+        $this->assertSame(['delivery_eta_text' => ['en' => 'Delivery in 60 minutes', 'ar' => 'التوصيل خلال 60 دقيقة']], $config['store']);
+
+        $existing = $response->json();
+        unset($existing['config']['checkout'], $existing['config']['store']);
+        $this->assertSame(['checkout', 'store'], array_slice(array_keys($config), -2), 'New groups come after the existing ones.');
+        $this->assertSnapshotJson('portal', $existing);
+    }
+
     private function assertMatchesSnapshot(string $name, Tenant $tenant): void
     {
         $response = $this->getJson('/api/v1/app-config', ['X-App-Key' => $tenant->app_key])->assertOk();
 
-        $json = json_encode($response->json(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+        $this->assertSnapshotJson($name, $response->json());
+    }
+
+    private function assertSnapshotJson(string $name, array $payload): void
+    {
+        $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
         $file = dirname(__DIR__)."/Fixtures/app-config-snapshot/{$name}.json";
 
         if (getenv('UPDATE_SNAPSHOTS')) {

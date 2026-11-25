@@ -1484,6 +1484,11 @@
                                     "amount": {
                                         "type": "string"
                                     },
+                                    "subtotal": {
+                                        "description": "Basket subtotal after discounts, before delivery, in the session currency. Checked against the client's minimum order; amount is used when absent.",
+                                        "type": "string",
+                                        "nullable": true
+                                    },
                                     "currency": {
                                         "type": "string"
                                     },
@@ -1506,7 +1511,7 @@
                         "description": "Duplicate idempotency key"
                     },
                     "422": {
-                        "description": "Validation error"
+                        "description": "Validation error, or error \"minimum_order_not_met\" with minimum_order_amount, subtotal_amount (minor units) and currency"
                     }
                 },
                 "security": [
@@ -1858,6 +1863,7 @@
                                             "type": "boolean"
                                         },
                                         "config": {
+                                            "description": "Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}).",
                                             "type": "object"
                                         }
                                     },

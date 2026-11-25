@@ -31,7 +31,8 @@
             }
           }
         },
-        "autoplay_seconds": { "type": "integer", "minimum": 0, "maximum": 30, "description": "0 = no autoplay. Theme default when absent." }
+        "autoplay_seconds": { "type": "integer", "minimum": 0, "maximum": 30, "description": "0 = no autoplay. Theme default when absent." },
+        "style": { "type": "string", "enum": ["full", "peek"], "description": "Added in v1.1 (optional). full = one slide fills the width; peek = inset slides with the next one peeking in from the end edge. App default when absent: full." }
       }
     }
   }

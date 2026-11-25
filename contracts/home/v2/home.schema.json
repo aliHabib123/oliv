@@ -25,7 +25,9 @@
         { "if": { "properties": { "type": { "const": "shop_by_brand" } } }, "then": { "$ref": "../../sections/v1/shop_by_brand.schema.json" } },
         { "if": { "properties": { "type": { "const": "product_rail" } } }, "then": { "$ref": "../../sections/v1/product_rail.schema.json" } },
         { "if": { "properties": { "type": { "const": "promo_banner" } } }, "then": { "$ref": "../../sections/v1/promo_banner.schema.json" } },
-        { "if": { "properties": { "type": { "const": "banner_pair" } } }, "then": { "$ref": "../../sections/v1/banner_pair.schema.json" } }
+        { "if": { "properties": { "type": { "const": "banner_pair" } } }, "then": { "$ref": "../../sections/v1/banner_pair.schema.json" } },
+        { "if": { "properties": { "type": { "const": "tile_rail" } } }, "then": { "$ref": "../../sections/v1/tile_rail.schema.json" } },
+        { "if": { "properties": { "type": { "const": "banner_grid" } } }, "then": { "$ref": "../../sections/v1/banner_grid.schema.json" } }
       ]
     }
   }
