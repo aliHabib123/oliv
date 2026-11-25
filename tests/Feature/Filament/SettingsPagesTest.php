@@ -78,6 +78,11 @@ class SettingsPagesTest extends TestCase
         'checkout.currency', 'checkout.minimum_order_amount', 'checkout.free_delivery_threshold', 'store.delivery_eta_text',
     ];
 
+    /** Page links added on card 3.5; stored only when filled, https only. */
+    private const PAGE_LINK_FIELDS = [
+        'static_pages.terms_and_conditions', 'static_pages.faq', 'static_pages.contact_us',
+    ];
+
     private const PAGES = [Branding::class, StoreDetails::class, CheckoutOptions::class];
 
     private Tenant $tenant;
@@ -97,8 +102,8 @@ class SettingsPagesTest extends TestCase
         $optional = array_merge(...array_map(fn (string $page) => $page::optionalFields(), self::PAGES));
 
         $this->assertSame(count($fields), count(array_unique($fields)), 'A field is on two pages.');
-        $this->assertEqualsCanonicalizing([...self::OLD_APP_SETTINGS_FIELDS, ...self::M31_FIELDS], $fields);
-        $this->assertEqualsCanonicalizing(self::M31_FIELDS, $optional, 'Only the new fields are left out when empty.');
+        $this->assertEqualsCanonicalizing([...self::OLD_APP_SETTINGS_FIELDS, ...self::M31_FIELDS, ...self::PAGE_LINK_FIELDS], $fields);
+        $this->assertEqualsCanonicalizing([...self::M31_FIELDS, ...self::PAGE_LINK_FIELDS], $optional, 'Only the new fields are left out when empty.');
     }
 
     public function test_client_pages_load(): void
@@ -106,7 +111,7 @@ class SettingsPagesTest extends TestCase
         $this->actingAs($this->makeClient($this->tenant));
 
         $this->get('/admin/branding')->assertOk()->assertSee('App name')->assertSee('Theme');
-        $this->get('/admin/store-details')->assertOk()->assertSee('WhatsApp number')->assertSee('Privacy policy')->assertSee('Delivery time (English)');
+        $this->get('/admin/store-details')->assertOk()->assertSee('WhatsApp number')->assertSee('Privacy policy')->assertSee('Terms and conditions')->assertSee('FAQ')->assertSee('Contact us')->assertSee('Delivery time (English)');
         $this->get('/admin/checkout-options')->assertOk()->assertSee('Shipping promise')->assertSee('Offer Tabby')->assertSee('Minimum order')->assertSee('Free delivery from');
     }
 
@@ -276,7 +281,8 @@ class SettingsPagesTest extends TestCase
         $this->assertArrayNotHasKey('checkout', $config);
         $this->assertArrayNotHasKey('store', $config);
         $this->assertSame('Kept', $config['ecommerce']['shipping_promise']);
-        $this->assertNull($this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])->json('config.checkout'));
+        // Only the server-provided checkout keys (card 3.5) are left.
+        $this->assertSame(['guest_email', 'return_urls'], array_keys($this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])->json('config.checkout')));
     }
 
     public function test_amounts_use_the_decimals_of_the_store_currency(): void
@@ -336,6 +342,74 @@ class SettingsPagesTest extends TestCase
             ->assertHasErrors(['data.store.delivery_eta_text.en' => 'required']);
 
         $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first()?->config['checkout'] ?? null);
+    }
+
+    public function test_page_links_round_trip_through_store_details_and_app_config(): void
+    {
+        AppConfiguration::create([
+            'tenant_id' => $this->tenant->id,
+            'config' => ['static_pages' => ['privacy_policy' => 'https://acme.test/privacy', 'about_us' => null]],
+        ]);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(StoreDetails::class)
+            ->set('data.static_pages.terms_and_conditions', 'https://acme.test/terms')
+            ->set('data.static_pages.faq', 'https://acme.test/help/faq?lang=en')
+            ->set('data.static_pages.contact_us', 'https://acme.test/contact')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $pages = AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config['static_pages'];
+        $this->assertSame([
+            'privacy_policy' => 'https://acme.test/privacy',
+            'return_policy' => null,
+            'shipping_policy' => null,
+            'payment_policy' => null,
+            'about_us' => null,
+            'terms_and_conditions' => 'https://acme.test/terms',
+            'faq' => 'https://acme.test/help/faq?lang=en',
+            'contact_us' => 'https://acme.test/contact',
+        ], $pages, 'New links come after the existing ones.');
+
+        $this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])
+            ->assertOk()
+            ->assertJsonPath('config.static_pages.terms_and_conditions', 'https://acme.test/terms')
+            ->assertJsonPath('config.static_pages.faq', 'https://acme.test/help/faq?lang=en')
+            ->assertJsonPath('config.static_pages.contact_us', 'https://acme.test/contact');
+
+        Livewire::test(StoreDetails::class)->assertSet('data.static_pages.faq', 'https://acme.test/help/faq?lang=en');
+
+        // Emptying one removes its key; the others stay.
+        Livewire::test(StoreDetails::class)
+            ->set('data.static_pages.faq', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $pages = $this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])->json('config.static_pages');
+        $this->assertArrayNotHasKey('faq', $pages);
+        $this->assertSame('https://acme.test/terms', $pages['terms_and_conditions']);
+        $this->assertSame('https://acme.test/contact', $pages['contact_us']);
+    }
+
+    public function test_page_links_must_be_https_urls(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        foreach (['http://acme.test/terms', 'acme.test/terms', 'javascript:alert(1)', 'ftp://acme.test/terms', 'https://'.str_repeat('a', 250).'.test'] as $bad) {
+            Livewire::test(StoreDetails::class)
+                ->set('data.static_pages.terms_and_conditions', $bad)
+                ->set('data.static_pages.faq', $bad)
+                ->set('data.static_pages.contact_us', $bad)
+                ->call('save')
+                ->assertHasErrors(['data.static_pages.terms_and_conditions', 'data.static_pages.faq', 'data.static_pages.contact_us']);
+        }
+
+        Livewire::test(StoreDetails::class)
+            ->set('data.static_pages.terms_and_conditions', 'http://acme.test/terms')
+            ->call('save')
+            ->assertSee('Use a secure link that starts with https://.');
+
+        $this->assertArrayNotHasKey('terms_and_conditions', AppConfiguration::where('tenant_id', $this->tenant->id)->first()?->config['static_pages'] ?? []);
     }
 
     public function test_app_name_is_required(): void

@@ -159,7 +159,7 @@ abstract class AppConfigurationPage extends Page implements HasForms
         'basic' => ['app_name', 'logo', 'primary_color', 'secondary_color', 'show_brands', 'use_multiple_home_layouts', 'show_level_0_tabs', 'show_category_selection_screen'],
         'contact' => ['email', 'phone', 'address'],
         'social_media' => ['facebook', 'instagram', 'twitter', 'tiktok'],
-        'static_pages' => ['privacy_policy', 'return_policy', 'shipping_policy', 'payment_policy', 'about_us'],
+        'static_pages' => ['privacy_policy', 'return_policy', 'shipping_policy', 'payment_policy', 'about_us', 'terms_and_conditions', 'faq', 'contact_us'],
         'ecommerce' => ['shipping_promise', 'payment_options_image', 'tabby_enabled', 'tabby_text', 'tamara_enabled', 'tamara_text'],
         'addons' => ['whatsapp_chat_number'],
         // Card M3.1 (Grocery); only present once a client fills them.

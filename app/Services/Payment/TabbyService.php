@@ -162,9 +162,9 @@ class TabbyService
             'lang' => 'en',
             'merchant_code' => $config['merchant_code'] ?? 'default',
             'merchant_urls' => [
-                'success' => config('app.url').'/api/v1/payments/tabby/callback?status=success&session='.$session->session_uuid,
-                'cancel' => config('app.url').'/api/v1/payments/tabby/callback?status=cancel&session='.$session->session_uuid,
-                'failure' => config('app.url').'/api/v1/payments/tabby/callback?status=failure&session='.$session->session_uuid,
+                'success' => PaymentReturnUrls::url('tabby', 'success'),
+                'cancel' => PaymentReturnUrls::url('tabby', 'cancel'),
+                'failure' => PaymentReturnUrls::url('tabby', 'failure'),
             ],
         ];
     }

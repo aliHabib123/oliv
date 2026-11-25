@@ -256,7 +256,7 @@
                         "description": "Callback processed"
                     },
                     "401": {
-                        "description": "Invalid signature"
+                        "description": "Invalid signature, or no SHA response phrase configured for the client"
                     }
                 }
             }
@@ -1565,6 +1565,7 @@
                                         "nullable": true
                                     },
                                     "customer": {
+                                        "description": "{email, phone}. phone is required; email may be left out or null for a guest, and the order then uses the guest email (/v1/app-config checkout.guest_email).",
                                         "type": "object"
                                     },
                                     "shipping_address": {
@@ -1834,7 +1835,7 @@
                     "Content"
                 ],
                 "summary": "Get the home screen (v2): theme and sections",
-                "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper's country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. The legacy block layout stays at /v1/home-layout.",
+                "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper's country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. The legacy block layout stays at /v1/home-layout. Theme colours carry the client's brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme's accent is its secondary), each with a black or white on-colour by contrast.",
                 "operationId": "58adabe76239357afa2da23376af03c9",
                 "parameters": [
                     {
@@ -2075,7 +2076,7 @@
                                             "type": "boolean"
                                         },
                                         "config": {
-                                            "description": "Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}).",
+                                            "description": "Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client's contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client's theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors).",
                                             "type": "object"
                                         }
                                     },
@@ -3633,7 +3634,7 @@
                         "description": "Webhook processed"
                     },
                     "401": {
-                        "description": "Invalid signature"
+                        "description": "Missing or invalid signature, or no secret configured for the client"
                     }
                 }
             }
@@ -3694,7 +3695,7 @@
                         "description": "Webhook processed"
                     },
                     "401": {
-                        "description": "Invalid signature"
+                        "description": "Missing or invalid signature, or no notification secret configured for the client"
                     }
                 }
             }
@@ -3843,6 +3844,12 @@
                 "responses": {
                     "200": {
                         "description": "Callback processed"
+                    },
+                    "400": {
+                        "description": "Missing session, or the charge id, amount or currency does not match the session"
+                    },
+                    "401": {
+                        "description": "Missing or invalid hashstring header, or no secret key configured for the client"
                     }
                 }
             }

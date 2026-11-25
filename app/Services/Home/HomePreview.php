@@ -73,14 +73,14 @@ class HomePreview
     }
 
     /**
-     * The phone screen for the client's theme in a language: direction, theme tokens as CSS
+     * The phone screen for the client's theme (with its brand colours) in a language: direction, theme tokens as CSS
      * custom properties and the theme font. Shared with the Welcome screens preview.
      *
      * @return array{locale: string, dir: string, style: string, font_url: ?string}
      */
     public function screen(Tenant $tenant, string $locale = 'en'): array
     {
-        return $this->themeScreen($tenant->theme ?? Theme::default(), $locale);
+        return $this->contractScreen(ThemeBranding::themeFor($tenant), $locale);
     }
 
     /**
@@ -90,8 +90,16 @@ class HomePreview
      */
     public function themeScreen(?Theme $theme, string $locale = 'en'): array
     {
+        return $this->contractScreen($theme?->toContract(), $locale);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $theme  themes/v1 contract shape
+     * @return array{locale: string, dir: string, style: string, font_url: ?string}
+     */
+    private function contractScreen(?array $theme, string $locale): array
+    {
         $locale = in_array($locale, self::LOCALES, true) ? $locale : 'en';
-        $theme = $theme?->toContract();
         $font = $this->fontFamily($theme, $locale);
 
         return [

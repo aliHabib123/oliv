@@ -6,12 +6,14 @@ use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
-use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Payment\TapService;
+use App\Services\Payment\WebhookVerificationService;
+use App\Support\CurrencyExponent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
@@ -21,6 +23,7 @@ class TapController extends Controller
     public function __construct(
         private TapService $tapService,
         private CheckoutSessionService $sessionService,
+        private WebhookVerificationService $webhookVerifier,
     ) {}
 
     #[OA\Post(
@@ -128,7 +131,7 @@ class TapController extends Controller
         $baseUrl = PaymentGatewayType::TAP->getApiUrl($gateway->is_test_mode);
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withHeaders([
+            $response = Http::withHeaders([
                 'Authorization' => "Bearer {$secretKey}",
             ])
                 ->timeout(30)
@@ -247,20 +250,44 @@ class TapController extends Controller
         summary: 'Tap payment callback/webhook'
     )]
     #[OA\Response(response: 200, description: 'Callback processed')]
+    #[OA\Response(response: 400, description: 'Missing session, or the charge id, amount or currency does not match the session')]
+    #[OA\Response(response: 401, description: 'Missing or invalid hashstring header, or no secret key configured for the client')]
     public function callback(Request $request): JsonResponse
     {
         $payload = $request->all();
         $sessionUuid = $request->get('session');
 
-        if (! $sessionUuid) {
+        if (! is_string($sessionUuid) || $sessionUuid === '') {
             Log::warning('Tap callback: missing session UUID');
+
             return response()->json(['ok' => false, 'error' => 'Missing session UUID'], 400);
         }
 
         $session = CheckoutSession::where('session_uuid', $sessionUuid)->first();
         if (! $session) {
             Log::warning('Tap callback: session not found', ['session_uuid' => $sessionUuid]);
+
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
+        }
+
+        // Verify Tap's hashstring. Fails closed: no gateway or no secret means nothing can be verified.
+        $gateway = $session->tenant->paymentGateways()
+            ->where('gateway_type', 'tap')
+            ->where('is_enabled', true)
+            ->first();
+
+        $secret = (string) ($gateway?->getServerConfig()['secret_key'] ?? '');
+
+        if ($secret === '') {
+            Log::warning('Tap callback: no secret configured, rejected', ['session_uuid' => $sessionUuid, 'tenant_id' => $session->tenant_id]);
+
+            return response()->json(['ok' => false, 'error' => 'Webhook not configured'], 401);
+        }
+
+        if (! $this->webhookVerifier->verifyTapSignature($request, $secret)) {
+            Log::warning('Tap callback: invalid signature', ['session_uuid' => $sessionUuid]);
+
+            return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
         }
 
         $transaction = PaymentTransaction::where('checkout_session_id', $session->id)
@@ -269,7 +296,15 @@ class TapController extends Controller
 
         if (! $transaction) {
             Log::warning('Tap callback: transaction not found', ['session_uuid' => $sessionUuid]);
+
             return response()->json(['ok' => false, 'error' => 'Transaction not found'], 404);
+        }
+
+        // A genuine charge, but it must be this session's: same charge id, amount and currency.
+        if (! $this->chargeMatches($payload, $transaction, $session)) {
+            Log::warning('Tap callback: charge does not match the session', ['session_uuid' => $sessionUuid, 'charge_id' => $payload['id']]);
+
+            return response()->json(['ok' => false, 'error' => 'Charge does not match the session'], 400);
         }
 
         // Idempotent: skip if already terminal
@@ -277,7 +312,7 @@ class TapController extends Controller
             return response()->json(['ok' => true]);
         }
 
-        $chargeId = $payload['id'] ?? $transaction->psp_transaction_id;
+        $chargeId = $payload['id'];
         $status = strtolower($payload['status'] ?? '');
 
         // Update transaction with callback data
@@ -554,5 +589,16 @@ class TapController extends Controller
                 'error' => 'Apple Pay payment failed',
             ], 502);
         }
+    }
+
+    private function chargeMatches(array $charge, PaymentTransaction $transaction, CheckoutSession $session): bool
+    {
+        $currency = strtoupper((string) $charge['currency']);
+        $decimals = CurrencyExponent::for($currency);
+
+        return filled($transaction->psp_transaction_id)
+            && hash_equals((string) $transaction->psp_transaction_id, (string) $charge['id'])
+            && $currency === strtoupper((string) $session->currency)
+            && number_format((float) $charge['amount'], $decimals, '.', '') === number_format((float) $session->amount, $decimals, '.', '');
     }
 }

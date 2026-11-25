@@ -6,11 +6,17 @@ use App\Http\Controllers\Onboarding\FinishController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Http\Controllers\Onboarding\ThemeController;
+use App\Http\Controllers\PaymentReturnController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TenantAddonController;
 use App\Http\Middleware\EnsureOnboardingOpen;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', function () {
     if (auth()->check()) {
@@ -27,6 +33,13 @@ Route::post('/subscriptions/subscribe', [SubscriptionController::class, 'subscri
 Route::get('/subscriptions/payment/{tenant}/{subscription}', [SubscriptionController::class, 'payment'])->name('subscriptions.payment');
 Route::get('/subscriptions/success', [SubscriptionController::class, 'success'])->name('subscriptions.success');
 Route::post('/webhooks/stripe', [SubscriptionController::class, 'webhook'])->name('webhooks.stripe');
+
+// PSP return pages (Tabby, Tamara, Tap; PaymentReturnUrls): GET only, no app key, no session or cookies.
+Route::get('/payments/{psp}/{outcome}', PaymentReturnController::class)
+    ->whereIn('psp', ['tabby', 'tamara', 'tap'])
+    ->whereIn('outcome', ['success', 'cancel', 'failure', 'redirect'])
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, ValidateCsrfToken::class, AddQueuedCookiesToResponse::class, EncryptCookies::class])
+    ->name('payments.return');
 
 // Onboarding wizard (post-payment, no auth yet). Every step and form action is a temporary
 // signed link bound to one client (OnboardingLink); completed onboarding is locked. The OAuth

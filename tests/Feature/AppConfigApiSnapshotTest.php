@@ -160,22 +160,68 @@ class AppConfigApiSnapshotTest extends TestCase
         $this->saveThroughPortal($portal, self::M31_INPUT);
 
         $response = $this->getJson('/api/v1/app-config', ['X-App-Key' => $portal->app_key])->assertOk();
-        $config = $response->json('config');
+        $payload = $this->withoutServerKeys($response->json());
+        $config = $payload['config'];
 
         $this->assertSame(['currency' => 'AED', 'minimum_order_amount' => 6000, 'free_delivery_threshold' => 15000], $config['checkout']);
         $this->assertSame(['delivery_eta_text' => ['en' => 'Delivery in 60 minutes', 'ar' => 'التوصيل خلال 60 دقيقة']], $config['store']);
 
-        $existing = $response->json();
+        $existing = $payload;
         unset($existing['config']['checkout'], $existing['config']['store']);
         $this->assertSame(['checkout', 'store'], array_slice(array_keys($config), -2), 'New groups come after the existing ones.');
         $this->assertSnapshotJson('portal', $existing);
+    }
+
+    /**
+     * Card 3.5 adds static_pages.terms_and_conditions, faq and contact_us. Filling them adds only
+     * those keys, after the existing links; every other key is as in the pre-split snapshot.
+     */
+    public function test_filling_the_new_page_links_adds_keys_and_keeps_every_existing_key(): void
+    {
+        $portal = $this->client('44444444-4444-4444-4444-444444444444');
+        $this->saveThroughPortal($portal, [
+            'static_pages.terms_and_conditions' => 'https://store.test/terms',
+            'static_pages.faq' => 'https://store.test/faq',
+            'static_pages.contact_us' => 'https://store.test/contact',
+        ]);
+
+        $response = $this->getJson('/api/v1/app-config', ['X-App-Key' => $portal->app_key])->assertOk();
+        $payload = $this->withoutServerKeys($response->json());
+        $pages = $payload['config']['static_pages'];
+
+        $this->assertSame(['terms_and_conditions', 'faq', 'contact_us'], array_slice(array_keys($pages), -3), 'New links come after the existing ones.');
+        $this->assertSame(['https://store.test/terms', 'https://store.test/faq', 'https://store.test/contact'], array_slice(array_values($pages), -3));
+
+        unset($payload['config']['static_pages']['terms_and_conditions'], $payload['config']['static_pages']['faq'], $payload['config']['static_pages']['contact_us']);
+        $this->assertSnapshotJson('portal', $payload);
     }
 
     private function assertMatchesSnapshot(string $name, Tenant $tenant): void
     {
         $response = $this->getJson('/api/v1/app-config', ['X-App-Key' => $tenant->app_key])->assertOk();
 
-        $this->assertSnapshotJson($name, $response->json());
+        $this->assertSnapshotJson($name, $this->withoutServerKeys($response->json()));
+    }
+
+    /**
+     * Card 3.5 adds server-provided keys after the client's own: checkout.guest_email,
+     * checkout.return_urls and theme. Every other key stays as in the snapshot.
+     */
+    private function withoutServerKeys(array $payload): array
+    {
+        $config = $payload['config'];
+
+        $this->assertSame(['guest_email', 'return_urls'], array_slice(array_keys($config['checkout']), -2));
+        $this->assertSame('theme', array_key_last($config));
+        $this->assertSame(['key', 'colors'], array_keys($config['theme']));
+
+        unset($config['checkout']['guest_email'], $config['checkout']['return_urls'], $config['theme']);
+
+        if ($config['checkout'] === []) {
+            unset($config['checkout']);
+        }
+
+        return [...$payload, 'config' => $config];
     }
 
     private function assertSnapshotJson(string $name, array $payload): void

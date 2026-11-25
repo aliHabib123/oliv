@@ -249,6 +249,16 @@ class AmazonPaymentService
         $receivedSignature = $response['signature'] ?? '';
         unset($response['signature']);
 
+        if ($shaResponsePhrase === '' || ! is_string($receivedSignature) || $receivedSignature === '') {
+            return false;
+        }
+
+        foreach ($response as $value) {
+            if (! is_scalar($value) && $value !== null) {
+                return false;
+            }
+        }
+
         $calculatedSignature = $this->generateSignature($response, $shaResponsePhrase, $shaType);
 
         return hash_equals($calculatedSignature, $receivedSignature);

@@ -229,7 +229,7 @@ class TapService
                 'url' => config('app.url').'/api/v1/payments/tap/callback?session='.$session->session_uuid,
             ],
             'redirect' => [
-                'url' => config('app.url').'/api/v1/payments/tap/callback?session='.$session->session_uuid,
+                'url' => PaymentReturnUrls::url('tap', 'redirect'),
             ],
             'merchant' => [
                 'id' => $config['merchant_id'] ?? null,
@@ -384,7 +384,7 @@ class TapService
                 'url' => config('app.url').'/api/v1/payments/tap/apple-pay/callback?session='.$session->session_uuid,
             ],
             'redirect' => [
-                'url' => config('app.url').'/api/v1/payments/tap/apple-pay/callback?session='.$session->session_uuid,
+                'url' => PaymentReturnUrls::url('tap', 'redirect'),
             ],
             'merchant' => [
                 'id' => $config['merchant_id'] ?? null,

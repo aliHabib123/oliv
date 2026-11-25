@@ -123,7 +123,7 @@ class TamaraController extends Controller
         summary: 'Tamara payment webhook'
     )]
     #[OA\Response(response: 200, description: 'Webhook processed')]
-    #[OA\Response(response: 401, description: 'Invalid signature')]
+    #[OA\Response(response: 401, description: 'Missing or invalid signature, or no notification secret configured for the client')]
     public function webhook(Request $request): JsonResponse
     {
         $payload = $request->all();
@@ -139,21 +139,28 @@ class TamaraController extends Controller
 
         if (! $transaction) {
             Log::warning('Tamara webhook: transaction not found', ['order_id' => $orderId]);
+
             return response()->json(['ok' => true]);
         }
 
-        // Verify HMAC
+        // Verify HMAC. Fails closed: no gateway or no secret means nothing can be verified.
         $gateway = $transaction->tenant->paymentGateways()
             ->where('gateway_type', 'tamara')
             ->where('is_enabled', true)
             ->first();
 
-        if ($gateway) {
-            $secret = $gateway->getServerConfig()['notification_webhook_id'] ?? '';
-            if ($secret && ! $this->webhookVerifier->verifyTamaraSignature($request, $secret)) {
-                Log::warning('Tamara webhook: invalid signature', ['order_id' => $orderId]);
-                return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
-            }
+        $secret = (string) ($gateway?->getServerConfig()['notification_webhook_id'] ?? '');
+
+        if ($secret === '') {
+            Log::warning('Tamara webhook: no notification secret configured, rejected', ['order_id' => $orderId, 'tenant_id' => $transaction->tenant_id]);
+
+            return response()->json(['ok' => false, 'error' => 'Webhook not configured'], 401);
+        }
+
+        if (! $this->webhookVerifier->verifyTamaraSignature($request, $secret)) {
+            Log::warning('Tamara webhook: invalid signature', ['order_id' => $orderId]);
+
+            return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
         }
 
         // Idempotent: skip if already terminal

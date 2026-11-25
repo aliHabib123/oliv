@@ -47,6 +47,9 @@ class StoreDetails extends AppConfigurationPage
             'static_pages.shipping_policy',
             'static_pages.payment_policy',
             'static_pages.about_us',
+            'static_pages.terms_and_conditions',
+            'static_pages.faq',
+            'static_pages.contact_us',
             'addons.whatsapp_chat_number',
             'basic.show_brands',
             'basic.use_multiple_home_layouts',
@@ -56,9 +59,12 @@ class StoreDetails extends AppConfigurationPage
         ];
     }
 
+    /** Card 3.5: page links added later, stored only when set. */
+    private const NEW_PAGES = ['static_pages.terms_and_conditions', 'static_pages.faq', 'static_pages.contact_us'];
+
     public static function optionalFields(): array
     {
-        return ['store.delivery_eta_text'];
+        return ['store.delivery_eta_text', ...self::NEW_PAGES];
     }
 
     /** The time zone is stored on the client, not in the app config (the app doesn't read it). */
@@ -239,6 +245,10 @@ class StoreDetails extends AppConfigurationPage
                             ->url()
                             ->maxLength(255)
                             ->placeholder('https://yoursite.com/about-us'),
+
+                        self::pageLink('static_pages.terms_and_conditions', 'Terms and conditions', 'terms'),
+                        self::pageLink('static_pages.faq', 'FAQ', 'faq'),
+                        self::pageLink('static_pages.contact_us', 'Contact us', 'contact'),
                     ]),
 
                 Section::make('Categories and brands')
@@ -280,6 +290,18 @@ class StoreDetails extends AppConfigurationPage
                         ]),
                     ]),
             ]);
+    }
+
+    private static function pageLink(string $path, string $label, string $slug): TextInput
+    {
+        return TextInput::make($path)
+            ->label($label)
+            ->url()
+            ->startsWith(['https://'])
+            ->validationMessages(['starts_with' => 'Use a secure link that starts with https://.'])
+            ->maxLength(255)
+            ->placeholder("https://yoursite.com/{$slug}")
+            ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null);
     }
 
     public function syncMainCategories(): void

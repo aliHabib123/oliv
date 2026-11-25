@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Builds the /v1/home v2 payload (contracts/home/v2/home.schema.json): the client's
- * theme plus the sections shoppers should see right now.
+ * theme (with its brand colours, ThemeBranding) plus the sections shoppers should see right now.
  */
 class HomeScreenService
 {
@@ -62,7 +62,8 @@ class HomeScreenService
             ?? HomeTab::where('tenant_id', $tenant->id)->default()->active()->first();
 
         return [
-            'theme' => $theme->toContract(),
+            // Brand colour changes drop this cache (AppConfiguration::booted).
+            'theme' => ThemeBranding::apply($theme->toContract(), ThemeBranding::brandColors($tenant)),
             'layout_id' => $layout?->id,
             'sections' => $this->storedSections($tenant, $layout),
         ];

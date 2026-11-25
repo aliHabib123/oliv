@@ -11,10 +11,13 @@ use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
 use App\Models\HomeTab;
+use App\Services\Checkout\GuestEmail;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Home\HomeScreenService;
 use App\Services\Home\HomeTabCache;
+use App\Services\Home\ThemeBranding;
+use App\Services\Payment\PaymentReturnUrls;
 use App\Services\Welcome\WelcomeScreens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -132,7 +135,7 @@ class ContentController extends Controller
         path: '/v1/home',
         tags: ['Content'],
         summary: 'Get the home screen (v2): theme and sections',
-        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. The legacy block layout stays at /v1/home-layout.',
+        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. The legacy block layout stays at /v1/home-layout. Theme colours carry the client\'s brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme\'s accent is its secondary), each with a black or white on-colour by contrast.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(
@@ -317,7 +320,7 @@ class ContentController extends Controller
                 new OA\Property(
                     property: 'config',
                     type: 'object',
-                    description: 'Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}).',
+                    description: 'Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client\'s contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client\'s theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors).',
                 ),
             ]
         )
@@ -334,11 +337,25 @@ class ContentController extends Controller
             ], 404);
         }
 
-        $config = AppConfiguration::where('tenant_id', $tenant->id)->first();
+        $stored = AppConfiguration::where('tenant_id', $tenant->id)->first();
+        $config = (new AppConfigResource($stored?->config ?? []))->toArray($request);
+
+        // Server-provided (card 3.5): appended after the client's own checkout keys and groups.
+        $config['checkout'] = [
+            ...(is_array($config['checkout'] ?? null) ? $config['checkout'] : []),
+            'guest_email' => GuestEmail::forTenant($tenant),
+            'return_urls' => PaymentReturnUrls::all(),
+        ];
+
+        $theme = ThemeBranding::themeFor($tenant);
+
+        if ($theme !== null) {
+            $config['theme'] = ['key' => $theme['key'], 'colors' => $theme['tokens']['colors']];
+        }
 
         return response()->json([
             'ok' => true,
-            'config' => new AppConfigResource($config?->config ?? []),
+            'config' => $config,
         ]);
     }
 

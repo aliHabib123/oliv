@@ -2,7 +2,53 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php` and `CatalogV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php` and `AppConfigV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-11-25 — app-config v1: per-client guest email, more page links (card 3.5 follow-up)
+
+Additive; app-config stays v1 and every key the app reads today is unchanged.
+
+- `config.checkout.guest_email` is now per client: the client's contact email (portal: Store details > Contact,
+  `config.contact.email`) when it is a valid address, otherwise the server setting `CHECKOUT_GUEST_EMAIL` (default
+  `info@yottocode.com`). The server uses the same email on the order and in PSP calls when `POST /v1/checkout/session`
+  has no `customer.email`. The order status lookup accepts neither the client's contact email nor the global one as
+  proof (use the phone), and an order whose email the server filled in never accepts email proof, even after the
+  client or server changes the address.
+- `config.static_pages` gains three optional links, edited in Store details > Policies and pages:
+  `terms_and_conditions`, `faq`, `contact_us`. Each is present only when the client set it, always an `https://` URL
+  (max 255 characters), and comes after the existing links. The existing `privacy_policy`, `return_policy`,
+  `shipping_policy`, `payment_policy` and `about_us` are unchanged (a URL or null once Store details was saved).
+  Hide a link that is absent or null. The schema now pins `static_pages`.
+- Fixture `branded-grocery.json` now has a contact email (so its `guest_email` is the client's) and all eight page links.
+  `default.json` is unchanged.
+
+## 2026-11-25 — app-config v1: guest email, PSP return URLs, branded theme colours (card 3.5)
+
+New contract `app-config/v1/app-config.schema.json` for `GET /v1/app-config`, plus a text-only note in themes v1.
+Additive: every key the app reads today is unchanged; the new keys come after the client's own.
+
+- `config.checkout` is now always present. Server-provided, always sent:
+  - `guest_email`: the email for an order where the shopper gave none (server setting `CHECKOUT_GUEST_EMAIL`, default
+    `info@yottocode.com`). Replaces the app's hard-coded `guest@celavogue.com`. `POST /v1/checkout/session` now accepts a
+    missing or null `customer.email` and uses this email itself. A malformed email is still a 422. The order status lookup
+    never accepts this email as proof (use the phone).
+  - `return_urls`: `tabby {success, cancel, failure}`, `tamara {success, cancel, failure}`, `tap {redirect}`. They are
+    absolute URLs on the YottoCode domain (`{APP_URL}/payments/{psp}/{outcome}`, e.g. `https://yottocode.com/payments/tamara/success`).
+    They replace the app's `https://olivapp.com/tamara/{success,cancel,failure}` and `olivapp://payment/callback`. Send them
+    to the PSP and match them by prefix in the web view, because PSPs append a query string. The pages show a neutral
+    message only. Confirm payments with `POST /v1/checkout/confirm` as before.
+  - The client's M3.1 keys (`currency`, `minimum_order_amount`, `free_delivery_threshold`) stay as they were, when set.
+- `config.theme {key, colors}`: the client's theme colour tokens with its brand colours applied, the same as
+  `theme.tokens.colors` in `GET /v1/home`. Absent only if the server has no theme at all. `basic.primary_color` /
+  `basic.secondary_color` remain the client's raw picks.
+- Brand colours (themes v1, text only; `GET /v1/home` and `/v1/app-config`): the client's primary colour replaces `primary`,
+  and also `app_bar` when the theme's `app_bar` equals its primary (Grocery). The secondary colour replaces `secondary`, and
+  also `accent` when the theme's `accent` equals its secondary (both built-in themes). `on_primary`, `on_app_bar` and
+  `on_secondary` become `#FFFFFF` or `#000000`, whichever has the higher contrast (always at least 4.5:1). A colour that is
+  unset, invalid, or equal to the theme's own leaves the theme values (and their on-colours) as they are. Colours are sent
+  as `#RRGGBB` in upper case.
+- Fixtures: `fixtures/app-config-v1/default.json` (Fashion, no brand colours), `branded-grocery.json` (Grocery, blue
+  primary, orange secondary, M3.1 checkout keys). The home-v2 fixtures are unchanged (no brand colours).
 
 ## 2026-11-25 — catalog v1: store languages (card 2.4)
 

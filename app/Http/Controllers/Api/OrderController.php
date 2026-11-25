@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Commerce\CommercePayload;
 use App\Http\Resources\Commerce\LegacyOrderStatusResource;
+use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
+use App\Services\Checkout\GuestEmail;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\IdCodec;
@@ -91,7 +93,7 @@ class OrderController extends Controller
         }
 
         // Same answer for "no such order" and "not your order", so neither can be told apart.
-        if (! $this->contactMatches($order, is_string($phone) ? $phone : null, is_string($email) ? $email : null)) {
+        if (! $this->contactMatches($tenant, $order, is_string($phone) ? $phone : null, is_string($email) ? $email : null)) {
             RateLimiter::hit($attempts, 3600);
 
             return response()->json(['ok' => false, 'error' => 'Order not found'], 404);
@@ -173,10 +175,15 @@ class OrderController extends Controller
         return $provider->order($this->ids->decode($provider->platform(), $orderId));
     }
 
-    private function contactMatches(Order $order, ?string $phone, ?string $email): bool
+    private function contactMatches(Tenant $tenant, Order $order, ?string $phone, ?string $email): bool
     {
+        // Guest orders carry a shared email (the client's contact or the global one), so it never
+        // proves an order is yours: not for an order whose session had the email filled in by us
+        // (whatever that address was), nor today's shared addresses on any other order.
         if ($email !== null && trim($email) !== '' && filled($order->email)
-            && mb_strtolower(trim($email)) === mb_strtolower(trim($order->email))) {
+            && mb_strtolower(trim($email)) === mb_strtolower(trim($order->email))
+            && ! in_array(mb_strtolower(trim($email)), GuestEmail::shared($tenant), true)
+            && ! $this->placedWithGuestEmail($tenant, $order)) {
             return true;
         }
 
@@ -207,6 +214,16 @@ class OrderController extends Controller
         }
 
         return $a === $b || str_ends_with($a, $b) || str_ends_with($b, $a);
+    }
+
+    private function placedWithGuestEmail(Tenant $tenant, Order $order): bool
+    {
+        return ShopifyOrderMapping::query()
+            ->where('shopify_orders_mapping.tenant_id', $tenant->id)
+            ->where('shopify_order_id', $order->id)
+            ->join('checkout_sessions', 'checkout_sessions.id', '=', 'shopify_orders_mapping.checkout_session_id')
+            ->where('checkout_sessions.customer_email_is_guest_fallback', true)
+            ->exists();
     }
 
     private function overrideKey(Tenant $tenant, string $orderId): string

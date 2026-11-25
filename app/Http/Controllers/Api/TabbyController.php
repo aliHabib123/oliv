@@ -123,7 +123,7 @@ class TabbyController extends Controller
         summary: 'Tabby payment webhook'
     )]
     #[OA\Response(response: 200, description: 'Webhook processed')]
-    #[OA\Response(response: 401, description: 'Invalid signature')]
+    #[OA\Response(response: 401, description: 'Missing or invalid signature, or no secret configured for the client')]
     public function webhook(Request $request): JsonResponse
     {
         $payload = $request->all();
@@ -139,21 +139,28 @@ class TabbyController extends Controller
 
         if (! $transaction) {
             Log::warning('Tabby webhook: transaction not found', ['payment_id' => $paymentId]);
+
             return response()->json(['ok' => true]);
         }
 
-        // Verify HMAC
+        // Verify HMAC. Fails closed: no gateway or no secret means nothing can be verified.
         $gateway = $transaction->tenant->paymentGateways()
             ->where('gateway_type', 'tabby')
             ->where('is_enabled', true)
             ->first();
 
-        if ($gateway) {
-            $secret = $gateway->getServerConfig()['secret_key'] ?? '';
-            if (! $this->webhookVerifier->verifyTabbySignature($request, $secret)) {
-                Log::warning('Tabby webhook: invalid signature', ['payment_id' => $paymentId]);
-                return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
-            }
+        $secret = (string) ($gateway?->getServerConfig()['secret_key'] ?? '');
+
+        if ($secret === '') {
+            Log::warning('Tabby webhook: no secret configured, rejected', ['payment_id' => $paymentId, 'tenant_id' => $transaction->tenant_id]);
+
+            return response()->json(['ok' => false, 'error' => 'Webhook not configured'], 401);
+        }
+
+        if (! $this->webhookVerifier->verifyTabbySignature($request, $secret)) {
+            Log::warning('Tabby webhook: invalid signature', ['payment_id' => $paymentId]);
+
+            return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
         }
 
         // Idempotent: skip if already terminal

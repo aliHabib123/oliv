@@ -58,4 +58,14 @@ return [
     */
     'tracking_override_secret' => env('TRACKING_OVERRIDE_SECRET'),
 
+    /*
+    | Email used for a guest order (the shopper gave none) when the client has no
+    | valid contact email in Store details: on the store order and in PSP calls,
+    | and sent to the app in /v1/app-config checkout.guest_email. Neither this nor
+    | the client's contact email is matched by the order status lookup.
+    */
+    'checkout' => [
+        'guest_email' => env('CHECKOUT_GUEST_EMAIL', 'info@yottocode.com'),
+    ],
+
 ];

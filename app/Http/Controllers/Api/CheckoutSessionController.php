@@ -63,7 +63,7 @@ class CheckoutSessionController extends Controller
             required: ['customer', 'shipping_address', 'amount', 'currency'],
             properties: [
                 new OA\Property(property: 'line_items', type: 'array', items: new OA\Items(type: 'object'), nullable: true, description: 'Line items (optional if cart_id provided)'),
-                new OA\Property(property: 'customer', type: 'object'),
+                new OA\Property(property: 'customer', type: 'object', description: '{email, phone}. phone is required; email may be left out or null for a guest, and the order then uses the guest email (/v1/app-config checkout.guest_email).'),
                 new OA\Property(property: 'shipping_address', type: 'object', description: 'first_name, last_name, address1, address2?, city, province? (free-text area), province_code?, country_code, zip?, phone?: the same keys as a saved address from /v1/customer/addresses'),
                 new OA\Property(property: 'amount', type: 'string'),
                 new OA\Property(property: 'subtotal', type: 'string', nullable: true, description: 'Basket subtotal after discounts, before delivery, in the session currency. Checked against the client\'s minimum order; amount is used when absent.'),
@@ -89,7 +89,7 @@ class CheckoutSessionController extends Controller
             'line_items' => 'nullable|array|min:1',
             'line_items.*.variant_id' => 'required_with:line_items|string',
             'line_items.*.quantity' => 'required_with:line_items|integer|min:1',
-            'customer.email' => 'required|email',
+            'customer.email' => 'nullable|email',
             'customer.phone' => 'required|string',
             'shipping_address.first_name' => 'required|string',
             'shipping_address.last_name' => 'required|string',

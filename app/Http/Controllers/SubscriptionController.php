@@ -325,11 +325,20 @@ class SubscriptionController extends Controller
         $payload = $request->getContent();
         $sigHeader = $request->header('Stripe-Signature');
 
+        // Fails closed: with no signing secret anyone could sign an event.
+        if (blank($endpointSecret)) {
+            Log::warning('Stripe webhook: STRIPE_WEBHOOK_SECRET not set, rejected');
+
+            return response()->json(['error' => 'Webhook signature verification failed'], 400);
+        }
+
         try {
             $event = Webhook::constructEvent(
                 $payload, $sigHeader, $endpointSecret
             );
         } catch (\Exception $e) {
+            Log::warning('Stripe webhook: signature verification failed');
+
             return response()->json(['error' => 'Webhook signature verification failed'], 400);
         }
 

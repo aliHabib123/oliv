@@ -169,10 +169,10 @@ class TamaraService
                 'phone_number' => $session->shipping_address['phone'] ?? $session->customer_phone,
             ],
             'merchant_url' => [
-                'success' => config('app.url').'/api/v1/payments/tamara/callback?status=success&session='.$session->session_uuid,
-                'failure' => config('app.url').'/api/v1/payments/tamara/callback?status=failure&session='.$session->session_uuid,
-                'cancel' => config('app.url').'/api/v1/payments/tamara/callback?status=cancel&session='.$session->session_uuid,
-                'notification' => config('app.url').'/webhooks/tamara',
+                'success' => PaymentReturnUrls::url('tamara', 'success'),
+                'failure' => PaymentReturnUrls::url('tamara', 'failure'),
+                'cancel' => PaymentReturnUrls::url('tamara', 'cancel'),
+                'notification' => PaymentReturnUrls::webhook('tamara'),
             ],
         ];
     }

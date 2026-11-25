@@ -56,6 +56,7 @@ class CheckoutSession extends Model
         'amount',
         'currency',
         'customer_email',
+        'customer_email_is_guest_fallback',
         'customer_phone',
         'customer_id',
         'shipping_address',
@@ -70,6 +71,7 @@ class CheckoutSession extends Model
         'shipping_address' => 'array',
         'line_items' => 'array',
         'amount' => 'decimal:2',
+        'customer_email_is_guest_fallback' => 'boolean',
         'expires_at' => 'datetime',
     ];
 

@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
-use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Payment\AmazonPaymentService;
@@ -270,7 +268,7 @@ class AmazonPaymentController extends Controller
 
             // Update transaction with fort_id
             $transaction = PaymentTransaction::where('psp_type', 'amazon_payment_services')
-                ->where('psp_transaction_id', 'ORD-' . $session->session_uuid)
+                ->where('psp_transaction_id', 'ORD-'.$session->session_uuid)
                 ->first();
 
             if ($transaction) {
@@ -310,20 +308,23 @@ class AmazonPaymentController extends Controller
         summary: 'Amazon Payment Services payment callback/webhook'
     )]
     #[OA\Response(response: 200, description: 'Callback processed')]
-    #[OA\Response(response: 401, description: 'Invalid signature')]
+    #[OA\Response(response: 401, description: 'Invalid signature, or no SHA response phrase configured for the client')]
     public function callback(Request $request): JsonResponse
     {
-        $payload = $request->all();
+        // APS signs its own response fields only; session is our query parameter on the return URL.
+        $payload = $request->except('session');
         $sessionUuid = $request->get('session');
 
-        if (! $sessionUuid) {
+        if (! is_string($sessionUuid) || $sessionUuid === '') {
             Log::warning('APS callback: missing session UUID');
+
             return response()->json(['ok' => false, 'error' => 'Missing session UUID'], 400);
         }
 
         $session = CheckoutSession::where('session_uuid', $sessionUuid)->first();
         if (! $session) {
             Log::warning('APS callback: session not found', ['session_uuid' => $sessionUuid]);
+
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
@@ -334,12 +335,20 @@ class AmazonPaymentController extends Controller
 
         if (! $gateway) {
             Log::warning('APS callback: gateway not found for tenant', ['tenant_id' => $session->tenant_id]);
+
             return response()->json(['ok' => false, 'error' => 'Gateway not found'], 404);
         }
 
-        // Verify signature
+        // Verify signature. Fails closed: without the response phrase anyone could sign.
+        if (($gateway->getServerConfig()['sha_response_phrase'] ?? '') === '') {
+            Log::warning('APS callback: no SHA response phrase configured, rejected', ['session_uuid' => $sessionUuid, 'tenant_id' => $session->tenant_id]);
+
+            return response()->json(['ok' => false, 'error' => 'Webhook not configured'], 401);
+        }
+
         if (! $this->apsService->verifyResponseSignature($payload, $gateway)) {
             Log::warning('APS callback: invalid signature', ['session_uuid' => $sessionUuid]);
+
             return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
         }
 
@@ -349,6 +358,7 @@ class AmazonPaymentController extends Controller
 
         if (! $transaction) {
             Log::warning('APS callback: transaction not found', ['session_uuid' => $sessionUuid]);
+
             return response()->json(['ok' => false, 'error' => 'Transaction not found'], 404);
         }
 
@@ -390,7 +400,7 @@ class AmazonPaymentController extends Controller
             // Failed payment
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_FAILED,
-                'failure_reason' => "APS response: {$responseCode} - " . ($payload['response_message'] ?? 'Unknown error'),
+                'failure_reason' => "APS response: {$responseCode} - ".($payload['response_message'] ?? 'Unknown error'),
             ]);
             $this->sessionService->fail($session, "APS payment failed: {$responseCode}");
         }
