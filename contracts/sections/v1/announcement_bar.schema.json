@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/announcement_bar.schema.json",
+  "title": "Announcement bar v1",
+  "description": "Thin strip at the top of home with one or more short messages that rotate (e.g. free delivery, sale code).",
+  "allOf": [{ "$ref": "section.schema.json" }],
+  "properties": {
+    "type": { "const": "announcement_bar" },
+    "version": { "const": 1 },
+    "props": {
+      "type": "object",
+      "required": ["messages"],
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["text"],
+            "additionalProperties": false,
+            "properties": {
+              "text": { "$ref": "common.schema.json#/$defs/localized_text" },
+              "link": { "$ref": "common.schema.json#/$defs/link" }
+            }
+          }
+        },
+        "rotate_seconds": { "type": "integer", "minimum": 2, "maximum": 30, "description": "Seconds per message when there is more than one. Theme default when absent." }
+      }
+    }
+  }
+}

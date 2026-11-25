@@ -1,0 +1,56 @@
+{
+  "id": "sec_categories",
+  "type": "shop_by_category",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "title": {
+      "en": "Shop by category",
+      "ar": "تسوق حسب الفئة"
+    },
+    "items": [
+      {
+        "link": {
+          "type": "category",
+          "value": "women"
+        },
+        "title": {
+          "en": "Women",
+          "ar": "نساء"
+        },
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/cat-women.jpg",
+          "ratio": "tile"
+        }
+      },
+      {
+        "link": {
+          "type": "category",
+          "value": "men"
+        },
+        "title": {
+          "en": "Men",
+          "ar": "رجال"
+        },
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/cat-men.jpg",
+          "ratio": "tile"
+        }
+      },
+      {
+        "link": {
+          "type": "collection",
+          "value": "accessories"
+        },
+        "title": {
+          "en": "Accessories",
+          "ar": null
+        },
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/cat-accessories.jpg",
+          "ratio": "tile"
+        }
+      }
+    ]
+  }
+}

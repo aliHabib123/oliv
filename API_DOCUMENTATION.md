@@ -233,6 +233,28 @@ X-App-Key: required
 }
 ```
 
+### 5b. Get Home Screen (v2)
+
+Theme plus ordered sections. Shape: `contracts/home/v2/home.schema.json`; full examples in `contracts/fixtures/home-v2/`.
+Sections are already filtered to visible, inside their schedule and allowed by the client's theme (with its per-type caps).
+`/v1/home-layout` above is unchanged for current app builds.
+
+**Endpoint:** `GET /v1/home`
+
+**Query:** `category` (optional) — category handle; falls back to the default layout.
+
+**Response:**
+```json
+{
+  "ok": true,
+  "version": 2,
+  "theme": { "key": "fashion", "version": 1, "name": "Fashion", "tokens": {}, "image_ratios": {}, "allowed_sections": [], "default_order": [] },
+  "sections": [
+    { "id": "sec_1", "type": "product_rail", "version": 1, "visible": true, "props": { "source": { "type": "newest" }, "limit": 10 } }
+  ]
+}
+```
+
 ---
 
 ## 🛒 Cart APIs

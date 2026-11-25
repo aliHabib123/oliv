@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PaymentGatewayType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AppConfigResource;
 use App\Http\Resources\HomeLayoutResource;
 use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
+use App\Models\CardBrand;
+use App\Models\HomeLayout;
+use App\Services\Home\HomeLayoutCache;
+use App\Services\Home\HomeScreenService;
+use App\Services\Shopify\ShopifyStorefrontService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Services\Shopify\ShopifyStorefrontService;
 use Illuminate\Support\Facades\Cache;
 use OpenApi\Attributes as OA;
 
@@ -28,7 +33,7 @@ class ContentController extends Controller
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
                 new OA\Property(property: 'timestamp', type: 'string'),
-                new OA\Property(property: 'tenant', type: 'object', nullable: true)
+                new OA\Property(property: 'tenant', type: 'object', nullable: true),
             ]
         )
     )]
@@ -66,7 +71,7 @@ class ContentController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'layout', type: 'object')
+                new OA\Property(property: 'layout', type: 'object'),
             ]
         )
     )]
@@ -75,7 +80,7 @@ class ContentController extends Controller
     {
         $tenant = $request->attributes->get('tenant');
 
-        if (!$tenant) {
+        if (! $tenant) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Tenant not resolved.',
@@ -83,19 +88,17 @@ class ContentController extends Controller
         }
 
         $categoryHandle = $request->query('id');
+        $layoutId = HomeLayoutCache::categoryLayoutId($tenant->id, is_string($categoryHandle) ? $categoryHandle : null);
 
-        // Cache key based on tenant and category
-        $cacheKey = "home_layout:{$tenant->id}:" . ($categoryHandle ?? 'default');
+        // Keyed on the matched layout, so unknown handles share the default entry
+        $cacheKey = HomeLayoutCache::key($tenant->id, 'v1', $layoutId);
 
         // Try to get from cache (5 minutes TTL)
-        $layoutData = Cache::remember($cacheKey, 300, function () use ($tenant, $categoryHandle) {
-            // Try to get layout from home_layouts table
-            if ($categoryHandle) {
-                // Look for category-specific layout
-                $homeLayout = \App\Models\HomeLayout::where('tenant_id', $tenant->id)
-                    ->where('category_handle', $categoryHandle)
+        $layoutData = Cache::remember($cacheKey, HomeLayoutCache::TTL, function () use ($tenant, $layoutId) {
+            if ($layoutId) {
+                $homeLayout = HomeLayout::where('tenant_id', $tenant->id)
                     ->where('status', 'active')
-                    ->first();
+                    ->find($layoutId);
 
                 if ($homeLayout) {
                     return $homeLayout->layout_data;
@@ -103,7 +106,7 @@ class ContentController extends Controller
             }
 
             // Fallback to default layout if no category-specific layout found
-            $defaultLayout = \App\Models\HomeLayout::where('tenant_id', $tenant->id)
+            $defaultLayout = HomeLayout::where('tenant_id', $tenant->id)
                 ->where('is_default', true)
                 ->where('status', 'active')
                 ->first();
@@ -123,6 +126,77 @@ class ContentController extends Controller
     }
 
     #[OA\Get(
+        path: '/v1/home',
+        tags: ['Content'],
+        summary: 'Get the home screen (v2): theme and sections',
+        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. The legacy block layout stays at /v1/home-layout.',
+        security: [['XAppKey' => []]]
+    )]
+    #[OA\Parameter(
+        name: 'category',
+        in: 'query',
+        required: false,
+        description: 'Category handle; falls back to the default home layout',
+        schema: new OA\Schema(type: 'string')
+    )]
+    #[OA\Response(
+        response: 200,
+        description: 'Theme and sections',
+        content: new OA\JsonContent(
+            properties: [
+                new OA\Property(property: 'ok', type: 'boolean', example: true),
+                new OA\Property(property: 'version', type: 'integer', example: 2),
+                new OA\Property(property: 'theme', type: 'object', description: 'themes/v1 contract'),
+                new OA\Property(
+                    property: 'sections',
+                    type: 'array',
+                    items: new OA\Items(
+                        properties: [
+                            new OA\Property(property: 'id', type: 'string'),
+                            new OA\Property(property: 'type', type: 'string', example: 'hero'),
+                            new OA\Property(property: 'version', type: 'integer', example: 1),
+                            new OA\Property(property: 'visible', type: 'boolean'),
+                            new OA\Property(property: 'schedule', type: 'object', nullable: true),
+                            new OA\Property(property: 'props', type: 'object'),
+                        ],
+                        type: 'object'
+                    )
+                ),
+            ]
+        )
+    )]
+    #[OA\Response(response: 404, description: 'Tenant not resolved')]
+    #[OA\Response(response: 503, description: 'No theme configured')]
+    public function home(Request $request, HomeScreenService $homeScreen): JsonResponse
+    {
+        $tenant = $request->attributes->get('tenant');
+
+        if (! $tenant) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Tenant not resolved.',
+            ], 404);
+        }
+
+        $category = $request->query('category');
+        $home = $homeScreen->build($tenant, is_string($category) && $category !== '' ? $category : null);
+
+        if (! $home) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'No theme configured.',
+            ], 503);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'version' => 2,
+            'theme' => $home['theme'],
+            'sections' => $home['sections'],
+        ]);
+    }
+
+    #[OA\Get(
         path: '/v1/introduction',
         tags: ['Content'],
         summary: 'Get introduction configuration',
@@ -134,7 +208,7 @@ class ContentController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'introduction', type: 'object')
+                new OA\Property(property: 'introduction', type: 'object'),
             ]
         )
     )]
@@ -143,7 +217,7 @@ class ContentController extends Controller
     {
         $tenant = $request->attributes->get('tenant');
 
-        if (!$tenant) {
+        if (! $tenant) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Tenant not resolved.',
@@ -168,7 +242,7 @@ class ContentController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'config', type: 'object')
+                new OA\Property(property: 'config', type: 'object'),
             ]
         )
     )]
@@ -177,7 +251,7 @@ class ContentController extends Controller
     {
         $tenant = $request->attributes->get('tenant');
 
-        if (!$tenant) {
+        if (! $tenant) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Tenant not resolved.',
@@ -204,7 +278,7 @@ class ContentController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'payment_settings', type: 'object')
+                new OA\Property(property: 'payment_settings', type: 'object'),
             ]
         )
     )]
@@ -213,7 +287,7 @@ class ContentController extends Controller
     {
         $tenant = $request->attributes->get('tenant');
 
-        if (!$tenant) {
+        if (! $tenant) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Tenant not resolved.',
@@ -230,11 +304,11 @@ class ContentController extends Controller
                 ->get();
 
             // Get Shopify payment settings (currency, card brands, etc.)
-            $shopifyService = new ShopifyStorefrontService();
+            $shopifyService = new ShopifyStorefrontService;
             $shopifySettings = $shopifyService->getPaymentSettings($tenant);
 
             // Get card brands from database
-            $cardBrands = \App\Models\CardBrand::where('tenant_id', $tenant->id)
+            $cardBrands = CardBrand::where('tenant_id', $tenant->id)
                 ->where('is_enabled', true)
                 ->orderBy('sort_order')
                 ->get()
@@ -261,7 +335,7 @@ class ContentController extends Controller
             $paymentMethods = $gateways->map(function ($gateway) {
                 $method = [
                     'type' => $gateway->gateway_type,
-                    'display_name' => $gateway->display_name ?: \App\Enums\PaymentGatewayType::from($gateway->gateway_type)->getLabel(),
+                    'display_name' => $gateway->display_name ?: PaymentGatewayType::from($gateway->gateway_type)->getLabel(),
                     'is_test_mode' => $gateway->is_test_mode,
                     'config' => $gateway->getPublicConfig(),
                     'supports_apple_pay' => $gateway->apple_pay_enabled,

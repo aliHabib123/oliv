@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/shop_by_brand.schema.json",
+  "title": "Shop by brand v1",
+  "description": "Grid or strip of brands (logo + name). The API fills title from the catalog when the client gave none.",
+  "allOf": [{ "$ref": "section.schema.json" }],
+  "properties": {
+    "type": { "const": "shop_by_brand" },
+    "version": { "const": 1 },
+    "props": {
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "required": ["link", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "link": {
+                "allOf": [{ "$ref": "common.schema.json#/$defs/link" }],
+                "properties": { "type": { "enum": ["brand"] } }
+              },
+              "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+              "image": { "$ref": "common.schema.json#/$defs/image" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

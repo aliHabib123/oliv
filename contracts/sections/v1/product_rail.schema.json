@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/product_rail.schema.json",
+  "title": "Product rail v1",
+  "description": "Horizontal list of products. Replaces the legacy 'product_list' (source.type manual) and 'new_releases' (source.type newest) blocks. Products are fetched by the app from the catalog endpoints.",
+  "allOf": [{ "$ref": "section.schema.json" }],
+  "properties": {
+    "type": { "const": "product_rail" },
+    "version": { "const": 1 },
+    "props": {
+      "type": "object",
+      "required": ["source", "limit"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+        "source": { "$ref": "common.schema.json#/$defs/product_source" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "see_all": { "$ref": "common.schema.json#/$defs/link", "description": "Target of the 'See all' action; hidden when absent." }
+      }
+    }
+  }
+}

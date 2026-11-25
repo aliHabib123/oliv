@@ -1,0 +1,38 @@
+{
+  "id": "sec_brands",
+  "type": "shop_by_brand",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "title": {
+      "en": "Our brands",
+      "ar": "علاماتنا التجارية"
+    },
+    "items": [
+      {
+        "link": {
+          "type": "brand",
+          "value": "atelier-noor"
+        },
+        "title": {
+          "en": "Atelier Noor",
+          "ar": "أتيليه نور"
+        },
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/brand-noor.png",
+          "ratio": "logo"
+        }
+      },
+      {
+        "link": {
+          "type": "brand",
+          "value": "sahara-studio"
+        },
+        "title": {
+          "en": "Sahara Studio",
+          "ar": null
+        }
+      }
+    ]
+  }
+}

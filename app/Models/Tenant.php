@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\Home\HomeLayoutCache;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Tenant extends Model
@@ -28,6 +31,7 @@ class Tenant extends Model
         'status',
         'commerce_platform',
         'home_layout',
+        'theme_id',
     ];
 
     protected $casts = [
@@ -46,6 +50,16 @@ class Tenant extends Model
 
                 $tenant->app_key = $appKey;
             }
+
+            if (empty($tenant->theme_id)) {
+                $tenant->theme_id = Theme::default()?->id;
+            }
+        });
+
+        static::updated(function (Tenant $tenant): void {
+            if ($tenant->wasChanged(['theme_id', 'home_layout'])) {
+                DB::afterCommit(fn () => HomeLayoutCache::forgetTenant($tenant->id));
+            }
         });
     }
 
@@ -60,6 +74,11 @@ class Tenant extends Model
     public function users()
     {
         return $this->hasMany(User::class);
+    }
+
+    public function theme(): BelongsTo
+    {
+        return $this->belongsTo(Theme::class);
     }
 
     public function homeLayouts()

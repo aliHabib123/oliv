@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/common.schema.json",
+  "title": "Shared building blocks for section schemas v1",
+  "$defs": {
+    "localized_text": {
+      "description": "Text shown to shoppers. `en` is always present; `ar` is null when the client has not translated it (the app falls back to `en`).",
+      "type": "object",
+      "required": ["en", "ar"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "string", "minLength": 1 },
+        "ar": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "image": {
+      "description": "An absolute image URL plus the name of the theme image ratio it was cropped to (a key of theme.image_ratios).",
+      "type": "object",
+      "required": ["url", "ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "ratio": { "$ref": "#/$defs/ratio_name" },
+        "alt": { "$ref": "#/$defs/localized_text" }
+      }
+    },
+    "ratio_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "link_type": {
+      "type": "string",
+      "enum": ["product", "collection", "category", "brand", "url"]
+    },
+    "link": {
+      "description": "Where a tap goes. `value` is the commerce-layer id/handle for product, collection, category and brand, or an absolute http(s) URL for type url.",
+      "type": "object",
+      "required": ["type", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "$ref": "#/$defs/link_type" },
+        "value": { "type": "string", "minLength": 1 }
+      },
+      "if": { "properties": { "type": { "const": "url" } } },
+      "then": { "properties": { "value": { "format": "uri", "pattern": "^https?://" } } }
+    },
+    "schedule": {
+      "description": "Optional publish window. Both bounds are ISO 8601 UTC (trailing Z); null means open-ended.",
+      "type": "object",
+      "required": ["starts_at", "ends_at"],
+      "additionalProperties": false,
+      "properties": {
+        "starts_at": { "$ref": "#/$defs/utc_datetime_or_null" },
+        "ends_at": { "$ref": "#/$defs/utc_datetime_or_null" }
+      }
+    },
+    "utc_datetime_or_null": {
+      "anyOf": [
+        { "type": "null" },
+        { "type": "string", "format": "date-time", "pattern": "Z$" }
+      ]
+    },
+    "section_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "product_source": {
+      "description": "Which products a rail shows. The app fetches them from the catalog endpoints; the home response does not embed products.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string", "enum": ["manual", "collection", "category", "brand", "newest"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "manual" } } },
+          "then": {
+            "required": ["type", "product_ids"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "const": "manual" },
+              "product_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["collection", "category", "brand"] } } },
+          "then": {
+            "required": ["type", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "enum": ["collection", "category", "brand"] },
+              "value": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "newest" } } },
+          "then": {
+            "additionalProperties": false,
+            "properties": { "type": { "const": "newest" } }
+          }
+        }
+      ]
+    }
+  }
+}

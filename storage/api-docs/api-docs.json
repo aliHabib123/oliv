@@ -1716,6 +1716,93 @@
                 ]
             }
         },
+        "/v1/home": {
+            "get": {
+                "tags": [
+                    "Content"
+                ],
+                "summary": "Get the home screen (v2): theme and sections",
+                "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. The legacy block layout stays at /v1/home-layout.",
+                "operationId": "58adabe76239357afa2da23376af03c9",
+                "parameters": [
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "description": "Category handle; falls back to the default home layout",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Theme and sections",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "version": {
+                                            "type": "integer",
+                                            "example": 2
+                                        },
+                                        "theme": {
+                                            "description": "themes/v1 contract",
+                                            "type": "object"
+                                        },
+                                        "sections": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "type": {
+                                                        "type": "string",
+                                                        "example": "hero"
+                                                    },
+                                                    "version": {
+                                                        "type": "integer",
+                                                        "example": 1
+                                                    },
+                                                    "visible": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "schedule": {
+                                                        "type": "object",
+                                                        "nullable": true
+                                                    },
+                                                    "props": {
+                                                        "type": "object"
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Tenant not resolved"
+                    },
+                    "503": {
+                        "description": "No theme configured"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/introduction": {
             "get": {
                 "tags": [
@@ -2382,7 +2469,7 @@
                                     "transaction_reference": {
                                         "description": "Unique transaction reference from the app",
                                         "type": "string",
-                                        "example": "oliv_1776077904637"
+                                        "example": "yottocode_1776077904637"
                                     },
                                     "post_url": {
                                         "description": "Webhook URL or empty string",

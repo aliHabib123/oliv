@@ -1,0 +1,32 @@
+{
+  "id": "sec_promo_sale",
+  "type": "promo_banner",
+  "version": 1,
+  "visible": true,
+  "schedule": {
+    "starts_at": "2026-11-27T00:00:00Z",
+    "ends_at": "2026-12-02T23:59:59Z"
+  },
+  "props": {
+    "image": {
+      "url": "https://cdn.example.com/yottocode/demo/promo-sale.jpg",
+      "ratio": "banner"
+    },
+    "title": {
+      "en": "Up to 50% off",
+      "ar": "خصم حتى 50٪"
+    },
+    "text": {
+      "en": "Selected styles, while stocks last.",
+      "ar": "على تصاميم مختارة وحتى نفاد الكمية."
+    },
+    "cta_label": {
+      "en": "Shop the sale",
+      "ar": "تسوق التخفيضات"
+    },
+    "link": {
+      "type": "collection",
+      "value": "sale"
+    }
+  }
+}

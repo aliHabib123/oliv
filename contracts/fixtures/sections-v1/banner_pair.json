@@ -1,0 +1,38 @@
+{
+  "id": "sec_pair_gender",
+  "type": "banner_pair",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "items": [
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/pair-women.jpg",
+          "ratio": "banner_half"
+        },
+        "title": {
+          "en": "For her",
+          "ar": "لها"
+        },
+        "link": {
+          "type": "category",
+          "value": "women"
+        }
+      },
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/pair-men.jpg",
+          "ratio": "banner_half"
+        },
+        "title": {
+          "en": "For him",
+          "ar": "له"
+        },
+        "link": {
+          "type": "category",
+          "value": "men"
+        }
+      }
+    ]
+  }
+}
