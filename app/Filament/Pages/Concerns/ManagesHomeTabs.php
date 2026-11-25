@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Concerns;
 use App\Models\HomeTab;
 use App\Models\Preset;
 use App\Models\Tenant;
+use App\Services\Home\LegacyBlockConverter;
 use App\Services\Shopify\ShopifyStorefrontService;
 use Filament\Notifications\Notification;
 use Livewire\Attributes\Locked;
@@ -13,6 +14,9 @@ use Livewire\Attributes\Locked;
  * Tabs of the Home screen page: the default tab plus one per top category
  * (from the Shopify "flutter-menu"). A category without a tab is set up from a
  * preset of the client's theme, by copying another tab, or empty.
+ *
+ * Setting a tab up (preset, copy, empty) fills its draft: a new tab stays hidden from
+ * shoppers until its first publish. Presets are legacy blocks, converted to sections.
  *
  * Used by HomeScreen, which owns the section editor for the selected tab.
  */
@@ -34,8 +38,12 @@ trait ManagesHomeTabs
 
     public string $previewTitle = '';
 
-    /** @var array<int|string, mixed> */
-    public array $previewBlocks = [];
+    /**
+     * Sections shown in the preset / tab preview window.
+     *
+     * @var list<array<string, mixed>>
+     */
+    public array $previewSectionsModal = [];
 
     protected function loadCategories(Tenant $tenant): void
     {
@@ -117,8 +125,6 @@ trait ManagesHomeTabs
 
         $this->selectedTabId = $tab?->id;
         $this->fillForm();
-
-        $this->dispatch('preview-updated', data: $this->liveBlocks);
     }
 
     /**
@@ -134,7 +140,7 @@ trait ManagesHomeTabs
         $items = [[
             'handle' => null,
             'title' => 'Default tab',
-            'state' => isset($tabs['']) ? ($tabs['']->status === 'active' ? 'shown' : 'hidden') : 'empty',
+            'state' => isset($tabs['']) ? $this->tabState($tabs['']) : 'empty',
         ]];
 
         foreach ($this->categories as $category) {
@@ -143,7 +149,7 @@ trait ManagesHomeTabs
             $items[] = [
                 'handle' => $category['handle'],
                 'title' => $category['title'],
-                'state' => $tab ? ($tab->status === 'active' ? 'shown' : 'hidden') : 'not_set_up',
+                'state' => $tab ? $this->tabState($tab) : 'not_set_up',
             ];
         }
 
@@ -155,19 +161,33 @@ trait ManagesHomeTabs
             'activeTitle' => $this->activeTabTitle(),
             'activeIsSetUp' => $active !== null || $this->activeTab === null,
             'activeIsShown' => $active?->status === 'active',
+            'activeIsPublished' => (bool) $active?->isPublished(),
             'activeIsCategory' => $this->activeTab !== null && $active !== null,
             'categoryMenuReady' => $this->categoryMenuReady,
             'presets' => Preset::query()->availableFor($tenant)->orderBy('name')->get(['id', 'name', 'preview_image']),
             'copySources' => $tabs
                 ->reject(fn (HomeTab $tab) => ($tab->category_handle ?? null) === $this->activeTab)
-                ->filter(fn (HomeTab $tab) => ! empty($tab->layout_data))
+                ->filter(fn (HomeTab $tab) => ! empty($tab->editorSections()) || ! empty($tab->layout_data))
                 ->map(fn (HomeTab $tab) => ['id' => $tab->id, 'title' => $tab->is_default ? 'Default tab' : ($tab->category_title ?: $tab->category_handle)])
                 ->values()
                 ->all(),
             'previewOpen' => $this->previewOpen,
             'previewTitle' => $this->previewTitle,
-            'previewBlocks' => $this->previewBlocks,
+            'previewSections' => $this->previewSectionsModal,
         ];
+    }
+
+    /**
+     * Badge state of a tab: unpublished changes win over hidden, so drafts are never missed.
+     */
+    private function tabState(HomeTab $tab): string
+    {
+        return match (true) {
+            ! $tab->isPublished() => 'not_published',
+            $tab->hasDraft() => 'draft',
+            $tab->status !== 'active' => 'hidden',
+            default => 'shown',
+        };
     }
 
     public function startFromPreset(int $presetId): void
@@ -181,11 +201,11 @@ trait ManagesHomeTabs
             return;
         }
 
-        $this->fillActiveTab($blocks);
+        $this->fillActiveTab($this->fromLegacyBlocks($blocks));
 
         Notification::make()
             ->title('Preset applied')
-            ->body("{$this->activeTabTitle()} now starts from “{$preset->name}”.")
+            ->body("{$this->activeTabTitle()} now starts from “{$preset->name}” as a draft. Shoppers see it once you publish.")
             ->success()
             ->send();
     }
@@ -194,17 +214,18 @@ trait ManagesHomeTabs
     {
         $source = HomeTab::where('tenant_id', $this->resolveTenant()->id)->find($tabId);
 
-        if (! $source || empty($source->layout_data)) {
+        if (! $source || (empty($source->editorSections()) && empty($source->layout_data))) {
             $this->notifyFailure('That tab has nothing to copy.');
 
             return;
         }
 
-        $this->fillActiveTab($source->layout_data);
+        // What the other tab's editor shows (its draft, else its published sections).
+        $this->fillActiveTab($source->editorSections() ?? $this->fromLegacyBlocks($source->layout_data ?? []));
 
         Notification::make()
             ->title('Tab copied')
-            ->body("{$this->activeTabTitle()} now has the same sections as {$this->tabTitle($source)}.")
+            ->body("{$this->activeTabTitle()} now has the same sections as {$this->tabTitle($source)}, as a draft. Shoppers see it once you publish.")
             ->success()
             ->send();
     }
@@ -215,11 +236,28 @@ trait ManagesHomeTabs
     }
 
     /**
+     * Sections for a tab that starts from legacy blocks (presets).
+     *
+     * @param  array<int|string, mixed>  $blocks
+     * @return list<array<string, mixed>>
+     */
+    private function fromLegacyBlocks(array $blocks): array
+    {
+        return array_values(app(LegacyBlockConverter::class)->convert($blocks, ['tenant_id' => $this->resolveTenant()->id]));
+    }
+
+    /**
      * Shows or hides the active category tab in the app. Hidden tabs fall back to the default tab.
      */
     public function toggleShown(): void
     {
         if ($this->activeTab === null || ! ($tab = $this->tabFor($this->activeTab))) {
+            return;
+        }
+
+        if (! $tab->isPublished()) {
+            $this->notifyFailure('Publish this tab first. Shoppers see it once it’s published.');
+
             return;
         }
 
@@ -237,30 +275,34 @@ trait ManagesHomeTabs
     public function previewPreset(int $presetId): void
     {
         $preset = Preset::query()->availableFor($this->resolveTenant())->find($presetId);
+        $blocks = $preset?->blocks();
 
-        $this->openPreview($preset?->name ?? '', $preset?->blocks());
+        $this->openPreview($preset?->name ?? '', $blocks === null ? null : $this->fromLegacyBlocks($blocks));
     }
 
     public function previewTab(int $tabId): void
     {
         $tab = HomeTab::where('tenant_id', $this->resolveTenant()->id)->find($tabId);
 
-        $this->openPreview($tab ? $this->tabTitle($tab) : '', $tab?->layout_data);
+        $this->openPreview(
+            $tab ? $this->tabTitle($tab) : '',
+            $tab ? ($tab->editorSections() ?? $this->fromLegacyBlocks($tab->layout_data ?? [])) : null,
+        );
     }
 
     public function closePreview(): void
     {
         $this->previewOpen = false;
-        $this->previewBlocks = [];
+        $this->previewSectionsModal = [];
     }
 
     /**
-     * @param  array<int|string, mixed>|null  $blocks
+     * @param  list<array<string, mixed>>|null  $sections
      */
-    private function openPreview(string $title, ?array $blocks): void
+    private function openPreview(string $title, ?array $sections): void
     {
         // Guard against huge legacy payloads (eg base64 assets) freezing the browser.
-        if ($blocks === null || strlen((string) json_encode($blocks)) > 250_000) {
+        if ($sections === null || strlen((string) json_encode($sections)) > 250_000) {
             $this->closePreview();
             $this->notifyFailure('There is no preview for this one.');
 
@@ -268,29 +310,41 @@ trait ManagesHomeTabs
         }
 
         $this->previewTitle = $title;
-        $this->previewBlocks = $blocks;
+        $this->previewSectionsModal = $sections;
         $this->previewOpen = true;
     }
 
     /**
-     * Creates or replaces the active tab's sections, then opens it in the editor.
+     * Puts sections in the active tab's draft, then opens it in the editor. A tab created here
+     * is hidden from shoppers and unpublished until it is published.
      *
-     * @param  array<int|string, mixed>  $blocks
+     * @param  list<array<string, mixed>>  $sections
      */
-    private function fillActiveTab(array $blocks): void
+    private function fillActiveTab(array $sections): void
     {
         $tenant = $this->resolveTenant();
         $tab = $this->tabFor($this->activeTab);
+        $content = [
+            'draft_sections' => array_values($sections),
+            'draft_updated_at' => now(),
+        ];
+        $unpublished = [
+            'layout_data' => [],
+            'sections' => [],
+            'sections_source' => HomeTab::SOURCE_V2,
+            'status' => 'inactive',
+            'published_at' => null,
+        ];
 
         if ($tab) {
-            $tab->update(['layout_data' => $blocks]);
+            $tab->update($content);
         } elseif ($this->activeTab === null) {
             HomeTab::create([
                 'tenant_id' => $tenant->id,
                 'is_default' => true,
-                'layout_data' => $blocks,
+                ...$unpublished,
+                ...$content,
                 'name' => 'Default tab',
-                'status' => 'active',
             ]);
         } else {
             $category = $this->category($this->activeTab);
@@ -307,9 +361,9 @@ trait ManagesHomeTabs
                 'category_gid' => $category['gid'],
                 'category_title' => $category['title'],
                 'is_default' => false,
-                'layout_data' => $blocks,
+                ...$unpublished,
+                ...$content,
                 'name' => $category['title'],
-                'status' => 'active',
             ]);
         }
 

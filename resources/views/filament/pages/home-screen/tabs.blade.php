@@ -6,6 +6,8 @@
     $stateBadge = [
         'hidden' => ['Hidden', 'gray'],
         'not_set_up' => ['Not set up', 'warning'],
+        'not_published' => ['Not published', 'warning'],
+        'draft' => ['Unpublished changes', 'info'],
         'empty' => ['Empty', 'gray'],
     ];
 @endphp
@@ -39,21 +41,25 @@
     @if ($activeIsCategory)
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-gray-600 dark:text-gray-300">
-                @if ($activeIsShown)
+                @if (! $activeIsPublished)
+                    This tab isn’t published yet; shoppers browsing {{ $activeTitle }} see the default tab until you publish it.
+                @elseif ($activeIsShown)
                     Shoppers browsing {{ $activeTitle }} see this tab.
                 @else
                     This tab is hidden; shoppers browsing {{ $activeTitle }} see the default tab.
                 @endif
             </p>
 
-            <x-filament::button
-                size="sm"
-                :color="$activeIsShown ? 'gray' : 'primary'"
-                :icon="$activeIsShown ? 'heroicon-o-eye-slash' : 'heroicon-o-eye'"
-                wire:click="toggleShown"
-            >
-                {{ $activeIsShown ? 'Hide tab' : 'Show tab' }}
-            </x-filament::button>
+            @if ($activeIsPublished)
+                <x-filament::button
+                    size="sm"
+                    :color="$activeIsShown ? 'gray' : 'primary'"
+                    :icon="$activeIsShown ? 'heroicon-o-eye-slash' : 'heroicon-o-eye'"
+                    wire:click="toggleShown"
+                >
+                    {{ $activeIsShown ? 'Hide tab' : 'Show tab' }}
+                </x-filament::button>
+            @endif
         </div>
     @endif
 
@@ -136,7 +142,7 @@
                 </div>
 
                 <div class="flex justify-center overflow-y-auto bg-gray-100 p-6 dark:bg-gray-950">
-                    @include('filament.pages.home-screen.preview-phone', ['layoutData' => $previewBlocks])
+                    @livewire(\App\Livewire\HomeScreenPreview::class, ['sections' => $previewSections, 'followsEditor' => false], key('home-preview-modal-' . md5($previewTitle . count($previewSections))))
                 </div>
             </div>
         </div>

@@ -35,4 +35,9 @@
             @endif
         </p>
     @endif
+
+    <p class="yc-theme-switch-note yc-theme-switch-images">
+        Banners and tiles you uploaded are cropped to {{ $current?->name ?? 'your current theme' }}’s shapes. After switching,
+        upload them again on the Home screen so they fit {{ $theme->name }}.
+    </p>
 </div>

@@ -4,6 +4,35 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-01 — /v1/home: published content only, unknown country ignored (card 3.1)
+
+No schema change.
+
+- `GET /v1/home` and `GET /v1/home-layout` serve only published content. The portal now saves edits as a draft; shoppers
+  see them after the client publishes. A tab set up in the portal is hidden from the app until its first publish.
+- `GET /v1/home`: an unknown `country` / `X-Country` is ignored (treated as no country) instead of a 422, so the home
+  screen always loads. `/v1/catalog/*` still answers 422.
+- Uploaded section images are cropped to the theme's ratio for their ratio name (e.g. Fashion `hero` = 4:5); the stored
+  `{url, ratio}` shape is unchanged.
+
+## 2026-11-30 — sections v1.2: grid sources, category link values (card 3.1)
+
+Additive, on top of v1.1 (card M3.1 below): section `version` stays 1, existing payloads and fixtures stay valid, current app builds need no change.
+
+- `shop_by_category` and `shop_by_brand` get an optional `props.source {type, parent?, limit?}`:
+  `manual` (default; `items` as given), `menu` (category grid: the store menu's categories, top level or the children of `parent`),
+  `brands` (brand grid: the store's brands), `mixed` (`items` first, then filled from the store up to `limit`, which is required).
+  `props.items` may be empty when `source` is `menu`, `brands` or `mixed`.
+- `source` is editor-side. `GET /v1/home` resolves it into concrete `items` (`{link, title, image?}`, at least one) and never
+  sends `source`; a grid that resolves to nothing is left out. Auto items have no `image` when the store has none
+  (`image` was already optional on grid items), so the app draws a text tile.
+- `GET /v1/home` now reads the shopper's language and country like `/v1/catalog/*` (`Accept-Language`, `country` / `X-Country`);
+  an invalid country is a 422 (changed 2026-12-01: ignored).
+- Link `value` for type `category` is the category's collection id (`collection_id` in `/v1/catalog/categories`), not the
+  menu item id. This matches what the 2.2 legacy converter already writes. Menu items without a collection are never
+  category links. Text-only change in `common.schema.json`.
+- Fixtures: `fixtures/sections-v1-sources/` holds stored (editor-side) grids with a source.
+
 ## 2026-11-26 — themes v1.1, sections v1.1 (card M3.1, Grocery)
 
 Additive only: every new field is optional and the schema folders stay `v1` (section and theme `version` stay 1).

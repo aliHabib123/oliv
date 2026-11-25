@@ -12,15 +12,19 @@ use Symfony\Component\HttpFoundation\Response;
  * Reads the shopper's language (`Accept-Language`, en|ar) and country
  * (`country` query param or `X-Country` header, ISO 3166-1 alpha-2) into the
  * `commerce_context` request attribute. Without a supported language the language
- * is null, so the store's main language applies. An unknown country is a 422.
+ * is null, so the store's main language applies. An unknown country is a 422, except on
+ * routes using the `lenient` parameter (`ResolveCommerceContext::class.':lenient'`, used by
+ * /v1/home so a home screen always loads), where it is ignored (no country).
  */
 class ResolveCommerceContext
 {
     public const ATTRIBUTE = 'commerce_context';
 
-    public function handle(Request $request, Closure $next): Response
+    public const LENIENT = 'lenient';
+
+    public function handle(Request $request, Closure $next, ?string $mode = null): Response
     {
-        $request->attributes->set(self::ATTRIBUTE, new CommerceContext($this->language($request), $this->country($request)));
+        $request->attributes->set(self::ATTRIBUTE, new CommerceContext($this->language($request), $this->country($request, $mode === self::LENIENT)));
 
         return $next($request);
     }
@@ -42,7 +46,7 @@ class ResolveCommerceContext
         return null;
     }
 
-    private function country(Request $request): ?string
+    private function country(Request $request, bool $lenient = false): ?string
     {
         $country = $request->query('country', $request->header('X-Country'));
 
@@ -53,6 +57,10 @@ class ResolveCommerceContext
         $country = is_string($country) ? strtoupper(trim($country)) : '';
 
         if (! CommerceContext::isCountry($country)) {
+            if ($lenient) {
+                return null;
+            }
+
             throw ValidationException::withMessages(['country' => 'The country must be an ISO 3166-1 alpha-2 code, e.g. AE.']);
         }
 

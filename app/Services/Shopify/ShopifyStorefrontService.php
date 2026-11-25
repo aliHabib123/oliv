@@ -7,6 +7,7 @@ use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\RateLimitedException;
 use App\Services\Commerce\Exceptions\UnauthorizedException;
 use App\Services\Commerce\Exceptions\UnavailableException;
+use App\Support\StoreTimeout;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -99,7 +100,7 @@ class ShopifyStorefrontService
 
         try {
             $response = Http::withHeaders($headers)
-                ->timeout(30)
+                ->timeout(StoreTimeout::seconds(30))
                 ->post($endpoint, [
                     'query' => $query,
                     'variables' => $variables,

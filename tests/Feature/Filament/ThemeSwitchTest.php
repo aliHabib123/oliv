@@ -65,7 +65,7 @@ class ThemeSwitchTest extends TestCase
     {
         $props = match ($type) {
             'product_rail' => ['source' => ['type' => 'newest'], 'limit' => 4],
-            'shop_by_category' => ['source' => ['type' => 'categories', 'ids' => ['gid://shopify/Collection/1']]],
+            'shop_by_category' => ['items' => [['link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/1'], 'title' => ['en' => 'Women', 'ar' => null]]]],
             default => [],
         };
 

@@ -6,6 +6,7 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Commerce\Exceptions\NotFoundException;
+use App\Support\StoreTimeout;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -367,7 +368,7 @@ class ShopifyAdminService
                 'X-Shopify-Access-Token' => $token,
                 'Content-Type' => 'application/json',
             ])
-                ->timeout(30)
+                ->timeout(StoreTimeout::seconds(30))
                 ->post($endpoint, [
                     'query' => $query,
                     'variables' => $variables,

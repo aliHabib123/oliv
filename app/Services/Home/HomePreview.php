@@ -1,0 +1,382 @@
+<?php
+
+namespace App\Services\Home;
+
+use App\Models\Tenant;
+use App\Models\Theme;
+use Illuminate\Support\Carbon;
+
+/**
+ * Data for the Home screen editor's phone preview: a tab's sections (the draft, as the
+ * editor holds it) ready to draw in English or Arabic, styled by the client's theme tokens.
+ *
+ * Unlike /v1/home nothing is left out: hidden sections, sections outside their schedule and
+ * grids with nothing to show are kept, with a note, so the client sees the whole tab.
+ * Product rows show real products from the store (cached like /v1/catalog) and fall back
+ * to placeholders when the store can't be read.
+ */
+class HomePreview
+{
+    public const LOCALES = ['en', 'ar'];
+
+    /** Cards drawn per product row. */
+    private const RAIL_CARDS = 6;
+
+    /** Product rows read from the store per preview; later rows show placeholders. */
+    public const MAX_RAIL_READS = 10;
+
+    private int $railReads = 0;
+
+    /** Fallback ratios when the theme has none for a name. */
+    private const RATIO_FALLBACKS = [
+        'hero' => '4:5', 'banner' => '16:9', 'banner_half' => '3:4', 'tile' => '3:4', 'logo' => '1:1',
+        'product' => '3:4', 'banner_strip' => '11:3', 'banner_third' => '6:5', 'tile_wide' => '7:5', 'tile_portrait' => '14:15',
+    ];
+
+    /** banner_grid: ratio name by the number of banners in a row (as in the editor). */
+    private const BANNER_GRID_RATIOS = [1 => 'banner_strip', 2 => 'banner_half', 3 => 'banner_third'];
+
+    public function __construct(private GridSourceResolver $grids) {}
+
+    /**
+     * @param  list<array<string, mixed>>  $sections  section envelopes (contracts/sections/v1)
+     * @return array{locale: string, dir: string, style: string, font_url: ?string, sections: list<array<string, mixed>>}
+     */
+    public function build(Tenant $tenant, array $sections, string $locale = 'en', ?Carbon $now = null): array
+    {
+        $locale = in_array($locale, self::LOCALES, true) ? $locale : 'en';
+        $now ??= Carbon::now();
+        $this->railReads = 0;
+        $theme = ($tenant->theme ?? Theme::default())?->toContract();
+
+        $items = [];
+
+        foreach (array_values($sections) as $section) {
+            if (! is_array($section) || ! is_string($section['type'] ?? null)) {
+                continue;
+            }
+
+            $item = $this->section($section, $tenant, $locale, $now);
+
+            if ($item !== null) {
+                $items[] = $item;
+            }
+        }
+
+        $font = $this->fontFamily($theme, $locale);
+
+        return [
+            'locale' => $locale,
+            'dir' => $locale === 'ar' ? 'rtl' : 'ltr',
+            'style' => $this->style($theme, $font),
+            'font_url' => $font ? 'https://fonts.bunny.net/css?family='.str_replace(' ', '-', strtolower($font)).':400,500,600,700&display=swap' : null,
+            'sections' => $items,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $section
+     * @return array<string, mixed>|null
+     */
+    private function section(array $section, Tenant $tenant, string $locale, Carbon $now): ?array
+    {
+        $type = $section['type'];
+        $props = is_array($section['props'] ?? null) ? $section['props'] : [];
+        $t = fn (mixed $text): ?string => self::text($text, $locale);
+
+        $choice = fn (string $key, array $allowed, string $default): string => in_array($props[$key] ?? null, $allowed, true) ? $props[$key] : $default;
+
+        $data = match ($type) {
+            'announcement_bar' => [
+                'messages' => array_values(array_filter(array_map(
+                    fn ($message) => is_array($message) ? $t($message['text'] ?? null) : null,
+                    self::list($props['messages'] ?? null),
+                ))),
+            ],
+            'hero' => [
+                'slides' => array_map(fn (array $slide): array => [
+                    'image' => self::image($slide['image'] ?? null),
+                    'badge' => $t($slide['badge'] ?? null),
+                    'title' => $t($slide['title'] ?? null),
+                    'subtitle' => $t($slide['subtitle'] ?? null),
+                    'cta' => $t($slide['cta_label'] ?? null),
+                ], self::list($props['slides'] ?? null)),
+                'style' => $choice('style', ['full', 'peek'], 'full'),
+            ],
+            'shop_by_category', 'shop_by_brand' => [
+                'title' => $t($props['title'] ?? null),
+                'items' => array_map(fn (array $item): array => [
+                    'title' => $t($item['title'] ?? null),
+                    'image' => self::image($item['image'] ?? null),
+                ], $this->gridItems($section, $props, $tenant)),
+                'layout' => $type === 'shop_by_category' ? $choice('layout', ['carousel', 'grid'], 'carousel') : 'carousel',
+                'columns' => in_array($props['columns'] ?? null, [3, 4], true) ? $props['columns'] : 4,
+                'view_all' => $type === 'shop_by_category' && ($props['show_view_all'] ?? false) === true,
+            ],
+            'tile_rail' => [
+                'title' => $t($props['title'] ?? null),
+                'see_all' => is_array($props['see_all'] ?? null) && filled($props['see_all']['type'] ?? null),
+                'label_style' => $choice('label_style', ['none', 'below', 'bar'], 'below'),
+                'items' => array_map(fn (array $item): array => [
+                    'title' => $t($item['title'] ?? null),
+                    'image' => self::image($item['image'] ?? null),
+                ], array_slice(self::list($props['items'] ?? null), 0, 20)),
+            ],
+            'banner_grid' => [
+                'title' => $t($props['title'] ?? null),
+                'see_all' => is_array($props['see_all'] ?? null) && filled($props['see_all']['type'] ?? null),
+                'gap' => $choice('gap', ['none', 'xs', 'sm', 'md'], 'sm'),
+                'rows' => array_map(function (array $row) use ($t): array {
+                    $items = array_slice(self::list($row['items'] ?? null), 0, 3);
+
+                    return [
+                        'ratio' => str_replace('_', '-', self::BANNER_GRID_RATIOS[max(1, count($items))]),
+                        'items' => array_map(fn (array $item): array => [
+                            'title' => $t($item['title'] ?? null),
+                            'image' => self::image($item['image'] ?? null),
+                            'flex' => is_int($item['flex'] ?? null) ? max(1, min(12, $item['flex'])) : 1,
+                        ], $items),
+                    ];
+                }, array_slice(self::list($props['rows'] ?? null), 0, 6)),
+            ],
+            'product_rail' => [
+                'title' => $t($props['title'] ?? null),
+                'see_all' => is_array($props['see_all'] ?? null) && filled($props['see_all']['type'] ?? null),
+                'layout' => $choice('layout', ['card', 'compact'], 'card'),
+                'background' => $choice('background', ['default', 'sale_surface'], 'default'),
+                'countdown' => $this->countdown($props['countdown_ends_at'] ?? null, $now),
+                ...$this->railProducts($tenant, is_array($props['source'] ?? null) ? $props['source'] : [], (int) ($props['limit'] ?? 10), $locale),
+            ],
+            'promo_banner' => [
+                'image' => self::image($props['image'] ?? null),
+                'title' => $t($props['title'] ?? null),
+                'text' => $t($props['text'] ?? null),
+                'cta' => $t($props['cta_label'] ?? null),
+            ],
+            'banner_pair' => [
+                'items' => array_map(fn (array $item): array => [
+                    'image' => self::image($item['image'] ?? null),
+                    'title' => $t($item['title'] ?? null),
+                ], array_slice(self::list($props['items'] ?? null), 0, 2)),
+            ],
+            default => null,
+        };
+
+        if ($data === null) {
+            return null;
+        }
+
+        [$state, $note] = $this->state($section, $type, $data, $now, $locale);
+
+        return [
+            'id' => is_string($section['id'] ?? null) ? $section['id'] : null,
+            'type' => $type,
+            'label' => SectionValidator::typeLabel($type),
+            'state' => $state,
+            'note' => $note,
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * Time left on a product row's deal, as the app's timer would show it ("2d 04:15:00"),
+     * "Ended" once past, or null without a deal end.
+     */
+    private function countdown(mixed $endsAt, Carbon $now): ?string
+    {
+        if (! is_string($endsAt) || $endsAt === '') {
+            return null;
+        }
+
+        try {
+            $end = Carbon::parse($endsAt);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($end->lte($now)) {
+            return 'Ended';
+        }
+
+        $seconds = (int) $now->diffInSeconds($end, true);
+        $days = intdiv($seconds, 86400);
+        $clock = sprintf('%02d:%02d:%02d', intdiv($seconds % 86400, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+
+        return $days > 0 ? "{$days}d {$clock}" : $clock;
+    }
+
+    /**
+     * Why shoppers wouldn't see a section right now, if they wouldn't.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function state(array $section, string $type, array $data, Carbon $now, string $locale): array
+    {
+        if (($section['visible'] ?? true) !== true) {
+            return ['hidden', 'Hidden'];
+        }
+
+        $schedule = is_array($section['schedule'] ?? null) ? $section['schedule'] : null;
+
+        if ($schedule !== null) {
+            try {
+                $startsAt = isset($schedule['starts_at']) ? Carbon::parse($schedule['starts_at']) : null;
+                $endsAt = isset($schedule['ends_at']) ? Carbon::parse($schedule['ends_at']) : null;
+            } catch (\Throwable) {
+                return ['scheduled', 'Not shown: the schedule can’t be read'];
+            }
+
+            $format = fn (Carbon $at): string => $at->copy()->timezone(config('app.timezone'))->format('j M Y, H:i');
+
+            if ($startsAt !== null && $startsAt->gt($now)) {
+                return ['scheduled', 'Scheduled: shows from '.$format($startsAt)];
+            }
+
+            if ($endsAt !== null && $endsAt->lte($now)) {
+                return ['scheduled', 'Schedule ended '.$format($endsAt)];
+            }
+        }
+
+        if (in_array($type, GridSourceResolver::GRID_TYPES, true) && $data['items'] === []) {
+            return ['empty', 'Not shown: nothing to show yet'];
+        }
+
+        return [null, null];
+    }
+
+    /**
+     * @param  array<string, mixed>  $section
+     * @param  array<string, mixed>  $props
+     * @return list<array<string, mixed>>
+     */
+    private function gridItems(array $section, array $props, Tenant $tenant): array
+    {
+        $props['items'] = self::list($props['items'] ?? null);
+        $section['props'] = $props;
+
+        return array_values(array_filter($this->grids->items($section, $tenant), 'is_array'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $source
+     * @return array{products: list<array<string, mixed>>, placeholder: bool}
+     */
+    private function railProducts(Tenant $tenant, array $source, int $limit, string $locale): array
+    {
+        $count = max(1, min($limit, self::RAIL_CARDS));
+        $products = null;
+
+        // Shared with /v1/home grids and the editor: after an outage, placeholders for a minute.
+        if ($this->railReads < self::MAX_RAIL_READS && ! HomeStoreHealth::isDown($tenant->id)) {
+            $this->railReads++;
+            // An availability error flags the store as down (CatalogLookup).
+            $products = CatalogLookup::for($tenant)->railProducts($source, $count, $locale);
+        }
+
+        if ($products === null || $products === []) {
+            $products = array_fill(0, $count, ['title' => null, 'brand' => null, 'price' => null, 'compare_at' => null, 'image' => null]);
+
+            return ['products' => $products, 'placeholder' => true];
+        }
+
+        return ['products' => $products, 'placeholder' => false];
+    }
+
+    /**
+     * Theme tokens as CSS custom properties for the phone (only this element carries them).
+     */
+    private function style(?array $theme, ?string $font): string
+    {
+        $tokens = $theme['tokens'] ?? [];
+        $vars = [];
+
+        foreach (['primary', 'on_primary', 'secondary', 'on_secondary', 'background', 'surface', 'on_surface', 'text_primary', 'text_secondary', 'border', 'accent', 'sale', 'sale_surface'] as $name) {
+            $color = $tokens['colors'][$name] ?? null;
+
+            if (is_string($color) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $color)) {
+                $vars['--yc-app-'.str_replace('_', '-', $name)] = $color;
+            }
+        }
+
+        foreach (['sm', 'md', 'lg'] as $name) {
+            $radius = $tokens['radius'][$name] ?? null;
+
+            if (is_int($radius) || is_float($radius)) {
+                $vars["--yc-app-radius-{$name}"] = min(64, max(0, $radius)).'px';
+            }
+        }
+
+        foreach (['headline', 'title', 'body', 'label', 'caption'] as $name) {
+            $size = $tokens['typography']['scale'][$name]['size'] ?? null;
+            $weight = $tokens['typography']['scale'][$name]['weight'] ?? null;
+
+            if (is_int($size) || is_float($size)) {
+                $vars["--yc-app-{$name}-size"] = min(48, max(8, $size)).'px';
+            }
+
+            if (is_int($weight)) {
+                $vars["--yc-app-{$name}-weight"] = (string) min(900, max(100, $weight));
+            }
+        }
+
+        if ($font !== null) {
+            $vars['--yc-app-font'] = "'{$font}'";
+        }
+
+        foreach (array_keys(self::RATIO_FALLBACKS) as $name) {
+            $ratio = $theme['image_ratios'][$name] ?? self::RATIO_FALLBACKS[$name];
+
+            if (is_string($ratio) && preg_match('/^(\d{1,3}):(\d{1,3})$/', $ratio, $m) && (int) $m[2] > 0) {
+                $vars['--yc-app-ratio-'.str_replace('_', '-', $name)] = "{$m[1]} / {$m[2]}";
+            }
+        }
+
+        return collect($vars)->map(fn (string $value, string $name) => "{$name}: {$value}")->implode('; ');
+    }
+
+    private function fontFamily(?array $theme, string $locale): ?string
+    {
+        $family = $theme['tokens']['typography']['font_family'] ?? null;
+        $font = is_array($family) ? ($family[$locale] ?? $family['en'] ?? null) : $family;
+
+        return is_string($font) && preg_match('/^[A-Za-z0-9 ]{1,40}$/', $font) ? $font : null;
+    }
+
+    /**
+     * A {en, ar} text in the preview language; Arabic falls back to English like the app.
+     */
+    public static function text(mixed $text, string $locale): ?string
+    {
+        if (is_string($text)) {
+            return trim($text) !== '' ? trim($text) : null;
+        }
+
+        if (! is_array($text)) {
+            return null;
+        }
+
+        foreach ([$locale, 'en'] as $key) {
+            if (is_string($text[$key] ?? null) && trim($text[$key]) !== '') {
+                return trim($text[$key]);
+            }
+        }
+
+        return null;
+    }
+
+    private static function image(mixed $image): ?string
+    {
+        $url = is_array($image) ? ($image['url'] ?? null) : $image;
+
+        return is_string($url) && preg_match('#^(https?://|/)#i', $url) ? $url : null;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function list(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "sec_categories_mixed",
+  "type": "shop_by_category",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "items": [
+      {
+        "link": { "type": "collection", "value": "gid://shopify/Collection/300" },
+        "title": { "en": "Eid edit", "ar": "تشكيلة العيد" },
+        "image": { "url": "https://cdn.example.com/yottocode/demo/cat-eid.jpg", "ratio": "tile" }
+      }
+    ],
+    "source": { "type": "mixed", "limit": 6 }
+  }
+}

@@ -1727,7 +1727,7 @@
                     "Content"
                 ],
                 "summary": "Get the home screen (v2): theme and sections",
-                "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. The legacy block layout stays at /v1/home-layout.",
+                "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper's country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. The legacy block layout stays at /v1/home-layout.",
                 "operationId": "58adabe76239357afa2da23376af03c9",
                 "parameters": [
                     {
@@ -1738,6 +1738,12 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
                     }
                 ],
                 "responses": {

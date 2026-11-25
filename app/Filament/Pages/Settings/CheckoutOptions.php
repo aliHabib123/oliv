@@ -53,8 +53,7 @@ class CheckoutOptions extends AppConfigurationPage
     }
 
     /**
-     * Currencies the portal offers for the basket amounts. Only ones CurrencyExponent knows the
-     * decimals of (2, or 3 for KWD / BHD / OMR).
+     * Currencies the portal offers for the basket amounts (2 decimals, or 3 for KWD / BHD / OMR).
      */
     public const CURRENCIES = ['AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'USD', 'EUR', 'GBP'];
 

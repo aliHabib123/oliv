@@ -86,8 +86,9 @@ class CheckoutSessionController extends Controller
             'shipping_address.country_code' => 'required|string|size:2',
             'shipping_address.zip' => 'required|string',
             'shipping_address.phone' => 'nullable|string',
-            'amount' => 'required|numeric|min:0.01',
-            'subtotal' => 'nullable|numeric|min:0',
+            // Plain decimals only: "1e1" is numeric but not an amount the bc math accepts.
+            'amount' => ['required', 'numeric', 'regex:/^\d+(\.\d+)?$/', 'min:0.01'],
+            'subtotal' => ['nullable', 'numeric', 'regex:/^\d+(\.\d+)?$/', 'min:0'],
             'currency' => 'required|string|size:3',
             'cart_id' => 'nullable|string',
         ]);

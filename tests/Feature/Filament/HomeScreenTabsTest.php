@@ -76,7 +76,10 @@ class HomeScreenTabsTest extends TestCase
             ->assertSee(['Default tab', 'Women', 'Men', 'Not set up'])
             ->assertSet('activeTab', null)
             ->assertSet('selectedTabId', $this->defaultTab->id)
-            ->assertSet('data.home_layout', fn (array $state): bool => array_values($state) == self::DEFAULT_BLOCKS);
+            ->assertSet('data.sections', fn (array $state): bool => count($state) === 1
+                && array_values($state)[0]['type'] === 'product_rail'
+                && array_values($state)[0]['data']['props']['title']['en'] === 'New in'
+                && array_values($state)[0]['data']['props']['source']['type'] === 'newest');
     }
 
     public function test_category_without_a_tab_offers_only_presets_of_the_clients_theme(): void
@@ -93,7 +96,7 @@ class HomeScreenTabsTest extends TestCase
             ->assertDontSee(['Grocery look', 'Retired look']);
     }
 
-    public function test_starting_from_a_preset_creates_the_category_tab(): void
+    public function test_starting_from_a_preset_creates_the_category_tab_as_an_unpublished_draft(): void
     {
         $preset = $this->preset('Fashion look', 'fashion');
 
@@ -104,11 +107,20 @@ class HomeScreenTabsTest extends TestCase
 
         $tab = HomeTab::where('tenant_id', $this->tenant->id)->forCategory('women')->firstOrFail();
 
-        $this->assertSame(self::PRESET_BLOCKS, $tab->layout_data);
+        // The preset's only block (a product list without products) has no v2 equivalent.
+        $this->assertSame([], $tab->draft_sections);
+        $this->assertNotNull($tab->draft_updated_at);
+        // Nothing reaches shoppers before the first publish: hidden, nothing published.
+        $this->assertSame([], $tab->sections);
+        $this->assertSame([], $tab->layout_data);
+        $this->assertNull($tab->published_at);
+        $this->assertSame('inactive', $tab->status);
         $this->assertSame('Women', $tab->category_title);
         $this->assertSame('gid://shopify/Collection/1', $tab->category_gid);
-        $this->assertSame('active', $tab->status);
-        $page->assertSet('selectedTabId', $tab->id)->assertSet('data.home_layout', fn (array $state): bool => array_values($state) == self::PRESET_BLOCKS);
+        $page->assertSet('selectedTabId', $tab->id)->assertSet('data.sections', [])->assertSee('Not published');
+
+        $this->getJson('/api/v1/home-layout?id=women', ['X-App-Key' => $this->tenant->app_key])
+            ->assertJsonPath('layout', self::DEFAULT_BLOCKS);
     }
 
     public function test_presets_of_another_theme_cannot_be_applied(): void
@@ -130,6 +142,16 @@ class HomeScreenTabsTest extends TestCase
             ->assertNotified('Tab copied');
 
         $tab = HomeTab::where('tenant_id', $this->tenant->id)->forCategory('men')->firstOrFail();
+        $this->assertSame($this->defaultTab->fresh()->sections, $tab->draft_sections);
+
+        // A tab that was never published can't be shown yet.
+        $page->call('toggleShown')->assertNotified('Couldn’t do that');
+        $this->assertSame('inactive', $tab->fresh()->status);
+
+        // The first publish shows it, with the legacy copy for old app builds.
+        $page->call('publish')->assertHasNoErrors()->assertNotified('Home screen published');
+        $tab->refresh();
+        $this->assertSame('active', $tab->status);
         $this->assertSame(self::DEFAULT_BLOCKS, $tab->layout_data);
 
         $page->call('toggleShown')->assertNotified('Tab hidden');
@@ -149,18 +171,27 @@ class HomeScreenTabsTest extends TestCase
             'name' => 'Women',
             'status' => 'active',
         ]);
-        $edited = [['type' => 'new_releases', 'data' => ['title' => 'Women new in', 'limit' => 4]]];
+        $defaultSections = $this->defaultTab->fresh()->sections;
 
-        Livewire::test(HomeScreen::class)
+        $page = Livewire::test(HomeScreen::class)
             ->call('selectTab', 'women')
-            ->assertSet('selectedTabId', $tab->id)
-            ->set('data.home_layout', $edited)
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertNotified('Home screen saved');
+            ->assertSet('selectedTabId', $tab->id);
 
-        $this->assertSame('Women new in', $tab->fresh()->layout_data[0]['data']['title']);
+        $key = array_key_first($page->get('data.sections'));
+
+        $page->set("data.sections.{$key}.data.props.title.en", 'Women new in')
+            ->set("data.sections.{$key}.data.props.limit", 4)
+            ->call('publish')
+            ->assertHasNoErrors()
+            ->assertNotified('Home screen published');
+
+        $tab->refresh();
+        $this->assertSame(HomeTab::SOURCE_V2, $tab->sections_source);
+        $this->assertSame(['en' => 'Women new in', 'ar' => null], $tab->sections[0]['props']['title']);
+        $this->assertSame(4, $tab->sections[0]['props']['limit']);
+        $this->assertSame([['type' => 'new_releases', 'data' => ['title' => 'Women new in', 'limit' => 4]]], $tab->layout_data);
         $this->assertSame(self::DEFAULT_BLOCKS, $this->defaultTab->fresh()->layout_data);
+        $this->assertSame($defaultSections, $this->defaultTab->fresh()->sections);
         $this->assertNull($this->tenant->fresh()->home_layout);
     }
 

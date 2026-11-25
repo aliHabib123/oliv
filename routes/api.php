@@ -23,7 +23,8 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     // Content endpoints
     Route::get('v1/ping', [ContentController::class, 'ping']);
     Route::get('v1/home-layout', [ContentController::class, 'homeLayout']);
-    Route::get('v1/home', [ContentController::class, 'home']);
+    // Grids filled from the store use the shopper's language and country, like /v1/catalog
+    Route::get('v1/home', [ContentController::class, 'home'])->middleware(ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT);
     Route::get('v1/introduction', [ContentController::class, 'introduction']);
     Route::get('v1/app-config', [ContentController::class, 'appConfig']);
     Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings']);

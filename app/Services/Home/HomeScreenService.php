@@ -5,6 +5,7 @@ namespace App\Services\Home;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\Commerce\Data\CommerceContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -15,12 +16,18 @@ use Illuminate\Support\Facades\Log;
  */
 class HomeScreenService
 {
-    public function __construct(private LegacyBlockConverter $converter) {}
+    public function __construct(
+        private LegacyBlockConverter $converter,
+        private GridSourceResolver $grids,
+    ) {}
 
     /**
+     * Grids with an automatic source are resolved per request (shopper language and country)
+     * into concrete items; the store reads behind them are cached per client like /v1/catalog.
+     *
      * @return array{theme: array<string, mixed>, sections: list<array<string, mixed>>}|null
      */
-    public function build(Tenant $tenant, ?string $categoryHandle = null): ?array
+    public function build(Tenant $tenant, ?string $categoryHandle = null, ?CommerceContext $context = null): ?array
     {
         $layoutId = HomeTabCache::categoryTabId($tenant->id, $categoryHandle);
 
@@ -36,10 +43,10 @@ class HomeScreenService
 
         return [
             'theme' => $cached['theme'],
-            'sections' => $this->visibleSections($cached['sections'], $cached['theme'], Carbon::now(), [
+            'sections' => $this->grids->resolve($this->visibleSections($cached['sections'], $cached['theme'], Carbon::now(), [
                 'tenant_id' => $tenant->id,
                 'home_tab_id' => $cached['layout_id'] ?? null,
-            ]),
+            ]), $tenant, $context),
         ];
     }
 

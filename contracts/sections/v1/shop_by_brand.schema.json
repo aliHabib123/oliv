@@ -3,6 +3,7 @@
   "$id": "https://contracts.yottocode.com/sections/v1/shop_by_brand.schema.json",
   "title": "Shop by brand v1",
   "description": "Grid or strip of brands (logo + name). The API fills title from the catalog when the client gave none.",
+  "$comment": "v1.2 (card 3.1): optional props.source; props.items may be empty when the source fills the grid. Additive, so the section version stays 1.",
   "allOf": [{ "$ref": "section.schema.json" }],
   "properties": {
     "type": { "const": "shop_by_brand" },
@@ -11,11 +12,14 @@
       "type": "object",
       "required": ["items"],
       "additionalProperties": false,
+      "anyOf": [
+        { "properties": { "items": { "minItems": 1 } } },
+        { "required": ["source"], "properties": { "source": { "properties": { "type": { "enum": ["brands", "mixed"] } } } } }
+      ],
       "properties": {
         "title": { "$ref": "common.schema.json#/$defs/localized_text" },
         "items": {
           "type": "array",
-          "minItems": 1,
           "maxItems": 24,
           "items": {
             "type": "object",
@@ -30,6 +34,18 @@
               "image": { "$ref": "common.schema.json#/$defs/image" }
             }
           }
+        },
+        "source": {
+          "description": "Where the grid's items come from. Absent or `manual`: `items` as given. `brands`: the store's brands, in the store's order. `mixed`: `items` first, then filled from the store up to `limit`. Editor-side only: GET /v1/home resolves the source into concrete `items` (at least one) and never sends `source`; a grid that resolves to no items is left out.",
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["manual", "brands", "mixed"] },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 24, "description": "Most items to show; required for mixed. All (up to 24) when absent." }
+          },
+          "if": { "properties": { "type": { "const": "mixed" } } },
+          "then": { "required": ["type", "limit"] }
         }
       }
     }

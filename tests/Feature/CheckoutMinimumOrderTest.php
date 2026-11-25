@@ -108,6 +108,21 @@ class CheckoutMinimumOrderTest extends TestCase
         $this->createSession(['amount' => '70.00', 'subtotal' => '60.00'])->assertCreated();
     }
 
+    public function test_amounts_in_exponent_notation_are_rejected(): void
+    {
+        $this->minimum(['currency' => 'AED', 'minimum_order_amount' => 6000]);
+
+        $this->createSession(['amount' => '65.00', 'subtotal' => '1e1'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('subtotal');
+
+        $this->createSession(['amount' => '5e1'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('amount');
+
+        $this->assertSame(0, CheckoutSession::count());
+    }
+
     public function test_kwd_minimum_uses_three_decimals(): void
     {
         $this->minimum(['currency' => 'KWD', 'minimum_order_amount' => 10505]);

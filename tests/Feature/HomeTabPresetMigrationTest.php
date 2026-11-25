@@ -110,8 +110,8 @@ class HomeTabPresetMigrationTest extends TestCase
             ->withArgs(fn (string $message, array $context) => str_contains($message, 'Preset has no theme') && $context['industry'] === null)
             ->once();
 
-        // Rolling back brings industry back from the theme (best effort).
-        Artisan::call('migrate:rollback', ['--step' => 2]);
+        // Rolling back brings industry back from the theme (best effort). Later migrations go first.
+        Artisan::call('migrate:rollback', ['--step' => DB::table('migrations')->where('migration', '>=', '2026_11_25_100200_add_theme_id_to_presets_table')->count()]);
 
         $this->assertSame('food_grocery', DB::table('presets')->where('name', 'Grocery')->value('industry'));
         $this->assertSame('fashion', DB::table('presets')->where('name', 'Perfume')->value('industry'));

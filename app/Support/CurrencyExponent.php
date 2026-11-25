@@ -2,31 +2,21 @@
 
 namespace App\Support;
 
+use App\Services\Commerce\Data\Money;
 use InvalidArgumentException;
 
 /**
- * Minor-unit exponent per ISO 4217 currency (AED 2: 60.00 = 6000; KWD 3: 10.500 = 10500).
- *
- * TODO(card 2.1): card 2.1 adds a Money helper with Money::EXPONENTS. Once 2.1 is merged,
- * replace this class with Money (same map) and drop it.
+ * Decimal-string amounts in a currency's minor units (AED 2: 60.00 = 6000; KWD 3: 10.500 = 10500),
+ * for portal settings and request amounts. The exponents are Money's.
  */
 final class CurrencyExponent
 {
-    public const DEFAULT = 2;
-
-    public const EXPONENTS = [
-        'BHD' => 3,
-        'KWD' => 3,
-        'OMR' => 3,
-        'JPY' => 0,
-    ];
-
     /** Store currency when a client has not picked one (no currency is configured anywhere else yet). */
     public const DEFAULT_CURRENCY = 'AED';
 
     public static function for(string $currency): int
     {
-        return self::EXPONENTS[strtoupper($currency)] ?? self::DEFAULT;
+        return Money::exponent($currency);
     }
 
     /**

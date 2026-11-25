@@ -33,7 +33,7 @@
       "enum": ["product", "collection", "category", "brand", "url"]
     },
     "link": {
-      "description": "Where a tap goes. `value` is the commerce-layer id/handle for product, collection, category and brand, or an absolute http(s) URL for type url.",
+      "description": "Where a tap goes. `value` is the commerce-layer id/handle for product, collection, category and brand, or an absolute http(s) URL for type url. For type category, `value` is the category's collection id (`collection_id` in /v1/catalog/categories), not the menu item id; menu items without a collection (links to a URL, page or product) are never category links.",
       "type": "object",
       "required": ["type", "value"],
       "additionalProperties": false,

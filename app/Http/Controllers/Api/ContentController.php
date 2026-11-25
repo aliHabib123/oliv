@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentGatewayType;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Resources\AppConfigResource;
 use App\Http\Resources\HomeTabResource;
 use App\Http\Resources\IntroductionResource;
@@ -129,7 +130,7 @@ class ContentController extends Controller
         path: '/v1/home',
         tags: ['Content'],
         summary: 'Get the home screen (v2): theme and sections',
-        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. The legacy block layout stays at /v1/home-layout.',
+        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. The legacy block layout stays at /v1/home-layout.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(
@@ -139,6 +140,8 @@ class ContentController extends Controller
         description: 'Category handle; falls back to the default home layout',
         schema: new OA\Schema(type: 'string')
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryQuery')]
     #[OA\Response(
         response: 200,
         description: 'Theme and sections',
@@ -179,7 +182,11 @@ class ContentController extends Controller
         }
 
         $category = $request->query('category');
-        $home = $homeScreen->build($tenant, is_string($category) && $category !== '' ? $category : null);
+        $home = $homeScreen->build(
+            $tenant,
+            is_string($category) && $category !== '' ? $category : null,
+            $request->attributes->get(ResolveCommerceContext::ATTRIBUTE),
+        );
 
         if (! $home) {
             return response()->json([

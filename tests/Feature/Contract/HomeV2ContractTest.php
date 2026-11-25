@@ -101,6 +101,43 @@ class HomeV2ContractTest extends TestCase
         $this->assertSame([], $this->validator->validate($section, self::BASE_URI."sections/v1/{$type}.schema.json"));
     }
 
+    public static function sourceFixtures(): array
+    {
+        return collect(glob(self::contractsDir().'/fixtures/sections-v1-sources/*.json'))
+            ->mapWithKeys(fn ($f) => [basename($f) => ['fixtures/sections-v1-sources/'.basename($f)]])
+            ->all();
+    }
+
+    /**
+     * Sections v1.2: stored grids with a source (editor-side, never served) match their type's schema.
+     */
+    #[DataProvider('sourceFixtures')]
+    public function test_grid_source_fixture_matches_its_schema(string $relative): void
+    {
+        $section = self::read($relative);
+
+        $this->assertSame($section->type, strtok(basename($relative), '.'), 'Source fixtures are named <type>.<source>.json.');
+        $this->assertSame([], $this->validator->validate($section, self::BASE_URI."sections/v1/{$section->type}.schema.json"));
+    }
+
+    public function test_grid_sources_need_items_or_an_automatic_source(): void
+    {
+        $schema = self::BASE_URI.'sections/v1/shop_by_category.schema.json';
+        $grid = self::read('fixtures/sections-v1-sources/shop_by_category.menu.json');
+
+        $grid->props->source = (object) ['type' => 'manual'];
+        $this->assertNotSame([], $this->validator->validate($grid, $schema), 'manual source with no items');
+
+        $grid->props->source = (object) ['type' => 'mixed'];
+        $this->assertNotSame([], $this->validator->validate($grid, $schema), 'mixed source without limit');
+
+        $grid->props->source = (object) ['type' => 'brands'];
+        $this->assertNotSame([], $this->validator->validate($grid, $schema), 'brand source on a category grid');
+
+        unset($grid->props->source);
+        $this->assertNotSame([], $this->validator->validate($grid, $schema), 'no source and no items');
+    }
+
     #[DataProvider('homeFixtures')]
     public function test_home_fixture_matches_home_schema(string $relative): void
     {

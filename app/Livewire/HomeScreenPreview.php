@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\Tenant;
+use App\Services\Home\HomePreview;
+use App\Services\Home\SectionValidator;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
+use Livewire\Component;
+
+/**
+ * Phone preview of a home tab's sections (v2), styled by the client's theme, with an
+ * English / Arabic switch. On the Home screen page it follows the editor (draft) through
+ * the `home-preview-updated` event; elsewhere (preset and tab previews) it shows the
+ * sections it was given.
+ *
+ * The client is always the signed-in user's own; sections only hold what that user
+ * already sees in their editor.
+ */
+class HomeScreenPreview extends Component
+{
+    public const EVENT = 'home-preview-updated';
+
+    /** Most sections drawn; a tab has far fewer. */
+    public const MAX_SECTIONS = 50;
+
+    /** @var list<array<string, mixed>> */
+    #[Locked]
+    public array $sections = [];
+
+    public string $locale = 'en';
+
+    #[Locked]
+    public bool $followsEditor = true;
+
+    #[On(self::EVENT)]
+    public function updateSections(array $sections = []): void
+    {
+        if ($this->followsEditor) {
+            $this->sections = self::limit($sections);
+        }
+    }
+
+    public function mount(array $sections = [], bool $followsEditor = true): void
+    {
+        $this->sections = self::limit($sections);
+        $this->followsEditor = $followsEditor;
+    }
+
+    /**
+     * Known section types only, at most MAX_SECTIONS: the event payload comes from the browser.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function limit(array $sections): array
+    {
+        return array_slice(array_values(array_filter(
+            $sections,
+            fn ($section) => is_array($section) && is_string($section['type'] ?? null) && isset(SectionValidator::TYPE_LABELS[$section['type']]),
+        )), 0, self::MAX_SECTIONS);
+    }
+
+    public function setLocale(string $locale): void
+    {
+        $this->locale = in_array($locale, HomePreview::LOCALES, true) ? $locale : 'en';
+    }
+
+    public function render(): View
+    {
+        $tenantId = auth()->user()?->tenant_id;
+        $tenant = $tenantId ? Tenant::find($tenantId) : null;
+
+        return view('livewire.home-screen-preview', [
+            'preview' => $tenant ? app(HomePreview::class)->build($tenant, $this->sections, $this->locale) : null,
+        ]);
+    }
+}

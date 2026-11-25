@@ -37,6 +37,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Livewire serves temporary uploads for previews from the portal's domain: never SVG
+        // (it can carry script). Uploaded images are JPEG, PNG or WebP only.
+        config(['livewire.temporary_file_upload.preview_mimes' => array_values(array_diff(
+            config('livewire.temporary_file_upload.preview_mimes', ['png', 'gif', 'bmp', 'jpg', 'jpeg', 'webp']),
+            ['svg'],
+        ))]);
+
         foreach (['catalog', 'orders'] as $name) {
             RateLimiter::for("commerce-{$name}", fn (Request $request) => Limit::perMinute(config("commerce.rate_limits.{$name}"))
                 ->by($request->header('X-App-Key', '').'|'.$request->ip()));

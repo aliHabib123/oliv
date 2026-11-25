@@ -2,19 +2,24 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Forms\Components\SectionImageUpload;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Pages\Concerns\ManagesHomeTabs;
 use App\Filament\Resources\TenantResource;
-use App\Livewire\HomeTabPreview;
+use App\Filament\Schemas\HomeSectionBlocks;
+use App\Livewire\HomeScreenPreview;
 use App\Models\HomeTab;
 use App\Models\Tenant;
-use App\Services\Shopify\ShopifyStorefrontService;
+use App\Models\Theme;
+use App\Services\Home\GridSourceResolver;
+use App\Services\Home\HomeTabPublisher;
+use App\Services\Home\InvalidSectionsException;
+use App\Services\Home\LegacyBlockConverter;
+use App\Services\Home\SectionValidator;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms;
-use Filament\Forms\Components\Builder\Block;
 use Filament\Notifications\Notification;
-use Filament\Pages\Concerns\CanUseDatabaseTransactions;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Component;
@@ -25,16 +30,20 @@ use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Components\View as ViewComponent;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * One page for the client's home screen: a tab bar (default tab + one per top
  * category) and the section editor with a live preview for the open tab.
+ *
+ * Saving stores a draft (home_tabs.draft_sections); shoppers keep seeing the published
+ * sections until the client publishes (HomeTabPublisher).
  */
 class HomeScreen extends Page
 {
-    use CanUseDatabaseTransactions;
     use ManagesHomeTabs;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
@@ -67,9 +76,20 @@ class HomeScreen extends Page
     public ?int $selectedTabId = null;
 
     /**
-     * Live state of the open tab's sections (legacy blocks), with temp upload URLs resolved
+     * The open tab's sections as the editor holds them (the draft), with temp upload URLs
+     * resolved, for the phone preview.
+     *
+     * @var list<array<string, mixed>>
      */
-    public array $liveBlocks = [];
+    public array $previewSections = [];
+
+    /**
+     * Section types of the open tab that the client's theme doesn't include (left out of the editor).
+     *
+     * @var list<string>
+     */
+    #[Locked]
+    public array $sectionsLeftOut = [];
 
     public static function canAccess(): bool
     {
@@ -136,6 +156,35 @@ class HomeScreen extends Page
         return $tenant;
     }
 
+    protected function theme(): ?Theme
+    {
+        return $this->resolveTenant()->theme ?? Theme::default();
+    }
+
+    /**
+     * Sections the editor opens for a tab: its draft, else its published sections (v2),
+     * falling back to a conversion of the legacy blocks.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function storedSections(?HomeTab $homeTab): array
+    {
+        $tenant = $this->resolveTenant();
+
+        if ($homeTab) {
+            return $homeTab->editorSections() ?? array_values(app(LegacyBlockConverter::class)->convert($homeTab->layout_data ?? [], [
+                'tenant_id' => $tenant->id,
+                'home_tab_id' => $homeTab->id,
+            ]));
+        }
+
+        // The default tab falls back to the pre-tabs tenants.home_layout; a category tab that
+        // is not set up yet has no sections (the setup panel is shown instead of the editor).
+        return $this->activeTab === null
+            ? app(LegacyBlockConverter::class)->convert($tenant->home_layout ?? [], ['tenant_id' => $tenant->id])
+            : [];
+    }
+
     protected function fillForm(): void
     {
         $tenant = $this->resolveTenant();
@@ -146,74 +195,356 @@ class HomeScreen extends Page
 
         $this->selectedTabId = $homeTab?->id;
 
-        // The default tab falls back to the pre-tabs tenants.home_layout; a category tab that
-        // is not set up yet has no sections (the setup panel is shown instead of the editor).
-        $fallback = $this->activeTab === null ? ($tenant->home_layout ?? []) : [];
+        $allowed = collect($this->theme()?->toContract()['allowed_sections'] ?? [])->pluck('type')->all();
+        $items = [];
+        $leftOut = [];
 
-        $data = [
-            'is_default' => $homeTab?->is_default ?? false,
-            'home_layout' => $homeTab?->layout_data ?? $fallback,
-        ];
+        foreach ($this->storedSections($homeTab) as $section) {
+            if (! in_array($section['type'] ?? null, $allowed, true)) {
+                $leftOut[] = SectionValidator::typeLabel((string) ($section['type'] ?? 'unknown'));
 
-        // Initialize live state with existing layout data, converting storage paths to full URLs
-        $blocks = is_array($data['home_layout']) ? array_values($data['home_layout']) : [];
-        foreach ($blocks as &$block) {
-            if (! isset($block['data']) || ! is_array($block['data'])) {
                 continue;
             }
 
-            // Process main image
-            if (isset($block['data']['image_url']) && is_string($block['data']['image_url'])) {
-                $block['data']['image_url'] = \Storage::url($block['data']['image_url']);
+            $props = $section['props'] ?? [];
+
+            if (in_array($section['type'], GridSourceResolver::GRID_TYPES, true)) {
+                $props['source'] ??= ['type' => 'manual'];
             }
 
-            // Process category images
-            if ($block['type'] === 'category_grid' && isset($block['data']['categories']) && is_array($block['data']['categories'])) {
-                foreach ($block['data']['categories'] as &$category) {
-                    if (isset($category['image_url']) && is_string($category['image_url'])) {
-                        $category['image_url'] = \Storage::url($category['image_url']);
-                    }
-                }
-            }
+            $items[] = [
+                'type' => $section['type'],
+                'data' => [
+                    'id' => $section['id'] ?? HomeSectionBlocks::newId(),
+                    'visible' => ($section['visible'] ?? true) === true,
+                    'props' => $props,
+                ],
+            ];
         }
-        $this->liveBlocks = $blocks;
 
-        $this->form->fill($data);
+        $this->sectionsLeftOut = array_values(array_unique($leftOut));
+
+        $this->form->fill(['sections' => $items]);
+
+        $this->refreshPreview();
     }
 
+    /**
+     * Saves the editor as the open tab's draft. Shoppers keep seeing the published version.
+     */
     public function save(): void
     {
-        $tenant = $this->resolveTenant();
-
-        try {
-            $this->beginDatabaseTransaction();
-
-            $data = $this->form->getState();
-
-            if ($this->selectedTabId) {
-                HomeTab::where('tenant_id', $tenant->id)
-                    ->find($this->selectedTabId)
-                    ?->update([
-                        'layout_data' => $data['home_layout'] ?? [],
-                    ]);
-            } elseif ($this->activeTab === null) {
-                // No default tab row yet: keep the pre-tabs tenants.home_layout, which the API falls back to
-                $tenant->update([
-                    'home_layout' => $data['home_layout'] ?? [],
-                ]);
-            }
-
-            $this->commitDatabaseTransaction();
-        } catch (\Throwable $exception) {
-            $this->rollBackDatabaseTransaction();
-
-            throw $exception;
+        if ($this->saveDraft() === null) {
+            return;
         }
+
+        $tab = $this->openTab();
 
         Notification::make()
             ->success()
-            ->title('Home screen saved')
+            ->title($tab?->hasDraft() ? 'Draft saved' : 'No changes to publish')
+            ->body($tab?->hasDraft()
+                ? 'Shoppers still see the published version. Publish when you’re ready.'
+                : 'This tab is the same as what shoppers see.')
             ->send();
+    }
+
+    /**
+     * Saves the editor as the draft, then publishes it: the draft becomes what shoppers see.
+     */
+    public function publish(): void
+    {
+        $tab = $this->saveDraft();
+
+        if ($tab === null) {
+            return;
+        }
+
+        try {
+            $published = app(HomeTabPublisher::class)->publish($tab, $this->theme());
+        } catch (InvalidSectionsException $exception) {
+            throw ValidationException::withMessages($this->fieldErrors($exception->errors));
+        }
+
+        if (! $published) {
+            Notification::make()
+                ->info()
+                ->title('Nothing to publish')
+                ->body('Shoppers already see this version of the tab.')
+                ->send();
+
+            return;
+        }
+
+        $this->sectionsLeftOut = [];
+
+        Notification::make()
+            ->success()
+            ->title('Home screen published')
+            ->body('Shoppers see the changes within a few minutes.')
+            ->send();
+    }
+
+    /**
+     * Throws away the open tab's draft and reloads the published version. A tab that was never
+     * published goes back to "not set up".
+     */
+    public function discardDraft(): void
+    {
+        $tab = $this->openTab();
+
+        if (! $tab?->hasDraft()) {
+            return;
+        }
+
+        $removed = app(HomeTabPublisher::class)->discard($tab);
+
+        $this->openActiveTab();
+
+        Notification::make()
+            ->success()
+            ->title('Draft discarded')
+            ->body($removed
+                ? 'This tab was never published, so it’s no longer set up.'
+                : 'The editor shows what shoppers see again.')
+            ->send();
+    }
+
+    /**
+     * The open tab's row, always looked up within the signed-in client's own tabs.
+     */
+    protected function openTab(): ?HomeTab
+    {
+        return $this->selectedTabId
+            ? HomeTab::where('tenant_id', $this->resolveTenant()->id)->find($this->selectedTabId)
+            : null;
+    }
+
+    /**
+     * Validates the editor and stores it as the open tab's draft. The default tab gets its own
+     * row on its first save, hidden from shoppers until it is published (until then the app
+     * keeps showing the client's earlier home screen).
+     *
+     * @return HomeTab|null null when there is no tab to save to
+     */
+    protected function saveDraft(): ?HomeTab
+    {
+        $tenant = $this->resolveTenant();
+        $theme = $this->theme();
+
+        if (! $theme || ($this->activeTab !== null && ! $this->selectedTabId)) {
+            return null;
+        }
+
+        $state = $this->form->getState();
+
+        $homeTab = $this->openTab();
+
+        if ($this->selectedTabId && ! $homeTab) {
+            return null;
+        }
+
+        $sections = $this->toSections($state['sections'] ?? [], $this->storedSections($homeTab));
+
+        $errors = app(SectionValidator::class)->validate($sections, $theme);
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($this->fieldErrors($errors));
+        }
+
+        $homeTab ??= HomeTab::create([
+            'tenant_id' => $tenant->id,
+            'is_default' => true,
+            'name' => 'Default tab',
+            'status' => 'inactive',
+            'layout_data' => [],
+            'sections' => [],
+            'sections_source' => HomeTab::SOURCE_V2,
+            'published_at' => null,
+        ]);
+
+        try {
+            app(HomeTabPublisher::class)->saveDraft($homeTab, $sections, $theme);
+        } catch (InvalidSectionsException $exception) {
+            throw ValidationException::withMessages($this->fieldErrors($exception->errors));
+        }
+
+        $this->selectedTabId = $homeTab->id;
+        $this->sectionsLeftOut = [];
+
+        return $homeTab;
+    }
+
+    /**
+     * Builder state (dehydrated) to section envelopes. Schedules are not edited here yet,
+     * so a section keeps the schedule it had.
+     *
+     * @param  array<int|string, mixed>  $items
+     * @param  list<array<string, mixed>>  $stored
+     * @return list<array<string, mixed>>
+     */
+    protected function toSections(array $items, array $stored): array
+    {
+        $schedules = collect($stored)
+            ->filter(fn ($section) => is_array($section) && isset($section['id'], $section['schedule']))
+            ->mapWithKeys(fn (array $section) => [$section['id'] => $section['schedule']]);
+
+        $sections = [];
+
+        foreach (array_values($items) as $item) {
+            $data = is_array($item['data'] ?? null) ? $item['data'] : [];
+            $id = is_string($data['id'] ?? null) && $data['id'] !== '' ? $data['id'] : HomeSectionBlocks::newId();
+
+            $section = [
+                'id' => $id,
+                'type' => $item['type'] ?? null,
+                'version' => LegacyBlockConverter::SECTION_VERSION,
+                'visible' => (bool) ($data['visible'] ?? true),
+            ];
+
+            if ($schedules->has($id)) {
+                $section['schedule'] = $schedules[$id];
+            }
+
+            $section['props'] = $this->withoutEmpty(is_array($data['props'] ?? null) ? $data['props'] : []);
+
+            // Grids filled only from the store have no items of their own (the list is hidden).
+            if (in_array($section['type'], GridSourceResolver::GRID_TYPES, true)) {
+                $section['props']['items'] ??= [];
+            }
+
+            $sections[] = $section;
+        }
+
+        return $sections;
+    }
+
+    /**
+     * Drops optional props left empty (null), at the top level and in list items (slides,
+     * items, messages, banner grid rows and their banners), at any depth.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    private function withoutEmpty(array $props): array
+    {
+        foreach ($props as $key => $value) {
+            if ($value === null) {
+                unset($props[$key]);
+            } elseif (self::isListOfObjects($value)) {
+                $props[$key] = array_map(fn ($item) => is_array($item) ? $this->withoutEmpty($item) : $item, $value);
+            }
+        }
+
+        return $props;
+    }
+
+    private static function isListOfObjects(mixed $value): bool
+    {
+        return is_array($value) && array_is_list($value) && $value !== [] && is_array($value[0]) && ! array_is_list($value[0]);
+    }
+
+    /**
+     * Maps section errors to the editor fields they belong to, so they show next to the input.
+     *
+     * @param  list<array{section: int, path: list<string|int>, message: string}>  $errors
+     * @return array<string, string>
+     */
+    private function fieldErrors(array $errors): array
+    {
+        $fields = collect($this->form->getFlatFields(withHidden: false))
+            ->map(fn ($field) => $field->getStatePath())
+            ->flip();
+
+        $itemKeys = array_keys($this->data['sections'] ?? []);
+        $messages = [];
+
+        foreach ($errors as $error) {
+            if ($error['section'] < 0) {
+                $messages['data.sections'] ??= $error['message'];
+
+                continue;
+            }
+
+            $itemKey = $itemKeys[$error['section']] ?? null;
+            $type = $this->data['sections'][$itemKey]['type'] ?? '';
+            $base = "data.sections.{$itemKey}.data";
+            $raw = $this->data['sections'][$itemKey]['data'] ?? [];
+            $path = $base;
+
+            foreach ($error['path'] as $segment) {
+                if (is_int($segment)) {
+                    // Repeater items are keyed by uuid in the form; schema paths use positions.
+                    $segment = array_keys(is_array($raw) ? $raw : [])[$segment] ?? $segment;
+                }
+
+                $raw = is_array($raw) ? ($raw[$segment] ?? null) : null;
+                $path .= ".{$segment}";
+            }
+
+            $target = collect([$path, "{$path}.en", "{$path}.url", "{$path}.value", "{$path}.type"])
+                ->first(fn (string $candidate) => $fields->has($candidate));
+
+            if ($target === null || $itemKey === null) {
+                $position = $error['section'] + 1;
+                $target = 'data.sections';
+                $error['message'] = "Section {$position} (".SectionValidator::typeLabel((string) $type)."): {$error['message']}";
+            }
+
+            $messages[$target] ??= $error['message'];
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Sends the editor's sections (the draft, including unsaved edits) to the phone preview.
+     */
+    public function refreshPreview(): void
+    {
+        $this->previewSections = $this->toSections($this->previewState($this->data['sections'] ?? []), []);
+
+        $this->dispatch(HomeScreenPreview::EVENT, sections: $this->previewSections);
+    }
+
+    public function updated(string $name): void
+    {
+        if (str_starts_with($name, 'data.sections')) {
+            $this->refreshPreview();
+        }
+    }
+
+    /**
+     * Raw form state made preview-ready: uploads become URLs, keyed lists become lists.
+     */
+    private function previewState(mixed $state, ?string $key = null): mixed
+    {
+        if ($state instanceof TemporaryUploadedFile) {
+            try {
+                return $state->temporaryUrl();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        if (! is_array($state)) {
+            return $key === 'url' && is_string($state) && $state !== '' ? SectionImageUpload::absoluteUrl($state) : $state;
+        }
+
+        if ($key === 'url') {
+            // FileUpload state: [uuid => file]
+            return $this->previewState(reset($state) ?: null, 'url');
+        }
+
+        $mapped = [];
+
+        foreach ($state as $childKey => $value) {
+            $mapped[$childKey] = $this->previewState($value, is_string($childKey) ? $childKey : null);
+        }
+
+        $isUuidKeyed = $mapped !== [] && collect(array_keys($mapped))->every(fn ($k) => is_string($k) && Str::isUuid($k));
+
+        return $isUuidKeyed ? array_values($mapped) : $mapped;
     }
 
     public function defaultForm(Schema $schema): Schema
@@ -227,78 +558,22 @@ class HomeScreen extends Page
     public function form(Schema $schema): Schema
     {
         $tenant = $this->resolveTenant();
+        $theme = $this->theme();
 
         return $schema->schema([
-            Forms\Components\Builder::make('home_layout')
+            Forms\Components\Builder::make('sections')
                 ->label('Sections')
-                ->addActionLabel('Add section')
                 ->hiddenLabel()
-                ->live(onBlur: false)
-                ->afterStateUpdated(function ($state) {
-                    // Show loading state immediately
-                    $this->dispatch('preview-updating');
-
-                    // Convert temp files to URLs and ensure proper array structure
-                    $blocks = is_array($state) ? array_values($state) : [];
-
-                    foreach ($blocks as &$block) {
-                        if (! isset($block['data']) || ! is_array($block['data'])) {
-                            continue;
-                        }
-
-                        // Convert image_url if it's a TemporaryUploadedFile
-                        if (isset($block['data']['image_url'])) {
-                            $img = $block['data']['image_url'];
-
-                            // Unwrap UUID-keyed array if needed
-                            if (is_array($img) && ! empty($img)) {
-                                $img = reset($img);
-                            }
-
-                            if ($img instanceof TemporaryUploadedFile) {
-                                try {
-                                    $block['data']['image_url'] = $img->temporaryUrl();
-                                } catch (\Exception $e) {
-                                    $block['data']['image_url'] = null;
-                                }
-                            } elseif (is_string($img)) {
-                                $block['data']['image_url'] = $img;
-                            } else {
-                                $block['data']['image_url'] = null;
-                            }
-                        }
-
-                        // Handle category_grid repeater images
-                        if ($block['type'] === 'category_grid' && isset($block['data']['categories']) && is_array($block['data']['categories'])) {
-                            $block['data']['categories'] = array_values($block['data']['categories']);
-                            foreach ($block['data']['categories'] as &$category) {
-                                if (isset($category['image_url'])) {
-                                    $catImg = $category['image_url'];
-
-                                    if (is_array($catImg) && ! empty($catImg)) {
-                                        $catImg = reset($catImg);
-                                    }
-
-                                    if ($catImg instanceof TemporaryUploadedFile) {
-                                        try {
-                                            $category['image_url'] = $catImg->temporaryUrl();
-                                        } catch (\Exception $e) {
-                                            $category['image_url'] = null;
-                                        }
-                                    } elseif (is_string($catImg)) {
-                                        $category['image_url'] = $catImg;
-                                    } else {
-                                        $category['image_url'] = null;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    $this->liveBlocks = $blocks;
-                    $this->dispatch('preview-updated', data: $this->liveBlocks);
-                    $this->dispatch('preview-updating');
-                })
+                ->blocks($theme ? (new HomeSectionBlocks($theme, $tenant))->blocks() : [])
+                ->addActionLabel('Add section')
+                ->blockPickerColumns(2)
+                ->reorderableWithDragAndDrop()
+                ->reorderableWithButtons()
+                ->cloneable(false)
+                ->collapsible()
+                ->blockNumbers(false)
+                ->live()
+                ->afterStateUpdated(fn () => $this->refreshPreview())
                 ->collapseAllAction(
                     fn (Action $action) => $action
                         ->label('')
@@ -311,731 +586,6 @@ class HomeScreen extends Page
                         ->icon('heroicon-o-chevron-down')
                         ->tooltip('Expand all sections')
                 )
-                ->blocks([
-                    Block::make('banner')
-                        ->label('Banner')
-                        ->schema([
-                            Grid::make(2)
-                                ->schema([
-                                    Forms\Components\TextInput::make('title')
-                                        ->label('Badge Text')
-                                        ->maxLength(255),
-
-                                    Forms\Components\TextInput::make('subtitle')
-                                        ->label('Subtitle')
-                                        ->maxLength(255)
-                                        ->hidden(),
-                                ]),
-
-                            Forms\Components\FileUpload::make('image_url')
-                                ->label('Image')
-                                ->image()
-                                ->disk('public')
-                                ->directory('home-layout')
-                                ->columnSpanFull(),
-
-                            Grid::make(2)
-                                ->schema([
-                                    Forms\Components\TextInput::make('cta_label')
-                                        ->label('CTA label')
-                                        ->maxLength(255)
-                                        ->hidden(),
-
-                                    Forms\Components\Select::make('cta_target_type')
-                                        ->label('CTA target type')
-                                        ->options([
-                                            'none' => 'None',
-                                            'product' => 'Product',
-                                            'brand' => 'Brand',
-                                            'category' => 'Category',
-                                            'url' => 'URL',
-                                        ])
-                                        ->default('none')
-                                        ->live(),
-                                ]),
-
-                            Forms\Components\Select::make('cta_target_product_id')
-                                ->label('Product')
-                                ->searchable()
-                                ->afterStateHydrated(function (callable $set, callable $get, $state): void {
-                                    if ($get('cta_target_type') !== 'product') {
-                                        return;
-                                    }
-
-                                    // If this field already has state (e.g. after a Livewire update),
-                                    // don't overwrite it.
-                                    if (filled($state)) {
-                                        return;
-                                    }
-
-                                    $targetId = $get('cta_target_id');
-
-                                    if (! $targetId) {
-                                        return;
-                                    }
-
-                                    // Mirror the saved canonical target ID into the product select so
-                                    // the previously chosen product appears selected on load.
-                                    $set('cta_target_product_id', $targetId);
-                                })
-                                ->getSearchResultsUsing(function (Forms\Components\Select $component, ?string $search) use ($tenant): array {
-                                    $search = trim((string) $search);
-
-                                    if ($search === '') {
-                                        return [];
-                                    }
-
-                                    /** @var Tenant $tenant */
-                                    /** @var ShopifyStorefrontService $shopify */
-                                    $shopify = app(ShopifyStorefrontService::class);
-
-                                    $products = $shopify->searchProducts($tenant, $search, 10);
-
-                                    $options = [];
-
-                                    foreach ($products as $product) {
-                                        $id = $product['id'] ?? null;
-
-                                        if (! $id) {
-                                            continue;
-                                        }
-
-                                        $label = $product['title'] ?? '';
-
-                                        if (! empty($product['vendor'])) {
-                                            $label .= ' - '.$product['vendor'];
-                                        }
-
-                                        $options[$id] = $label;
-                                    }
-
-                                    return $options;
-                                })
-                                ->getOptionLabelUsing(function ($value) use ($tenant): string {
-                                    // Filament may pass either the raw state value or a closure
-                                    // that returns the state. Support both.
-                                    if (is_callable($value)) {
-                                        $value = $value();
-                                    }
-
-                                    $productId = (string) $value;
-
-                                    if (! $productId) {
-                                        return '';
-                                    }
-
-                                    // If it looks like a Shopify GID, fetch the product details
-                                    // to show a nice label instead of the raw ID.
-                                    if (str_starts_with($productId, 'gid://shopify/Product/')) {
-                                        /** @var Tenant $tenant */
-                                        /** @var ShopifyStorefrontService $shopify */
-                                        $shopify = app(ShopifyStorefrontService::class);
-
-                                        $product = $shopify->getProductById($tenant, $productId);
-
-                                        if ($product) {
-                                            $label = $product['title'] ?? '';
-
-                                            if (! empty($product['vendor'])) {
-                                                $label .= ' - '.$product['vendor'];
-                                            }
-
-                                            return $label;
-                                        }
-                                    }
-
-                                    return $productId;
-                                })
-                                ->afterStateUpdated(function ($state, callable $set): void {
-                                    // Keep canonical target ID in cta_target_id so the API and app only
-                                    // need to deal with a single ID field.
-                                    $set('cta_target_id', $state);
-                                })
-                                ->dehydrated(false)
-                                ->visible(fn (callable $get): bool => $get('cta_target_type') === 'product'),
-
-                            Forms\Components\Select::make('cta_target_category_id')
-                                ->label('Category')
-                                ->searchable()
-                                ->afterStateHydrated(function (callable $set, callable $get, $state): void {
-                                    if ($get('cta_target_type') !== 'category') {
-                                        return;
-                                    }
-
-                                    if (filled($state)) {
-                                        return;
-                                    }
-
-                                    $targetId = $get('cta_target_id');
-
-                                    if (! $targetId) {
-                                        return;
-                                    }
-
-                                    $set('cta_target_category_id', $targetId);
-                                })
-                                ->getSearchResultsUsing(function (Forms\Components\Select $component, ?string $search) use ($tenant): array {
-                                    $search = trim((string) $search);
-
-                                    if ($search === '') {
-                                        return [];
-                                    }
-
-                                    /** @var Tenant $tenant */
-                                    /** @var ShopifyStorefrontService $shopify */
-                                    $shopify = app(ShopifyStorefrontService::class);
-
-                                    $collections = $shopify->searchCollections($tenant, $search, 10);
-
-                                    $options = [];
-
-                                    foreach ($collections as $collection) {
-                                        $id = $collection['id'] ?? null;
-
-                                        if (! $id) {
-                                            continue;
-                                        }
-
-                                        $options[$id] = $collection['title'] ?? '';
-                                    }
-
-                                    return $options;
-                                })
-                                ->getOptionLabelUsing(function ($value) use ($tenant): string {
-                                    if (is_callable($value)) {
-                                        $value = $value();
-                                    }
-
-                                    $collectionId = (string) $value;
-
-                                    if (! $collectionId) {
-                                        return '';
-                                    }
-
-                                    if (str_starts_with($collectionId, 'gid://shopify/Collection/')) {
-                                        /** @var Tenant $tenant */
-                                        /** @var ShopifyStorefrontService $shopify */
-                                        $shopify = app(ShopifyStorefrontService::class);
-
-                                        $collection = $shopify->getCollectionById($tenant, $collectionId);
-
-                                        if ($collection) {
-                                            return $collection['title'] ?? '';
-                                        }
-                                    }
-
-                                    return $collectionId;
-                                })
-                                ->afterStateUpdated(function ($state, callable $set): void {
-                                    $set('cta_target_id', $state);
-                                })
-                                ->dehydrated(false)
-                                ->visible(fn (callable $get): bool => $get('cta_target_type') === 'category'),
-
-                            Forms\Components\Select::make('cta_target_brand_id')
-                                ->label('Brand')
-                                ->searchable()
-                                ->afterStateHydrated(function (callable $set, callable $get, $state): void {
-                                    if ($get('cta_target_type') !== 'brand') {
-                                        return;
-                                    }
-
-                                    if (filled($state)) {
-                                        return;
-                                    }
-
-                                    $targetId = $get('cta_target_id');
-
-                                    if (! $targetId) {
-                                        return;
-                                    }
-
-                                    $set('cta_target_brand_id', $targetId);
-                                })
-                                ->getSearchResultsUsing(function (Forms\Components\Select $component, ?string $search) use ($tenant): array {
-                                    $search = trim((string) $search);
-
-                                    if ($search === '') {
-                                        return [];
-                                    }
-
-                                    /** @var Tenant $tenant */
-                                    /** @var ShopifyStorefrontService $shopify */
-                                    $shopify = app(ShopifyStorefrontService::class);
-
-                                    $brands = $shopify->searchBrands($tenant, $search, 10);
-
-                                    $options = [];
-
-                                    foreach ($brands as $brand) {
-                                        $name = $brand['name'] ?? null;
-
-                                        if (! $name) {
-                                            continue;
-                                        }
-
-                                        $options[$name] = $name;
-                                    }
-
-                                    return $options;
-                                })
-                                ->getOptionLabelUsing(function ($value): string {
-                                    if (is_callable($value)) {
-                                        $value = $value();
-                                    }
-
-                                    return (string) $value;
-                                })
-                                ->afterStateUpdated(function ($state, callable $set): void {
-                                    $set('cta_target_id', $state);
-                                })
-                                ->dehydrated(false)
-                                ->visible(fn (callable $get): bool => $get('cta_target_type') === 'brand'),
-
-                            Forms\Components\TextInput::make('cta_target_id')
-                                ->label('CTA target ID')
-                                ->maxLength(255)
-                                ->dehydratedWhenHidden()
-                                ->hidden(),
-
-                            Forms\Components\TextInput::make('cta_target_url')
-                                ->label('CTA target URL')
-                                ->maxLength(2048)
-                                ->visible(fn (callable $get): bool => $get('cta_target_type') === 'url'),
-                        ]),
-
-                    Block::make('mini_banner')
-                        ->label('Mini banner')
-                        ->schema([
-                            Forms\Components\FileUpload::make('image_url')
-                                ->label('Image')
-                                ->image()
-                                ->disk('public')
-                                ->directory('home-layout')
-                                ->columnSpanFull(),
-
-                            Forms\Components\TextInput::make('url')
-                                ->label('URL')
-                                ->maxLength(2048),
-                        ]),
-
-                    Block::make('promo_card')
-                        ->label('Promo card')
-                        ->schema([
-                            Forms\Components\FileUpload::make('image_url')
-                                ->label('Image')
-                                ->image()
-                                ->disk('public')
-                                ->directory('home-layout')
-                                ->columnSpanFull(),
-
-                            Forms\Components\TextInput::make('title')
-                                ->label('Title')
-                                ->maxLength(255)
-                                ->required(),
-
-                            Forms\Components\Textarea::make('text')
-                                ->label('Text')
-                                ->maxLength(1000)
-                                ->rows(3),
-
-                            Forms\Components\TextInput::make('cta_label')
-                                ->label('CTA label')
-                                ->maxLength(255),
-
-                            Forms\Components\Select::make('cta_target_type')
-                                ->label('CTA target type')
-                                ->options([
-                                    'none' => 'None',
-                                    'brand' => 'Brand',
-                                    'category' => 'Category',
-                                ])
-                                ->default('none')
-                                ->live(),
-
-                            Forms\Components\Select::make('cta_target_category_id')
-                                ->label('Category')
-                                ->searchable()
-                                ->afterStateHydrated(function (callable $set, callable $get, $state): void {
-                                    if ($get('cta_target_type') !== 'category') {
-                                        return;
-                                    }
-
-                                    if (filled($state)) {
-                                        return;
-                                    }
-
-                                    $targetId = $get('cta_target_id');
-
-                                    if (! $targetId) {
-                                        return;
-                                    }
-
-                                    $set('cta_target_category_id', $targetId);
-                                })
-                                ->getSearchResultsUsing(function (Forms\Components\Select $component, ?string $search) use ($tenant): array {
-                                    $search = trim((string) $search);
-
-                                    if ($search === '') {
-                                        return [];
-                                    }
-
-                                    /** @var Tenant $tenant */
-                                    /** @var ShopifyStorefrontService $shopify */
-                                    $shopify = app(ShopifyStorefrontService::class);
-
-                                    $collections = $shopify->searchCollections($tenant, $search, 10);
-
-                                    $options = [];
-
-                                    foreach ($collections as $collection) {
-                                        $id = $collection['id'] ?? null;
-
-                                        if (! $id) {
-                                            continue;
-                                        }
-
-                                        $options[$id] = $collection['title'] ?? '';
-                                    }
-
-                                    return $options;
-                                })
-                                ->getOptionLabelUsing(function ($value) use ($tenant): string {
-                                    if (is_callable($value)) {
-                                        $value = $value();
-                                    }
-
-                                    $collectionId = (string) $value;
-
-                                    if (! $collectionId) {
-                                        return '';
-                                    }
-
-                                    if (str_starts_with($collectionId, 'gid://shopify/Collection/')) {
-                                        /** @var Tenant $tenant */
-                                        /** @var ShopifyStorefrontService $shopify */
-                                        $shopify = app(ShopifyStorefrontService::class);
-
-                                        $collection = $shopify->getCollectionById($tenant, $collectionId);
-
-                                        if ($collection) {
-                                            return $collection['title'] ?? '';
-                                        }
-                                    }
-
-                                    return $collectionId;
-                                })
-                                ->afterStateUpdated(function ($state, callable $set): void {
-                                    $set('cta_target_id', $state);
-                                })
-                                ->dehydrated(false)
-                                ->visible(fn (callable $get): bool => $get('cta_target_type') === 'category'),
-
-                            Forms\Components\Select::make('cta_target_brand_id')
-                                ->label('Brand')
-                                ->searchable()
-                                ->afterStateHydrated(function (callable $set, callable $get, $state): void {
-                                    if ($get('cta_target_type') !== 'brand') {
-                                        return;
-                                    }
-
-                                    if (filled($state)) {
-                                        return;
-                                    }
-
-                                    $targetId = $get('cta_target_id');
-
-                                    if (! $targetId) {
-                                        return;
-                                    }
-
-                                    $set('cta_target_brand_id', $targetId);
-                                })
-                                ->getSearchResultsUsing(function (Forms\Components\Select $component, ?string $search) use ($tenant): array {
-                                    $search = trim((string) $search);
-
-                                    if ($search === '') {
-                                        return [];
-                                    }
-
-                                    /** @var Tenant $tenant */
-                                    /** @var ShopifyStorefrontService $shopify */
-                                    $shopify = app(ShopifyStorefrontService::class);
-
-                                    $brands = $shopify->searchBrands($tenant, $search, 10);
-
-                                    $options = [];
-
-                                    foreach ($brands as $brand) {
-                                        $name = $brand['name'] ?? null;
-
-                                        if (! $name) {
-                                            continue;
-                                        }
-
-                                        $options[$name] = $name;
-                                    }
-
-                                    return $options;
-                                })
-                                ->getOptionLabelUsing(function ($value): string {
-                                    if (is_callable($value)) {
-                                        $value = $value();
-                                    }
-
-                                    return (string) $value;
-                                })
-                                ->afterStateUpdated(function ($state, callable $set): void {
-                                    $set('cta_target_id', $state);
-                                })
-                                ->dehydrated(false)
-                                ->visible(fn (callable $get): bool => $get('cta_target_type') === 'brand'),
-
-                            Forms\Components\TextInput::make('cta_target_id')
-                                ->label('CTA target ID')
-                                ->maxLength(255)
-                                ->dehydratedWhenHidden()
-                                ->hidden(),
-                        ]),
-
-                    Block::make('category_grid')
-                        ->label('Category grid')
-                        ->schema([
-                            Forms\Components\TextInput::make('title')
-                                ->label('Title')
-                                ->maxLength(255),
-
-                            Forms\Components\Repeater::make('categories')
-                                ->label('Categories')
-                                ->schema([
-                                    Forms\Components\FileUpload::make('image_url')
-                                        ->label('Image')
-                                        ->image()
-                                        ->disk('public')
-                                        ->directory('home-layout')
-                                        ->columnSpanFull(),
-
-                                    Forms\Components\TextInput::make('title')
-                                        ->label('Title')
-                                        ->maxLength(255)
-                                        ->columnSpanFull(),
-
-                                    Forms\Components\Select::make('category_select_id')
-                                        ->label('Category')
-                                        ->searchable()
-                                        ->required()
-                                        ->afterStateHydrated(function (callable $set, callable $get, $state): void {
-                                            if (filled($state)) {
-                                                return;
-                                            }
-
-                                            $categoryId = $get('category_id');
-
-                                            if (! $categoryId) {
-                                                return;
-                                            }
-
-                                            $set('category_select_id', $categoryId);
-                                        })
-                                        ->getSearchResultsUsing(function (Forms\Components\Select $component, ?string $search) use ($tenant): array {
-                                            $search = trim((string) $search);
-
-                                            if ($search === '') {
-                                                return [];
-                                            }
-
-                                            /** @var Tenant $tenant */
-                                            /** @var ShopifyStorefrontService $shopify */
-                                            $shopify = app(ShopifyStorefrontService::class);
-
-                                            $collections = $shopify->searchCollections($tenant, $search, 10);
-
-                                            $options = [];
-
-                                            foreach ($collections as $collection) {
-                                                $id = $collection['id'] ?? null;
-
-                                                if (! $id) {
-                                                    continue;
-                                                }
-
-                                                $options[$id] = $collection['title'] ?? '';
-                                            }
-
-                                            return $options;
-                                        })
-                                        ->getOptionLabelUsing(function ($value) use ($tenant): string {
-                                            if (is_callable($value)) {
-                                                $value = $value();
-                                            }
-
-                                            $collectionId = (string) $value;
-
-                                            if (! $collectionId) {
-                                                return '';
-                                            }
-
-                                            if (str_starts_with($collectionId, 'gid://shopify/Collection/')) {
-                                                /** @var Tenant $tenant */
-                                                /** @var ShopifyStorefrontService $shopify */
-                                                $shopify = app(ShopifyStorefrontService::class);
-
-                                                $collection = $shopify->getCollectionById($tenant, $collectionId);
-
-                                                if ($collection) {
-                                                    return $collection['title'] ?? '';
-                                                }
-                                            }
-
-                                            return $collectionId;
-                                        })
-                                        ->afterStateUpdated(function ($state, callable $set): void {
-                                            $set('category_id', $state);
-                                        })
-                                        ->dehydrated(false),
-
-                                    Forms\Components\TextInput::make('category_id')
-                                        ->label('Category ID')
-                                        ->maxLength(255)
-                                        ->dehydratedWhenHidden()
-                                        ->hidden(),
-                                ])
-                                ->collapsible()
-                                ->itemLabel(fn (array $state): ?string => $state['category_id'] ?? null)
-                                ->addActionLabel('Add category')
-                                ->defaultItems(0)
-                                ->columnSpanFull(),
-                        ]),
-
-                    Block::make('new_releases')
-                        ->label('New Releases')
-                        ->schema([
-                            Forms\Components\TextInput::make('title')
-                                ->label('Title')
-                                ->maxLength(255)
-                                ->default('New Arrivals'),
-
-                            Forms\Components\TextInput::make('limit')
-                                ->label('Number of products to show')
-                                ->numeric()
-                                ->minValue(1)
-                                ->maxValue(50)
-                                ->default(10)
-                                ->helperText('Flutter app will fetch the latest products from Shopify'),
-                        ]),
-
-                    Block::make('product_list')
-                        ->label('Product List')
-                        ->schema([
-                            Forms\Components\TextInput::make('title')
-                                ->label('Title')
-                                ->maxLength(255),
-
-                            Forms\Components\Repeater::make('products')
-                                ->label('Products')
-                                ->schema([
-                                    Forms\Components\Select::make('product_select_id')
-                                        ->label('Product')
-                                        ->searchable()
-                                        ->required()
-                                        ->afterStateHydrated(function (callable $set, callable $get, $state): void {
-                                            if (filled($state)) {
-                                                return;
-                                            }
-
-                                            $productId = $get('product_id');
-
-                                            if (! $productId) {
-                                                return;
-                                            }
-
-                                            $set('product_select_id', $productId);
-                                        })
-                                        ->getSearchResultsUsing(function (Forms\Components\Select $component, ?string $search) use ($tenant): array {
-                                            $search = trim((string) $search);
-
-                                            if ($search === '') {
-                                                return [];
-                                            }
-
-                                            /** @var Tenant $tenant */
-                                            /** @var ShopifyStorefrontService $shopify */
-                                            $shopify = app(ShopifyStorefrontService::class);
-
-                                            $products = $shopify->searchProducts($tenant, $search, 10);
-
-                                            $options = [];
-
-                                            foreach ($products as $product) {
-                                                $id = $product['id'] ?? null;
-
-                                                if (! $id) {
-                                                    continue;
-                                                }
-
-                                                $label = $product['title'] ?? '';
-
-                                                if (! empty($product['vendor'])) {
-                                                    $label .= ' - '.$product['vendor'];
-                                                }
-
-                                                $options[$id] = $label;
-                                            }
-
-                                            return $options;
-                                        })
-                                        ->getOptionLabelUsing(function ($value) use ($tenant): string {
-                                            if (is_callable($value)) {
-                                                $value = $value();
-                                            }
-
-                                            $productId = (string) $value;
-
-                                            if (! $productId) {
-                                                return '';
-                                            }
-
-                                            if (str_starts_with($productId, 'gid://shopify/Product/')) {
-                                                /** @var Tenant $tenant */
-                                                /** @var ShopifyStorefrontService $shopify */
-                                                $shopify = app(ShopifyStorefrontService::class);
-
-                                                $product = $shopify->getProductById($tenant, $productId);
-
-                                                if ($product) {
-                                                    $label = $product['title'] ?? '';
-
-                                                    if (! empty($product['vendor'])) {
-                                                        $label .= ' - '.$product['vendor'];
-                                                    }
-
-                                                    return $label;
-                                                }
-                                            }
-
-                                            return $productId;
-                                        })
-                                        ->afterStateUpdated(function ($state, callable $set): void {
-                                            $set('product_id', $state);
-                                        })
-                                        ->dehydrated(false)
-                                        ->columnSpanFull(),
-
-                                    Forms\Components\TextInput::make('product_id')
-                                        ->label('Product ID')
-                                        ->maxLength(255)
-                                        ->dehydratedWhenHidden()
-                                        ->hidden(),
-                                ])
-                                ->collapsible()
-                                ->itemLabel(fn (array $state): ?string => $state['product_id'] ?? null)
-                                ->addActionLabel('Add product')
-                                ->defaultItems(0)
-                                ->reorderable()
-                                ->columnSpanFull(),
-                        ]),
-                ])
-                ->collapsible()
                 ->columnSpanFull(),
         ]);
     }
@@ -1047,6 +597,14 @@ class HomeScreen extends Page
                 ViewComponent::make('filament.pages.home-screen.tabs')
                     ->viewData(fn (): array => $this->tabsViewData()),
 
+                ViewComponent::make('filament.pages.home-screen.editor-intro')
+                    ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null)
+                    ->viewData(fn (): array => [
+                        'themeName' => $this->theme()?->name,
+                        'leftOut' => $this->sectionsLeftOut,
+                        'draft' => $this->draftStatus(),
+                    ]),
+
                 // Two-column layout: builder on left, preview on right
                 Grid::make(2)
                     ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null)
@@ -1055,13 +613,10 @@ class HomeScreen extends Page
                         $this->getFormContentComponent(),
 
                         // Right column: Live preview with sticky positioning to stay on screen during scroll
-                        LivewireComponent::make(HomeTabPreview::class)
-                            ->key('home-tab-preview')
-                            ->data([
-                                'layoutData' => $this->liveBlocks ?? [],
-                                'tenant' => $this->tenant,
-                            ])
-                            ->extraAttributes(['style' => 'position: sticky; top: 4.5rem; margin-top: 2.2rem;']),
+                        LivewireComponent::make(HomeScreenPreview::class)
+                            ->key('home-screen-preview')
+                            ->data(fn (): array => ['sections' => $this->previewSections])
+                            ->extraAttributes(['class' => 'yc-home-preview']),
                     ])
                     ->columns(2),
             ]);
@@ -1085,14 +640,54 @@ class HomeScreen extends Page
     {
         return [
             $this->getSaveFormAction(),
+            Action::make('publish')
+                ->label('Publish')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('primary')
+                // Straight to the Livewire method, so field errors land on the editor like Save.
+                ->alpineClickHandler('$wire.publish()'),
+            Action::make('discardDraft')
+                ->label('Discard draft')
+                ->color('gray')
+                ->link()
+                ->visible(fn (): bool => (bool) $this->openTab()?->hasDraft())
+                ->requiresConfirmation()
+                ->modalHeading('Discard your unpublished changes?')
+                ->modalDescription(fn (): string => $this->openTab()?->isPublished() === false
+                    ? 'This tab was never published, so discarding removes it. You can set it up again.'
+                    : 'The editor goes back to what shoppers see now. This can’t be undone.')
+                ->modalSubmitActionLabel('Discard draft')
+                ->action(fn () => $this->discardDraft()),
         ];
     }
 
     protected function getSaveFormAction(): Action
     {
         return Action::make('save')
-            ->label('Save')
+            ->label('Save draft')
+            ->color('gray')
             ->submit('save')
             ->keyBindings(['mod+s']);
+    }
+
+    /**
+     * Draft state of the open tab for the line above the editor.
+     *
+     * @return array{state: string, saved: ?string, published: ?string}
+     */
+    protected function draftStatus(): array
+    {
+        $tab = $this->openTab();
+
+        return [
+            'state' => match (true) {
+                $tab === null => 'none',
+                ! $tab->isPublished() => 'never_published',
+                $tab->hasDraft() => 'draft',
+                default => 'published',
+            },
+            'saved' => $tab?->draft_updated_at?->diffForHumans(),
+            'published' => $tab?->published_at?->diffForHumans(),
+        ];
     }
 }
