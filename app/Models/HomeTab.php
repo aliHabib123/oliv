@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\Home\HomeTabCache;
 use App\Services\Home\LegacyBlockConverter;
+use App\Services\Overview\ClientOverview;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -167,7 +168,10 @@ class HomeTab extends Model
     {
         // Category layouts may fall back to the default one, so drop all of this tenant's layout keys.
         // After commit, so a request in between cannot cache the old layout under the new generation.
-        DB::afterCommit(fn () => HomeTabCache::forgetTenant($this->tenant_id));
+        DB::afterCommit(function (): void {
+            HomeTabCache::forgetTenant($this->tenant_id);
+            ClientOverview::forgetLiveContent($this->tenant_id);
+        });
     }
 
     public function scopeActive($query)

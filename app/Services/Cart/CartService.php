@@ -136,6 +136,22 @@ class CartService
         return $provider->removeCartLines($cartId, array_map(fn (CartLine $line) => $line->id, $storeCart->lines), $customerToken);
     }
 
+    /**
+     * After a checkout through the app: the client's local copy of that cart is emptied too
+     * (the store cart was cleared, or is gone), so it no longer reads as an abandoned cart.
+     * $storeCart is what clearStoreCart() returned; null stores an empty cart.
+     */
+    public function markCheckedOut(Tenant $tenant, string $cartId, ?StoreCart $storeCart): void
+    {
+        Cart::where('tenant_id', $tenant->id)
+            ->where('shopify_cart_id', $cartId)
+            ->get()
+            ->each(fn (Cart $cart) => $cart->update([
+                'cart_data' => $storeCart?->toArray() ?? (new StoreCart($cartId))->toArray(),
+                'last_activity_at' => now(),
+            ]));
+    }
+
     public function findCartModel(Tenant $tenant, array $customerInfo): ?Cart
     {
         return $this->findCart($tenant, $customerInfo);

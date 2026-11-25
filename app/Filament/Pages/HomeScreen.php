@@ -126,6 +126,14 @@ class HomeScreen extends Page
         $this->tenant = $this->resolveTenant();
 
         $this->loadCategories($this->tenant);
+
+        // ?tab=<category handle> opens that tab (links from the Overview); unknown handles are ignored.
+        $tab = request()->query('tab');
+
+        if (is_string($tab) && $tab !== '' && $this->category($tab) !== null) {
+            $this->activeTab = $tab;
+        }
+
         $this->openActiveTab();
     }
 

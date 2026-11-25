@@ -4,6 +4,7 @@ namespace Tests\Feature\Commerce;
 
 use App\Exceptions\OrderPlacementInProgressException;
 use App\Jobs\CreateShopifyOrderJob;
+use App\Models\Cart;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
@@ -14,6 +15,7 @@ use App\Services\Commerce\Data\CartLineInput;
 use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Exceptions\UnavailableException;
+use App\Services\Overview\ClientOverview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -98,6 +100,39 @@ class CheckoutOrderTest extends TestCase
         $this->postJson('/api/v1/checkout/confirm', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
             ->assertJson(['ok' => true, 'order_id' => 'fake-order-2', 'shopify_order_name' => '#1002']);
         $this->assertCount(2, $this->store->orders);
+    }
+
+    public function test_a_cart_checked_out_in_the_app_is_not_counted_as_abandoned(): void
+    {
+        $checkedOut = $this->store->createCart([new CartLineInput('fake-product-1-v1', 2)]);
+        $leftBehind = $this->store->createCart([new CartLineInput('fake-product-1-v1', 1)]);
+
+        foreach ([$checkedOut, $leftBehind] as $index => $storeCart) {
+            Cart::create([
+                'tenant_id' => $this->tenant->id,
+                'device_id' => 'device-'.$index,
+                'shopify_cart_id' => $storeCart->id,
+                'cart_data' => $storeCart->toArray(),
+                'last_activity_at' => now(),
+            ]);
+        }
+
+        $session = $this->paidSession($checkedOut->id);
+
+        $this->postJson('/api/v1/checkout/confirm', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'status' => 'order_created']);
+
+        $local = Cart::where('shopify_cart_id', $checkedOut->id)->sole();
+        $this->assertSame(0, $local->cart_data['total_quantity']);
+        $this->assertSame([], $local->cart_data['lines']);
+
+        $this->travel(25)->hours();
+
+        // Only the cart nobody checked out is abandoned.
+        $sales = app(ClientOverview::class)->sales($this->tenant, 7);
+        $this->assertSame(1, $sales['abandoned_carts']['current']);
+        $this->assertSame(1, $sales['orders']['current']);
     }
 
     public function test_retry_job_creates_the_order_through_the_provider(): void

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Home\HomeTabCache;
+use App\Services\Overview\ClientOverview;
 use App\Services\Welcome\WelcomeScreens;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -67,7 +68,14 @@ class Tenant extends Model
             }
 
             if ($tenant->wasChanged('welcome_screens')) {
-                DB::afterCommit(fn () => WelcomeScreens::forget($tenant->id));
+                DB::afterCommit(function () use ($tenant): void {
+                    WelcomeScreens::forget($tenant->id);
+                    ClientOverview::forgetLiveContent($tenant->id);
+                });
+            }
+
+            if ($tenant->wasChanged('theme_id')) {
+                DB::afterCommit(fn () => ClientOverview::forgetLiveContent($tenant->id));
             }
         });
     }

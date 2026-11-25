@@ -1130,6 +1130,232 @@
         gap: 0.125rem;
     }
 
+    /* ---------- Overview dashboards (card 3.3: App\Filament\Widgets\Client*, Staff*) ---------- */
+
+    /* 7 / 30 day switch above the client's sales tiles. */
+    .yc-overview-period {
+        justify-content: flex-end;
+    }
+
+    /* Tile values: heavy Manrope, like the page heading (every stats widget). */
+    .fi-wi-stats-overview-stat-value {
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    .yc-overview-muted {
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-overview-empty {
+        padding: 0.75rem 0;
+        font-size: 0.875rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* Welcome screens / announcement bar rows. */
+    .yc-overview-status {
+        display: grid;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .yc-overview-status-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding: 0.625rem 0.875rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-primary-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.04);
+        }
+    }
+
+    .yc-overview-status-label {
+        display: flex;
+        flex: 1 1 12rem;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-overview-status-link {
+        margin-inline-start: auto;
+    }
+
+    /* Live now | Coming up */
+    .yc-overview-columns {
+        display: grid;
+        gap: 1.25rem;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .yc-overview-list-heading {
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-primary-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    /* One row of a list: name + detail on the left, date or link on the right. */
+    .yc-overview-item {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--color-gray-200);
+
+        &:last-child {
+            border-bottom: 0;
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.08);
+        }
+    }
+
+    .yc-overview-item-main {
+        display: grid;
+        gap: 0.25rem;
+        min-width: 0;
+    }
+
+    .yc-overview-item-name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(a):hover {
+            color: var(--color-primary-600);
+            text-decoration: underline;
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+
+            &:where(a):hover {
+                color: var(--yc-blue);
+            }
+        }
+    }
+
+    .yc-overview-item-when {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        white-space: nowrap;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-overview-reasons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+    }
+
+    /* Onboarding funnel: one bar per step, width = share of clients who reached it. */
+    .yc-overview-funnel-steps {
+        display: grid;
+        gap: 0.875rem;
+    }
+
+    .yc-overview-funnel-label {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    .yc-overview-funnel-count {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-overview-funnel-bar {
+        display: block;
+        width: 100%;
+        height: 0.625rem;
+        border: 0;
+        border-radius: 9999px;
+        overflow: hidden;
+        appearance: none;
+        background-color: var(--color-primary-100);
+
+        &::-webkit-progress-bar {
+            background-color: var(--color-primary-100);
+        }
+
+        &::-webkit-progress-value {
+            border-radius: 9999px;
+            background-image: var(--yc-title-gradient);
+        }
+
+        &::-moz-progress-bar {
+            border-radius: 9999px;
+            background-image: var(--yc-title-gradient);
+        }
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.08);
+
+            &::-webkit-progress-bar {
+                background-color: rgb(255 255 255 / 0.08);
+            }
+
+            &::-webkit-progress-value {
+                background-image: linear-gradient(110deg, var(--yc-blue-strong) 0%, var(--yc-blue) 100%);
+            }
+
+            &::-moz-progress-bar {
+                background-image: linear-gradient(110deg, var(--yc-blue-strong) 0%, var(--yc-blue) 100%);
+            }
+        }
+    }
+
     /* ---------- Onboarding: theme choice (resources/views/onboarding/theme.blade.php) ---------- */
 
     .yc-onboarding-theme {

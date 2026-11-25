@@ -6,6 +6,7 @@ use App\Http\Middleware\ResolveCommerceContext;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Overview\StaffOverview;
 use BladeUI\Icons\Factory as IconFactory;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -20,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(CommerceManager::class);
+
+        // One snapshot of every client per request, shared by the three staff Overview widgets.
+        $this->app->scoped(StaffOverview::class);
 
         // The current request's client store; tests can swap this binding for a fake.
         $this->app->bind(CommerceProvider::class, function ($app) {

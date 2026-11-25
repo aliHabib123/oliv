@@ -464,6 +464,7 @@ class CheckoutSessionController extends Controller
                     'cart_id' => $session->shopify_cart_id,
                     'success' => $result !== null,
                 ]);
+                $this->cartService->markCheckedOut($tenant, $session->shopify_cart_id, $result);
             } catch (\Throwable $e) {
                 Log::warning('Failed to clear cart', [
                     'session_uuid' => $session->session_uuid,
