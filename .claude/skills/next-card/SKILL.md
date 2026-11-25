@@ -8,7 +8,7 @@ description: Run one unattended work cycle on the YottoCode roadmap across both 
 Ali has authorized unattended work **on local branches only**. Nothing leaves this machine: no `git push`, no PRs, no merges into `main`/`release`, no store or production changes. When something needs Ali, record it and move on to other work. Never stop and wait.
 
 ## Paths
-- Backend repo (Ali's checkout, which has uncommitted work of his): `~/Herd/oliv`. **Only touch these files in it:** `documentation/ROADMAP.md`, `documentation/ROADMAP_STATUS.md`, `documentation/daily-updates/`. All code work happens in worktrees.
+- Backend repo (Ali's checkout, which has uncommitted work of his): `~/Herd/oliv`. **Only touch these files in it:** `documentation/ROADMAP.md`, `documentation/ROADMAP_STATUS.md`, `documentation/card-notes/`, `documentation/daily-updates/`. All code work happens in worktrees.
 - Mobile repo: `~/projects/yottocode-app`
 - Worktrees: `~/projects/yottocode-worktrees/<oliv|yottocode-app>/<card-id>`
 
@@ -23,7 +23,7 @@ If neither track has a card, go to step 6. If every card is `review`, `merged` o
 ## 3. Worktree
 If the card has no branch yet:
 - Branch name: `card/<id>-<short-slug>` (e.g. `card/2.2-section-schema`).
-- Base: the branch of an unmerged card it depends on in the same repo; otherwise `main` for the backend. For mobile, use `main` if `git merge-base --is-ancestor ms-branch-new main` succeeds, else `ms-branch-new`, and note that in the status Notes.
+- Base: the branch of an unmerged card it depends on in the same repo; otherwise the repo's `release/sprint-2` if it exists and isn't merged into `main` yet (it holds every Week 2 card); otherwise `main` for the backend. For mobile, use `main` if `git merge-base --is-ancestor ms-branch-new main` succeeds, else `ms-branch-new`, and note that in the status Notes.
 - If it depends on two unmerged branches in the same repo, create from one and `git merge --no-edit` the other into the **card branch** (never into `main`).
 - `git -C <repo> worktree add <worktree-path> -b <branch> <base>`
 - Backend worktree: `composer install -q --no-interaction`, `cp ~/Herd/oliv/.env .env` if missing. Mobile: `flutter pub get`.
@@ -42,6 +42,7 @@ Brief each agent with: card ID and title; the **next one or two unchecked checkl
 - Tick `- [x]` in ROADMAP.md only for items the agent reported done with a commit. Ticks on the final item wait for QA PASS.
 - Anything an agent reports as needing Ali (a decision, store account, Figma gap, missing toolchain) → `blocked 🔑` + the exact question in Notes. Then continue with the other track.
 - Append one line per card to the Log in ROADMAP_STATUS.md: `YYYY-MM-DD HH:MM · <card> · <what changed> · <commit>`.
+- Keep the card's Notes cell short (current state, open 🔑 questions, pre-deploy checks): rewrite it, don't append. Put the details (commits, QA findings, defaults taken) in `documentation/card-notes/<card>.md`, newest at the bottom.
 
 ## 6. Daily update
 Run the `daily-update` skill (it overwrites today's file, so running it every cycle is fine).

@@ -87,9 +87,15 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Code renames: `HomeLayout` → `HomeTab` (`home_tabs`); `HomeLayoutAssignments` folded into the Home screen page as tabs; `Template` → `Preset` (`presets`: `theme_id` replaces `industry`, `layout_html`/`layout_css` dropped, "Template Builder" → "Presets")
 - [x] New client and staff sidebars; App Settings split into Branding · Store details · Checkout options; theme picker in Branding and on the Client form (switching allowed after a preview; sections the new theme doesn't allow are hidden, not deleted)
 
+**2.4 Customer accounts + last direct Shopify calls `[API]`** — added 25 Nov (Ali); unblocks M2.1
+- [x] Customer DTOs + `CommerceProvider` methods: sign up, log in, log out, password reset, profile, addresses, order history, wishlist (`X-Customer-Token`)
+- [x] `/v1/customer/*` endpoints on the provider; contract + fixtures synced to the app
+- [x] Remaining controllers that call Shopify directly go through the provider: `ProductController` (default variant), `ContentController`, old `CheckoutController`, `PaymentController` payment settings, store languages, onboarding Branding/Categories
+
 ### Phase M2 · App on YottoCode API + Fashion theme `[Mobile]`
 **M2.1 App runs only on YottoCode API**
 - [x] Catalog, search, product, cart and checkout call the YottoCode API
+- [x] Login, profile, addresses, orders and wishlist call the YottoCode API (needs 2.4)
 - [ ] Direct Shopify code (`lib/Core/Shopify`) removed; full purchase works on device
 
 **M2.2 Theme engine**
@@ -120,7 +126,11 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Client picks Fashion or Grocery during onboarding
 
 **3.4 Scheduling in the Home screen editor `[Portal]`** — pulled in from B1 (Ali, 25 Nov)
-- [ ] Start/end date-time per section in the editor (client's timezone), shown in the preview and on the Overview's Live now / Coming up
+- [x] Start/end date-time per section in the editor (client's timezone), shown in the preview and on the Overview's Live now / Coming up
+
+**3.5 Links, email and brand colours from the backend `[API]`** — was B7 (Ali, 25 Nov)
+- [x] Guest checkout email in `.env` (default `info@yottocode.com`); Tap/Tamara return URLs built from `APP_URL` (yottocode.com live, yottocode.test local); both in `/v1/app-config` (contract updated + synced)
+- [x] Each client's primary/secondary brand colours applied over its theme's colours in `/v1/home` and `/v1/app-config`
 
 **S1 Security hardening before launch `[API]`** — found by QA on 24–25 Nov; all already on `main`
 - [x] Onboarding: every step's GET and POST on expiring signed links; connecting Shopify refused when the client is already connected (stops Shopify-connection takeover)
@@ -144,6 +154,11 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Arabic: RTL layout and `{en, ar}` content in both themes
 - [x] Push notifications open the right screen (deep links)
 
+**M3.4 App links and brand from the backend** — was B7 (Ali, 25 Nov); needs 3.5
+- [x] API base URL is a build setting, default `https://portal.yottocode.com/api`; no `portal.oliv.tech`
+- [x] Guest email and Tap/Tamara return URLs read from `/v1/app-config`; `celavogue.com`, `olivapp.com`, `olivapp://` removed
+- [x] Client brand colours from the backend show on top of the theme
+
 **M3.3 Release-ready**
 - [ ] Repeatable per-client build (flavor + app key → signed iOS/Android build)
 - [ ] TestFlight + Play internal track pipeline 🔑 store accounts
@@ -160,7 +175,11 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B2 Arabic editing & insights | Portal | AR/EN side-by-side editing, banner tap tracking, content performance, View as client |
 | B3 More commerce platforms 🔑 order | API | WooCommerce, BigCommerce, Adobe Commerce, OpenCart adapters |
 | B6 Push link picker + Arabic push | Portal + API | Send push page builds `data.link = {type, value}` (product/collection/category/brand/url/order/screen) with a picker instead of free-form JSON; push-link schema in `contracts/`; Arabic headings/messages in OneSignalService. |
-| B5 Remove old-app compatibility | API + Mobile | Product isn't launched, so no old app builds exist (Ali, 24 Nov). Remove `/v1/home-layout` + LegacyBlockWriter + `layout_data` sync, legacy cart/order-status shapes, `X-Shopify-Customer-Token` / `shopify_order_*` fields, `FeatureFlags.homeV2` (always on) and the old home path in the app. Do after 2.x/3.x/M2.x merge. |
+| B5 Remove old-app compatibility | API + Mobile | Product isn't launched, so no old app builds exist (Ali, 24 Nov). Remove `/v1/home-layout` + LegacyBlockWriter + `layout_data` sync, legacy cart/order-status shapes, `X-Shopify-Customer-Token` / `shopify_order_*` fields, `FeatureFlags.homeV2` (always on) and the old home path in the app. Do after 2.x/3.x/M2.x merge. Also (from 2.4): delete unused `/v1/products/{id}/default-variant`, `/v1/checkout/create`, `/v1/pay` (stub); move Filament StoreDetails/ManagesHomeTabs/PopularProductsChart and CategorySyncService onto the provider; drop dead ShopifyStorefrontService methods. |
+| B8 Push to signed-in customers | API + Mobile | Link device tokens to customers via `X-Customer-Token` on device registration (app registers without a user id since M2.1); send push to a customer / customer segments. |
+| B9 Webhook signatures per provider | API | Check each PSP webhook against the provider's real signing scheme in sandbox (Tamara JWT `tamaraToken`, Tabby custom auth header, Tap `hashstring`, APS); add Shopify webhook HMAC; make the five older static page links https-only; `checkout_sessions.amount` to 3 decimals for KWD/BHD/OMR. |
+| B10 Apple Pay / Google Pay for real | API + Mobile | Today a stub that never charges or creates an order (hidden in M3.4). Backend charge path per PSP with the wallet token, checkout session + confirm like card payments, then turn the app flag on. |
+| B11 Payment reconciliation | API | Before `checkout:expire-sessions` expires a `payment_initiated` session, ask the PSP; if paid, place the order. Treat APS system-error response codes as retryable, not declined. Staff alert when a PSP rejects our credentials. Fix `CheckoutSession::STATUS_COMPLETED` (undefined) in Tap/APS controllers. Verify the PSP status tables from 2.4 in each sandbox. |
 | B4 Infrastructure rename 🔑 | Ops | GitHub repos/org, `~/Herd/oliv` folder, `portal.oliv.tech` domain, demo bundle id `tech.olivdemo.app`, Firebase `oliv-mobile`, Apple Pay ids |
 
 ## What needs Ali (🔑)
