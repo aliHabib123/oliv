@@ -1,0 +1,13 @@
+{
+  "data": {
+    "orderMarkAsPaid": {
+      "order": null,
+      "userErrors": [
+        {
+          "field": ["id"],
+          "message": "Order cannot be marked as paid."
+        }
+      ]
+    }
+  }
+}

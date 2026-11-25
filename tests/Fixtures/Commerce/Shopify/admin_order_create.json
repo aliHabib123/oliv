@@ -1,0 +1,17 @@
+{
+  "data": {
+    "orderCreate": {
+      "order": {
+        "id": "gid://shopify/Order/6002",
+        "name": "#1143",
+        "totalPriceSet": {
+          "shopMoney": {
+            "amount": "298.0",
+            "currencyCode": "AED"
+          }
+        }
+      },
+      "userErrors": []
+    }
+  }
+}

@@ -1,0 +1,714 @@
+<?php
+
+namespace App\Services\Commerce\Shopify;
+
+use App\Models\CheckoutSession;
+use App\Models\PaymentTransaction;
+use App\Models\Tenant;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\Brand;
+use App\Services\Commerce\Data\Cart;
+use App\Services\Commerce\Data\CartLineInput;
+use App\Services\Commerce\Data\CartLineUpdate;
+use App\Services\Commerce\Data\Collection;
+use App\Services\Commerce\Data\CommerceContext;
+use App\Services\Commerce\Data\Order;
+use App\Services\Commerce\Data\Page;
+use App\Services\Commerce\Data\PaymentStatus;
+use App\Services\Commerce\Data\Product;
+use App\Services\Commerce\Data\ProductPage;
+use App\Services\Commerce\Data\ProductQuery;
+use App\Services\Commerce\Data\ProductSort;
+use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Commerce\Exceptions\NotFoundException;
+use App\Services\Shopify\ShopifyAdminService;
+use App\Services\Shopify\ShopifyStorefrontService;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+
+class ShopifyProvider implements CommerceProvider
+{
+    public const PLATFORM = 'shopify';
+
+    /**
+     * Menu that holds the client's category tree (maintained by ShopifyAdminService::upsertFlutterMenu).
+     */
+    public const MENU_HANDLE = 'flutter-menu';
+
+    /**
+     * The Storefront API has no vendor list, so brands come from scanning products.
+     */
+    private const BRAND_SCAN_PAGES = 4;
+
+    /**
+     * Search term that matches every product. Root `products` can't take option or
+     * facet filters, so filtered listings without a collection go through search.
+     */
+    public const ALL_PRODUCTS_TERM = '*';
+
+    /**
+     * Storefront search can't be limited to a collection, so collection-scoped search
+     * scans result pages (ids and collections only) and keeps the products in the
+     * collection. It stops after this many pages or once the time budget is spent.
+     */
+    private const SCOPED_SEARCH_PAGES = 5;
+
+    private const SCOPED_SEARCH_PAGE_SIZE = 50;
+
+    public const SCOPED_SEARCH_BUDGET_SECONDS = 8;
+
+    /**
+     * Shapes of the GIDs this adapter accepts. Anything else is treated as unknown
+     * instead of reaching Shopify, which rejects it as a GraphQL error.
+     */
+    private const ID_PATTERNS = [
+        'Product' => '~^gid://shopify/Product/\d+$~',
+        'ProductVariant' => '~^gid://shopify/ProductVariant/\d+$~',
+        'Collection' => '~^gid://shopify/Collection/\d+$~',
+        'Order' => '~^gid://shopify/Order/\d+$~',
+        'Cart' => '~^gid://shopify/Cart/[^\s?]+(\?[a-z]+=[^\s&]+)?$~',
+        'CartLine' => '~^gid://shopify/CartLine/[^\s?]+(\?[a-z]+=[^\s&]+)?$~',
+    ];
+
+    private ShopifyMapper $mapper;
+
+    private CommerceContext $context;
+
+    /** @var array<string, array{namespace: string, key: string}> */
+    private array $metafields;
+
+    /** @var array<string, array{namespace: string, key: string}> */
+    private array $variantMetafields;
+
+    public function __construct(
+        private Tenant $tenant,
+        private ShopifyStorefrontService $storefront,
+        private ShopifyAdminService $admin,
+        ?ShopifyMapper $mapper = null,
+    ) {
+        $this->metafields = (array) config('commerce.shopify.metafields', []);
+        $this->variantMetafields = (array) config('commerce.shopify.variant_metafields', []);
+        $this->mapper = $mapper ?? new ShopifyMapper(
+            $tenant->shopify_shop_domain ? 'https://'.$tenant->shopify_shop_domain : null,
+            $this->metafields,
+            $this->variantMetafields,
+        );
+        $this->context = new CommerceContext;
+    }
+
+    public function platform(): string
+    {
+        return self::PLATFORM;
+    }
+
+    /**
+     * Applied to every Storefront call as `@inContext(language:, country:)`; values
+     * the shopper didn't send are left out so the store's defaults apply.
+     */
+    public function withContext(CommerceContext $context): static
+    {
+        $copy = clone $this;
+        $copy->context = $context;
+
+        return $copy;
+    }
+
+    public function products(ProductQuery $query = new ProductQuery): ProductPage
+    {
+        if (! $query->inCollection()) {
+            return $this->allProducts($query);
+        }
+
+        $collectionId = $query->collectionId === null ? null : $this->gid('Collection', $query->collectionId);
+
+        if ($collectionId !== null && ! $this->validId('Collection', $collectionId)) {
+            throw new NotFoundException('Collection not found.');
+        }
+
+        [$sortKey, $reverse] = match ($query->sort) {
+            ProductSort::Default => ['COLLECTION_DEFAULT', false],
+            ProductSort::BestSelling => ['BEST_SELLING', false],
+            ProductSort::Newest => ['CREATED', true],
+            ProductSort::PriceAsc => ['PRICE', false],
+            ProductSort::PriceDesc => ['PRICE', true],
+            ProductSort::TitleAsc => ['TITLE', false],
+            ProductSort::TitleDesc => ['TITLE', true],
+        };
+
+        $data = $this->storefront(StorefrontQueries::COLLECTION_PRODUCTS.$this->productFragment(), [
+            'id' => $collectionId,
+            'handle' => $collectionId ? null : $query->collectionSlug,
+            'first' => $query->first,
+            'after' => $query->after,
+            'sortKey' => $sortKey,
+            'reverse' => $reverse,
+            'filters' => $this->filters($query),
+        ]);
+
+        $products = Arr::get($data, 'collection.products');
+
+        if ($products === null) {
+            throw new NotFoundException('Collection not found.');
+        }
+
+        return $this->productPage($products, $products['filters'] ?? []);
+    }
+
+    public function search(string $term, ProductQuery $query = new ProductQuery): ProductPage
+    {
+        if ($query->inCollection()) {
+            return $this->searchInCollection($term, $query);
+        }
+
+        [$sortKey, $reverse] = $this->searchSort($query);
+
+        $data = $this->storefront(StorefrontQueries::SEARCH.$this->productFragment(), [
+            'query' => trim($term),
+            'first' => $query->first,
+            'after' => $query->after,
+            'sortKey' => $sortKey,
+            'reverse' => $reverse,
+            'filters' => $this->filters($query),
+        ]);
+
+        $search = $data['search'] ?? [];
+
+        return $this->productPage($search, $search['productFilters'] ?? [], $search['totalCount'] ?? null);
+    }
+
+    public function product(string $id): ?Product
+    {
+        $id = $this->gid('Product', $id);
+
+        if (! $this->validId('Product', $id)) {
+            return null;
+        }
+
+        $node = $this->storefront(StorefrontQueries::PRODUCT.$this->productFragment(), ['id' => $id])['product'] ?? null;
+
+        return $node ? $this->mapper->product($node) : null;
+    }
+
+    public function productBySlug(string $slug): ?Product
+    {
+        $node = $this->storefront(StorefrontQueries::PRODUCT.$this->productFragment(), ['handle' => $slug])['product'] ?? null;
+
+        return $node ? $this->mapper->product($node) : null;
+    }
+
+    public function productsByIds(array $ids): array
+    {
+        $ids = array_map(fn ($id) => is_string($id) ? $this->gid('Product', $id) : '', $ids);
+        $ids = array_values(array_unique(array_filter($ids, fn (string $id) => $this->validId('Product', $id))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $nodes = $this->storefront(StorefrontQueries::PRODUCTS_BY_IDS.$this->productFragment(), ['ids' => $ids])['nodes'] ?? [];
+
+        return array_values(array_map(
+            fn (array $node) => $this->mapper->product($node),
+            array_filter($nodes, fn ($node) => ! empty($node['id'])),
+        ));
+    }
+
+    public function collections(int $first = 50, ?string $after = null): Page
+    {
+        $connection = $this->storefront(StorefrontQueries::COLLECTIONS, ['first' => $first, 'after' => $after])['collections'] ?? [];
+
+        return new Page(
+            items: array_map(fn (array $node) => $this->mapper->collection($node), $connection['nodes'] ?? []),
+            hasNextPage: (bool) Arr::get($connection, 'pageInfo.hasNextPage', false),
+            endCursor: Arr::get($connection, 'pageInfo.endCursor'),
+        );
+    }
+
+    public function collection(string $id): ?Collection
+    {
+        $id = $this->gid('Collection', $id);
+
+        if (! $this->validId('Collection', $id)) {
+            return null;
+        }
+
+        $node = $this->storefront(StorefrontQueries::COLLECTION, ['id' => $id])['collection'] ?? null;
+
+        return $node ? $this->mapper->collection($node) : null;
+    }
+
+    public function categories(): array
+    {
+        $items = Arr::get($this->storefront(StorefrontQueries::MENU, ['handle' => self::MENU_HANDLE]), 'menu.items', []);
+
+        return $this->mapper->categories($items);
+    }
+
+    public function brands(?string $search = null, int $limit = 100): array
+    {
+        $vendors = [];
+        $after = null;
+
+        for ($page = 0; $page < self::BRAND_SCAN_PAGES; $page++) {
+            $connection = $this->storefront(StorefrontQueries::VENDORS, ['first' => 250, 'after' => $after])['products'] ?? [];
+
+            foreach ($connection['nodes'] ?? [] as $node) {
+                $vendor = trim($node['vendor'] ?? '');
+
+                if ($vendor !== '') {
+                    $vendors[mb_strtolower($vendor)] ??= $vendor;
+                }
+            }
+
+            $after = Arr::get($connection, 'pageInfo.endCursor');
+
+            if (! Arr::get($connection, 'pageInfo.hasNextPage') || ! $after) {
+                break;
+            }
+        }
+
+        $search = mb_strtolower(trim((string) $search));
+
+        return collect($vendors)
+            ->when($search !== '', fn ($vendors) => $vendors->filter(fn (string $vendor) => str_contains(mb_strtolower($vendor), $search)))
+            ->sort(fn (string $a, string $b) => strnatcasecmp($a, $b))
+            ->take($limit)
+            ->map(fn (string $vendor) => new Brand(id: $vendor, name: $vendor))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The context country becomes the buyer's country, which sets the cart's prices.
+     */
+    public function createCart(array $lines = [], ?string $customerToken = null): Cart
+    {
+        $input = array_filter([
+            'lines' => $lines === [] ? null : $this->cartLines($lines),
+            'buyerIdentity' => $this->context->country ? ['countryCode' => $this->context->country] : null,
+        ]);
+
+        return $this->cartMutation(StorefrontQueries::CART_CREATE, 'cartCreate', ['input' => $input ?: null], $customerToken);
+    }
+
+    public function cart(string $cartId, ?string $customerToken = null): ?Cart
+    {
+        if (! $this->validId('Cart', $cartId)) {
+            return null;
+        }
+
+        $node = $this->storefront(StorefrontQueries::CART.StorefrontQueries::CART_FRAGMENT, ['id' => $cartId], $customerToken)['cart'] ?? null;
+
+        return $node ? $this->mapper->cart($node) : null;
+    }
+
+    public function addCartLines(string $cartId, array $lines, ?string $customerToken = null): Cart
+    {
+        $this->assertCart($cartId);
+
+        return $this->cartMutation(StorefrontQueries::CART_LINES_ADD, 'cartLinesAdd', [
+            'cartId' => $cartId,
+            'lines' => $this->cartLines($lines),
+        ], $customerToken);
+    }
+
+    public function updateCartLines(string $cartId, array $lines, ?string $customerToken = null): Cart
+    {
+        $this->assertCart($cartId);
+        $this->assertCartLines(array_map(fn (CartLineUpdate $line) => $line->lineId, $lines));
+
+        return $this->cartMutation(StorefrontQueries::CART_LINES_UPDATE, 'cartLinesUpdate', [
+            'cartId' => $cartId,
+            'lines' => array_map(fn (CartLineUpdate $line) => ['id' => $line->lineId, 'quantity' => $line->quantity], $lines),
+        ], $customerToken);
+    }
+
+    public function removeCartLines(string $cartId, array $lineIds, ?string $customerToken = null): Cart
+    {
+        $this->assertCart($cartId);
+        $this->assertCartLines($lineIds);
+
+        return $this->cartMutation(StorefrontQueries::CART_LINES_REMOVE, 'cartLinesRemove', [
+            'cartId' => $cartId,
+            'lineIds' => array_values($lineIds),
+        ], $customerToken);
+    }
+
+    /**
+     * Line items may hold bare numeric variant ids from older app builds; they're
+     * sent as GIDs without changing the stored session.
+     */
+    public function createOrder(CheckoutSession $session): Order
+    {
+        $order = clone $session;
+        $order->line_items = array_map(
+            fn (array $item) => ['variant_id' => $this->gid('ProductVariant', (string) ($item['variant_id'] ?? ''))] + $item,
+            $session->line_items ?? [],
+        );
+
+        return $this->mapper->createdOrder($this->admin(fn () => $this->admin->createOrder($order)));
+    }
+
+    /**
+     * Shopify rejects marking a paid order as paid; a retry after a lost response
+     * finds the order already paid and succeeds.
+     */
+    public function markOrderPaid(string $orderId, PaymentTransaction $transaction): void
+    {
+        try {
+            $this->admin(fn () => $this->admin->markOrderAsPaid($orderId, $transaction));
+        } catch (CommerceException $exception) {
+            try {
+                $paid = $this->order($orderId)?->paymentStatus === PaymentStatus::Paid;
+            } catch (CommerceException) {
+                $paid = false;
+            }
+
+            if (! $paid) {
+                throw $exception;
+            }
+        }
+    }
+
+    /**
+     * Also accepts the bare numeric order id older app builds send.
+     */
+    public function order(string $id): ?Order
+    {
+        $id = $this->gid('Order', $id);
+
+        if (! $this->validId('Order', $id)) {
+            return null;
+        }
+
+        try {
+            return $this->mapper->order($this->admin(fn () => $this->admin->getOrderStatus($this->tenant, $id)));
+        } catch (NotFoundException) {
+            return null;
+        }
+    }
+
+    public function findOrderId(string $number): ?string
+    {
+        if (! preg_match('/^#?[A-Za-z0-9-]{1,20}$/', $number)) {
+            return null;
+        }
+
+        return $this->admin(fn () => $this->admin->findOrderIdByName($this->tenant, $number));
+    }
+
+    /**
+     * No collection: Shopify's root product list only takes a search-syntax string,
+     * which can't express option or facet filters. Those go through a search for
+     * every product instead, which sorts by relevance or price only.
+     */
+    private function allProducts(ProductQuery $query): ProductPage
+    {
+        if ($query->options !== [] || $query->facetTokens !== []) {
+            return $this->search(self::ALL_PRODUCTS_TERM, $query);
+        }
+
+        [$sortKey, $reverse] = match ($query->sort) {
+            ProductSort::Default => [null, false],
+            ProductSort::BestSelling => ['BEST_SELLING', false],
+            ProductSort::Newest => ['CREATED_AT', true],
+            ProductSort::PriceAsc => ['PRICE', false],
+            ProductSort::PriceDesc => ['PRICE', true],
+            ProductSort::TitleAsc => ['TITLE', false],
+            ProductSort::TitleDesc => ['TITLE', true],
+        };
+
+        $clauses = array_filter([
+            $this->anyOf('vendor', $query->brands),
+            $this->anyOf('product_type', $query->productTypes),
+            $this->anyOf('tag', $query->tags),
+            $query->available === null ? null : 'available_for_sale:'.($query->available ? 'true' : 'false'),
+            $query->minPrice ? 'variants.price:>='.$query->minPrice->toDecimal() : null,
+            $query->maxPrice ? 'variants.price:<='.$query->maxPrice->toDecimal() : null,
+        ]);
+
+        $data = $this->storefront(StorefrontQueries::PRODUCTS.$this->productFragment(), [
+            'first' => $query->first,
+            'after' => $query->after,
+            'query' => $clauses === [] ? null : implode(' AND ', $clauses),
+            'sortKey' => $sortKey,
+            'reverse' => $reverse,
+        ]);
+
+        return $this->productPage($data['products'] ?? []);
+    }
+
+    /**
+     * Search results narrowed to one collection. Facets and their counts cover the
+     * whole search, and a page can come back short (even empty) with
+     * hasNextPage true when the scanned results held few matches.
+     */
+    private function searchInCollection(string $term, ProductQuery $query): ProductPage
+    {
+        $collectionId = $this->scopeCollectionId($query);
+        [$sortKey, $reverse] = $this->searchSort($query);
+        $deadline = now()->addSeconds(self::SCOPED_SEARCH_BUDGET_SECONDS);
+        $ids = [];
+        $facets = null;
+        $after = $query->after;
+        $hasNextPage = false;
+
+        for ($page = 0; $page < self::SCOPED_SEARCH_PAGES; $page++) {
+            $search = $this->storefront(StorefrontQueries::SEARCH_SCAN, [
+                'query' => trim($term),
+                'first' => self::SCOPED_SEARCH_PAGE_SIZE,
+                'after' => $after,
+                'sortKey' => $sortKey,
+                'reverse' => $reverse,
+                'filters' => $this->filters($query),
+            ])['search'] ?? [];
+
+            $facets ??= $search['productFilters'] ?? [];
+            $edges = array_values(array_filter($search['edges'] ?? [], fn ($edge) => is_array($edge) && isset($edge['cursor'])));
+            $hasNextPage = (bool) Arr::get($search, 'pageInfo.hasNextPage', false);
+
+            foreach ($edges as $index => $edge) {
+                $after = $edge['cursor'];
+                $node = $edge['node'] ?? [];
+
+                if (empty($node['id']) || ! in_array($collectionId, Arr::pluck(Arr::get($node, 'collections.nodes', []), 'id'), true)) {
+                    continue;
+                }
+
+                $ids[] = $node['id'];
+
+                if (count($ids) === $query->first) {
+                    $hasNextPage = $hasNextPage || $index < count($edges) - 1;
+
+                    break 2;
+                }
+            }
+
+            if (! $hasNextPage || $edges === [] || now()->greaterThanOrEqualTo($deadline)) {
+                break;
+            }
+        }
+
+        return new ProductPage(
+            items: $this->productsByIds($ids),
+            hasNextPage: $hasNextPage,
+            endCursor: $after,
+            facets: array_map(fn (array $filter) => $this->mapper->facet($filter), $facets ?? []),
+        );
+    }
+
+    /**
+     * @throws NotFoundException
+     */
+    private function scopeCollectionId(ProductQuery $query): string
+    {
+        $id = $query->collectionId === null ? null : $this->gid('Collection', $query->collectionId);
+
+        if ($id !== null && ! $this->validId('Collection', $id)) {
+            throw new NotFoundException('Collection not found.');
+        }
+
+        $collection = $this->storefront(StorefrontQueries::COLLECTION, [
+            'id' => $id,
+            'handle' => $id ? null : $query->collectionSlug,
+        ])['collection'] ?? null;
+
+        return $collection['id'] ?? throw new NotFoundException('Collection not found.');
+    }
+
+    /**
+     * Storefront search sorts by relevance or price only.
+     *
+     * @return array{string, bool}
+     */
+    private function searchSort(ProductQuery $query): array
+    {
+        return match ($query->sort) {
+            ProductSort::PriceAsc => ['PRICE', false],
+            ProductSort::PriceDesc => ['PRICE', true],
+            default => ['RELEVANCE', false],
+        };
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function filters(ProductQuery $query): array
+    {
+        $filters = [];
+
+        if ($query->available !== null) {
+            $filters[] = ['available' => $query->available];
+        }
+
+        if ($query->minPrice || $query->maxPrice) {
+            $filters[] = ['price' => array_filter([
+                'min' => $query->minPrice ? (float) $query->minPrice->toDecimal() : null,
+                'max' => $query->maxPrice ? (float) $query->maxPrice->toDecimal() : null,
+            ], fn ($value) => $value !== null)];
+        }
+
+        foreach ($query->brands as $brand) {
+            $filters[] = ['productVendor' => $brand];
+        }
+
+        foreach ($query->productTypes as $type) {
+            $filters[] = ['productType' => $type];
+        }
+
+        foreach ($query->tags as $tag) {
+            $filters[] = ['tag' => $tag];
+        }
+
+        foreach ($query->options as $name => $values) {
+            foreach ((array) $values as $value) {
+                $filters[] = ['variantOption' => ['name' => $name, 'value' => $value]];
+            }
+        }
+
+        foreach ($query->facetTokens as $token) {
+            $decoded = json_decode($token, true);
+
+            if (is_array($decoded) && $decoded !== []) {
+                $filters[] = $decoded;
+            }
+        }
+
+        return $filters;
+    }
+
+    private function anyOf(string $field, array $values): ?string
+    {
+        if ($values === []) {
+            return null;
+        }
+
+        $terms = array_map(fn (string $value) => $field.':"'.addcslashes($value, '"\\').'"', $values);
+
+        return count($terms) === 1 ? $terms[0] : '('.implode(' OR ', $terms).')';
+    }
+
+    private function productPage(array $connection, array $filters = [], ?int $totalCount = null): ProductPage
+    {
+        return new ProductPage(
+            items: array_map(
+                fn (array $node) => $this->mapper->product($node),
+                array_values(array_filter($connection['nodes'] ?? [], fn ($node) => ! empty($node['id']))),
+            ),
+            hasNextPage: (bool) Arr::get($connection, 'pageInfo.hasNextPage', false),
+            endCursor: Arr::get($connection, 'pageInfo.endCursor'),
+            facets: array_map(fn (array $filter) => $this->mapper->facet($filter), $filters),
+            totalCount: $totalCount,
+        );
+    }
+
+    /**
+     * @param  list<CartLineInput>  $lines
+     *
+     * @throws NotFoundException for a malformed variant id
+     */
+    private function cartLines(array $lines): array
+    {
+        return array_map(function (CartLineInput $line) {
+            $variantId = $this->gid('ProductVariant', $line->variantId);
+
+            if (! $this->validId('ProductVariant', $variantId)) {
+                throw new NotFoundException('Variant not found.');
+            }
+
+            return ['merchandiseId' => $variantId, 'quantity' => $line->quantity];
+        }, $lines);
+    }
+
+    private function cartMutation(string $mutation, string $root, array $variables, ?string $customerToken): Cart
+    {
+        $payload = $this->storefront($mutation.StorefrontQueries::CART_FRAGMENT, $variables, $customerToken)[$root] ?? [];
+        $errors = $payload['userErrors'] ?? [];
+
+        if (empty($payload['cart'])) {
+            $message = implode(', ', Arr::pluck($errors, 'message')) ?: 'Cart not found.';
+
+            throw $root === 'cartCreate' ? new CommerceException($message) : new NotFoundException($message);
+        }
+
+        if ($errors !== []) {
+            throw new CommerceException(implode(', ', Arr::pluck($errors, 'message')));
+        }
+
+        return $this->mapper->cart($payload['cart']);
+    }
+
+    private function validId(string $type, string $id): bool
+    {
+        return preg_match(self::ID_PATTERNS[$type], $id) === 1;
+    }
+
+    /**
+     * Older app builds, share links, wishlists and stored home layouts use bare
+     * numeric ids; Shopify needs the GID.
+     */
+    private function gid(string $type, string $id): string
+    {
+        return ctype_digit($id) ? "gid://shopify/{$type}/{$id}" : $id;
+    }
+
+    private function assertCart(string $cartId): void
+    {
+        if (! $this->validId('Cart', $cartId)) {
+            throw new NotFoundException('Cart not found.');
+        }
+    }
+
+    /**
+     * @param  list<string>  $lineIds
+     */
+    private function assertCartLines(array $lineIds): void
+    {
+        foreach ($lineIds as $lineId) {
+            if (! is_string($lineId) || ! $this->validId('CartLine', $lineId)) {
+                throw new NotFoundException('Cart line not found.');
+            }
+        }
+    }
+
+    private function productFragment(): string
+    {
+        return StorefrontQueries::productFragment($this->metafields, $this->variantMetafields);
+    }
+
+    private function storefront(string $query, array $variables = [], ?string $customerToken = null): array
+    {
+        $context = array_filter([
+            'language' => $this->context->language ? strtoupper($this->context->language) : null,
+            'country' => $this->context->country,
+        ]);
+
+        return $this->storefront->query(
+            $this->tenant,
+            StorefrontQueries::withContext($query, array_keys($context)),
+            $variables + $context,
+            $customerToken,
+        );
+    }
+
+    /**
+     * Admin calls throw RuntimeException whose messages can hold internal details
+     * (tenant ids, raw GraphQL errors); log them and surface a generic CommerceException.
+     */
+    private function admin(callable $call): mixed
+    {
+        try {
+            return $call();
+        } catch (CommerceException $exception) {
+            throw $exception;
+        } catch (RuntimeException $exception) {
+            Log::warning('ShopifyProvider: Admin API call failed', [
+                'tenant_id' => $this->tenant->id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            throw new CommerceException('The store could not complete the request.', 0, $exception);
+        }
+    }
+}

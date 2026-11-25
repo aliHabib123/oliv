@@ -1,6 +1,21 @@
 <?php
 
+use App\Http\Controllers\Api\AddonController;
+use App\Http\Controllers\Api\AmazonPaymentController;
+use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\CheckoutSessionController;
 use App\Http\Controllers\Api\ContentController;
+use App\Http\Controllers\Api\DeviceTokenController;
+use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ShopifyWebhookController;
+use App\Http\Controllers\Api\TabbyController;
+use App\Http\Controllers\Api\TamaraController;
+use App\Http\Controllers\Api\TapController;
+use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Middleware\ResolveTenantFromAppKey;
 use Illuminate\Support\Facades\Route;
 
@@ -13,60 +28,77 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings']);
 
     // Product helper endpoints
-    Route::get('v1/products/{productId}/default-variant', [App\Http\Controllers\Api\ProductController::class, 'getDefaultVariant']);
+    Route::get('v1/products/{productId}/default-variant', [ProductController::class, 'getDefaultVariant']);
 
     // Device token endpoints
-    Route::post('v1/device-tokens/register', [App\Http\Controllers\Api\DeviceTokenController::class, 'register']);
-    Route::post('v1/device-tokens/unregister', [App\Http\Controllers\Api\DeviceTokenController::class, 'unregister']);
+    Route::post('v1/device-tokens/register', [DeviceTokenController::class, 'register']);
+    Route::post('v1/device-tokens/unregister', [DeviceTokenController::class, 'unregister']);
 
     // Addon endpoints
-    Route::get('v1/addons', [App\Http\Controllers\Api\AddonController::class, 'index']);
+    Route::get('v1/addons', [AddonController::class, 'index']);
 
-    // Cart endpoints
-    Route::post('v1/cart/add', [App\Http\Controllers\Api\CartController::class, 'add']);
-    Route::post('v1/cart/remove', [App\Http\Controllers\Api\CartController::class, 'remove']);
-    Route::post('v1/cart/update', [App\Http\Controllers\Api\CartController::class, 'update']);
-    Route::get('v1/cart', [App\Http\Controllers\Api\CartController::class, 'get']);
+    // Store-backed endpoints read the shopper's language and country
+    Route::middleware(ResolveCommerceContext::class)->group(function () {
+        // Catalog endpoints (platform-neutral)
+        Route::middleware('throttle:commerce-catalog')->group(function () {
+            Route::get('v1/catalog/products', [CatalogController::class, 'products']);
+            Route::get('v1/catalog/products/by-ids', [CatalogController::class, 'productsByIds']);
+            Route::get('v1/catalog/product', [CatalogController::class, 'product']);
+            Route::get('v1/catalog/search', [CatalogController::class, 'search'])->middleware('throttle:commerce-scoped-search');
+            Route::get('v1/catalog/collections', [CatalogController::class, 'collections']);
+            Route::get('v1/catalog/categories', [CatalogController::class, 'categories']);
+            Route::get('v1/catalog/brands', [CatalogController::class, 'brands']);
+        });
 
-    // Checkout endpoints
-    Route::post('v1/checkout/create', [App\Http\Controllers\Api\CheckoutController::class, 'create']);
-    Route::post('v1/checkout/session', [App\Http\Controllers\Api\CheckoutSessionController::class, 'create']);
-    Route::post('v1/checkout/record-payment', [App\Http\Controllers\Api\CheckoutSessionController::class, 'recordPayment']);
-    Route::post('v1/checkout/confirm', [App\Http\Controllers\Api\CheckoutSessionController::class, 'confirm']);
+        // Cart endpoints
+        Route::post('v1/cart/add', [CartController::class, 'add']);
+        Route::post('v1/cart/remove', [CartController::class, 'remove']);
+        Route::post('v1/cart/update', [CartController::class, 'update']);
+        Route::post('v1/cart/clear', [CartController::class, 'clear']);
+        Route::get('v1/cart', [CartController::class, 'get']);
+
+        // Checkout endpoints
+        Route::post('v1/checkout/create', [CheckoutController::class, 'create']);
+        Route::post('v1/checkout/session', [CheckoutSessionController::class, 'create']);
+        Route::post('v1/checkout/record-payment', [CheckoutSessionController::class, 'recordPayment']);
+        Route::post('v1/checkout/confirm', [CheckoutSessionController::class, 'confirm']);
+    });
 
     // Payment endpoints
-    Route::post('v1/pay', [App\Http\Controllers\Api\PaymentController::class, 'pay']);
-    Route::post('v1/payments/tabby/initialize', [App\Http\Controllers\Api\TabbyController::class, 'initialize']);
-    Route::post('v1/payments/tamara/initialize', [App\Http\Controllers\Api\TamaraController::class, 'initialize']);
+    Route::post('v1/pay', [PaymentController::class, 'pay']);
+    Route::post('v1/payments/tabby/initialize', [TabbyController::class, 'initialize']);
+    Route::post('v1/payments/tamara/initialize', [TamaraController::class, 'initialize']);
 
     // Amazon Payment Services (PayFort) endpoints
-    Route::post('v1/payments/aps/initialize', [App\Http\Controllers\Api\AmazonPaymentController::class, 'initialize']);
-    Route::post('v1/payments/aps/sdk-token', [App\Http\Controllers\Api\AmazonPaymentController::class, 'sdkToken']);
-    Route::post('v1/payments/aps/charge', [App\Http\Controllers\Api\AmazonPaymentController::class, 'charge']);
-    Route::post('v1/payments/aps/callback', [App\Http\Controllers\Api\AmazonPaymentController::class, 'callback']);
-    Route::post('v1/payments/aps/verify/{fort_id}', [App\Http\Controllers\Api\AmazonPaymentController::class, 'verify']);
-    Route::post('v1/payments/aps/apple-pay', [App\Http\Controllers\Api\AmazonPaymentController::class, 'applePay']);
-    Route::post('v1/payments/aps/apple-pay/session', [App\Http\Controllers\Api\AmazonPaymentController::class, 'applePaySession']);
+    Route::post('v1/payments/aps/initialize', [AmazonPaymentController::class, 'initialize']);
+    Route::post('v1/payments/aps/sdk-token', [AmazonPaymentController::class, 'sdkToken']);
+    Route::post('v1/payments/aps/charge', [AmazonPaymentController::class, 'charge']);
+    Route::post('v1/payments/aps/callback', [AmazonPaymentController::class, 'callback']);
+    Route::post('v1/payments/aps/verify/{fort_id}', [AmazonPaymentController::class, 'verify']);
+    Route::post('v1/payments/aps/apple-pay', [AmazonPaymentController::class, 'applePay']);
+    Route::post('v1/payments/aps/apple-pay/session', [AmazonPaymentController::class, 'applePaySession']);
 
     // Tap Payments endpoints
-    Route::post('v1/payments/tap/hash', [App\Http\Controllers\Api\TapController::class, 'hash']);
-    Route::get('v1/payments/tap/status/{charge_id}', [App\Http\Controllers\Api\TapController::class, 'status']);
-    Route::post('v1/payments/tap/initialize', [App\Http\Controllers\Api\TapController::class, 'initialize']);
-    Route::post('v1/payments/tap/callback', [App\Http\Controllers\Api\TapController::class, 'callback']);
-    Route::post('v1/payments/tap/verify/{charge_id}', [App\Http\Controllers\Api\TapController::class, 'verify']);
-    Route::post('v1/payments/tap/refund', [App\Http\Controllers\Api\TapController::class, 'refund']);
-    Route::post('v1/payments/tap/apple-pay', [App\Http\Controllers\Api\TapController::class, 'applePay']);
+    Route::post('v1/payments/tap/hash', [TapController::class, 'hash']);
+    Route::get('v1/payments/tap/status/{charge_id}', [TapController::class, 'status']);
+    Route::post('v1/payments/tap/initialize', [TapController::class, 'initialize']);
+    Route::post('v1/payments/tap/callback', [TapController::class, 'callback']);
+    Route::post('v1/payments/tap/verify/{charge_id}', [TapController::class, 'verify']);
+    Route::post('v1/payments/tap/refund', [TapController::class, 'refund']);
+    Route::post('v1/payments/tap/apple-pay', [TapController::class, 'applePay']);
 
     // Orders
-    Route::get('v1/orders/{order_id}/status', [App\Http\Controllers\Api\OrderController::class, 'status']);
-    Route::post('v1/orders/{order_id}/tracking-status', [App\Http\Controllers\Api\OrderController::class, 'overrideTrackingStatus']);
+    Route::middleware('throttle:commerce-orders')->group(function () {
+        Route::get('v1/orders/{order_id}/status', [OrderController::class, 'status']);
+        Route::post('v1/orders/{order_id}/tracking-status', [OrderController::class, 'overrideTrackingStatus']);
+    });
 
     // Shopify Webhooks
-    Route::post('webhooks/shopify/checkouts/create', [App\Http\Controllers\Api\ShopifyWebhookController::class, 'checkoutCreate']);
-    Route::post('webhooks/shopify/checkouts/update', [App\Http\Controllers\Api\ShopifyWebhookController::class, 'checkoutUpdate']);
-    Route::post('webhooks/shopify/orders/create', [App\Http\Controllers\Api\ShopifyWebhookController::class, 'orderCreate']);
+    Route::post('webhooks/shopify/checkouts/create', [ShopifyWebhookController::class, 'checkoutCreate']);
+    Route::post('webhooks/shopify/checkouts/update', [ShopifyWebhookController::class, 'checkoutUpdate']);
+    Route::post('webhooks/shopify/orders/create', [ShopifyWebhookController::class, 'orderCreate']);
 });
 
 // PSP Webhook endpoints (no tenant middleware — resolved from payload)
-Route::post('webhooks/tabby', [App\Http\Controllers\Api\TabbyController::class, 'webhook']);
-Route::post('webhooks/tamara', [App\Http\Controllers\Api\TamaraController::class, 'webhook']);
+Route::post('webhooks/tabby', [TabbyController::class, 'webhook']);
+Route::post('webhooks/tamara', [TamaraController::class, 'webhook']);

@@ -1,0 +1,16 @@
+{
+  "data": {
+    "orderCreate": {
+      "order": null,
+      "userErrors": [
+        {
+          "field": [
+            "order",
+            "lineItems"
+          ],
+          "message": "Variant is out of stock"
+        }
+      ]
+    }
+  }
+}

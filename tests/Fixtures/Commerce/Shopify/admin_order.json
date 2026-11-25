@@ -1,0 +1,97 @@
+{
+  "data": {
+    "order": {
+      "id": "gid://shopify/Order/6001",
+      "name": "#1142",
+      "createdAt": "2026-11-20T10:15:00Z",
+      "displayFinancialStatus": "PAID",
+      "displayFulfillmentStatus": "PARTIALLY_FULFILLED",
+      "cancelledAt": null,
+      "cancelReason": null,
+      "totalPriceSet": {
+        "shopMoney": {
+          "amount": "323.5",
+          "currencyCode": "AED"
+        }
+      },
+      "subtotalPriceSet": {
+        "shopMoney": {
+          "amount": "298.0",
+          "currencyCode": "AED"
+        }
+      },
+      "totalShippingPriceSet": {
+        "shopMoney": {
+          "amount": "15.0",
+          "currencyCode": "AED"
+        }
+      },
+      "totalTaxSet": {
+        "shopMoney": {
+          "amount": "10.5",
+          "currencyCode": "AED"
+        }
+      },
+      "email": "sara@example.com",
+      "shippingAddress": {
+        "firstName": "Sara",
+        "lastName": "Haddad",
+        "address1": "Marina Walk 12",
+        "address2": null,
+        "city": "Dubai",
+        "province": "Dubai",
+        "country": "United Arab Emirates",
+        "zip": "00000",
+        "phone": "+971500000000"
+      },
+      "fulfillments": [
+        {
+          "id": "gid://shopify/Fulfillment/7001",
+          "status": "SUCCESS",
+          "createdAt": "2026-11-21T08:00:00Z",
+          "updatedAt": "2026-11-21T08:00:00Z",
+          "deliveredAt": null,
+          "estimatedDeliveryAt": "2026-11-23T18:00:00Z",
+          "trackingInfo": [
+            {
+              "company": "Aramex",
+              "number": "AX123",
+              "url": "https://aramex.example/track/AX123"
+            }
+          ],
+          "fulfillmentLineItems": {
+            "edges": [
+              {
+                "node": {
+                  "lineItem": {
+                    "title": "Linen Shirt",
+                    "quantity": 2
+                  },
+                  "quantity": 1
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "lineItems": {
+        "edges": [
+          {
+            "node": {
+              "title": "Linen Shirt",
+              "variantTitle": "S",
+              "sku": "LS-S",
+              "quantity": 2,
+              "originalTotalSet": {
+                "shopMoney": {
+                  "amount": "298.0",
+                  "currencyCode": "AED"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

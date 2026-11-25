@@ -1,0 +1,73 @@
+{
+  "data": {
+    "cartLinesUpdate": {
+      "cart": {
+        "id": "gid://shopify/Cart/Z2NwLXVzLWVhc3QxOjAxSjk?key=abc123",
+        "totalQuantity": 3,
+        "cost": {
+          "subtotalAmount": {
+            "amount": "447.0",
+            "currencyCode": "AED"
+          },
+          "totalAmount": {
+            "amount": "447.0",
+            "currencyCode": "AED"
+          }
+        },
+        "lines": {
+          "nodes": [
+            {
+              "id": "gid://shopify/CartLine/5001?cart=Z2NwLXVzLWVhc3QxOjAxSjk",
+              "quantity": 3,
+              "cost": {
+                "totalAmount": {
+                  "amount": "447.0",
+                  "currencyCode": "AED"
+                }
+              },
+              "merchandise": {
+                "id": "gid://shopify/ProductVariant/2001",
+                "title": "S",
+                "sku": "LS-S",
+                "availableForSale": true,
+                "quantityAvailable": 7,
+                "price": {
+                  "amount": "149.0",
+                  "currencyCode": "AED"
+                },
+                "compareAtPrice": {
+                  "amount": "199.0",
+                  "currencyCode": "AED"
+                },
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "S"
+                  }
+                ],
+                "image": {
+                  "url": "https://cdn.shopify.com/s/files/1/0001/products/linen-shirt.jpg",
+                  "altText": "Linen Shirt front",
+                  "width": 1200,
+                  "height": 1600
+                },
+                "product": {
+                  "id": "gid://shopify/Product/1001",
+                  "handle": "linen-shirt",
+                  "title": "Linen Shirt",
+                  "featuredImage": {
+                    "url": "https://cdn.shopify.com/s/files/1/0001/products/linen-shirt.jpg",
+                    "altText": "Linen Shirt front",
+                    "width": 1200,
+                    "height": 1600
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "userErrors": []
+    }
+  }
+}

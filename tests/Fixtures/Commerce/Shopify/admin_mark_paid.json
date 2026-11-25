@@ -1,0 +1,10 @@
+{
+  "data": {
+    "orderMarkAsPaid": {
+      "order": {
+        "id": "gid://shopify/Order/6002"
+      },
+      "userErrors": []
+    }
+  }
+}

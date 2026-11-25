@@ -1,0 +1,152 @@
+{
+  "data": {
+    "product": {
+      "id": "gid://shopify/Product/1005",
+      "handle": "khalas-dates",
+      "title": "Khalas Dates",
+      "description": "Soft Khalas dates.",
+      "descriptionHtml": "<p>Soft Khalas dates.</p>",
+      "onlineStoreUrl": null,
+      "vendor": "Nizwa Farms",
+      "productType": "Dates",
+      "tags": [
+        "dates"
+      ],
+      "availableForSale": true,
+      "featuredImage": null,
+      "images": {
+        "nodes": []
+      },
+      "options": [
+        {
+          "name": "Size",
+          "optionValues": [
+            {
+              "name": "1 kg"
+            },
+            {
+              "name": "500 g"
+            },
+            {
+              "name": "Gift box"
+            }
+          ]
+        }
+      ],
+      "priceRange": {
+        "minVariantPrice": {
+          "amount": "1.5",
+          "currencyCode": "OMR"
+        },
+        "maxVariantPrice": {
+          "amount": "4.75",
+          "currencyCode": "OMR"
+        }
+      },
+      "compareAtPriceRange": {
+        "minVariantPrice": {
+          "amount": "0.0",
+          "currencyCode": "OMR"
+        }
+      },
+      "variants": {
+        "nodes": [
+          {
+            "id": "gid://shopify/ProductVariant/2051",
+            "title": "1 kg",
+            "sku": "KD-1KG",
+            "availableForSale": true,
+            "price": {
+              "amount": "2.8",
+              "currencyCode": "OMR"
+            },
+            "compareAtPrice": null,
+            "selectedOptions": [
+              {
+                "name": "Size",
+                "value": "1 kg"
+              }
+            ],
+            "image": null,
+            "metafields": [
+              null
+            ]
+          },
+          {
+            "id": "gid://shopify/ProductVariant/2052",
+            "title": "500 g",
+            "sku": "KD-500G",
+            "availableForSale": true,
+            "price": {
+              "amount": "1.5",
+              "currencyCode": "OMR"
+            },
+            "compareAtPrice": null,
+            "selectedOptions": [
+              {
+                "name": "Size",
+                "value": "500 g"
+              }
+            ],
+            "image": null,
+            "metafields": [
+              {
+                "namespace": "custom",
+                "key": "pack_size",
+                "type": "weight",
+                "value": "{\"value\":500.0,\"unit\":\"GRAMS\"}"
+              }
+            ]
+          },
+          {
+            "id": "gid://shopify/ProductVariant/2053",
+            "title": "Gift box",
+            "sku": "KD-BOX",
+            "availableForSale": true,
+            "price": {
+              "amount": "4.75",
+              "currencyCode": "OMR"
+            },
+            "compareAtPrice": null,
+            "selectedOptions": [
+              {
+                "name": "Size",
+                "value": "Gift box"
+              }
+            ],
+            "image": null,
+            "metafields": [
+              {
+                "namespace": "custom",
+                "key": "pack_size",
+                "type": "single_line_text_field",
+                "value": "12 pieces"
+              }
+            ]
+          }
+        ]
+      },
+      "collections": {
+        "nodes": []
+      },
+      "metafields": [
+        null,
+        null,
+        null,
+        null,
+        {
+          "namespace": "custom",
+          "key": "origin",
+          "type": "single_line_text_field",
+          "value": "Oman"
+        },
+        {
+          "namespace": "custom",
+          "key": "pack_size",
+          "type": "weight",
+          "value": "{\"value\":1.0,\"unit\":\"KILOGRAMS\"}"
+        }
+      ]
+    }
+  }
+}

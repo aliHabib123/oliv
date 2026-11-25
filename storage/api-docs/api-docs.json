@@ -372,6 +372,17 @@
                 ],
                 "summary": "Add item to cart",
                 "operationId": "1533789d8711282757c4069a9c06f4ad",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -414,7 +425,17 @@
                                             "type": "boolean"
                                         },
                                         "cart": {
-                                            "type": "object"
+                                            "description": "Legacy cart shape (lines.edges[].node), kept for current app builds",
+                                            "type": "object",
+                                            "nullable": true
+                                        },
+                                        "data": {
+                                            "oneOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CommerceCart"
+                                                }
+                                            ],
+                                            "nullable": true
                                         }
                                     },
                                     "type": "object"
@@ -440,6 +461,17 @@
                 ],
                 "summary": "Remove item from cart",
                 "operationId": "36e1caec4adbe305e46afc0584a88e51",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -469,7 +501,17 @@
                                             "type": "boolean"
                                         },
                                         "cart": {
-                                            "type": "object"
+                                            "description": "Legacy cart shape (lines.edges[].node), kept for current app builds",
+                                            "type": "object",
+                                            "nullable": true
+                                        },
+                                        "data": {
+                                            "oneOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CommerceCart"
+                                                }
+                                            ],
+                                            "nullable": true
                                         }
                                     },
                                     "type": "object"
@@ -495,6 +537,17 @@
                 ],
                 "summary": "Update cart item quantity",
                 "operationId": "e4a6d53b697e18ea3822aad3a322ab71",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -529,7 +582,17 @@
                                             "type": "boolean"
                                         },
                                         "cart": {
-                                            "type": "object"
+                                            "description": "Legacy cart shape (lines.edges[].node), kept for current app builds",
+                                            "type": "object",
+                                            "nullable": true
+                                        },
+                                        "data": {
+                                            "oneOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CommerceCart"
+                                                }
+                                            ],
+                                            "nullable": true
                                         }
                                     },
                                     "type": "object"
@@ -555,6 +618,17 @@
                 ],
                 "summary": "Get current cart",
                 "operationId": "702aab2d7be8bdccd11b5e2c5abd1c73",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Current cart data",
@@ -566,7 +640,17 @@
                                             "type": "boolean"
                                         },
                                         "cart": {
-                                            "type": "object"
+                                            "description": "Legacy cart shape (lines.edges[].node), kept for current app builds",
+                                            "type": "object",
+                                            "nullable": true
+                                        },
+                                        "data": {
+                                            "oneOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CommerceCart"
+                                                }
+                                            ],
+                                            "nullable": true
                                         }
                                     },
                                     "type": "object"
@@ -585,6 +669,689 @@
                 ]
             }
         },
+        "/v1/cart/clear": {
+            "post": {
+                "tags": [
+                    "Cart"
+                ],
+                "summary": "Remove every item from the current cart",
+                "operationId": "293b031e400b98ca4ab71712f97e1689",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Cart cleared (cart is null when the shopper has none)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "cart": {
+                                            "description": "Legacy cart shape (lines.edges[].node), kept for current app builds",
+                                            "type": "object",
+                                            "nullable": true
+                                        },
+                                        "data": {
+                                            "oneOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CommerceCart"
+                                                }
+                                            ],
+                                            "nullable": true
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/products": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "List products, optionally within a collection or category, with filters, sort and cursor paging",
+                "operationId": "d987ad98b7b7415a6fd3af992bc89f79",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
+                    {
+                        "name": "collection_id",
+                        "in": "query",
+                        "description": "Collection id (a category's collection_id works too)",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "collection_slug",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "brand[]",
+                        "in": "query",
+                        "description": "Brand ids",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "type[]",
+                        "in": "query",
+                        "description": "Product types",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "tag[]",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "option[Size][]",
+                        "in": "query",
+                        "description": "Option values by option name, e.g. option[Size][]=M. Without a collection, stores may only sort these by relevance or price.",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "available",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "min_price",
+                        "in": "query",
+                        "description": "Minor units (e.g. 1250 = 12.50)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "max_price",
+                        "in": "query",
+                        "description": "Minor units",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "currency",
+                        "in": "query",
+                        "description": "ISO 4217 code; required with min_price/max_price",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "facet[]",
+                        "in": "query",
+                        "description": "Facet value tokens from a previous response",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "default",
+                                "best_selling",
+                                "newest",
+                                "price_asc",
+                                "price_desc",
+                                "title_asc",
+                                "title_desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "first",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "description": "page.end_cursor from the previous page",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of products",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CommerceProductPage"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Tenant or collection not found"
+                    },
+                    "422": {
+                        "description": "Validation error (including an unknown country) or filter not supported by the store"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/search": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Search products, with facets; accepts the same filters as /v1/catalog/products, including collection_id/collection_slug to search within a collection",
+                "operationId": "2d97446ba52c27314c127cb3a66ae233",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "collection_id",
+                        "in": "query",
+                        "description": "Only products in this collection. Pages can come back short; keep paging while has_next_page is true.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "collection_slug",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "facet[]",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Stores that can't sort search results this way fall back to relevance",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "default",
+                                "best_selling",
+                                "newest",
+                                "price_asc",
+                                "price_desc",
+                                "title_asc",
+                                "title_desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "first",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of matching products",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CommerceProductPage"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Collection not found"
+                    },
+                    "429": {
+                        "description": "Too many requests; searches within a collection have a tighter limit"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/product": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Product detail by id or slug",
+                "operationId": "88f25d99482b97cc5c825a1177075c78",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
+                    {
+                        "name": "id",
+                        "in": "query",
+                        "description": "Product id (required without slug). Ids saved by older app builds are accepted too.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "slug",
+                        "in": "query",
+                        "description": "Product slug (required without id)",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The product",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/CommerceProduct"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Product not found"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/products/by-ids": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Products by id, in the order given; unknown ids are skipped (home product rails)",
+                "operationId": "9d66eae5203730d2d01cd5ef0a20b38b",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
+                    {
+                        "name": "ids[]",
+                        "in": "query",
+                        "description": "Up to 50 product ids; a comma-separated string is accepted too",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Products",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CommerceProduct"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/collections": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Collections in the store",
+                "operationId": "6f12a095919f2ef608c734e88dd370bc",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
+                    {
+                        "name": "first",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 50,
+                            "maximum": 250,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of collections",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CommerceCollection"
+                                            }
+                                        },
+                                        "page": {
+                                            "$ref": "#/components/schemas/CommercePageInfo"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/categories": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "The store's category tree (from its navigation menu)",
+                "operationId": "522728c6b4d4072068c1e6dd8f4d0589",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Top-level categories with nested children",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CommerceCategory"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/brands": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Brands in the store",
+                "operationId": "227f093683d8c17d3d8608570b9b6dd8",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Case-insensitive name filter",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 100,
+                            "maximum": 500,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Brands, sorted by name",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CommerceBrand"
+                                            }
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/checkout/create": {
             "post": {
                 "tags": [
@@ -592,6 +1359,11 @@
                 ],
                 "summary": "Create Shopify checkout",
                 "operationId": "c1d2a5635ae3f88ba0f9d8cfc556b264",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -671,6 +1443,9 @@
                 "operationId": "780e187ca52941adecce5d943a8782df",
                 "parameters": [
                     {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    },
+                    {
                         "name": "Idempotency-Key",
                         "in": "header",
                         "required": true,
@@ -713,7 +1488,7 @@
                                         "type": "string"
                                     },
                                     "cart_id": {
-                                        "description": "Shopify cart ID - if provided without line_items, items are fetched from cart. Cart is cleared after successful payment.",
+                                        "description": "Cart id from /v1/cart - if provided without line_items, items are fetched from cart. Cart is cleared after successful payment.",
                                         "type": "string",
                                         "nullable": true
                                     }
@@ -811,8 +1586,13 @@
                 "tags": [
                     "Checkout"
                 ],
-                "summary": "Confirm checkout and create Shopify order",
+                "summary": "Confirm checkout and create the store order",
                 "operationId": "63f0e6fd9bfee9fac03bf949e2b8b64f",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceCustomerToken"
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -1176,7 +1956,7 @@
                     {
                         "name": "order_id",
                         "in": "path",
-                        "description": "Shopify order ID (gid://shopify/Order/...) or order name (#1234)",
+                        "description": "Order id as returned by the API, or the order number shoppers see (#1234 or 1234)",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -1205,18 +1985,25 @@
                                                 "pending",
                                                 "authorized",
                                                 "paid",
+                                                "partially_paid",
                                                 "partially_refunded",
                                                 "refunded",
-                                                "voided"
+                                                "voided",
+                                                "expired",
+                                                "unknown"
                                             ]
                                         },
                                         "fulfillment_status": {
                                             "type": "string",
                                             "enum": [
                                                 "unfulfilled",
+                                                "scheduled",
+                                                "on_hold",
+                                                "in_progress",
                                                 "partially_fulfilled",
                                                 "fulfilled",
-                                                "scheduled"
+                                                "restocked",
+                                                "unknown"
                                             ]
                                         },
                                         "tracking_status": {
@@ -1227,11 +2014,24 @@
                                                 "delivered"
                                             ]
                                         },
+                                        "total": {
+                                            "description": "Decimal strings: subtotal, shipping, tax, total, plus currency",
+                                            "type": "object"
+                                        },
+                                        "line_items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
                                         "fulfillments": {
                                             "type": "array",
                                             "items": {
                                                 "type": "object"
                                             }
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/CommerceOrder"
                                         }
                                     },
                                     "type": "object"
@@ -1582,7 +2382,7 @@
                                     "transaction_reference": {
                                         "description": "Unique transaction reference from the app",
                                         "type": "string",
-                                        "example": "yottocode_1776077904637"
+                                        "example": "oliv_1776077904637"
                                     },
                                     "post_url": {
                                         "description": "Webhook URL or empty string",
@@ -1814,6 +2614,711 @@
         }
     },
     "components": {
+        "schemas": {
+            "CommerceMoney": {
+                "properties": {
+                    "amount": {
+                        "description": "Minor units, e.g. 1250 = 12.50 AED, 1250 = 1.250 KWD",
+                        "type": "integer",
+                        "example": 14900
+                    },
+                    "currency": {
+                        "type": "string",
+                        "example": "AED"
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceImage": {
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "alt": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "width": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "height": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceVariant": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "price": {
+                        "$ref": "#/components/schemas/CommerceMoney"
+                    },
+                    "available": {
+                        "type": "boolean"
+                    },
+                    "compare_at_price": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "sku": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "options": {
+                        "description": "Option name => value; always an object, {} when empty",
+                        "type": "object",
+                        "example": {
+                            "Size": "M"
+                        }
+                    },
+                    "image": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceImage"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "quantity_available": {
+                        "description": "Null when the store does not expose stock levels",
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "pack_size": {
+                        "description": "Display string, e.g. \"500 g\": the variant's own pack size, else the product's attributes.pack_size. Null in carts.",
+                        "type": "string",
+                        "example": "500 g",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceProduct": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "description_html": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "brand": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "product_type": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "available": {
+                        "type": "boolean"
+                    },
+                    "min_price": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "max_price": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "compare_at_price": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "featured_image": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceImage"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "images": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CommerceImage"
+                        }
+                    },
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "values": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "type": "object"
+                        }
+                    },
+                    "variants": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CommerceVariant"
+                        }
+                    },
+                    "collection_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "attributes": {
+                        "description": "Extra store fields as strings. `origin` and `pack_size` are set when the store has them; other keys (e.g. material) are store-specific. Always an object, {} when empty.",
+                        "properties": {
+                            "origin": {
+                                "description": "Country or region of origin",
+                                "type": "string",
+                                "example": "Oman"
+                            },
+                            "pack_size": {
+                                "description": "Display string, e.g. \"1 kg\", \"250 ml\", \"12 pieces\"",
+                                "type": "string",
+                                "example": "1 kg"
+                            }
+                        },
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "brand_id": {
+                        "description": "Pass as brand[] to filter products; same as a brand's id",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "url": {
+                        "description": "The product's web page, for sharing",
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommercePageInfo": {
+                "properties": {
+                    "has_next_page": {
+                        "type": "boolean"
+                    },
+                    "end_cursor": {
+                        "description": "Opaque; send as `after` for the next page",
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceFacet": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "list",
+                            "price_range",
+                            "boolean"
+                        ]
+                    },
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "label": {
+                                    "type": "string"
+                                },
+                                "token": {
+                                    "description": "Opaque; send as facet[] to apply",
+                                    "type": "string"
+                                },
+                                "count": {
+                                    "type": "integer"
+                                }
+                            },
+                            "type": "object"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceProductPage": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CommerceProduct"
+                        }
+                    },
+                    "page": {
+                        "$ref": "#/components/schemas/CommercePageInfo"
+                    },
+                    "facets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CommerceFacet"
+                        }
+                    },
+                    "total_count": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceCollection": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "image": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceImage"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceCategory": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "collection_id": {
+                        "description": "Set when type is collection; pass to /v1/catalog/products to list the category",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "slug": {
+                        "description": "Handle of the linked collection, product or page (a product slug works with /v1/catalog/product?slug=)",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "image": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceImage"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CommerceCategory"
+                        }
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "collection",
+                            "url",
+                            "page",
+                            "product",
+                            "other"
+                        ]
+                    },
+                    "url": {
+                        "description": "Web address of the menu item",
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceBrand": {
+                "properties": {
+                    "id": {
+                        "description": "Pass as brand[] to filter products",
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "logo": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceImage"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceCart": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "variant": {
+                                    "$ref": "#/components/schemas/CommerceVariant"
+                                },
+                                "product_id": {
+                                    "type": "string"
+                                },
+                                "product_title": {
+                                    "type": "string"
+                                },
+                                "product_slug": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "total": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/CommerceMoney"
+                                        }
+                                    ],
+                                    "nullable": true
+                                },
+                                "product_image": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/CommerceImage"
+                                        }
+                                    ],
+                                    "nullable": true
+                                }
+                            },
+                            "type": "object"
+                        }
+                    },
+                    "total_quantity": {
+                        "type": "integer"
+                    },
+                    "subtotal": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "total": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CommerceOrder": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "number": {
+                        "type": "string",
+                        "example": "#1142",
+                        "nullable": true
+                    },
+                    "total": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "subtotal": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "shipping": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "tax": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "payment_status": {
+                        "type": "string",
+                        "enum": [
+                            "pending",
+                            "authorized",
+                            "paid",
+                            "partially_paid",
+                            "partially_refunded",
+                            "refunded",
+                            "voided",
+                            "expired",
+                            "unknown"
+                        ]
+                    },
+                    "fulfillment_status": {
+                        "type": "string",
+                        "enum": [
+                            "unfulfilled",
+                            "scheduled",
+                            "on_hold",
+                            "in_progress",
+                            "partially_fulfilled",
+                            "fulfilled",
+                            "restocked",
+                            "unknown"
+                        ]
+                    },
+                    "email": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "cancelled_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "cancel_reason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "shipping_address": {
+                        "type": "object",
+                        "nullable": true
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "properties": {
+                                "title": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "total": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/CommerceMoney"
+                                        }
+                                    ],
+                                    "nullable": true
+                                },
+                                "variant_title": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "sku": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "variant_id": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            },
+                            "type": "object"
+                        }
+                    },
+                    "shipments": {
+                        "type": "array",
+                        "items": {
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string"
+                                },
+                                "tracking": {
+                                    "type": "array",
+                                    "items": {
+                                        "properties": {
+                                            "company": {
+                                                "type": "string",
+                                                "nullable": true
+                                            },
+                                            "number": {
+                                                "type": "string",
+                                                "nullable": true
+                                            },
+                                            "url": {
+                                                "type": "string",
+                                                "nullable": true
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "items": {
+                                    "type": "array",
+                                    "items": {
+                                        "properties": {
+                                            "title": {
+                                                "type": "string"
+                                            },
+                                            "quantity": {
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "created_at": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "updated_at": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "delivered_at": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "estimated_delivery_at": {
+                                    "type": "string",
+                                    "nullable": true
+                                }
+                            },
+                            "type": "object"
+                        }
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "parameters": {
+            "CommerceLanguage": {
+                "name": "Accept-Language",
+                "in": "header",
+                "description": "Shopper language for titles and descriptions: en or ar. Without it (or with no supported language) the store's main language is used. Standard Accept-Language values such as \"ar-AE,ar;q=0.9\" work.",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "example": "ar"
+                }
+            },
+            "CommerceCountryHeader": {
+                "name": "X-Country",
+                "in": "header",
+                "description": "Shopper country (ISO 3166-1 alpha-2) for prices and availability; the `country` query param wins. Unknown codes return 422.",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "example": "AE"
+                }
+            },
+            "CommerceCountryQuery": {
+                "name": "country",
+                "in": "query",
+                "description": "Same as X-Country",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "example": "AE"
+                }
+            },
+            "CommerceCustomerToken": {
+                "name": "X-Customer-Token",
+                "in": "header",
+                "description": "Signed-in shopper's store session token. X-Shopify-Customer-Token is still accepted.",
+                "required": false,
+                "schema": {
+                    "type": "string"
+                }
+            }
+        },
         "securitySchemes": {
             "XAppKey": {
                 "type": "apiKey",
@@ -1835,6 +3340,10 @@
         {
             "name": "Cart",
             "description": "Cart"
+        },
+        {
+            "name": "Catalog",
+            "description": "Catalog"
         },
         {
             "name": "Checkout",

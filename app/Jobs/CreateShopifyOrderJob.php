@@ -2,10 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\OrderPlacementInProgressException;
 use App\Models\CheckoutSession;
-use App\Models\ShopifyOrderMapping;
 use App\Services\Checkout\CheckoutSessionService;
-use App\Services\Shopify\ShopifyAdminService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -25,17 +24,17 @@ class CreateShopifyOrderJob implements ShouldQueue
         private int $checkoutSessionId,
     ) {}
 
-    public function handle(ShopifyAdminService $shopifyAdmin, CheckoutSessionService $sessionService): void
+    public function handle(CheckoutSessionService $sessionService): void
     {
         $session = CheckoutSession::find($this->checkoutSessionId);
 
         if (! $session) {
             Log::error('CreateShopifyOrderJob: session not found', ['id' => $this->checkoutSessionId]);
+
             return;
         }
 
-        // Already has an order — skip
-        if ($session->shopifyOrderMapping) {
+        if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
             return;
         }
 
@@ -46,6 +45,7 @@ class CreateShopifyOrderJob implements ShouldQueue
                 'session_uuid' => $session->session_uuid,
                 'status' => $session->status,
             ]);
+
             return;
         }
 
@@ -54,27 +54,25 @@ class CreateShopifyOrderJob implements ShouldQueue
             Log::error('CreateShopifyOrderJob: no payment transaction found', [
                 'session_uuid' => $session->session_uuid,
             ]);
+
             return;
         }
 
-        $orderResult = $shopifyAdmin->createOrder($session);
-        $shopifyAdmin->markOrderAsPaid($orderResult['order_id'], $transaction);
+        // Reuses an order created on an earlier attempt; only marking it paid is retried.
+        try {
+            $mapping = $sessionService->placeOrder($session, $transaction);
+        } catch (OrderPlacementInProgressException) {
+            $this->release(30);
 
-        ShopifyOrderMapping::create([
-            'tenant_id' => $session->tenant_id,
-            'checkout_session_id' => $session->id,
-            'payment_transaction_id' => $transaction->id,
-            'shopify_order_id' => $orderResult['order_id'],
-            'shopify_order_name' => $orderResult['order_name'],
-            'shopify_order_data' => $orderResult['order_data'],
-        ]);
+            return;
+        }
 
         $sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
         $sessionService->transition($session->fresh(), CheckoutSession::STATUS_ORDER_CREATED);
 
         Log::info('CreateShopifyOrderJob: order created', [
             'session_uuid' => $session->session_uuid,
-            'shopify_order_id' => $orderResult['order_id'],
+            'order_id' => $mapping->shopify_order_id,
         ]);
     }
 
@@ -83,7 +81,7 @@ class CreateShopifyOrderJob implements ShouldQueue
         $session = CheckoutSession::find($this->checkoutSessionId);
         if ($session) {
             $sessionService = app(CheckoutSessionService::class);
-            $sessionService->fail($session, 'Shopify order creation failed after retries: ' . $exception->getMessage());
+            $sessionService->fail($session, 'Shopify order creation failed after retries: '.$exception->getMessage());
         }
 
         Log::error('CreateShopifyOrderJob: permanently failed', [

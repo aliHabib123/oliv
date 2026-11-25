@@ -1,0 +1,138 @@
+{
+  "data": {
+    "collection": {
+      "products": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": "eyJsYXN0X2lkIjoxMDAyfQ=="
+        },
+        "filters": [
+          {
+            "id": "filter.v.availability",
+            "label": "Availability",
+            "type": "LIST",
+            "values": [
+              {
+                "id": "filter.v.availability.1",
+                "label": "In stock",
+                "count": 2,
+                "input": "{\"available\":true}"
+              }
+            ]
+          },
+          {
+            "id": "filter.p.vendor",
+            "label": "Brand",
+            "type": "LIST",
+            "values": [
+              {
+                "id": "filter.p.vendor.maison-nour",
+                "label": "Maison Nour",
+                "count": 1,
+                "input": "{\"productVendor\":\"Maison Nour\"}"
+              },
+              {
+                "id": "filter.p.vendor.arabian-oud",
+                "label": "Arabian Oud",
+                "count": 1,
+                "input": "{\"productVendor\":\"Arabian Oud\"}"
+              }
+            ]
+          },
+          {
+            "id": "filter.v.price",
+            "label": "Price",
+            "type": "PRICE_RANGE",
+            "values": [
+              {
+                "id": "filter.v.price",
+                "label": "Price",
+                "count": 0,
+                "input": "{\"price\":{\"min\":0,\"max\":159.5}}"
+              }
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "id": "gid://shopify/Product/1002",
+            "handle": "oud-perfume",
+            "title": "Oud Perfume",
+            "description": "",
+            "descriptionHtml": "",
+            "vendor": "Arabian Oud",
+            "productType": "",
+            "tags": [],
+            "availableForSale": true,
+            "featuredImage": null,
+            "images": {
+              "nodes": []
+            },
+            "options": [
+              {
+                "name": "Title",
+                "optionValues": [
+                  {
+                    "name": "Default Title"
+                  }
+                ]
+              }
+            ],
+            "priceRange": {
+              "minVariantPrice": {
+                "amount": "89.5",
+                "currencyCode": "AED"
+              },
+              "maxVariantPrice": {
+                "amount": "89.5",
+                "currencyCode": "AED"
+              }
+            },
+            "compareAtPriceRange": {
+              "minVariantPrice": {
+                "amount": "0.0",
+                "currencyCode": "AED"
+              }
+            },
+            "variants": {
+              "nodes": [
+                {
+                  "id": "gid://shopify/ProductVariant/2003",
+                  "title": "Default Title",
+                  "sku": "OUD-1",
+                  "availableForSale": true,
+                  "price": {
+                    "amount": "89.5",
+                    "currencyCode": "AED"
+                  },
+                  "compareAtPrice": null,
+                  "selectedOptions": [
+                    {
+                      "name": "Title",
+                      "value": "Default Title"
+                    }
+                  ],
+                  "image": null,
+                  "metafields": [
+                    null
+                  ]
+                }
+              ]
+            },
+            "collections": {
+              "nodes": []
+            },
+            "metafields": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

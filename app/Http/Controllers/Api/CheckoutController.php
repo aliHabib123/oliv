@@ -23,6 +23,7 @@ class CheckoutController extends Controller
         summary: 'Create Shopify checkout',
         security: [['XAppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\RequestBody(
         required: true,
         content: new OA\JsonContent(
@@ -35,10 +36,10 @@ class CheckoutController extends Controller
                         required: ['variant_id', 'quantity'],
                         properties: [
                             new OA\Property(property: 'variant_id', type: 'string'),
-                            new OA\Property(property: 'quantity', type: 'integer', minimum: 1)
+                            new OA\Property(property: 'quantity', type: 'integer', minimum: 1),
                         ]
                     )
-                )
+                ),
             ]
         )
     )]
@@ -50,7 +51,7 @@ class CheckoutController extends Controller
                 new OA\Property(property: 'ok', type: 'boolean'),
                 new OA\Property(property: 'checkout_id', type: 'string'),
                 new OA\Property(property: 'checkout_url', type: 'string'),
-                new OA\Property(property: 'is_authenticated', type: 'boolean')
+                new OA\Property(property: 'is_authenticated', type: 'boolean'),
             ]
         )
     )]
@@ -66,10 +67,7 @@ class CheckoutController extends Controller
 
             $tenant = $request->attributes->get('tenant');
 
-            $customerInfo = $this->cartService->extractCustomerInfo([
-                'x-shopify-customer-token' => $request->header('X-Shopify-Customer-Token'),
-                'x-device-id' => $request->header('X-Device-ID'),
-            ]);
+            $customerInfo = $this->cartService->customerInfoFromRequest($request);
 
             // Get local cart model (for database ID)
             $localCart = $this->cartService->findCartModel($tenant, $customerInfo);
@@ -100,7 +98,7 @@ class CheckoutController extends Controller
                 'ok' => true,
                 'checkout_id' => $checkout['id'],
                 'checkout_url' => $checkout['webUrl'],
-                'is_authenticated' => !empty($customerInfo['shopify_token']),
+                'is_authenticated' => ! empty($customerInfo['shopify_token']),
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -112,7 +110,7 @@ class CheckoutController extends Controller
 
     private function extractPrice(?array $priceData): ?float
     {
-        if (!$priceData || !isset($priceData['amount'])) {
+        if (! $priceData || ! isset($priceData['amount'])) {
             return null;
         }
 

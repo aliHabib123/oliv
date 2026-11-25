@@ -1,0 +1,104 @@
+{
+  "data": {
+    "search": {
+      "pageInfo": {
+        "hasNextPage": true,
+        "endCursor": "cursor-1004"
+      },
+      "productFilters": [
+        {
+          "id": "filter.v.availability",
+          "label": "Availability",
+          "type": "LIST",
+          "values": [
+            {
+              "id": "filter.v.availability.1",
+              "label": "In stock",
+              "count": 2,
+              "input": "{\"available\":true}"
+            }
+          ]
+        },
+        {
+          "id": "filter.p.vendor",
+          "label": "Brand",
+          "type": "LIST",
+          "values": [
+            {
+              "id": "filter.p.vendor.maison-nour",
+              "label": "Maison Nour",
+              "count": 1,
+              "input": "{\"productVendor\":\"Maison Nour\"}"
+            },
+            {
+              "id": "filter.p.vendor.arabian-oud",
+              "label": "Arabian Oud",
+              "count": 1,
+              "input": "{\"productVendor\":\"Arabian Oud\"}"
+            }
+          ]
+        },
+        {
+          "id": "filter.v.price",
+          "label": "Price",
+          "type": "PRICE_RANGE",
+          "values": [
+            {
+              "id": "filter.v.price",
+              "label": "Price",
+              "count": 0,
+              "input": "{\"price\":{\"min\":0,\"max\":159.5}}"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "cursor": "cursor-1002",
+          "node": {
+            "id": "gid://shopify/Product/1002",
+            "collections": {
+              "nodes": [
+                {
+                  "id": "gid://shopify/Collection/3009"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cursor": "cursor-1001",
+          "node": {
+            "id": "gid://shopify/Product/1001",
+            "collections": {
+              "nodes": [
+                {
+                  "id": "gid://shopify/Collection/3001"
+                },
+                {
+                  "id": "gid://shopify/Collection/3009"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cursor": "cursor-1004",
+          "node": {
+            "id": "gid://shopify/Product/1004",
+            "collections": {
+              "nodes": [
+                {
+                  "id": "gid://shopify/Collection/3001"
+                },
+                {
+                  "id": "gid://shopify/Collection/3009"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

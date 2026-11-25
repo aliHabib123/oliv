@@ -26,6 +26,7 @@ class Tenant extends Model
         'shopify_admin_token_expires_at',
         'shopify_admin_refresh_token',
         'status',
+        'commerce_platform',
         'home_layout',
     ];
 
@@ -46,6 +47,14 @@ class Tenant extends Model
                 $tenant->app_key = $appKey;
             }
         });
+    }
+
+    /**
+     * The store platform behind this client's app, e.g. "shopify".
+     */
+    public function commercePlatform(): string
+    {
+        return $this->commerce_platform ?: 'shopify';
     }
 
     public function users()

@@ -3,7 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\Shopify\ShopifyAdminService;
+use App\Http\Resources\Commerce\CommercePayload;
+use App\Http\Resources\Commerce\LegacyOrderStatusResource;
+use App\Models\Tenant;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\Order;
+use App\Services\Commerce\IdCodec;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -12,7 +17,7 @@ use OpenApi\Attributes as OA;
 class OrderController extends Controller
 {
     public function __construct(
-        private ShopifyAdminService $shopifyAdmin,
+        private IdCodec $ids,
     ) {}
 
     #[OA\Get(
@@ -25,7 +30,7 @@ class OrderController extends Controller
         name: 'order_id',
         in: 'path',
         required: true,
-        description: 'Shopify order ID (gid://shopify/Order/...) or order name (#1234)',
+        description: 'Order id as returned by the API, or the order number shoppers see (#1234 or 1234)',
         schema: new OA\Schema(type: 'string')
     )]
     #[OA\Response(
@@ -36,10 +41,13 @@ class OrderController extends Controller
                 new OA\Property(property: 'ok', type: 'boolean'),
                 new OA\Property(property: 'order_id', type: 'string'),
                 new OA\Property(property: 'order_name', type: 'string'),
-                new OA\Property(property: 'financial_status', type: 'string', enum: ['pending', 'authorized', 'paid', 'partially_refunded', 'refunded', 'voided']),
-                new OA\Property(property: 'fulfillment_status', type: 'string', enum: ['unfulfilled', 'partially_fulfilled', 'fulfilled', 'scheduled']),
+                new OA\Property(property: 'financial_status', type: 'string', enum: ['pending', 'authorized', 'paid', 'partially_paid', 'partially_refunded', 'refunded', 'voided', 'expired', 'unknown']),
+                new OA\Property(property: 'fulfillment_status', type: 'string', enum: ['unfulfilled', 'scheduled', 'on_hold', 'in_progress', 'partially_fulfilled', 'fulfilled', 'restocked', 'unknown']),
                 new OA\Property(property: 'tracking_status', type: 'string', enum: ['order_placed', 'out_for_delivery', 'delivered']),
+                new OA\Property(property: 'total', type: 'object', description: 'Decimal strings: subtotal, shipping, tax, total, plus currency'),
+                new OA\Property(property: 'line_items', type: 'array', items: new OA\Items(type: 'object')),
                 new OA\Property(property: 'fulfillments', type: 'array', items: new OA\Items(type: 'object')),
+                new OA\Property(property: 'data', ref: '#/components/schemas/CommerceOrder'),
             ]
         )
     )]
@@ -51,46 +59,24 @@ class OrderController extends Controller
             return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
         }
 
-        // Convert to GID format if needed
-        if (! str_starts_with($orderId, 'gid://')) {
-            // Check if it's an order name (e.g., #1142 or 1142)
-            // Order names are typically short numbers, GID numeric parts are longer
-            $cleanId = ltrim($orderId, '#');
+        $provider = app(CommerceProvider::class);
 
-            // If it looks like an order name (short number), query Shopify
-            if (strlen($cleanId) <= 6 && is_numeric($cleanId)) {
-                $foundId = $this->shopifyAdmin->findOrderIdByName($tenant, $cleanId);
-                if ($foundId) {
-                    $orderId = $foundId;
-                } else {
-                    return response()->json(['ok' => false, 'error' => 'Order not found'], 404);
-                }
-            } else {
-                // Assume it's a numeric order ID
-                $orderId = "gid://shopify/Order/{$cleanId}";
-            }
+        if (! $order = $this->findOrder($provider, $orderId)) {
+            return response()->json(['ok' => false, 'error' => 'Order not found'], 404);
         }
 
-        try {
-            $status = $this->shopifyAdmin->getOrderStatus($tenant, $orderId);
+        $status = LegacyOrderStatusResource::make($order, fn (string $id) => $this->ids->encode($provider->platform(), $id));
 
-            // Check for tracking status override (for testing)
-            $overrideKey = 'tracking_status_override:' . $orderId;
-            $override = Cache::get($overrideKey);
-            if ($override) {
-                $status['tracking_status'] = $override;
-            }
-
-            return response()->json([
-                'ok' => true,
-                ...$status,
-            ]);
-        } catch (\RuntimeException $e) {
-            return response()->json([
-                'ok' => false,
-                'error' => $e->getMessage(),
-            ], 404);
+        // Tracking status override (for testing)
+        if ($override = Cache::get($this->overrideKey($tenant, $order->id))) {
+            $status['tracking_status'] = $override;
         }
+
+        return response()->json([
+            'ok' => true,
+            ...$status,
+            'data' => (new CommercePayload($this->ids, $provider->platform()))->make($order),
+        ]);
     }
 
     /**
@@ -107,29 +93,45 @@ class OrderController extends Controller
             'tracking_status' => 'required|string|in:order_placed,out_for_delivery,delivered',
         ]);
 
-        // Convert to GID format if needed
-        if (! str_starts_with($orderId, 'gid://')) {
-            $cleanId = ltrim($orderId, '#');
-            if (strlen($cleanId) <= 6 && is_numeric($cleanId)) {
-                $foundId = $this->shopifyAdmin->findOrderIdByName($tenant, $cleanId);
-                if ($foundId) {
-                    $orderId = $foundId;
-                } else {
-                    return response()->json(['ok' => false, 'error' => 'Order not found'], 404);
-                }
-            } else {
-                $orderId = "gid://shopify/Order/{$cleanId}";
-            }
+        $provider = app(CommerceProvider::class);
+
+        if (! $order = $this->findOrder($provider, $orderId)) {
+            return response()->json(['ok' => false, 'error' => 'Order not found'], 404);
         }
 
-        $overrideKey = 'tracking_status_override:' . $orderId;
-        Cache::put($overrideKey, $validated['tracking_status'], now()->addDays(7));
+        Cache::put($this->overrideKey($tenant, $order->id), $validated['tracking_status'], now()->addDays(7));
 
         return response()->json([
             'ok' => true,
-            'order_id' => $orderId,
+            'order_id' => $this->ids->encode($provider->platform(), $order->id),
             'tracking_status' => $validated['tracking_status'],
             'message' => 'Tracking status override set (expires in 7 days)',
         ]);
+    }
+
+    /**
+     * "#" followed by a plain order number, or a short number ("1142"), is searched as an
+     * order number; anything else starting with "#" is rejected; the rest are order ids.
+     */
+    private function findOrder(CommerceProvider $provider, string $orderId): ?Order
+    {
+        if (str_starts_with($orderId, '#') || (ctype_digit($orderId) && strlen($orderId) <= 6)) {
+            $number = substr($orderId, str_starts_with($orderId, '#') ? 1 : 0);
+
+            if (! preg_match('/^[A-Za-z0-9-]{1,20}$/', $number)) {
+                return null;
+            }
+
+            $id = $provider->findOrderId($number);
+
+            return $id ? $provider->order($id) : null;
+        }
+
+        return $provider->order($this->ids->decode($provider->platform(), $orderId));
+    }
+
+    private function overrideKey(Tenant $tenant, string $orderId): string
+    {
+        return "tracking_status_override:{$tenant->id}:{$orderId}";
     }
 }

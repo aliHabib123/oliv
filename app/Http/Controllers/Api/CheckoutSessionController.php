@@ -2,29 +2,32 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\OrderPlacementInProgressException;
 use App\Http\Controllers\Controller;
+use App\Jobs\CreateShopifyOrderJob;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
-use App\Models\ShopifyOrderMapping;
+use App\Services\Cart\CartService;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\IdCodec;
+use App\Services\Payment\AmazonPaymentService;
 use App\Services\Payment\TabbyService;
 use App\Services\Payment\TamaraService;
 use App\Services\Payment\TapService;
-use App\Services\Payment\AmazonPaymentService;
-use Illuminate\Support\Str;
-use App\Services\Shopify\ShopifyAdminService;
-use App\Services\Shopify\ShopifyStorefrontService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
 class CheckoutSessionController extends Controller
 {
     public function __construct(
         private CheckoutSessionService $sessionService,
-        private ShopifyAdminService $shopifyAdmin,
-        private ShopifyStorefrontService $shopifyStorefront,
+        private CommerceManager $commerce,
+        private CartService $cartService,
+        private IdCodec $ids,
         private TabbyService $tabbyService,
         private TamaraService $tamaraService,
         private TapService $tapService,
@@ -37,6 +40,7 @@ class CheckoutSessionController extends Controller
         summary: 'Create a checkout session',
         security: [['AppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\HeaderParameter(name: 'Idempotency-Key', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))]
     #[OA\RequestBody(
         required: true,
@@ -48,7 +52,7 @@ class CheckoutSessionController extends Controller
                 new OA\Property(property: 'shipping_address', type: 'object'),
                 new OA\Property(property: 'amount', type: 'string'),
                 new OA\Property(property: 'currency', type: 'string'),
-                new OA\Property(property: 'cart_id', type: 'string', nullable: true, description: 'Shopify cart ID - if provided without line_items, items are fetched from cart. Cart is cleared after successful payment.'),
+                new OA\Property(property: 'cart_id', type: 'string', nullable: true, description: 'Cart id from /v1/cart - if provided without line_items, items are fetched from cart. Cart is cleared after successful payment.'),
             ]
         )
     )]
@@ -92,18 +96,24 @@ class CheckoutSessionController extends Controller
             return response()->json(['ok' => false, 'error' => 'Idempotency-Key header is required'], 422);
         }
 
+        $platform = $tenant->commercePlatform();
+        $cartId = isset($validated['cart_id']) ? $this->ids->decode($platform, $validated['cart_id']) : null;
+        $lineItems = array_map(fn (array $item) => [
+            'variant_id' => $this->ids->decode($platform, $item['variant_id']),
+            'quantity' => $item['quantity'],
+        ], $validated['line_items'] ?? []);
+
         // If cart_id provided but no line_items, fetch from cart
-        $lineItems = $validated['line_items'] ?? [];
-        if (empty($lineItems) && !empty($validated['cart_id'])) {
-            $cart = $this->shopifyStorefront->getCart($tenant, $validated['cart_id']);
-            if (empty($cart) || empty($cart['lines']['edges'])) {
+        if (empty($lineItems) && $cartId) {
+            $cart = $this->commerce->forTenant($tenant)->cart($cartId, $this->customerToken($request));
+            if (! $cart || $cart->lines === []) {
                 return response()->json(['ok' => false, 'error' => 'Cart is empty or not found'], 422);
             }
 
-            $lineItems = collect($cart['lines']['edges'])->map(fn($edge) => [
-                'variant_id' => $edge['node']['merchandise']['id'],
-                'quantity' => $edge['node']['quantity'],
-            ])->toArray();
+            $lineItems = array_map(fn ($line) => [
+                'variant_id' => $line->variant->id,
+                'quantity' => $line->quantity,
+            ], $cart->lines);
         }
 
         $session = $this->sessionService->createSession(
@@ -114,7 +124,7 @@ class CheckoutSessionController extends Controller
             idempotencyKey: $idempotencyKey,
             currency: $validated['currency'],
             amount: $validated['amount'],
-            shopifyCartId: $validated['cart_id'] ?? null,
+            shopifyCartId: $cartId,
         );
 
         return response()->json([
@@ -167,6 +177,7 @@ class CheckoutSessionController extends Controller
                 'session_id' => $validated['session_id'],
                 'tenant_id' => $tenant->id,
             ]);
+
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
@@ -187,6 +198,7 @@ class CheckoutSessionController extends Controller
                 'session_uuid' => $session->session_uuid,
                 'current_status' => $session->status,
             ]);
+
             return response()->json([
                 'ok' => false,
                 'error' => 'Session is not in a valid state for recording payment',
@@ -205,6 +217,7 @@ class CheckoutSessionController extends Controller
                 'transaction_id' => $existingTransaction->id,
                 'transaction_status' => $existingTransaction->status,
             ]);
+
             return response()->json([
                 'ok' => true,
                 'transaction_id' => $existingTransaction->id,
@@ -287,9 +300,10 @@ class CheckoutSessionController extends Controller
     #[OA\Post(
         path: '/v1/checkout/confirm',
         tags: ['Checkout'],
-        summary: 'Confirm checkout and create Shopify order',
+        summary: 'Confirm checkout and create the store order',
         security: [['AppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCustomerToken')]
     #[OA\RequestBody(
         required: true,
         content: new OA\JsonContent(
@@ -319,6 +333,7 @@ class CheckoutSessionController extends Controller
                 'session_id' => $validated['session_id'],
                 'tenant_id' => $tenant->id,
             ]);
+
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
@@ -334,10 +349,10 @@ class CheckoutSessionController extends Controller
         // Already confirmed — return existing order (idempotent)
         if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
             $mapping = $session->shopifyOrderMapping;
+
             return response()->json([
                 'ok' => true,
-                'shopify_order_id' => $mapping?->shopify_order_id,
-                'shopify_order_name' => $mapping?->shopify_order_name,
+                ...$this->orderFields($tenant->commercePlatform(), $mapping?->shopify_order_id, $mapping?->shopify_order_name),
                 'status' => 'order_created',
             ]);
         }
@@ -376,7 +391,8 @@ class CheckoutSessionController extends Controller
                         'psp_transaction_id' => $transaction->psp_transaction_id,
                         'error' => $e->getMessage(),
                     ]);
-                    return response()->json(['ok' => false, 'error' => 'Payment verification failed: ' . $e->getMessage()], 402);
+
+                    return response()->json(['ok' => false, 'error' => 'Payment verification failed: '.$e->getMessage()], 402);
                 }
 
                 Log::info('confirm: PSP verification result', [
@@ -400,6 +416,7 @@ class CheckoutSessionController extends Controller
                         'psp_type' => $session->psp_type,
                         'psp_transaction_id' => $transaction->psp_transaction_id,
                     ]);
+
                     return response()->json(['ok' => false, 'error' => 'Payment not authorized', 'psp_status' => $pspStatus], 402);
                 }
             } else {
@@ -410,6 +427,7 @@ class CheckoutSessionController extends Controller
                     'transaction_terminal' => $transaction?->isTerminal(),
                     'transaction_status' => $transaction?->status,
                 ]);
+
                 return response()->json(['ok' => false, 'error' => 'Payment not authorized'], 402);
             }
         }
@@ -418,7 +436,7 @@ class CheckoutSessionController extends Controller
         Log::info('Cart clearing check', [
             'session_uuid' => $session->session_uuid,
             'shopify_cart_id' => $session->shopify_cart_id,
-            'has_cart_id' => !empty($session->shopify_cart_id),
+            'has_cart_id' => ! empty($session->shopify_cart_id),
         ]);
 
         if ($session->shopify_cart_id) {
@@ -426,10 +444,10 @@ class CheckoutSessionController extends Controller
                 Log::info('Attempting to clear cart', [
                     'cart_id' => $session->shopify_cart_id,
                 ]);
-                $result = $this->shopifyStorefront->clearCart($tenant, $session->shopify_cart_id);
+                $result = $this->cartService->clearStoreCart($this->commerce->forTenant($tenant), $session->shopify_cart_id, $this->customerToken($request));
                 Log::info('Cart clear result', [
                     'cart_id' => $session->shopify_cart_id,
-                    'success' => $result,
+                    'success' => $result !== null,
                 ]);
             } catch (\Throwable $e) {
                 Log::warning('Failed to clear cart', [
@@ -444,39 +462,35 @@ class CheckoutSessionController extends Controller
             ]);
         }
 
-        // Create Shopify order
+        // Create the store order
         try {
             $transaction = $session->paymentTransactions()->latest()->first();
 
-            $orderResult = $this->shopifyAdmin->createOrder($session);
-            $this->shopifyAdmin->markOrderAsPaid($orderResult['order_id'], $transaction);
-
-            ShopifyOrderMapping::create([
-                'tenant_id' => $tenant->id,
-                'checkout_session_id' => $session->id,
-                'payment_transaction_id' => $transaction->id,
-                'shopify_order_id' => $orderResult['order_id'],
-                'shopify_order_name' => $orderResult['order_name'],
-                'shopify_order_data' => $orderResult['order_data'],
-            ]);
+            $mapping = $this->sessionService->placeOrder($session, $transaction);
 
             $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
             $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_ORDER_CREATED);
 
             return response()->json([
                 'ok' => true,
-                'shopify_order_id' => $orderResult['order_id'],
-                'shopify_order_name' => $orderResult['order_name'],
+                ...$this->orderFields($tenant->commercePlatform(), $mapping->shopify_order_id, $mapping->shopify_order_name),
                 'status' => 'order_created',
             ]);
+        } catch (OrderPlacementInProgressException) {
+            // Another request or the retry job holds the order; it finishes the session.
+            return response()->json([
+                'ok' => true,
+                'status' => 'processing',
+                'message' => 'Order creation in progress',
+            ], 202);
         } catch (\Throwable $e) {
-            Log::error('Shopify order creation failed', [
+            Log::error('Store order creation failed', [
                 'session_uuid' => $session->session_uuid,
                 'error' => $e->getMessage(),
             ]);
 
             // Dispatch retry job
-            \App\Jobs\CreateShopifyOrderJob::dispatch($session->id)->delay(now()->addSeconds(10));
+            CreateShopifyOrderJob::dispatch($session->id)->delay(now()->addSeconds(10));
 
             return response()->json([
                 'ok' => true,
@@ -484,6 +498,24 @@ class CheckoutSessionController extends Controller
                 'message' => 'Order creation queued for retry',
             ], 202);
         }
+    }
+
+    /**
+     * `order_id`/`order_number` are the neutral fields; the `shopify_*` keys stay for current app builds.
+     */
+    private function orderFields(string $platform, ?string $orderId, ?string $orderNumber): array
+    {
+        return [
+            'order_id' => $orderId ? $this->ids->encode($platform, $orderId) : null,
+            'order_number' => $orderNumber,
+            'shopify_order_id' => $orderId,
+            'shopify_order_name' => $orderNumber,
+        ];
+    }
+
+    private function customerToken(Request $request): ?string
+    {
+        return $this->cartService->customerInfoFromRequest($request)['shopify_token'];
     }
 
     private function verifyWithPsp(CheckoutSession $session, PaymentTransaction $transaction): string
@@ -512,6 +544,7 @@ class CheckoutSessionController extends Controller
                 'psp_type' => $session->psp_type,
                 'gateway_type' => $gatewayType,
             ]);
+
             return 'failed';
         }
 

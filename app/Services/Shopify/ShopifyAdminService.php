@@ -5,6 +5,7 @@ namespace App\Services\Shopify;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
+use App\Services\Commerce\Exceptions\NotFoundException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -58,6 +59,8 @@ class ShopifyAdminService
             'email' => $session->customer_email,
             'currency' => $session->currency,
             'note' => "Native checkout session: {$session->session_uuid}",
+            // Lets a future lookup-before-create find an order whose response was lost.
+            'sourceIdentifier' => $session->session_uuid,
         ];
 
         // Only include phone if valid
@@ -244,7 +247,7 @@ class ShopifyAdminService
 
         $order = $data['order'] ?? null;
         if (! $order) {
-            throw new \RuntimeException('Order not found: '.$shopifyOrderId);
+            throw new NotFoundException('Order not found: '.$shopifyOrderId);
         }
 
         $fulfillments = collect($order['fulfillments'] ?? [])->map(fn ($f) => [
@@ -318,7 +321,8 @@ class ShopifyAdminService
             }
         GRAPHQL;
 
-        $data = $this->adminGraphql($tenant, $query, ['query' => "name:#{$orderName}"]);
+        // Quoted and escaped so the name can't add search terms.
+        $data = $this->adminGraphql($tenant, $query, ['query' => 'name:"#'.addcslashes($orderName, '"\\').'"']);
 
         $edges = $data['orders']['edges'] ?? [];
         if (empty($edges)) {

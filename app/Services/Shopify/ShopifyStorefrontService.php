@@ -3,6 +3,10 @@
 namespace App\Services\Shopify;
 
 use App\Models\Tenant;
+use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Commerce\Exceptions\RateLimitedException;
+use App\Services\Commerce\Exceptions\UnauthorizedException;
+use App\Services\Commerce\Exceptions\UnavailableException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -55,6 +59,22 @@ class ShopifyStorefrontService
      */
     protected function graphql(Tenant $tenant, string $query, array $variables = [], ?string $customerToken = null): array
     {
+        try {
+            return $this->query($tenant, $query, $variables, $customerToken);
+        } catch (CommerceException) {
+            return [];
+        }
+    }
+
+    /**
+     * Execute a GraphQL query against the tenant's Storefront API, throwing on failure.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws CommerceException
+     */
+    public function query(Tenant $tenant, string $query, array $variables = [], ?string $customerToken = null): array
+    {
         $domain = $tenant->shopify_shop_domain;
         $token = $tenant->shopify_storefront_token;
 
@@ -63,7 +83,7 @@ class ShopifyStorefrontService
                 'tenant_id' => $tenant->id ?? null,
             ]);
 
-            return [];
+            throw new UnauthorizedException('Missing Shopify domain or storefront token.');
         }
 
         $endpoint = sprintf('https://%s/api/%s/graphql.json', $domain, self::API_VERSION);
@@ -90,7 +110,7 @@ class ShopifyStorefrontService
                 'exception' => $exception,
             ]);
 
-            return [];
+            throw new UnavailableException('Storefront API unreachable.', 0, $exception);
         }
 
         if (! $response->ok()) {
@@ -100,7 +120,11 @@ class ShopifyStorefrontService
                 'body' => $response->body(),
             ]);
 
-            return [];
+            throw match ($response->status()) {
+                401, 403 => new UnauthorizedException('Storefront API rejected the token.'),
+                429 => new RateLimitedException('Storefront API rate limit reached.'),
+                default => new UnavailableException('Storefront API returned '.$response->status().'.'),
+            };
         }
 
         $json = $response->json();
@@ -111,7 +135,11 @@ class ShopifyStorefrontService
                 'errors' => $json['errors'],
             ]);
 
-            return [];
+            if (collect($json['errors'])->contains(fn ($error) => Arr::get($error, 'extensions.code') === 'THROTTLED')) {
+                throw new RateLimitedException('Storefront API rate limit reached.');
+            }
+
+            throw new CommerceException('Storefront API returned GraphQL errors.');
         }
 
         return $json['data'] ?? [];
@@ -507,441 +535,6 @@ class ShopifyStorefrontService
             ->all();
 
         return array_map(fn (string $name): array => ['name' => $name], $vendors);
-    }
-
-    /**
-     * Create a new cart in Shopify.
-     *
-     * @return array<string, mixed>
-     */
-    public function createCart(Tenant $tenant, ?string $customerToken = null): array
-    {
-        $query = <<<'GRAPHQL'
-            mutation cartCreate {
-                cartCreate {
-                    cart {
-                        id
-                        lines(first: 100) {
-                            edges {
-                                node {
-                                    id
-                                    quantity
-                                    merchandise {
-                                        ... on ProductVariant {
-                                            id
-                                            title
-                                            priceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            compareAtPriceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            quantityAvailable
-                                            selectedOptions {
-                                                name
-                                                value
-                                            }
-                                            image {
-                                                url
-                                                altText
-                                            }
-                                            product {
-                                                id
-                                                title
-                                                description
-                                                options {
-                                                    name
-                                                    values
-                                                }
-                                                featuredImage {
-                                                    url
-                                                    altText
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        estimatedCost {
-                            totalAmount {
-                                amount
-                                currencyCode
-                            }
-                        }
-                    }
-                }
-            }
-        GRAPHQL;
-
-        $data = $this->graphql($tenant, $query, [], $customerToken);
-
-        return Arr::get($data, 'cartCreate.cart', []);
-    }
-
-    /**
-     * Add a line item to cart.
-     *
-     * @return array<string, mixed>
-     */
-    public function addCartLine(Tenant $tenant, string $cartId, string $variantId, int $quantity, ?string $customerToken = null): array
-    {
-        $query = <<<'GRAPHQL'
-            mutation cartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) {
-                cartLinesAdd(cartId: $cartId, lines: $lines) {
-                    cart {
-                        id
-                        lines(first: 100) {
-                            edges {
-                                node {
-                                    id
-                                    quantity
-                                    merchandise {
-                                        ... on ProductVariant {
-                                            id
-                                            title
-                                            priceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            compareAtPriceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            quantityAvailable
-                                            selectedOptions {
-                                                name
-                                                value
-                                            }
-                                            image {
-                                                url
-                                                altText
-                                            }
-                                            product {
-                                                id
-                                                title
-                                                description
-                                                options {
-                                                    name
-                                                    values
-                                                }
-                                                featuredImage {
-                                                    url
-                                                    altText
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        estimatedCost {
-                            totalAmount {
-                                amount
-                                currencyCode
-                            }
-                        }
-                    }
-                }
-            }
-        GRAPHQL;
-
-        $data = $this->graphql($tenant, $query, [
-            'cartId' => $cartId,
-            'lines' => [
-                [
-                    'merchandiseId' => $variantId,
-                    'quantity' => $quantity,
-                ],
-            ],
-        ], $customerToken);
-
-        return Arr::get($data, 'cartLinesAdd.cart', []);
-    }
-
-    /**
-     * Remove a line item from cart.
-     *
-     * @return array<string, mixed>
-     */
-    public function removeCartLine(Tenant $tenant, string $cartId, string $lineId, ?string $customerToken = null): array
-    {
-        $query = <<<'GRAPHQL'
-            mutation cartLinesRemove($cartId: ID!, $lineIds: [ID!]!) {
-                cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
-                    cart {
-                        id
-                        lines(first: 100) {
-                            edges {
-                                node {
-                                    id
-                                    quantity
-                                    merchandise {
-                                        ... on ProductVariant {
-                                            id
-                                            title
-                                            priceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            compareAtPriceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            quantityAvailable
-                                            selectedOptions {
-                                                name
-                                                value
-                                            }
-                                            image {
-                                                url
-                                                altText
-                                            }
-                                            product {
-                                                id
-                                                title
-                                                description
-                                                options {
-                                                    name
-                                                    values
-                                                }
-                                                featuredImage {
-                                                    url
-                                                    altText
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        estimatedCost {
-                            totalAmount {
-                                amount
-                                currencyCode
-                            }
-                        }
-                    }
-                }
-            }
-        GRAPHQL;
-
-        $data = $this->graphql($tenant, $query, [
-            'cartId' => $cartId,
-            'lineIds' => [$lineId],
-        ], $customerToken);
-
-        return Arr::get($data, 'cartLinesRemove.cart', []);
-    }
-
-    /**
-     * Update a cart line quantity.
-     *
-     * @return array<string, mixed>
-     */
-    public function updateCartLine(Tenant $tenant, string $cartId, string $lineId, int $quantity, ?string $customerToken = null): array
-    {
-        $query = <<<'GRAPHQL'
-            mutation cartLinesUpdate($cartId: ID!, $lines: [CartLineUpdateInput!]!) {
-                cartLinesUpdate(cartId: $cartId, lines: $lines) {
-                    cart {
-                        id
-                        lines(first: 100) {
-                            edges {
-                                node {
-                                    id
-                                    quantity
-                                    merchandise {
-                                        ... on ProductVariant {
-                                            id
-                                            title
-                                            priceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            compareAtPriceV2 {
-                                                amount
-                                                currencyCode
-                                            }
-                                            quantityAvailable
-                                            selectedOptions {
-                                                name
-                                                value
-                                            }
-                                            image {
-                                                url
-                                                altText
-                                            }
-                                            product {
-                                                id
-                                                title
-                                                description
-                                                options {
-                                                    name
-                                                    values
-                                                }
-                                                featuredImage {
-                                                    url
-                                                    altText
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        estimatedCost {
-                            totalAmount {
-                                amount
-                                currencyCode
-                            }
-                        }
-                    }
-                }
-            }
-        GRAPHQL;
-
-        $data = $this->graphql($tenant, $query, [
-            'cartId' => $cartId,
-            'lines' => [
-                [
-                    'id' => $lineId,
-                    'quantity' => $quantity,
-                ],
-            ],
-        ], $customerToken);
-
-        return Arr::get($data, 'cartLinesUpdate.cart', []);
-    }
-
-    /**
-     * Clear all items from a cart.
-     */
-    public function clearCart(Tenant $tenant, string $cartId, ?string $customerToken = null): bool
-    {
-        Log::info('clearCart: fetching cart', ['cart_id' => $cartId]);
-
-        $cart = $this->getCart($tenant, $cartId, $customerToken);
-
-        Log::info('clearCart: cart fetched', [
-            'cart_id' => $cartId,
-            'cart_response_id' => $cart['id'] ?? null,
-            'lines_count' => count($cart['lines']['edges'] ?? []),
-        ]);
-
-        $lineIds = collect($cart['lines']['edges'] ?? [])
-            ->pluck('node.id')
-            ->filter()
-            ->toArray();
-
-        Log::info('clearCart: line IDs to remove', [
-            'cart_id' => $cartId,
-            'line_ids' => $lineIds,
-        ]);
-
-        if (empty($lineIds)) {
-            Log::info('clearCart: no lines to remove', ['cart_id' => $cartId]);
-
-            return true;
-        }
-
-        $query = <<<'GRAPHQL'
-            mutation cartLinesRemove($cartId: ID!, $lineIds: [ID!]!) {
-                cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {
-                    cart {
-                        id
-                    }
-                    userErrors {
-                        field
-                        message
-                    }
-                }
-            }
-        GRAPHQL;
-
-        $data = $this->graphql($tenant, $query, [
-            'cartId' => $cartId,
-            'lineIds' => $lineIds,
-        ], $customerToken);
-
-        $userErrors = Arr::get($data, 'cartLinesRemove.userErrors', []);
-
-        Log::info('clearCart: remove result', [
-            'cart_id' => $cartId,
-            'user_errors' => $userErrors,
-            'success' => empty($userErrors),
-        ]);
-
-        return empty($userErrors);
-    }
-
-    /**
-     * Get cart by ID.
-     *
-     * @return array<string, mixed>
-     */
-    public function getCart(Tenant $tenant, string $cartId, ?string $customerToken = null): array
-    {
-        $query = <<<'GRAPHQL'
-            query getCart($cartId: ID!) {
-                cart(id: $cartId) {
-                    id
-                    lines(first: 100) {
-                        edges {
-                            node {
-                                id
-                                quantity
-                                merchandise {
-                                    ... on ProductVariant {
-                                        id
-                                        title
-                                        priceV2 {
-                                            amount
-                                            currencyCode
-                                        }
-                                        compareAtPriceV2 {
-                                            amount
-                                            currencyCode
-                                        }
-                                        quantityAvailable
-                                        selectedOptions {
-                                            name
-                                            value
-                                        }
-                                        image {
-                                            url
-                                            altText
-                                        }
-                                        product {
-                                            id
-                                            title
-                                            featuredImage {
-                                                url
-                                                altText
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    estimatedCost {
-                        totalAmount {
-                            amount
-                            currencyCode
-                        }
-                    }
-                }
-            }
-        GRAPHQL;
-
-        $data = $this->graphql($tenant, $query, [
-            'cartId' => $cartId,
-        ], $customerToken);
-
-        return Arr::get($data, 'cart', []);
     }
 
     /**
