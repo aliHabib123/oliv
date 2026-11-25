@@ -47,6 +47,10 @@ jobs:
           # Install dependencies (l5-swagger is now in require, not require-dev)
           composer install --no-dev --optimize-autoloader --ignore-platform-reqs
 
+          # Build portal CSS/JS (Filament theme + Vite assets; public/build is not in git)
+          npm ci
+          npm run build
+
           # Generate API documentation
           php artisan l5-swagger:generate
 
