@@ -4,6 +4,7 @@ namespace App\Services\Home;
 
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Support\ClientTime;
 use Illuminate\Support\Carbon;
 
 /**
@@ -27,6 +28,9 @@ class HomePreview
 
     private int $railReads = 0;
 
+    /** The client's time zone, for the schedule notes. */
+    private string $timezone = Tenant::DEFAULT_TIMEZONE;
+
     /** Fallback ratios when the theme has none for a name. */
     private const RATIO_FALLBACKS = [
         'hero' => '4:5', 'banner' => '16:9', 'banner_half' => '3:4', 'tile' => '3:4', 'logo' => '1:1',
@@ -49,6 +53,7 @@ class HomePreview
         $locale = $screen['locale'];
         $now ??= Carbon::now();
         $this->railReads = 0;
+        $this->timezone = $tenant->timezoneName();
 
         $items = [];
 
@@ -250,7 +255,7 @@ class HomePreview
                 return ['scheduled', 'Not shown: the schedule can’t be read'];
             }
 
-            $format = fn (Carbon $at): string => $at->copy()->timezone(config('app.timezone'))->format('j M Y, H:i');
+            $format = fn (Carbon $at): string => (string) ClientTime::format($at, $this->timezone);
 
             if ($startsAt !== null && $startsAt->gt($now)) {
                 return ['scheduled', 'Scheduled: shows from '.$format($startsAt)];

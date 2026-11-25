@@ -27,10 +27,10 @@
                 </span>
                 @if ($announcement['status'] === 'live')
                     <x-filament::badge color="success">
-                        {{ $announcement['ends_at'] ? 'On until '.ClientLiveContent::when($announcement['ends_at']) : 'On' }}
+                        {{ $announcement['ends_at'] ? 'On until '.ClientLiveContent::when($announcement['ends_at'], $timezone) : 'On' }}
                     </x-filament::badge>
                 @elseif ($announcement['status'] === 'scheduled')
-                    <x-filament::badge color="info">Starts {{ ClientLiveContent::when($announcement['starts_at']) }}</x-filament::badge>
+                    <x-filament::badge color="info">Starts {{ ClientLiveContent::when($announcement['starts_at'], $timezone) }}</x-filament::badge>
                 @else
                     <x-filament::badge color="gray">Off</x-filament::badge>
                 @endif
@@ -54,7 +54,7 @@
                             @endif
                             <span class="yc-overview-muted">{{ $item['type'] }} · {{ $item['tab'] }}</span>
                         </div>
-                        <span class="yc-overview-item-when">Ends {{ ClientLiveContent::when($item['ends_at']) }}</span>
+                        <span class="yc-overview-item-when">Ends {{ ClientLiveContent::when($item['ends_at'], $timezone) }}</span>
                     </div>
                 @empty
                     <p class="yc-overview-empty">Nothing with an end date is showing right now.</p>
@@ -74,12 +74,14 @@
                             @endif
                             <span class="yc-overview-muted">{{ $item['type'] }} · {{ $item['tab'] }}</span>
                         </div>
-                        <span class="yc-overview-item-when">Starts {{ ClientLiveContent::when($item['starts_at']) }}</span>
+                        <span class="yc-overview-item-when">Starts {{ ClientLiveContent::when($item['starts_at'], $timezone) }}</span>
                     </div>
                 @empty
                     <p class="yc-overview-empty">Nothing starts in the next {{ $comingUpDays }} days.</p>
                 @endforelse
             </div>
         </div>
+
+        <p class="yc-overview-footnote">Times in {{ $timezoneLabel }}. Change it in Store details.</p>
     </x-filament::section>
 </x-filament-widgets::widget>

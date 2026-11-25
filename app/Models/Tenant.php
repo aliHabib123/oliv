@@ -34,7 +34,11 @@ class Tenant extends Model
         'commerce_platform',
         'home_layout',
         'theme_id',
+        'timezone',
     ];
+
+    /** Time zone for clients who haven't picked one (Store details). */
+    public const DEFAULT_TIMEZONE = 'Asia/Dubai';
 
     protected $casts = [
         'home_layout' => 'array',
@@ -78,6 +82,19 @@ class Tenant extends Model
                 DB::afterCommit(fn () => ClientOverview::forgetLiveContent($tenant->id));
             }
         });
+    }
+
+    /**
+     * The client's time zone (a PHP identifier such as "Europe/London"). The portal shows and
+     * edits schedules in it; they are stored in UTC.
+     */
+    public function timezoneName(): string
+    {
+        $timezone = $this->timezone;
+
+        return is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(), true)
+            ? $timezone
+            : self::DEFAULT_TIMEZONE;
     }
 
     /**

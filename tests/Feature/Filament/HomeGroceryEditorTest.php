@@ -61,6 +61,8 @@ class HomeGroceryEditorTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', $themeKey)->value('id'),
+            // Times typed in the editor are in the client's zone (card 3.4); UTC keeps the numbers plain here.
+            'timezone' => 'UTC',
         ]);
     }
 

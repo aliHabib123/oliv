@@ -20,7 +20,7 @@ use Tests\TestCase;
  * Card 3.2, item 2: the announcement bar end to end, in both themes. Added in the Home
  * screen editor, rotating messages in English and Arabic with an optional link, shown in the
  * phone preview, published, and served by /v1/home. A schedule set on a section is kept
- * when the client edits it (schedules aren't edited in the portal yet: backlog B1).
+ * when the client edits other fields (card 3.4 made schedules editable: HomeSchedulingTest).
  */
 class AnnouncementBarTest extends TestCase
 {

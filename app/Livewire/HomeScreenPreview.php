@@ -5,7 +5,9 @@ namespace App\Livewire;
 use App\Models\Tenant;
 use App\Services\Home\HomePreview;
 use App\Services\Home\SectionValidator;
+use App\Support\ClientTime;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -31,6 +33,12 @@ class HomeScreenPreview extends Component
     public array $sections = [];
 
     public string $locale = 'en';
+
+    /**
+     * "Preview at": a date and time in the client's time zone (datetime-local value,
+     * "2026-12-01T18:00"); empty means now. Sections outside their schedule at that time are greyed.
+     */
+    public string $previewAt = '';
 
     #[Locked]
     public bool $followsEditor = true;
@@ -67,13 +75,39 @@ class HomeScreenPreview extends Component
         $this->locale = in_array($locale, HomePreview::LOCALES, true) ? $locale : 'en';
     }
 
+    public function previewNow(): void
+    {
+        $this->previewAt = '';
+    }
+
+    /**
+     * The moment the preview shows, in UTC; null (now) when previewAt is empty or not a date.
+     */
+    public static function previewMoment(string $previewAt, string $timezone): ?Carbon
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/', $previewAt)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($previewAt, $timezone)->utc();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public function render(): View
     {
         $tenantId = auth()->user()?->tenant_id;
         $tenant = $tenantId ? Tenant::find($tenantId) : null;
+        $timezone = $tenant?->timezoneName() ?? Tenant::DEFAULT_TIMEZONE;
+        $at = self::previewMoment($this->previewAt, $timezone);
 
         return view('livewire.home-screen-preview', [
-            'preview' => $tenant ? app(HomePreview::class)->build($tenant, $this->sections, $this->locale) : null,
+            'preview' => $tenant ? app(HomePreview::class)->build($tenant, $this->sections, $this->locale, $at) : null,
+            'previewingLater' => $at !== null,
+            'previewAtLabel' => $at !== null ? ClientTime::format($at, $timezone) : null,
+            'timezoneLabel' => ClientTime::label($timezone, $at),
         ]);
     }
 }

@@ -387,7 +387,7 @@ class ClientOverviewTest extends TestCase
         $this->assertTrue($content['welcome_on']);
 
         $html = Livewire::test(ClientLiveContent::class)
-            ->assertSeeInOrder(['Live now', 'Black Friday', 'Ends 12 Dec, 18:00 UTC', 'Women week', 'Winter sale', 'Coming up', 'Gift guide', 'Starts 13 Dec, 09:00 UTC'])
+            ->assertSeeInOrder(['Live now', 'Black Friday', 'Ends 12 Dec, 22:00', 'Women week', 'Winter sale', 'Coming up', 'Gift guide', 'Starts 13 Dec, 13:00'])
             ->assertSee('“Free delivery this week”', false)
             ->assertDontSee('Old sale')
             ->assertDontSee('Hidden sale')
@@ -453,7 +453,7 @@ class ClientOverviewTest extends TestCase
             'props' => ['messages' => [['text' => ['en' => 'Holiday hours', 'ar' => null]]], 'rotate_seconds' => 5],
         ]]);
 
-        Livewire::test(ClientLiveContent::class)->assertSee('Starts 11 Dec, 08:00 UTC');
+        Livewire::test(ClientLiveContent::class)->assertSee(['Starts 11 Dec, 12:00', 'Times in Dubai (GMT+4)']);
     }
 
     public function test_home_screen_link_opens_the_tab(): void

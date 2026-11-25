@@ -3,11 +3,14 @@
 namespace App\Filament\Pages\Settings;
 
 use App\Filament\Pages\HomeScreen;
+use App\Models\Tenant;
 use App\Services\CategorySyncService;
 use App\Services\Shopify\ShopifyStorefrontService;
+use App\Support\ClientTime;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -56,6 +59,37 @@ class StoreDetails extends AppConfigurationPage
     public static function optionalFields(): array
     {
         return ['store.delivery_eta_text'];
+    }
+
+    /** The time zone is stored on the client, not in the app config (the app doesn't read it). */
+    protected function prepareForForm(array $config): array
+    {
+        return [...$config, 'timezone' => $this->tenant()->timezoneName()];
+    }
+
+    protected function afterSave(array $state): void
+    {
+        $timezone = $state['timezone'] ?? null;
+
+        if (is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(), true)) {
+            $this->tenant()->forceFill(['timezone' => $timezone])->save();
+        }
+    }
+
+    /**
+     * Every PHP time zone, e.g. "Asia/Dubai" => "Asia/Dubai (GMT+4)".
+     *
+     * @return array<string, string>
+     */
+    public static function timezoneOptions(): array
+    {
+        $options = [];
+
+        foreach (\DateTimeZone::listIdentifiers() as $timezone) {
+            $options[$timezone] = str_replace('_', ' ', $timezone).' (GMT'.ClientTime::offset($timezone).')';
+        }
+
+        return $options;
     }
 
     /** The ETA is localized text ({en, ar|null}) or nothing: no English means no strip. */
@@ -109,6 +143,19 @@ class StoreDetails extends AppConfigurationPage
                             ->maxLength(255)
                             ->placeholder('+1234567890')
                             ->helperText('Shoppers can chat with you on WhatsApp from the app.'),
+                    ]),
+
+                Section::make('Time zone')
+                    ->description('Schedules on your home screen and on the Overview use this time zone.')
+                    ->schema([
+                        Select::make('timezone')
+                            ->label('Time zone')
+                            ->options(fn (): array => self::timezoneOptions())
+                            ->searchable()
+                            ->native(false)
+                            ->required()
+                            ->in(\DateTimeZone::listIdentifiers())
+                            ->default(Tenant::DEFAULT_TIMEZONE),
                     ]),
 
                 Section::make('Delivery')

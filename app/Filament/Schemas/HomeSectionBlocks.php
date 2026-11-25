@@ -11,6 +11,7 @@ use App\Services\Home\CatalogLookup;
 use App\Services\Home\GridSourceResolver;
 use App\Services\Home\HomeStoreHealth;
 use App\Services\Home\SectionValidator;
+use App\Support\ClientTime;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
@@ -19,11 +20,14 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
@@ -79,7 +83,7 @@ class HomeSectionBlocks
             }
 
             $blocks[] = Block::make($allowed['type'])
-                ->label(fn (?array $state): string => $this->blockLabel($allowed['type'], $state))
+                ->label(fn (?array $state): Htmlable => $this->blockLabel($allowed['type'], $state))
                 ->icon(self::ICONS[$allowed['type']] ?? 'heroicon-o-square-3-stack-3d')
                 ->maxItems($allowed['max'])
                 ->schema([
@@ -89,11 +93,72 @@ class HomeSectionBlocks
                         ->helperText('Turn off to hide this section from shoppers without deleting it.')
                         ->default(true)
                         ->live(),
+                    $this->schedule(),
                     Group::make($fields)->statePath('props'),
                 ]);
         }
 
         return $blocks;
+    }
+
+    /**
+     * When shoppers see the section: optional start and end, typed in the client's time zone and
+     * stored in UTC (contract `schedule`). Leaving both empty means always.
+     */
+    private function schedule(): Fieldset
+    {
+        return Fieldset::make('Schedule')
+            ->schema([
+                $this->dateTime('starts_at')
+                    ->label('Show from')
+                    ->placeholder('Right away')
+                    ->live(),
+                $this->dateTime('ends_at')
+                    ->label('Show until')
+                    ->placeholder('No end date')
+                    ->live(),
+                Text::make('Optional. '.$this->timezoneHint().' Save and publish as usual; the app shows the section only between these times.')
+                    ->color('gray')
+                    ->columnSpanFull(),
+            ])
+            ->statePath('schedule')
+            ->columns(['default' => 1, 'sm' => 2]);
+    }
+
+    /**
+     * A date and time picker in the client's time zone whose saved value is the contract's UTC string.
+     */
+    private function dateTime(string $name): DateTimePicker
+    {
+        return DateTimePicker::make($name)
+            ->seconds(false)
+            ->native(false)
+            ->timezone($this->tenant->timezoneName())
+            ->format(ClientTime::UTC_FORMAT);
+    }
+
+    private function timezoneHint(): string
+    {
+        return 'Times are in '.ClientTime::label($this->tenant->timezoneName()).', set in Store details.';
+    }
+
+    /**
+     * "Scheduled" before the start, "Ended" after the end, null otherwise. $schedule is the block's
+     * state: editor values in the client's zone, or stored UTC strings.
+     *
+     * @param  array<string, mixed>|null  $schedule
+     */
+    public static function scheduleStatus(?array $schedule, string $timezone, ?Carbon $now = null): ?string
+    {
+        $now ??= Carbon::now();
+        $startsAt = ClientTime::parse(ClientTime::toUtc($schedule['starts_at'] ?? null, $timezone));
+        $endsAt = ClientTime::parse(ClientTime::toUtc($schedule['ends_at'] ?? null, $timezone));
+
+        return match (true) {
+            $endsAt !== null && $endsAt->lte($now) => 'Ended',
+            $startsAt !== null && $startsAt->gt($now) => 'Scheduled',
+            default => null,
+        };
     }
 
     public static function newId(): string
@@ -157,12 +222,9 @@ class HomeSectionBlocks
                     ->dehydrateStateUsing(fn ($state) => filled($state) ? (int) $state : null),
                 $this->link('see_all')->typeLabel('“See all” opens'),
                 $this->choice('layout', 'Product style', ['card' => 'Product cards', 'compact' => 'Compact, with an add button'], 'Product cards'),
-                DateTimePicker::make('countdown_ends_at')
+                $this->dateTime('countdown_ends_at')
                     ->label('Deal ends at (shows a countdown)')
-                    ->helperText('Optional. The countdown disappears when it reaches zero; the row stays.')
-                    ->seconds(false)
-                    ->native(false)
-                    ->dehydrateStateUsing(fn ($state): ?string => filled($state) ? Carbon::parse($state, config('app.timezone'))->utc()->format('Y-m-d\TH:i:s\Z') : null),
+                    ->helperText('Optional. The countdown disappears when it reaches zero; the row stays. '.$this->timezoneHint()),
                 ...($this->themeHasColor('sale_surface') ? [
                     $this->choice('background', 'Background', ['default' => 'Normal', 'sale_surface' => 'Deals band'], 'Normal'),
                 ] : []),
@@ -516,7 +578,7 @@ class HomeSectionBlocks
     /**
      * @param  array<string, mixed>|null  $state
      */
-    private function blockLabel(string $type, ?array $state): string
+    private function blockLabel(string $type, ?array $state): Htmlable
     {
         $label = SectionValidator::typeLabel($type);
         $title = $state['props']['title']['en'] ?? null;
@@ -529,7 +591,14 @@ class HomeSectionBlocks
             $label .= ' (hidden)';
         }
 
-        return $label;
+        $html = e($label);
+        $status = self::scheduleStatus(is_array($state['schedule'] ?? null) ? $state['schedule'] : null, $this->tenant->timezoneName());
+
+        if ($status !== null) {
+            $html .= ' <span class="yc-schedule-badge" data-schedule="'.strtolower($status).'">'.$status.'</span>';
+        }
+
+        return new HtmlString($html);
     }
 
     private function lookup(): CatalogLookup

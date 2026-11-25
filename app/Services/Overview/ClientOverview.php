@@ -201,18 +201,39 @@ class ClientOverview
      * What shoppers see now and soon: scheduled Home screen sections (published only, of a
      * type the client's theme shows), the announcement bar, and whether welcome screens are on.
      *
-     * Times are ISO 8601 UTC strings so the cached value stays plain data.
+     * Times are ISO 8601 UTC strings so the cached value stays plain data; the widget shows them in
+     * the client's time zone. `next_change` is when the lists next change (a start or an end).
      *
      * @return array{
      *     live: list<array{name: string, type: string, tab: string, tab_handle: string|null, starts_at: string|null, ends_at: string|null}>,
      *     coming_up: list<array{name: string, type: string, tab: string, tab_handle: string|null, starts_at: string|null, ends_at: string|null}>,
      *     announcement: array{status: string, text: string|null, ends_at: string|null, starts_at: string|null, tab_handle: string|null},
      *     welcome_on: bool,
+     *     next_change: string|null,
      * }
      */
     public function liveContent(Tenant $tenant): array
     {
-        return Cache::remember(self::liveKey($tenant->id), self::TTL, fn (): array => $this->computeLiveContent($tenant));
+        $key = self::liveKey($tenant->id);
+        $cached = Cache::get($key);
+
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $content = $this->computeLiveContent($tenant);
+
+        // Kept until the next start or end changes the lists (at most TTL), so a section never
+        // stays under "Live now" after it ends, or under "Coming up" after it starts.
+        $ttl = self::TTL;
+
+        if ($content['next_change'] !== null) {
+            $ttl = max(1, min($ttl, (int) ceil(Carbon::now()->diffInSeconds(Carbon::parse($content['next_change']), false))));
+        }
+
+        Cache::put($key, $content, $ttl);
+
+        return $content;
     }
 
     private function computeLiveContent(Tenant $tenant): array
@@ -226,6 +247,12 @@ class ClientOverview
         $live = [];
         $comingUp = [];
         $announcement = null;
+        $nextChange = null;
+        $boundary = function (?Carbon $at) use (&$nextChange, $now): void {
+            if ($at !== null && $at->gt($now) && ($nextChange === null || $at->lt($nextChange))) {
+                $nextChange = $at->copy();
+            }
+        };
 
         foreach ($this->publishedTabs($tenant) as [$tabName, $handle, $sections]) {
             $shownNow = $this->shownAt($sections, $caps, $now);
@@ -242,6 +269,11 @@ class ClientOverview
                 if ($startsAt === false) {
                     continue; // unreadable schedule: the app doesn't show it either
                 }
+
+                $boundary($startsAt);
+                $boundary($endsAt);
+                // A start further out than the window enters "Coming up" COMING_UP_DAYS before it.
+                $boundary($startsAt?->copy()->subDays(self::COMING_UP_DAYS));
 
                 // Over its type's cap the app leaves a section out, so it isn't listed either.
                 $isLive = isset($shownNow[$index]);
@@ -280,6 +312,7 @@ class ClientOverview
             'coming_up' => $comingUp,
             'announcement' => $announcement ?? ['status' => 'off', 'text' => null, 'starts_at' => null, 'ends_at' => null, 'tab_handle' => null],
             'welcome_on' => ($welcome['enabled'] ?? false) === true && ($welcome['screens'] ?? []) !== [],
+            'next_change' => $nextChange?->toIso8601ZuluString(),
         ];
     }
 

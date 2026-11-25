@@ -7,8 +7,8 @@ use App\Filament\Pages\WelcomeScreens;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Services\Overview\ClientOverview;
+use App\Support\ClientTime;
 use Filament\Widgets\Widget;
-use Illuminate\Support\Carbon;
 
 /**
  * Client Overview "Live now / Coming up" (card 3.3): scheduled Home screen content that is
@@ -42,17 +42,22 @@ class ClientLiveContent extends Widget
         return WelcomeScreens::canAccess() ? WelcomeScreens::getUrl() : null;
     }
 
-    /** "28 Nov, 14:00 UTC" (schedules are stored and shown in UTC, like the editor). */
-    public static function when(?string $iso): ?string
+    /** "28 Nov, 18:00": a stored UTC time in the client's time zone (as in the Home screen editor). */
+    public static function when(?string $iso, string $timezone): ?string
     {
-        return $iso === null ? null : Carbon::parse($iso)->utc()->format('j M, H:i').' UTC';
+        return ClientTime::format($iso, $timezone, 'j M, H:i');
     }
 
     protected function getViewData(): array
     {
+        $tenant = OverviewAccess::tenant();
+        $timezone = $tenant->timezoneName();
+
         return [
-            'content' => app(ClientOverview::class)->liveContent(OverviewAccess::tenant()),
+            'content' => app(ClientOverview::class)->liveContent($tenant),
             'comingUpDays' => ClientOverview::COMING_UP_DAYS,
+            'timezone' => $timezone,
+            'timezoneLabel' => ClientTime::label($timezone),
         ];
     }
 }

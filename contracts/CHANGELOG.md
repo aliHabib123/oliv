@@ -85,6 +85,20 @@ addresses, order history and wishlist. Defined ahead of the backend (built in th
 - Fixtures: `fixtures/customer-v1/<schema>.<case>.json` (responses) and `fixtures/customer-v1/requests/<schema>.<case>.json`
   (request bodies).
 
+## 2026-12-05 — section schedules editable in the portal (card 3.4)
+
+No schema or fixture change: sections already carry the optional `schedule {starts_at, ends_at}` (UTC, v1.0).
+
+- Clients now set a start and/or end per Home screen section. The portal shows and takes times in the client's
+  time zone (Store details, default Asia/Dubai) and stores UTC with a trailing `Z`, as the schema requires.
+  `ends_at` is always after `starts_at` when both are set. A section with neither has no `schedule` key.
+- `GET /v1/home` checks schedules on every request (the 5-minute cache holds the unfiltered tab), so a section
+  appears at its `starts_at` and disappears at its `ends_at` to the second. The app needs no change: it draws the
+  sections it gets. A response the app keeps shows what was live when it was fetched, so refetching on resume
+  picks up sections that started or ended since.
+- `GET /v1/home-layout` (old shape) is unchanged: it is written at publish time and only drops sections that have
+  already ended.
+
 ## 2026-11-25 — S1 security hardening: breaking request changes (card S1)
 
 No schema or fixture change (sections, themes, home and welcome are untouched). These change what the app must

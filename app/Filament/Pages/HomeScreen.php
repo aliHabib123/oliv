@@ -16,6 +16,7 @@ use App\Services\Home\HomeTabPublisher;
 use App\Services\Home\InvalidSectionsException;
 use App\Services\Home\LegacyBlockConverter;
 use App\Services\Home\SectionValidator;
+use App\Support\ClientTime;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -225,6 +226,10 @@ class HomeScreen extends Page
                 'data' => [
                     'id' => $section['id'] ?? HomeSectionBlocks::newId(),
                     'visible' => ($section['visible'] ?? true) === true,
+                    'schedule' => [
+                        'starts_at' => $section['schedule']['starts_at'] ?? null,
+                        'ends_at' => $section['schedule']['ends_at'] ?? null,
+                    ],
                     'props' => $props,
                 ],
             ];
@@ -352,7 +357,7 @@ class HomeScreen extends Page
             return null;
         }
 
-        $sections = $this->toSections($state['sections'] ?? [], $this->storedSections($homeTab));
+        $sections = $this->toSections($state['sections'] ?? []);
 
         $errors = app(SectionValidator::class)->validate($sections, $theme);
 
@@ -384,19 +389,16 @@ class HomeScreen extends Page
     }
 
     /**
-     * Builder state (dehydrated) to section envelopes. Schedules are not edited here yet,
-     * so a section keeps the schedule it had.
+     * Builder state to section envelopes: dehydrated state when saving, raw state for the preview.
+     * Times arrive as UTC strings (dehydrated) or as the client typed them in their time zone
+     * (raw); both end up as the contract's UTC strings.
      *
      * @param  array<int|string, mixed>  $items
-     * @param  list<array<string, mixed>>  $stored
      * @return list<array<string, mixed>>
      */
-    protected function toSections(array $items, array $stored): array
+    protected function toSections(array $items): array
     {
-        $schedules = collect($stored)
-            ->filter(fn ($section) => is_array($section) && isset($section['id'], $section['schedule']))
-            ->mapWithKeys(fn (array $section) => [$section['id'] => $section['schedule']]);
-
+        $timezone = $this->resolveTenant()->timezoneName();
         $sections = [];
 
         foreach (array_values($items) as $item) {
@@ -410,11 +412,23 @@ class HomeScreen extends Page
                 'visible' => (bool) ($data['visible'] ?? true),
             ];
 
-            if ($schedules->has($id)) {
-                $section['schedule'] = $schedules[$id];
+            $schedule = is_array($data['schedule'] ?? null) ? $data['schedule'] : [];
+            $schedule = [
+                'starts_at' => ClientTime::toUtc($schedule['starts_at'] ?? null, $timezone),
+                'ends_at' => ClientTime::toUtc($schedule['ends_at'] ?? null, $timezone),
+            ];
+
+            // No start and no end: always shown, so no schedule at all (as sections had before).
+            if ($schedule['starts_at'] !== null || $schedule['ends_at'] !== null) {
+                $section['schedule'] = $schedule;
             }
 
             $section['props'] = $this->withoutEmpty(is_array($data['props'] ?? null) ? $data['props'] : []);
+
+            if (array_key_exists('countdown_ends_at', $section['props'])) {
+                $section['props']['countdown_ends_at'] = ClientTime::toUtc($section['props']['countdown_ends_at'], $timezone);
+                $section['props'] = $this->withoutEmpty($section['props']);
+            }
 
             // Grids filled only from the store have no items of their own (the list is hidden).
             if (in_array($section['type'], GridSourceResolver::GRID_TYPES, true)) {
@@ -510,8 +524,7 @@ class HomeScreen extends Page
      */
     public function refreshPreview(): void
     {
-        // Stored sections carry schedules (not edited here), so the preview can say when one shows.
-        $this->previewSections = $this->toSections($this->previewState($this->data['sections'] ?? []), $this->storedSections($this->openTab()));
+        $this->previewSections = $this->toSections($this->previewState($this->data['sections'] ?? []));
 
         $this->dispatch(HomeScreenPreview::EVENT, sections: $this->previewSections);
     }

@@ -3,6 +3,7 @@
 namespace App\Services\Home;
 
 use App\Models\Theme;
+use App\Support\ClientTime;
 use App\Support\JsonSchema\JsonSchemaValidator;
 
 /**
@@ -105,9 +106,30 @@ class SectionValidator
             foreach ($this->schemas->validate(json_decode(json_encode($section)), $schema) as $message) {
                 $errors[] = $this->fromSchemaError($index, $message);
             }
+
+            if (($scheduleError = $this->scheduleError($section['schedule'] ?? null)) !== null) {
+                $errors[] = $this->error($index, ['schedule', 'ends_at'], $scheduleError);
+            }
         }
 
         return $errors;
+    }
+
+    /**
+     * A schedule's end must come after its start (the schema checks each bound on its own).
+     */
+    private function scheduleError(mixed $schedule): ?string
+    {
+        if (! is_array($schedule)) {
+            return null;
+        }
+
+        $startsAt = ClientTime::parse($schedule['starts_at'] ?? null);
+        $endsAt = ClientTime::parse($schedule['ends_at'] ?? null);
+
+        return $startsAt !== null && $endsAt !== null && $endsAt->lte($startsAt)
+            ? 'The end must be after the start.'
+            : null;
     }
 
     /**

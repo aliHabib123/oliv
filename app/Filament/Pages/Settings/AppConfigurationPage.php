@@ -68,6 +68,9 @@ abstract class AppConfigurationPage extends Page implements HasForms
         return $state;
     }
 
+    /** Store form values that don't live in app_configurations (e.g. the client's time zone). */
+    protected function afterSave(array $state): void {}
+
     public static function canAccess(): bool
     {
         return (bool) auth()->user()?->hasAnyRole(['super_admin', 'owner', 'admin']);
@@ -138,6 +141,8 @@ abstract class AppConfigurationPage extends Page implements HasForms
 
         $configuration->config = self::inFormOrder($config);
         $configuration->save();
+
+        $this->afterSave($state);
 
         Notification::make()
             ->title($this->savedMessage())
