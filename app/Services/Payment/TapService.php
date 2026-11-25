@@ -99,12 +99,12 @@ class TapService
 
         Log::info('Tap verify payment response', [
             'charge_id' => $chargeId,
-            'status' => $response->status(),
-            'body' => $response->json(),
+            'http_status' => $response->status(),
+            'psp_status' => $response->json('status'),
         ]);
 
         if (! $response->successful()) {
-            throw new PspApiException('tap', 'Verification failed with status '.$response->status(), $response->json());
+            throw new PspApiException('tap', 'Verification failed with status '.$response->status(), $response->json(), $response->status());
         }
 
         $data = $response->json();
@@ -113,10 +113,17 @@ class TapService
         return match ($status) {
             'authorized', 'approved' => 'authorized',
             'captured', 'paid' => 'captured',
-            'failed', 'cancelled', 'declined', 'voided' => 'failed',
-            'initiated', 'pending', 'processing' => 'pending',
-            default => 'pending',
+            'failed', 'cancelled', 'declined', 'voided', 'void', 'abandoned', 'restricted', 'timedout' => 'failed',
+            'initiated', 'in_progress' => 'pending',
+            default => throw $this->unknownStatus($chargeId, $data['status'] ?? null),
         };
+    }
+
+    private function unknownStatus(string $chargeId, mixed $status): PspApiException
+    {
+        Log::error('Tap verify payment unknown status', ['charge_id' => $chargeId, 'psp_status' => $status]);
+
+        return new PspApiException('tap', 'Unknown payment status');
     }
 
     /**

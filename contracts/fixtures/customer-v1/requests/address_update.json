@@ -1,0 +1,11 @@
+{
+  "id": "gid://shopify/MailingAddress/9876543299?model_name=CustomerAddress",
+  "first_name": "Sara",
+  "last_name": "Ali",
+  "address1": "King Fahd Road, Al Olaya",
+  "address2": "Tower B, floor 9",
+  "city": "Riyadh",
+  "country_code": "SA",
+  "zip": "12214",
+  "phone": "0551234567"
+}

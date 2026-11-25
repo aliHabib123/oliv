@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\ResolveCommerceContext;
+use App\Http\Responses\CustomerError;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
@@ -64,9 +65,43 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('commerce-order-status', fn (Request $request) => Limit::perMinute(config('commerce.rate_limits.order_status'))
             ->by(self::clientKey($request).'|'.$request->ip()));
 
+        $this->customerRateLimits();
+
         RateLimiter::for('commerce-scoped-search', fn (Request $request) => $request->filled('collection_id') || $request->filled('collection_slug')
             ? Limit::perMinute(config('commerce.rate_limits.scoped_search'))->by(self::clientKey($request).'|'.$request->ip())
             : Limit::none());
+    }
+
+    /**
+     * Customer account limits answer in the customer/v1 error shape (rate_limited + retry_after).
+     */
+    private function customerRateLimits(): void
+    {
+        $limit = fn (Limit $limit) => $limit->response(fn (Request $request, array $headers) => CustomerError::make(
+            $request, 'rate_limited', 429, retryAfter: (int) ($headers['Retry-After'] ?? 60), headers: $headers,
+        ));
+        $config = fn (string $name) => (int) config("commerce.customer_rate_limits.{$name}");
+        // Before validation: a non-string email gets an empty key and then a 422.
+        $email = fn (Request $request) => is_string($value = $request->input('email')) ? mb_strtolower(trim($value)) : '';
+
+        RateLimiter::for('customer', fn (Request $request) => $limit(Limit::perMinute($config('customer'))
+            ->by('customer|'.self::clientKey($request).'|'.$request->ip())));
+
+        RateLimiter::for('customer-login', fn (Request $request) => $limit(Limit::perMinute($config('login'))
+            ->by('customer-login|'.self::clientKey($request).'|'.$request->ip().'|'.$email($request))));
+
+        RateLimiter::for('customer-signup', fn (Request $request) => $limit(Limit::perMinute($config('signup'))
+            ->by('customer-signup|'.self::clientKey($request).'|'.$request->ip())));
+
+        // Per email and IP, plus a looser cap per email, so others can't use up a shopper's resets.
+        RateLimiter::for('customer-password-reset', fn (Request $request) => [
+            $limit(Limit::perHour($config('password_reset'))
+                ->by('customer-password-reset|'.self::clientKey($request).'|'.$request->ip().'|'.$email($request))),
+            $limit(Limit::perHour($config('password_reset_per_email'))
+                ->by('customer-password-reset-email|'.self::clientKey($request).'|'.$email($request))),
+        ]);
+
+        // Failed logins per email from any IP and current-password checks: LoginThrottle.
     }
 
     /**

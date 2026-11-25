@@ -8,6 +8,8 @@ use App\Services\Commerce\Data\CartLine;
 use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\CategoryType;
 use App\Services\Commerce\Data\Collection;
+use App\Services\Commerce\Data\Customer;
+use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\Facet;
 use App\Services\Commerce\Data\FacetType;
 use App\Services\Commerce\Data\FacetValue;
@@ -21,7 +23,11 @@ use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductOption;
 use App\Services\Commerce\Data\Shipment;
 use App\Services\Commerce\Data\ShipmentItem;
+use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreLanguage;
+use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\Tracking;
+use App\Services\Commerce\Data\TrackingStatus;
 use App\Services\Commerce\Data\Variant;
 use Illuminate\Support\Arr;
 
@@ -226,7 +232,7 @@ final class ShopifyMapper
     public function order(array $data): Order
     {
         $currency = Arr::get($data, 'total.currency', 'USD');
-        $address = $data['shipping_address'] ?? null;
+        $discount = Arr::get($data, 'total.discount');
 
         return new Order(
             id: $data['order_id'],
@@ -242,23 +248,18 @@ final class ShopifyMapper
             createdAt: $data['created_at'] ?? null,
             cancelledAt: $data['cancelled_at'] ?? null,
             cancelReason: isset($data['cancel_reason']) ? strtolower($data['cancel_reason']) : null,
-            shippingAddress: is_array($address) ? new Address(
-                firstName: $address['firstName'] ?? null,
-                lastName: $address['lastName'] ?? null,
-                address1: $address['address1'] ?? null,
-                address2: $address['address2'] ?? null,
-                city: $address['city'] ?? null,
-                province: $address['province'] ?? null,
-                country: $address['country'] ?? null,
-                postalCode: $address['zip'] ?? null,
-                phone: $address['phone'] ?? null,
-            ) : null,
+            shippingAddress: $this->orderAddress($data['shipping_address'] ?? null),
             lines: $this->list($data['line_items'] ?? [], fn (array $line) => new OrderLine(
                 title: $line['title'] ?? '',
                 quantity: (int) ($line['quantity'] ?? 0),
                 total: Money::fromDecimal($line['total'] ?? '0', $currency),
                 variantTitle: $line['variant_title'] ?? null,
                 sku: $line['sku'] ?? null,
+                variantId: $line['variant_id'] ?? null,
+                productId: $line['product_id'] ?? null,
+                image: $this->image($line['image'] ?? null),
+                options: $this->options($line['options'] ?? []),
+                unitPrice: isset($line['unit_price']) ? Money::fromDecimal($line['unit_price'], $currency) : null,
             )),
             shipments: $this->list($data['fulfillments'] ?? [], fn (array $fulfillment) => new Shipment(
                 id: $fulfillment['id'],
@@ -277,7 +278,104 @@ final class ShopifyMapper
                 deliveredAt: $fulfillment['delivered_at'] ?? null,
                 estimatedDeliveryAt: $fulfillment['estimated_delivery_at'] ?? null,
             )),
+            discount: $discount === null ? null : Money::fromDecimal($discount, $currency),
+            paymentMethod: $this->paymentMethod($data['payment_gateways'] ?? []),
+            billingAddress: $this->orderAddress($data['billing_address'] ?? null),
         );
+    }
+
+    /**
+     * An order from the Storefront API's customer order list (summary fields only).
+     * `delivered` comes from the Admin API, which alone knows delivery dates.
+     */
+    public function customerOrder(array $node, bool $delivered = false): Order
+    {
+        return new Order(
+            id: $this->orderId($node['id']),
+            number: $node['name'] ?? null,
+            total: $this->money($node['totalPrice'] ?? null),
+            subtotal: $this->money($node['subtotalPrice'] ?? null),
+            paymentStatus: PaymentStatus::tryFrom(strtolower($node['financialStatus'] ?? '')) ?? PaymentStatus::Unknown,
+            fulfillmentStatus: $this->fulfillmentStatus($node['fulfillmentStatus'] ?? ''),
+            createdAt: $node['processedAt'] ?? null,
+            cancelledAt: $node['canceledAt'] ?? null,
+            cancelReason: isset($node['cancelReason']) ? strtolower($node['cancelReason']) : null,
+            lines: $this->list(Arr::get($node, 'lineItems.nodes', []), fn (array $line) => new OrderLine(
+                title: $line['title'] ?? '',
+                quantity: (int) ($line['quantity'] ?? 0),
+            )),
+            trackingStatus: match (true) {
+                $delivered => TrackingStatus::Delivered,
+                ($node['successfulFulfillments'] ?? []) !== [] => TrackingStatus::OutForDelivery,
+                default => TrackingStatus::OrderPlaced,
+            },
+        );
+    }
+
+    /**
+     * Storefront order ids carry a `?key=` access key; the plain GID is the order's id
+     * everywhere else (Admin API, /v1/orders/{id}/status).
+     */
+    public function orderId(string $id): string
+    {
+        return strtok($id, '?');
+    }
+
+    public function customer(array $node): Customer
+    {
+        $default = $node['defaultAddress'] ?? null;
+        $phone = $node['phone'] ?? null;
+
+        return new Customer(
+            id: $node['id'],
+            email: (string) ($node['email'] ?? ''),
+            firstName: ($node['firstName'] ?? '') ?: null,
+            lastName: ($node['lastName'] ?? '') ?: null,
+            phone: is_string($phone) && preg_match('/^\+[1-9][0-9]{6,14}$/', $phone) ? $phone : null,
+            acceptsMarketing: (bool) ($node['acceptsMarketing'] ?? false),
+            defaultAddress: is_array($default) && ! empty($default['id']) ? $this->customerAddress($default, true) : null,
+        );
+    }
+
+    /**
+     * The free-text area is kept in Shopify's `company` field, the only free field a
+     * Shopify address has; `province` there is the region (e.g. Dubai) and comes back
+     * as provinceCode.
+     */
+    public function customerAddress(array $node, bool $isDefault): CustomerAddress
+    {
+        $provinceCode = ($node['provinceCode'] ?? '') ?: null;
+
+        return new CustomerAddress(
+            id: $this->addressId($node['id']),
+            isDefault: $isDefault,
+            firstName: (string) ($node['firstName'] ?? ''),
+            lastName: (string) ($node['lastName'] ?? ''),
+            address1: (string) ($node['address1'] ?? ''),
+            address2: ($node['address2'] ?? '') ?: null,
+            city: (string) ($node['city'] ?? ''),
+            province: ($node['company'] ?? '') ?: null,
+            provinceCode: $provinceCode && preg_match('/^[A-Z0-9]{1,3}$/', $provinceCode) ? $provinceCode : null,
+            countryCode: (string) ($node['countryCodeV2'] ?? ''),
+            zip: ($node['zip'] ?? '') ?: null,
+            phone: ($node['phone'] ?? '') ?: null,
+        );
+    }
+
+    /**
+     * Storefront address ids carry the shopper's access token in the query string; it
+     * must never leave the server.
+     */
+    public function addressId(string $id): string
+    {
+        if (! str_contains($id, '?')) {
+            return $id;
+        }
+
+        [$base, $query] = explode('?', $id, 2);
+        $params = array_values(array_filter(explode('&', $query), fn (string $pair) => $pair !== '' && ! str_starts_with($pair, 'customer_access_token=')));
+
+        return $params === [] ? $base : $base.'?'.implode('&', $params);
     }
 
     /**
@@ -294,6 +392,91 @@ final class ShopifyMapper
             paymentStatus: PaymentStatus::Pending,
             fulfillmentStatus: FulfillmentStatus::Unfulfilled,
         );
+    }
+
+    private function orderAddress(mixed $address): ?Address
+    {
+        if (! is_array($address)) {
+            return null;
+        }
+
+        return new Address(
+            firstName: $address['firstName'] ?? null,
+            lastName: $address['lastName'] ?? null,
+            address1: $address['address1'] ?? null,
+            address2: $address['address2'] ?? null,
+            city: $address['city'] ?? null,
+            province: $address['province'] ?? null,
+            country: $address['country'] ?? null,
+            postalCode: $address['zip'] ?? null,
+            phone: $address['phone'] ?? null,
+            provinceCode: $address['provinceCode'] ?? null,
+            countryCode: $address['countryCodeV2'] ?? null,
+            area: ($address['company'] ?? '') ?: null,
+        );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function options(array $selected): array
+    {
+        return collect($selected)
+            ->filter(fn ($option) => is_array($option) && isset($option['name'], $option['value']))
+            ->mapWithKeys(fn (array $option) => [$option['name'] => (string) $option['value']])
+            ->all();
+    }
+
+    /**
+     * Shopify's "manual" gateway is how our own checkout marks orders paid, not a
+     * method the shopper chose; the caller fills that in from the checkout.
+     *
+     * @param  list<string>  $gateways
+     */
+    private function paymentMethod(array $gateways): ?string
+    {
+        $name = collect($gateways)->first(fn ($gateway) => is_string($gateway) && $gateway !== '' && strtolower($gateway) !== 'manual');
+
+        return $name ?: null;
+    }
+
+    public function storeSettings(array $data): StoreSettings
+    {
+        $payment = Arr::get($data, 'shop.paymentSettings', []);
+        $languages = collect([Arr::get($data, 'localization.language'), ...Arr::get($data, 'localization.availableLanguages', [])])
+            ->filter(fn ($language) => ! empty($language['isoCode']))
+            ->map(fn (array $language) => new StoreLanguage($this->languageCode($language['isoCode']), $language['endonymName'] ?? $language['isoCode']))
+            ->unique('code')
+            ->values()
+            ->all();
+
+        return new StoreSettings(
+            currency: $payment['currencyCode'] ?? 'USD',
+            country: $payment['countryCode'] ?? null,
+            cardBrands: array_values($payment['acceptedCardBrands'] ?? []),
+            digitalWallets: array_values($payment['supportedDigitalWallets'] ?? []),
+            languages: $languages,
+        );
+    }
+
+    public function storeBranding(array $data): StoreBranding
+    {
+        return new StoreBranding(
+            name: Arr::get($data, 'shop.name'),
+            logoUrl: Arr::get($data, 'shop.brand.logo.image.url'),
+            primaryColor: Arr::get($data, 'shop.brand.colors.primary.0.background'),
+            secondaryColor: Arr::get($data, 'shop.brand.colors.secondary.0.background'),
+        );
+    }
+
+    /**
+     * Shopify's LanguageCode ("EN", "PT_BR") as "en" / "pt-BR".
+     */
+    private function languageCode(string $isoCode): string
+    {
+        [$language, $region] = array_pad(explode('_', $isoCode, 2), 2, null);
+
+        return strtolower($language).($region ? '-'.strtoupper($region) : '');
     }
 
     public function money(?array $money): ?Money

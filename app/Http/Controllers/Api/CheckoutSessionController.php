@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
+use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Jobs\CreateShopifyOrderJob;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
+use App\Models\Tenant;
 use App\Services\Cart\CartService;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Commerce\CommerceManager;
@@ -24,6 +27,16 @@ use OpenApi\Attributes as OA;
 
 class CheckoutSessionController extends Controller
 {
+    private const PSP_RETRY_AFTER_SECONDS = 5;
+
+    /** Server config each PSP's verify call needs. */
+    private const VERIFY_CONFIG_KEYS = [
+        'tabby' => ['secret_key'],
+        'tamara' => ['api_token'],
+        'tap' => ['secret_key'],
+        'aps' => ['merchant_identifier', 'access_code', 'sha_request_phrase'],
+    ];
+
     public function __construct(
         private CheckoutSessionService $sessionService,
         private CommerceManager $commerce,
@@ -51,7 +64,7 @@ class CheckoutSessionController extends Controller
             properties: [
                 new OA\Property(property: 'line_items', type: 'array', items: new OA\Items(type: 'object'), nullable: true, description: 'Line items (optional if cart_id provided)'),
                 new OA\Property(property: 'customer', type: 'object'),
-                new OA\Property(property: 'shipping_address', type: 'object'),
+                new OA\Property(property: 'shipping_address', type: 'object', description: 'first_name, last_name, address1, address2?, city, province? (free-text area), province_code?, country_code, zip?, phone?: the same keys as a saved address from /v1/customer/addresses'),
                 new OA\Property(property: 'amount', type: 'string'),
                 new OA\Property(property: 'subtotal', type: 'string', nullable: true, description: 'Basket subtotal after discounts, before delivery, in the session currency. Checked against the client\'s minimum order; amount is used when absent.'),
                 new OA\Property(property: 'currency', type: 'string'),
@@ -83,9 +96,10 @@ class CheckoutSessionController extends Controller
             'shipping_address.address1' => 'required|string',
             'shipping_address.address2' => 'nullable|string',
             'shipping_address.city' => 'required|string',
+            'shipping_address.province' => 'nullable|string|max:255',
             'shipping_address.province_code' => 'nullable|string',
             'shipping_address.country_code' => 'required|string|size:2',
-            'shipping_address.zip' => 'required|string',
+            'shipping_address.zip' => 'nullable|string',
             'shipping_address.phone' => 'nullable|string',
             // Plain decimals only: "1e1" is numeric but not an amount the bc math accepts.
             'amount' => ['required', 'numeric', 'regex:/^\d+(\.\d+)?$/', 'min:0.01'],
@@ -135,6 +149,7 @@ class CheckoutSessionController extends Controller
                 amount: (string) $validated['amount'],
                 shopifyCartId: $cartId,
                 subtotal: isset($validated['subtotal']) ? (string) $validated['subtotal'] : null,
+                customerId: $this->cartService->customerInfoFromRequest($request)['customer_id'],
             );
         } catch (MinimumOrderNotMetException $e) {
             return response()->json($e->toResponse(), 422);
@@ -168,7 +183,7 @@ class CheckoutSessionController extends Controller
             ]
         )
     )]
-    #[OA\Response(response: 200, description: 'Payment recorded successfully')]
+    #[OA\Response(response: 200, description: 'Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again.')]
     #[OA\Response(response: 404, description: 'Session not found')]
     #[OA\Response(response: 409, description: 'Session not in valid state')]
     #[OA\Response(response: 422, description: 'Validation error')]
@@ -329,8 +344,11 @@ class CheckoutSessionController extends Controller
         )
     )]
     #[OA\Response(response: 200, description: 'Order created')]
-    #[OA\Response(response: 402, description: 'Payment not authorized')]
-    #[OA\Response(response: 409, description: 'Already confirmed')]
+    #[OA\Response(response: 202, description: 'Payment verified; order creation in progress or queued for retry, or another confirm for the same session is finishing it (status "processing"). Call confirm again to get the order.')]
+    #[OA\Response(response: 402, description: 'Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status "failed"), does not know the transaction, or the session has no payment to verify. Error "payment_expired": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying.')]
+    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. Once the session expires this becomes 402 "payment_expired". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired).')]
+    #[OA\Response(response: 502, description: 'Error "psp_error": the client\'s payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs.')]
+    #[OA\Response(response: 503, description: 'Error "psp_unavailable": the payment provider could not be reached (timeout, connection error or provider 5xx). Not a refusal: the session stays open; call confirm again after Retry-After seconds (also in "retry_after").')]
     public function confirm(Request $request): JsonResponse
     {
         $tenant = $request->attributes->get('tenant');
@@ -363,13 +381,7 @@ class CheckoutSessionController extends Controller
 
         // Already confirmed — return existing order (idempotent)
         if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
-            $mapping = $session->shopifyOrderMapping;
-
-            return response()->json([
-                'ok' => true,
-                ...$this->orderFields($tenant->commercePlatform(), $mapping?->shopify_order_id, $mapping?->shopify_order_name),
-                'status' => 'order_created',
-            ]);
+            return $this->currentStateResponse($session, $tenant);
         }
 
         // Must be in authorized or captured state
@@ -400,14 +412,35 @@ class CheckoutSessionController extends Controller
                 try {
                     $pspStatus = $this->verifyWithPsp($session, $transaction);
                 } catch (\Throwable $e) {
+                    $transient = ! $e instanceof PspApiException || $e->isTransient();
+                    $declined = ! $transient && $e->getCode() === 404;
+
                     Log::error('confirm: PSP verification threw exception', [
                         'session_uuid' => $session->session_uuid,
+                        'tenant_id' => $tenant->id,
                         'psp_type' => $session->psp_type,
                         'psp_transaction_id' => $transaction->psp_transaction_id,
+                        'psp_http_status' => $e instanceof PspApiException ? $e->getCode() : null,
+                        'transient' => $transient,
+                        'exception' => $e::class,
                         'error' => $e->getMessage(),
                     ]);
 
-                    return response()->json(['ok' => false, 'error' => 'Payment verification failed: '.$e->getMessage()], 402);
+                    if ($transient) {
+                        // The shopper may have been charged: keep the session open so a later confirm can finish it.
+                        return $this->retryLater('psp_unavailable', 'The payment provider could not be reached. Try again shortly.', 503);
+                    }
+
+                    if ($declined) {
+                        return response()->json(['ok' => false, 'error' => 'Payment not authorized'], 402);
+                    }
+
+                    // The PSP refused our request (credentials or configuration), not the shopper's payment.
+                    return response()->json([
+                        'ok' => false,
+                        'error' => 'psp_error',
+                        'message' => 'The payment could not be verified. Please contact the store.',
+                    ], 502);
                 }
 
                 Log::info('confirm: PSP verification result', [
@@ -415,14 +448,23 @@ class CheckoutSessionController extends Controller
                     'psp_status' => $pspStatus,
                 ]);
 
-                if ($pspStatus === 'authorized') {
-                    $transaction->update(['status' => PaymentTransaction::STATUS_AUTHORIZED, 'authorized_at' => now()]);
-                    $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-                    $session->refresh();
-                } elseif ($pspStatus === 'captured') {
-                    $transaction->update(['status' => PaymentTransaction::STATUS_CAPTURED, 'captured_at' => now()]);
-                    $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-                    $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
+                // Verification can take a while; a concurrent confirm may have moved the session meanwhile.
+                $session->refresh();
+
+                if (in_array($pspStatus, ['authorized', 'captured'], true)) {
+                    try {
+                        if ($pspStatus === 'authorized') {
+                            $transaction->update(['status' => PaymentTransaction::STATUS_AUTHORIZED, 'authorized_at' => now()]);
+                            $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
+                        } else {
+                            $transaction->update(['status' => PaymentTransaction::STATUS_CAPTURED, 'captured_at' => now()]);
+                            $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
+                            $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
+                        }
+                    } catch (InvalidStateTransitionException $e) {
+                        // A concurrent confirm moved the session on: answer with where it is now.
+                        return $this->currentStateResponse($session->refresh(), $tenant);
+                    }
                     $session->refresh();
                 } else {
                     Log::warning('confirm: PSP returned non-authorized status', [
@@ -431,6 +473,19 @@ class CheckoutSessionController extends Controller
                         'psp_type' => $session->psp_type,
                         'psp_transaction_id' => $transaction->psp_transaction_id,
                     ]);
+
+                    if ($pspStatus === 'pending' && $session->expires_at?->isPast()) {
+                        return response()->json([
+                            'ok' => false,
+                            'error' => 'payment_expired',
+                            'message' => 'The payment was not completed in time.',
+                            'psp_status' => $pspStatus,
+                        ], 402);
+                    }
+
+                    if ($pspStatus === 'pending') {
+                        return $this->retryLater('payment_pending', 'The payment is still being processed. Try again shortly.', 409);
+                    }
 
                     return response()->json(['ok' => false, 'error' => 'Payment not authorized', 'psp_status' => $pspStatus], 402);
                 }
@@ -534,6 +589,43 @@ class CheckoutSessionController extends Controller
         return $this->cartService->customerInfoFromRequest($request)['shopify_token'];
     }
 
+    private function currentStateResponse(CheckoutSession $session, Tenant $tenant): JsonResponse
+    {
+        if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
+            $mapping = $session->shopifyOrderMapping;
+
+            return response()->json([
+                'ok' => true,
+                ...$this->orderFields($tenant->commercePlatform(), $mapping?->shopify_order_id, $mapping?->shopify_order_name),
+                'status' => 'order_created',
+            ]);
+        }
+
+        if ($session->isInState(CheckoutSession::STATUS_AUTHORIZED) || $session->isInState(CheckoutSession::STATUS_CAPTURED)) {
+            return response()->json([
+                'ok' => true,
+                'status' => 'processing',
+                'message' => 'Order creation in progress',
+            ], 202);
+        }
+
+        return response()->json([
+            'ok' => false,
+            'error' => 'Session is not in a valid state for confirmation',
+            'current_status' => $session->status,
+        ], 409);
+    }
+
+    private function retryLater(string $error, string $message, int $status): JsonResponse
+    {
+        return response()->json([
+            'ok' => false,
+            'error' => $error,
+            'message' => $message,
+            'retry_after' => self::PSP_RETRY_AFTER_SECONDS,
+        ], $status, ['Retry-After' => self::PSP_RETRY_AFTER_SECONDS]);
+    }
+
     private function verifyWithPsp(CheckoutSession $session, PaymentTransaction $transaction): string
     {
         // Map psp_type to gateway_type
@@ -555,13 +647,27 @@ class CheckoutSessionController extends Controller
         ]);
 
         if (! $gateway) {
-            Log::warning('verifyWithPsp: no gateway found', [
+            Log::error('verifyWithPsp: no enabled gateway', [
                 'session_uuid' => $session->session_uuid,
+                'tenant_id' => $session->tenant_id,
                 'psp_type' => $session->psp_type,
                 'gateway_type' => $gatewayType,
             ]);
 
-            return 'failed';
+            throw new PspApiException($gatewayType, 'No enabled gateway');
+        }
+
+        $config = $gateway->getServerConfig();
+        $missing = array_values(array_filter(self::VERIFY_CONFIG_KEYS[$session->psp_type] ?? [], fn (string $key) => blank($config[$key] ?? null)));
+        if ($missing) {
+            Log::error('verifyWithPsp: gateway config incomplete', [
+                'session_uuid' => $session->session_uuid,
+                'tenant_id' => $session->tenant_id,
+                'psp_type' => $session->psp_type,
+                'missing_fields' => $missing,
+            ]);
+
+            throw new PspApiException($gatewayType, 'Gateway config incomplete');
         }
 
         Log::info('verifyWithPsp: calling PSP verify', [

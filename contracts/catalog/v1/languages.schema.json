@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/catalog/v1/languages.schema.json",
+  "title": "Catalog languages v1",
+  "description": "Response of GET /v1/catalog/languages: the languages the app can offer the shopper, i.e. the languages the client's store translates its catalog into that YottoCode supports (en, ar). Never empty: a store with none of them answers English only. default_language is the store's own default when supported, else the first listed, and is always in languages. The list can depend on the shopper's country (X-Country header or country query) where the store has per-country languages. The app shows a language picker only when there is more than one language, and sends the chosen code as Accept-Language. A 503 means the store couldn't be reached; the app keeps the list it had.",
+  "type": "object",
+  "required": ["ok", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "data": {
+      "type": "object",
+      "required": ["default_language", "languages"],
+      "additionalProperties": false,
+      "properties": {
+        "default_language": { "$ref": "#/$defs/code" },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/language" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "code": { "enum": ["en", "ar"] },
+    "language": {
+      "type": "object",
+      "required": ["code", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "name": { "type": "string", "minLength": 1, "description": "The language's name in itself, from the store, e.g. English, العربية." }
+      }
+    }
+  }
+}

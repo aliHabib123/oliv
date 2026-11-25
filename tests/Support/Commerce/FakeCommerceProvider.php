@@ -5,12 +5,19 @@ namespace Tests\Support\Commerce;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\AddressInput;
 use App\Services\Commerce\Data\Brand;
 use App\Services\Commerce\Data\Cart;
 use App\Services\Commerce\Data\CartLine;
 use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\Collection;
 use App\Services\Commerce\Data\CommerceContext;
+use App\Services\Commerce\Data\Customer;
+use App\Services\Commerce\Data\CustomerAccess;
+use App\Services\Commerce\Data\CustomerAddress;
+use App\Services\Commerce\Data\CustomerSignup;
+use App\Services\Commerce\Data\CustomerUpdate;
+use App\Services\Commerce\Data\CustomerUpdateResult;
 use App\Services\Commerce\Data\Facet;
 use App\Services\Commerce\Data\FacetValue;
 use App\Services\Commerce\Data\FulfillmentStatus;
@@ -24,9 +31,16 @@ use App\Services\Commerce\Data\ProductOption;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
+use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreLanguage;
+use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\Variant;
+use App\Services\Commerce\Data\WebCheckout;
+use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
+use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\Exceptions\UnavailableException;
+use Carbon\CarbonImmutable;
 use Closure;
 
 /**
@@ -60,6 +74,42 @@ class FakeCommerceProvider implements CommerceProvider
     public ?CommerceContext $context = null;
 
     /**
+     * Shopper accounts by customer id: email, password, first_name, last_name, phone,
+     * accepts_marketing, default_address_id, addresses (id => AddressInput).
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public array $accounts = [];
+
+    /** @var array<string, string> platform session token => customer id */
+    public array $sessions = [];
+
+    /** @var array<string, string> order id => customer id */
+    public array $orderCustomers = [];
+
+    /** @var list<string> emails passed to requestPasswordReset() */
+    public array $passwordResets = [];
+
+    /** @var list<string> customer ids passed to requestCustomerErasure() */
+    public array $erasureRequests = [];
+
+    /** Set to make every customer account call throw UnavailableException. */
+    public bool $customersDown = false;
+
+    /** Null makes storeSettings() throw UnavailableException. */
+    public ?StoreSettings $settings;
+
+    public StoreBranding $branding;
+
+    /** @var list<WebCheckout> */
+    public array $webCheckouts = [];
+
+    /** @var list<string|null> customer tokens passed to webCheckout() */
+    public array $webCheckoutTokens = [];
+
+    private int $sequence = 0;
+
+    /**
      * @param  array<string, Product>  $products
      * @param  array<string, Collection>  $collections
      * @param  array<string, list<string>>  $collectionProducts  collection id => product ids
@@ -70,7 +120,10 @@ class FakeCommerceProvider implements CommerceProvider
         public array $collections = [],
         public array $collectionProducts = [],
         public array $categories = [],
-    ) {}
+    ) {
+        $this->settings = new StoreSettings('AED', 'AE', ['VISA', 'MASTERCARD'], ['APPLE_PAY'], [new StoreLanguage('en', 'English'), new StoreLanguage('ar', 'العربية')]);
+        $this->branding = new StoreBranding('Fake Store', 'https://fake.store/logo.png', '#112233', '#445566');
+    }
 
     public static function withSampleCatalog(): self
     {
@@ -217,6 +270,30 @@ class FakeCommerceProvider implements CommerceProvider
             ->all();
     }
 
+    public function storeSettings(): StoreSettings
+    {
+        $this->calls[] = 'storeSettings';
+
+        return $this->settings ?? throw new UnavailableException('Store unavailable.');
+    }
+
+    public function storeBranding(): StoreBranding
+    {
+        return $this->branding;
+    }
+
+    public function allCollections(int $limit = 100): array
+    {
+        return collect($this->collections)->sortBy('title')->take($limit)->values()->all();
+    }
+
+    public function replaceCategories(array $collections): void
+    {
+        $this->categories = array_map(fn (Collection $collection) => new Category(
+            'fake-category-'.$collection->slug, $collection->title, $collection->id, $collection->slug,
+        ), $collections);
+    }
+
     public function createCart(array $lines = [], ?string $customerToken = null): Cart
     {
         $cart = new Cart('fake-cart-'.(count($this->carts) + 1));
@@ -260,6 +337,15 @@ class FakeCommerceProvider implements CommerceProvider
             $this->findCart($cartId)->lines,
             fn (CartLine $line) => ! in_array($line->id, $lineIds, true),
         )));
+    }
+
+    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout
+    {
+        $total = new Money(array_sum(array_map(fn ($line) => $this->findVariant($line->variantId)[1]->price->amount * $line->quantity, $lines)), 'AED');
+        $number = count($this->webCheckouts) + 1;
+        $this->webCheckoutTokens[] = $customerToken;
+
+        return $this->webCheckouts[] = new WebCheckout("fake-checkout-{$number}", "https://fake.store/checkout/{$number}", $total, $total);
     }
 
     public function createOrder(CheckoutSession $session): Order
@@ -306,6 +392,255 @@ class FakeCommerceProvider implements CommerceProvider
         $number = '#'.ltrim($number, '#');
 
         return collect($this->orders)->firstWhere('number', $number)?->id;
+    }
+
+    /**
+     * Add an account directly, returning its customer id.
+     */
+    public function seedCustomer(string $email, string $password = 'secret-pass', array $attributes = []): string
+    {
+        $id = 'fake-customer-'.(++$this->sequence);
+        $this->accounts[$id] = $attributes + [
+            'email' => mb_strtolower($email),
+            'password' => $password,
+            'first_name' => null,
+            'last_name' => null,
+            'phone' => null,
+            'accepts_marketing' => false,
+            'default_address_id' => null,
+            'addresses' => [],
+        ];
+
+        return $id;
+    }
+
+    /**
+     * A platform session for an account, as logIn() would return.
+     */
+    public function sessionFor(string $customerId): string
+    {
+        $token = 'fake-session-'.(++$this->sequence);
+        $this->sessions[$token] = $customerId;
+
+        return $token;
+    }
+
+    public function signUp(CustomerSignup $signup): void
+    {
+        $this->assertUp();
+
+        if ($this->customerIdByEmail($signup->email)) {
+            throw new InvalidInputException(['email' => ['taken']]);
+        }
+
+        $this->seedCustomer($signup->email, $signup->password, [
+            'first_name' => $signup->firstName,
+            'last_name' => $signup->lastName,
+            'phone' => $signup->phone,
+            'accepts_marketing' => $signup->acceptsMarketing,
+        ]);
+    }
+
+    public function logIn(string $email, string $password): ?CustomerAccess
+    {
+        $this->assertUp();
+        $id = $this->customerIdByEmail($email);
+
+        if (! $id || $this->accounts[$id]['password'] !== $password) {
+            return null;
+        }
+
+        return new CustomerAccess($this->sessionFor($id), CarbonImmutable::now()->addDays(14)->startOfSecond());
+    }
+
+    public function renewCustomerAccess(string $customerToken): ?CustomerAccess
+    {
+        $this->assertUp();
+
+        return isset($this->sessions[$customerToken])
+            ? new CustomerAccess($customerToken, CarbonImmutable::now()->addDays(28)->startOfSecond())
+            : null;
+    }
+
+    public function logOut(string $customerToken): void
+    {
+        unset($this->sessions[$customerToken]);
+    }
+
+    public function requestPasswordReset(string $email): void
+    {
+        $this->assertUp();
+        $this->passwordResets[] = $email;
+    }
+
+    public function customer(string $customerToken): ?Customer
+    {
+        $this->assertUp();
+        $id = $this->sessions[$customerToken] ?? null;
+
+        return $id ? $this->customerDto($id) : null;
+    }
+
+    public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult
+    {
+        $id = $this->customerIdFor($customerToken);
+
+        if ($update->email !== null && ($other = $this->customerIdByEmail($update->email)) && $other !== $id) {
+            throw new InvalidInputException(['email' => ['taken']]);
+        }
+
+        $account = &$this->accounts[$id];
+        $account['first_name'] = $update->firstName ?? $account['first_name'];
+        $account['last_name'] = $update->lastName ?? $account['last_name'];
+        $account['email'] = $update->email !== null ? mb_strtolower($update->email) : $account['email'];
+        $account['phone'] = $update->removePhone ? null : ($update->phone ?? $account['phone']);
+        $account['accepts_marketing'] = $update->acceptsMarketing ?? $account['accepts_marketing'];
+        $access = null;
+
+        if ($update->password !== null) {
+            $account['password'] = $update->password;
+            $this->sessions = array_filter($this->sessions, fn (string $owner) => $owner !== $id);
+            $access = new CustomerAccess($this->sessionFor($id), CarbonImmutable::now()->addDays(14)->startOfSecond());
+        }
+
+        return new CustomerUpdateResult($this->customerDto($id), $access);
+    }
+
+    public function customerAddresses(string $customerToken): array
+    {
+        $id = $this->customerIdFor($customerToken);
+        $default = $this->accounts[$id]['default_address_id'];
+        $addresses = [];
+
+        foreach (array_reverse($this->accounts[$id]['addresses'], true) as $addressId => $input) {
+            $addresses[] = $this->addressDto($addressId, $input, $addressId === $default);
+        }
+
+        usort($addresses, fn (CustomerAddress $a, CustomerAddress $b) => $b->isDefault <=> $a->isDefault);
+
+        return $addresses;
+    }
+
+    public function createCustomerAddress(string $customerToken, AddressInput $address, bool $makeDefault = false): string
+    {
+        $id = $this->customerIdFor($customerToken);
+
+        if ($address->provinceCode === 'XX') {
+            throw new InvalidInputException(['province_code' => ['invalid']]);
+        }
+
+        $addressId = 'fake-address-'.(++$this->sequence).'?model_name=CustomerAddress';
+        $this->accounts[$id]['addresses'][$addressId] = $address;
+
+        if ($makeDefault) {
+            $this->accounts[$id]['default_address_id'] = $addressId;
+        }
+
+        return $addressId;
+    }
+
+    public function updateCustomerAddress(string $customerToken, string $addressId, AddressInput $address, bool $makeDefault = false): string
+    {
+        $id = $this->customerIdFor($customerToken);
+        $this->assertAddress($id, $addressId);
+        $this->accounts[$id]['addresses'][$addressId] = $address;
+
+        if ($makeDefault) {
+            $this->accounts[$id]['default_address_id'] = $addressId;
+        }
+
+        return $addressId;
+    }
+
+    public function deleteCustomerAddress(string $customerToken, string $addressId): void
+    {
+        $id = $this->customerIdFor($customerToken);
+        $this->assertAddress($id, $addressId);
+        unset($this->accounts[$id]['addresses'][$addressId]);
+
+        if ($this->accounts[$id]['default_address_id'] === $addressId) {
+            $this->accounts[$id]['default_address_id'] = null;
+        }
+    }
+
+    public function setDefaultCustomerAddress(string $customerToken, string $addressId): void
+    {
+        $id = $this->customerIdFor($customerToken);
+        $this->assertAddress($id, $addressId);
+        $this->accounts[$id]['default_address_id'] = $addressId;
+    }
+
+    /**
+     * Orders in $orderCustomers, newest first (last added first); the cursor is an offset.
+     */
+    public function customerOrders(string $customerToken, int $first = 20, ?string $after = null): Page
+    {
+        $id = $this->customerIdFor($customerToken);
+        $orders = array_values(array_reverse(array_filter(
+            array_map(fn (string $orderId) => $this->orders[$orderId] ?? null, array_keys(array_filter($this->orderCustomers, fn (string $owner) => $owner === $id))),
+        )));
+        $offset = (int) $after;
+
+        return new Page(array_slice($orders, $offset, $first), $offset + $first < count($orders), $offset + $first < count($orders) ? (string) ($offset + $first) : null);
+    }
+
+    public function customerOrder(string $customerToken, string $orderId): ?Order
+    {
+        $id = $this->customerIdFor($customerToken);
+
+        return ($this->orderCustomers[$orderId] ?? null) === $id ? ($this->orders[$orderId] ?? null) : null;
+    }
+
+    public function requestCustomerErasure(string $customerToken): void
+    {
+        $this->erasureRequests[] = $this->customerIdFor($customerToken);
+    }
+
+    private function assertUp(): void
+    {
+        if ($this->customersDown) {
+            throw new UnavailableException('Store unavailable.');
+        }
+    }
+
+    private function customerIdByEmail(string $email): ?string
+    {
+        return collect($this->accounts)->search(fn (array $account) => $account['email'] === mb_strtolower(trim($email))) ?: null;
+    }
+
+    private function customerIdFor(string $customerToken): string
+    {
+        $this->assertUp();
+
+        return $this->sessions[$customerToken] ?? throw new InvalidCustomerTokenException('Session expired.');
+    }
+
+    private function assertAddress(string $customerId, string $addressId): void
+    {
+        if (! isset($this->accounts[$customerId]['addresses'][$addressId])) {
+            throw new NotFoundException('Address not found.');
+        }
+    }
+
+    private function customerDto(string $id): Customer
+    {
+        $account = $this->accounts[$id];
+        $default = $account['default_address_id'];
+
+        return new Customer(
+            id: $id,
+            email: $account['email'],
+            firstName: $account['first_name'],
+            lastName: $account['last_name'],
+            phone: $account['phone'],
+            acceptsMarketing: $account['accepts_marketing'],
+            defaultAddress: $default ? $this->addressDto($default, $account['addresses'][$default], true) : null,
+        );
+    }
+
+    private function addressDto(string $id, AddressInput $input, bool $isDefault): CustomerAddress
+    {
+        return new CustomerAddress($id, $isDefault, $input->firstName, $input->lastName, $input->address1, $input->address2, $input->city, $input->province, $input->provinceCode, $input->countryCode, $input->zip, $input->phone);
     }
 
     /**

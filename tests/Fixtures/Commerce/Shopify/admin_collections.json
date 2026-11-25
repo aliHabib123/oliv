@@ -1,0 +1,10 @@
+{
+  "data": {
+    "collections": {
+      "edges": [
+        { "node": { "id": "gid://shopify/Collection/3002", "title": "Bags", "handle": "bags", "image": null } },
+        { "node": { "id": "gid://shopify/Collection/3001", "title": "Women", "handle": "women", "image": { "url": "https://cdn.shopify.com/s/files/1/0001/collections/women.jpg" } } }
+      ]
+    }
+  }
+}

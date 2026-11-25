@@ -4,6 +4,7 @@ namespace App\Services\Commerce\Contracts;
 
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
+use App\Services\Commerce\Data\AddressInput;
 use App\Services\Commerce\Data\Brand;
 use App\Services\Commerce\Data\Cart;
 use App\Services\Commerce\Data\CartLineInput;
@@ -11,12 +12,24 @@ use App\Services\Commerce\Data\CartLineUpdate;
 use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\Collection;
 use App\Services\Commerce\Data\CommerceContext;
+use App\Services\Commerce\Data\Customer;
+use App\Services\Commerce\Data\CustomerAccess;
+use App\Services\Commerce\Data\CustomerAddress;
+use App\Services\Commerce\Data\CustomerSignup;
+use App\Services\Commerce\Data\CustomerUpdate;
+use App\Services\Commerce\Data\CustomerUpdateResult;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
+use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreSettings;
+use App\Services\Commerce\Data\WebCheckout;
+use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
+use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
+use App\Services\Commerce\Exceptions\UnsupportedFeatureException;
 
 /**
  * One client's store, whatever platform it runs on. An instance is already bound
@@ -32,8 +45,10 @@ use App\Services\Commerce\Exceptions\NotFoundException;
  * RateLimited, Unauthorized, Unavailable, UnsupportedFeature). Lookups by id return
  * null when the record doesn't exist.
  *
- * `$customerToken` is an optional platform session token for a signed-in shopper;
- * providers may ignore it. Customer accounts will get their own interface.
+ * `$customerToken` is the platform's own session token for a signed-in shopper (from
+ * logIn()), never the token YottoCode gives the app. Cart calls may ignore it; customer
+ * account calls need it and throw InvalidCustomerTokenException once the platform no
+ * longer accepts it.
  *
  * Context: withContext() returns a copy bound to the shopper's language and country.
  * Catalog and cart calls on it return translated text and that country's prices
@@ -96,6 +111,33 @@ interface CommerceProvider
     public function brands(?string $search = null, int $limit = 100): array;
 
     /**
+     * Currency, country, payment brands and catalog languages. Languages follow the
+     * context country where the platform has per-country languages.
+     */
+    public function storeSettings(): StoreSettings;
+
+    /**
+     * For the client's onboarding, never for shoppers.
+     */
+    public function storeBranding(): StoreBranding;
+
+    /**
+     * Every collection in the store by title, including ones shoppers can't see yet,
+     * for the client's setup screens. Never cached.
+     *
+     * @return list<Collection>
+     */
+    public function allCollections(int $limit = 100): array;
+
+    /**
+     * Make these collections, in this order, the store's top-level categories
+     * (what categories() returns).
+     *
+     * @param  list<Collection>  $collections
+     */
+    public function replaceCategories(array $collections): void;
+
+    /**
      * @param  list<CartLineInput>  $lines
      */
     public function createCart(array $lines = [], ?string $customerToken = null): Cart;
@@ -124,6 +166,16 @@ interface CommerceProvider
     public function removeCartLines(string $cartId, array $lineIds, ?string $customerToken = null): Cart;
 
     /**
+     * A checkout hosted by the store, for apps that hand payment to the store's web page.
+     *
+     * @param  list<CartLineInput>  $lines
+     *
+     * @throws NotFoundException for an unknown variant
+     * @throws UnsupportedFeatureException when the platform has no hosted checkout
+     */
+    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout;
+
+    /**
      * Create the store order for a paid native checkout session. The returned
      * Order is guaranteed to carry id, number and total only.
      */
@@ -137,4 +189,107 @@ interface CommerceProvider
      * Resolve a shopper-facing order number ("#1142" or "1142") to an order id.
      */
     public function findOrderId(string $number): ?string;
+
+    /**
+     * Create a shopper account. Sign in with logIn() afterwards.
+     *
+     * @throws InvalidInputException e.g. `email: [taken]`
+     */
+    public function signUp(CustomerSignup $signup): void;
+
+    /**
+     * Null for a wrong email or password.
+     */
+    public function logIn(string $email, string $password): ?CustomerAccess;
+
+    /**
+     * Extend the session. Null when the platform no longer accepts the token.
+     */
+    public function renewCustomerAccess(string $customerToken): ?CustomerAccess;
+
+    /**
+     * End the platform session; an already invalid token is not an error.
+     */
+    public function logOut(string $customerToken): void;
+
+    /**
+     * Ask the store to email a password reset link. Unknown emails are not an error.
+     */
+    public function requestPasswordReset(string $email): void;
+
+    /**
+     * Null when the platform no longer accepts the token.
+     */
+    public function customer(string $customerToken): ?Customer;
+
+    /**
+     * @throws InvalidInputException
+     * @throws InvalidCustomerTokenException
+     */
+    public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult;
+
+    /**
+     * Default first, then newest first.
+     *
+     * @return list<CustomerAddress>
+     *
+     * @throws InvalidCustomerTokenException
+     */
+    public function customerAddresses(string $customerToken): array;
+
+    /**
+     * Returns the new address id. The first address always becomes the default.
+     *
+     * @throws InvalidInputException
+     * @throws InvalidCustomerTokenException
+     */
+    public function createCustomerAddress(string $customerToken, AddressInput $address, bool $makeDefault = false): string;
+
+    /**
+     * Replace an address. Returns its id, which can differ from `$addressId`.
+     *
+     * @throws NotFoundException when the address isn't the shopper's
+     * @throws InvalidInputException
+     * @throws InvalidCustomerTokenException
+     */
+    public function updateCustomerAddress(string $customerToken, string $addressId, AddressInput $address, bool $makeDefault = false): string;
+
+    /**
+     * Deleting the default makes the newest remaining address the default.
+     *
+     * @throws NotFoundException when the address isn't the shopper's
+     * @throws InvalidCustomerTokenException
+     */
+    public function deleteCustomerAddress(string $customerToken, string $addressId): void;
+
+    /**
+     * @throws NotFoundException when the address isn't the shopper's
+     * @throws InvalidCustomerTokenException
+     */
+    public function setDefaultCustomerAddress(string $customerToken, string $addressId): void;
+
+    /**
+     * The shopper's orders, newest first. Items carry at least id, number, createdAt,
+     * cancelledAt, statuses, total, subtotal and lines (title and quantity).
+     *
+     * @return Page<Order>
+     *
+     * @throws InvalidCustomerTokenException
+     */
+    public function customerOrders(string $customerToken, int $first = 20, ?string $after = null): Page;
+
+    /**
+     * One of the shopper's orders; null when it doesn't exist or isn't theirs.
+     *
+     * @throws InvalidCustomerTokenException
+     */
+    public function customerOrder(string $customerToken, string $orderId): ?Order;
+
+    /**
+     * Ask the store to erase the shopper's personal data (account deletion). The store
+     * may carry it out later, as its privacy rules allow.
+     *
+     * @throws InvalidCustomerTokenException
+     */
+    public function requestCustomerErasure(string $customerToken): void;
 }

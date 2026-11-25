@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/ack.schema.json",
+  "title": "Customer acknowledgement v1",
+  "description": "Response of POST /v1/customer/logout (200; the token is revoked, and logging out with an already invalid token still answers 200), POST /v1/customer/password/reset (202) and POST /v1/customer/delete (200; body requests/account_delete.schema.json with the current password, needs X-Customer-Token: the store is asked to erase the shopper's personal data, which it carries out later as its privacy rules allow; YottoCode deletes their wishlist and revokes every token of theirs at once, so the app signs out locally. A 503 store_unavailable means nothing was deleted and the app may retry). The reset answer is the same whether or not an account exists for the email, so it can't be used to find accounts; the store emails a reset link that opens the store's web page to choose the new password.",
+  "type": "object",
+  "required": ["ok"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "message": { "type": "string", "minLength": 1, "description": "Optional human-readable confirmation in the request language; the app may show its own text instead." }
+  }
+}

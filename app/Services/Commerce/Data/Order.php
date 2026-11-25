@@ -8,14 +8,19 @@ use Illuminate\Contracts\Support\Arrayable;
  * An order in the store. `id` is opaque (see Product); `number` is the
  * human-facing order number shown to shoppers. Dates are ISO 8601 strings.
  * Right after creation only id, number and total are guaranteed.
+ * `trackingStatus` follows the shipments unless the provider sets it.
  */
 final readonly class Order implements Arrayable
 {
     use SerializesData;
 
+    public TrackingStatus $trackingStatus;
+
     /**
      * @param  list<OrderLine>  $lines
      * @param  list<Shipment>  $shipments
+     * @param  Money|null  $discount  total discounts, a positive amount
+     * @param  string|null  $paymentMethod  display name, e.g. "Cash on Delivery"
      */
     public function __construct(
         public string $id,
@@ -34,5 +39,11 @@ final readonly class Order implements Arrayable
         public ?Address $shippingAddress = null,
         public array $lines = [],
         public array $shipments = [],
-    ) {}
+        public ?Money $discount = null,
+        public ?string $paymentMethod = null,
+        public ?Address $billingAddress = null,
+        ?TrackingStatus $trackingStatus = null,
+    ) {
+        $this->trackingStatus = $trackingStatus ?? TrackingStatus::fromShipments($shipments);
+    }
 }

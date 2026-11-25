@@ -142,6 +142,7 @@ class CheckoutSessionService
         ?string $shopifyCartId = null,
         ?string $fallbackUrl = null,
         ?string $subtotal = null,
+        ?string $customerId = null,
     ): CheckoutSession {
         // Check for existing session with same idempotency key
         $existing = CheckoutSession::where('tenant_id', $tenant->id)
@@ -156,7 +157,7 @@ class CheckoutSessionService
 
         return DB::transaction(function () use (
             $tenant, $lineItems, $customer, $shippingAddress,
-            $idempotencyKey, $currency, $amount, $shopifyCartId, $fallbackUrl
+            $idempotencyKey, $currency, $amount, $shopifyCartId, $fallbackUrl, $customerId
         ) {
             // Double-check inside transaction to prevent race conditions
             $existing = CheckoutSession::where('tenant_id', $tenant->id)
@@ -177,6 +178,7 @@ class CheckoutSessionService
                 'currency' => strtoupper($currency),
                 'customer_email' => $customer['email'],
                 'customer_phone' => $customer['phone'],
+                'customer_id' => $customerId,
                 'shipping_address' => $shippingAddress,
                 'line_items' => $lineItems,
                 'shopify_cart_id' => $shopifyCartId,

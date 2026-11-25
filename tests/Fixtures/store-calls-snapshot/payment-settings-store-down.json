@@ -1,0 +1,10 @@
+{
+    "ok": true,
+    "payment_settings": {
+        "currency_code": "USD",
+        "country_code": "US",
+        "accepted_card_brands": [],
+        "supported_digital_wallets": [],
+        "payment_methods": []
+    }
+}

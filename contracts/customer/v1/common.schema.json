@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/common.schema.json",
+  "title": "Shared building blocks for customer account schemas v1",
+  "description": "Platform-neutral: every id is an opaque string in whatever form the API returns it (today the store platform's native id, which can contain '/', ':' and '?'). The app stores ids and sends them back unchanged, never parses them, and never puts them in a URL path: ids always travel in a JSON body or a query parameter. Money is an integer in the currency's minor units plus an ISO 4217 code, as in the commerce layer (card 2.1). Dates are ISO 8601 UTC with a trailing Z.",
+  "$defs": {
+    "id": {
+      "description": "Opaque id. Pass back exactly as received.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "utc_datetime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "utc_datetime_or_null": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/utc_datetime" }
+      ]
+    },
+    "email": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 254,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    },
+    "phone_e164": {
+      "description": "International format: + then country code and number, digits only (e.g. +971501234567).",
+      "type": "string",
+      "pattern": "^\\+[1-9][0-9]{6,14}$"
+    },
+    "nullable_string": {
+      "type": ["string", "null"]
+    },
+    "customer_token": {
+      "description": "Opaque session token. The app keeps it in secure storage and sends it as the X-Customer-Token header on customer, cart and checkout routes. Never parsed by the app.",
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 512,
+      "pattern": "^[A-Za-z0-9._~+/=-]+$"
+    },
+    "money": {
+      "description": "Minor units plus ISO 4217 code: 1250 AED = 12.50 AED, 1250 KWD = 1.250 KWD.",
+      "type": "object",
+      "required": ["amount", "currency"],
+      "additionalProperties": false,
+      "properties": {
+        "amount": { "type": "integer" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+      }
+    },
+    "money_or_null": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/money" }
+      ]
+    },
+    "commerce_image": {
+      "description": "A store image (product or variant), same shape as CommerceImage in the catalog endpoints. Not a section image: there is no theme ratio.",
+      "type": "object",
+      "required": ["url", "alt", "width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+        "alt": { "type": ["string", "null"] },
+        "width": { "type": ["integer", "null"], "minimum": 1 },
+        "height": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "country_code": {
+      "description": "ISO 3166-1 alpha-2, upper case.",
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "province_code": {
+      "description": "The subdivision part of ISO 3166-2 (e.g. DU for Dubai), or null.",
+      "anyOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^[A-Z0-9]{1,3}$" }
+      ]
+    },
+    "customer": {
+      "description": "The signed-in shopper. default_address is the same object as the matching entry of GET /v1/customer/addresses (null when they have none), so checkout can prefill without another call.",
+      "type": "object",
+      "required": ["id", "email", "first_name", "last_name", "phone", "accepts_marketing", "default_address"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "email": { "$ref": "#/$defs/email" },
+        "first_name": { "$ref": "#/$defs/nullable_string" },
+        "last_name": { "$ref": "#/$defs/nullable_string" },
+        "phone": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/phone_e164" }
+          ]
+        },
+        "accepts_marketing": { "type": "boolean", "description": "Opted in to marketing email." },
+        "default_address": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/address" }
+          ]
+        }
+      }
+    },
+    "address": {
+      "description": "A saved address. The field names are exactly the ones POST /v1/checkout/session accepts in shipping_address, so the app sends a saved address to checkout as is (minus id and is_default). province is the free-text area/district the app's form calls 'Area'.",
+      "type": "object",
+      "required": ["id", "is_default", "first_name", "last_name", "address1", "address2", "city", "province", "province_code", "country_code", "zip", "phone"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "is_default": { "type": "boolean" },
+        "first_name": { "type": "string", "minLength": 1 },
+        "last_name": { "type": "string", "minLength": 1 },
+        "address1": { "type": "string", "minLength": 1, "description": "Street / delivery address." },
+        "address2": { "$ref": "#/$defs/nullable_string", "description": "Apartment, building, villa." },
+        "city": { "type": "string", "minLength": 1 },
+        "province": { "$ref": "#/$defs/nullable_string", "description": "Area or district, free text." },
+        "province_code": { "$ref": "#/$defs/province_code" },
+        "country_code": { "$ref": "#/$defs/country_code" },
+        "zip": { "$ref": "#/$defs/nullable_string", "description": "Null where the country has no postal codes." },
+        "phone": { "$ref": "#/$defs/nullable_string", "description": "Delivery contact phone, as entered." }
+      }
+    },
+    "postal_address": {
+      "description": "An address on an order (shipping or billing). Same keys as a saved address without id and is_default; every value may be null because orders can carry partial addresses.",
+      "type": "object",
+      "required": ["first_name", "last_name", "address1", "address2", "city", "province", "province_code", "country_code", "zip", "phone"],
+      "additionalProperties": false,
+      "properties": {
+        "first_name": { "$ref": "#/$defs/nullable_string" },
+        "last_name": { "$ref": "#/$defs/nullable_string" },
+        "address1": { "$ref": "#/$defs/nullable_string" },
+        "address2": { "$ref": "#/$defs/nullable_string" },
+        "city": { "$ref": "#/$defs/nullable_string" },
+        "province": { "$ref": "#/$defs/nullable_string" },
+        "province_code": { "$ref": "#/$defs/province_code" },
+        "country_code": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/country_code" }
+          ]
+        },
+        "zip": { "$ref": "#/$defs/nullable_string" },
+        "phone": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "postal_address_or_null": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/postal_address" }
+      ]
+    },
+    "page_info": {
+      "description": "Cursor paging, as in /v1/catalog: send end_cursor back as `after` while has_next_page is true.",
+      "type": "object",
+      "required": ["has_next_page", "end_cursor"],
+      "additionalProperties": false,
+      "properties": {
+        "has_next_page": { "type": "boolean" },
+        "end_cursor": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "payment_status": {
+      "description": "Same values as the commerce layer's PaymentStatus and /v1/orders/{id}/status financial_status.",
+      "type": "string",
+      "enum": ["pending", "authorized", "paid", "partially_paid", "partially_refunded", "refunded", "voided", "expired", "unknown"]
+    },
+    "fulfillment_status": {
+      "description": "Same values as the commerce layer's FulfillmentStatus.",
+      "type": "string",
+      "enum": ["unfulfilled", "scheduled", "on_hold", "in_progress", "partially_fulfilled", "fulfilled", "restocked", "unknown"]
+    },
+    "tracking_status": {
+      "description": "The simple timeline step, same rule as /v1/orders/{id}/status: delivered once any shipment is delivered, out_for_delivery once any shipment exists, otherwise order_placed.",
+      "type": "string",
+      "enum": ["order_placed", "out_for_delivery", "delivered"]
+    },
+    "cancel_reason": {
+      "description": "Lower-case reason code from the store (e.g. customer, declined, fraud, inventory, staff, other), or null. Apps show a generic 'Cancelled' for codes they don't know.",
+      "anyOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+      ]
+    }
+  }
+}

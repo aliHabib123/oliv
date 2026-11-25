@@ -6,14 +6,23 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\AddressInput;
 use App\Services\Commerce\Data\Cart;
 use App\Services\Commerce\Data\Collection;
 use App\Services\Commerce\Data\CommerceContext;
+use App\Services\Commerce\Data\Customer;
+use App\Services\Commerce\Data\CustomerAccess;
+use App\Services\Commerce\Data\CustomerSignup;
+use App\Services\Commerce\Data\CustomerUpdate;
+use App\Services\Commerce\Data\CustomerUpdateResult;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
+use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreSettings;
+use App\Services\Commerce\Data\WebCheckout;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 
@@ -22,7 +31,8 @@ use Illuminate\Support\Facades\Cache;
  * `commerce:{tenant_id}:v{version}:{method}:{sha1(platform, context, normalised args)}`,
  * so each language and country is cached separately; bumping the
  * client's version (forget()) drops all of them without touching other clients.
- * Cart and order calls are never cached.
+ * Store settings are cached like the catalog. Cart, order, customer account and
+ * onboarding calls are never cached.
  */
 class CachingCommerceProvider implements CommerceProvider
 {
@@ -116,6 +126,31 @@ class CachingCommerceProvider implements CommerceProvider
         )), 0, $limit);
     }
 
+    public function storeSettings(): StoreSettings
+    {
+        return $this->remember('storeSettings', [], self::STRUCTURE_TTL, fn () => $this->inner->storeSettings());
+    }
+
+    public function storeBranding(): StoreBranding
+    {
+        return $this->inner->storeBranding();
+    }
+
+    public function allCollections(int $limit = 100): array
+    {
+        return $this->inner->allCollections($limit);
+    }
+
+    /**
+     * Drops the client's cached catalog so the new categories show at once.
+     */
+    public function replaceCategories(array $collections): void
+    {
+        $this->inner->replaceCategories($collections);
+
+        self::forget($this->tenant);
+    }
+
     public function createCart(array $lines = [], ?string $customerToken = null): Cart
     {
         return $this->inner->createCart($lines, $customerToken);
@@ -141,6 +176,11 @@ class CachingCommerceProvider implements CommerceProvider
         return $this->inner->removeCartLines($cartId, $lineIds, $customerToken);
     }
 
+    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout
+    {
+        return $this->inner->webCheckout($lines, $customerToken);
+    }
+
     public function createOrder(CheckoutSession $session): Order
     {
         return $this->inner->createOrder($session);
@@ -159,6 +199,81 @@ class CachingCommerceProvider implements CommerceProvider
     public function findOrderId(string $number): ?string
     {
         return $this->inner->findOrderId($number);
+    }
+
+    public function signUp(CustomerSignup $signup): void
+    {
+        $this->inner->signUp($signup);
+    }
+
+    public function logIn(string $email, string $password): ?CustomerAccess
+    {
+        return $this->inner->logIn($email, $password);
+    }
+
+    public function renewCustomerAccess(string $customerToken): ?CustomerAccess
+    {
+        return $this->inner->renewCustomerAccess($customerToken);
+    }
+
+    public function logOut(string $customerToken): void
+    {
+        $this->inner->logOut($customerToken);
+    }
+
+    public function requestPasswordReset(string $email): void
+    {
+        $this->inner->requestPasswordReset($email);
+    }
+
+    public function customer(string $customerToken): ?Customer
+    {
+        return $this->inner->customer($customerToken);
+    }
+
+    public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult
+    {
+        return $this->inner->updateCustomer($customerToken, $update);
+    }
+
+    public function customerAddresses(string $customerToken): array
+    {
+        return $this->inner->customerAddresses($customerToken);
+    }
+
+    public function createCustomerAddress(string $customerToken, AddressInput $address, bool $makeDefault = false): string
+    {
+        return $this->inner->createCustomerAddress($customerToken, $address, $makeDefault);
+    }
+
+    public function updateCustomerAddress(string $customerToken, string $addressId, AddressInput $address, bool $makeDefault = false): string
+    {
+        return $this->inner->updateCustomerAddress($customerToken, $addressId, $address, $makeDefault);
+    }
+
+    public function deleteCustomerAddress(string $customerToken, string $addressId): void
+    {
+        $this->inner->deleteCustomerAddress($customerToken, $addressId);
+    }
+
+    public function setDefaultCustomerAddress(string $customerToken, string $addressId): void
+    {
+        $this->inner->setDefaultCustomerAddress($customerToken, $addressId);
+    }
+
+    public function customerOrders(string $customerToken, int $first = 20, ?string $after = null): Page
+    {
+        return $this->inner->customerOrders($customerToken, $first, $after);
+    }
+
+    public function customerOrder(string $customerToken, string $orderId): ?Order
+    {
+        return $this->inner->customerOrder($customerToken, $orderId);
+    }
+
+    public function requestCustomerErasure(string $customerToken): void
+    {
+        $this->inner->requestCustomerErasure($customerToken);
     }
 
     public function key(string $method, array $args): string

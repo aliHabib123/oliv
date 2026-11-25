@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "token": "c0a8f2b6e41d4f7a9b3e5d1c2f6a8b90",
+  "expires_at": "2026-12-09T10:30:00Z",
+  "customer": {
+    "id": "gid://shopify/Customer/7712345678901",
+    "email": "sara.ali@example.com",
+    "first_name": "Sara",
+    "last_name": "Ali",
+    "phone": "+971501234567",
+    "accepts_marketing": true,
+    "default_address": {
+      "id": "gid://shopify/MailingAddress/9876543210?model_name=CustomerAddress",
+      "is_default": true,
+      "first_name": "Sara",
+      "last_name": "Ali",
+      "address1": "Building 12, Al Wasl Road",
+      "address2": "Apartment 1404",
+      "city": "Dubai",
+      "province": "Jumeirah 1",
+      "province_code": "DU",
+      "country_code": "AE",
+      "zip": null,
+      "phone": "+971501234567"
+    }
+  }
+}

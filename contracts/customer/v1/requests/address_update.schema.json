@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/address_update.schema.json",
+  "title": "POST /v1/customer/addresses/update body",
+  "description": "Replaces a saved address: id plus the full address (fields left out become null, as in create). Answers addresses.schema.json with address_id, which can differ from the id sent on platforms that replace addresses on edit; the app uses the returned one. 404 not_found when the id isn't the shopper's.",
+  "type": "object",
+  "required": ["id", "first_name", "last_name", "address1", "city", "country_code"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/id" },
+    "first_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "last_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "address1": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "address2": { "type": ["string", "null"], "maxLength": 255 },
+    "city": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "province": { "type": ["string", "null"], "maxLength": 255 },
+    "province_code": { "$ref": "../common.schema.json#/$defs/province_code" },
+    "country_code": { "$ref": "../common.schema.json#/$defs/country_code" },
+    "zip": { "type": ["string", "null"], "maxLength": 20 },
+    "phone": { "type": ["string", "null"], "maxLength": 32 },
+    "is_default": { "type": "boolean", "description": "true makes it the default address. false (or absent) leaves the default as it is; the first address saved always becomes the default." }
+  }
+}

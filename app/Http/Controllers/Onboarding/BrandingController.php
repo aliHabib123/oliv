@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Onboarding\RemoteLogoImporter;
-use App\Services\Shopify\ShopifyStorefrontService;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,13 +21,13 @@ class BrandingController extends Controller
     private const UPLOAD_TYPES = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
 
     public function __construct(
-        private ShopifyStorefrontService $storefront,
+        private CommerceManager $commerce,
         private RemoteLogoImporter $logos,
     ) {}
 
     /**
      * Step 2 of onboarding — confirm app name, logo and colors.
-     * Pre-fills from the store's Shopify brand assets where not already set.
+     * Pre-fills from the store's brand where not already set.
      */
     public function show(Tenant $tenant): View|RedirectResponse
     {
@@ -35,25 +37,25 @@ class BrandingController extends Controller
 
         $basic = $this->basicConfig($tenant);
 
-        // Only reach out to Shopify if we still need a default to suggest.
-        $suggested = ['name' => null, 'logo_url' => null, 'primary_color' => null, 'secondary_color' => null];
+        // Only reach out to the store if we still need a default to suggest.
+        $suggested = new StoreBranding;
         $needsSuggestion = blank($basic['app_name'] ?? null)
             || blank($basic['logo'] ?? null)
             || blank($basic['primary_color'] ?? null)
             || blank($basic['secondary_color'] ?? null);
 
         if ($needsSuggestion) {
-            $suggested = $this->storefront->getBrandAssets($tenant);
+            $suggested = $this->storeBranding($tenant);
         }
 
         return view('onboarding.branding', [
             'tenant' => $tenant,
             'saveUrl' => self::signedSaveUrl($tenant),
-            'appName' => $basic['app_name'] ?? $suggested['name'],
-            'primaryColor' => $basic['primary_color'] ?? $suggested['primary_color'] ?? '#252621',
-            'secondaryColor' => $basic['secondary_color'] ?? $suggested['secondary_color'] ?? '#B98B69',
+            'appName' => $basic['app_name'] ?? $suggested->name,
+            'primaryColor' => $basic['primary_color'] ?? $suggested->primaryColor ?? '#252621',
+            'secondaryColor' => $basic['secondary_color'] ?? $suggested->secondaryColor ?? '#B98B69',
             'logoPath' => $basic['logo'] ?? null,
-            'suggestedLogoUrl' => blank($basic['logo'] ?? null) ? $suggested['logo_url'] : null,
+            'suggestedLogoUrl' => blank($basic['logo'] ?? null) ? $suggested->logoUrl : null,
         ]);
     }
 
@@ -99,7 +101,7 @@ class BrandingController extends Controller
 
     /**
      * Decide which logo to store: an uploaded file wins, otherwise copy the logo from the
-     * store's Shopify brand assets (looked up again here, never taken from the form),
+     * store's brand (looked up again here, never taken from the form),
      * otherwise keep the existing one.
      */
     private function resolveLogo(Request $request, Tenant $tenant, ?string $existing): ?string
@@ -109,7 +111,7 @@ class BrandingController extends Controller
         }
 
         if (blank($existing) && $request->boolean('use_suggested_logo')) {
-            $url = $this->storefront->getBrandAssets($tenant)['logo_url'] ?? null;
+            $url = $this->storeBranding($tenant)->logoUrl;
 
             return is_string($url) && $url !== '' ? $this->logos->import($tenant, $url) : null;
         }
@@ -133,6 +135,16 @@ class BrandingController extends Controller
                 $fail('This logo is too large ('.$size[0].' × '.$size[1].'). Use one at most '.RemoteLogoImporter::MAX_SIDE.' × '.RemoteLogoImporter::MAX_SIDE.'.');
             }
         };
+    }
+
+    /** No suggestion when the store can't be reached; the client fills the form in. */
+    private function storeBranding(Tenant $tenant): StoreBranding
+    {
+        try {
+            return $this->commerce->forTenant($tenant)->storeBranding();
+        } catch (CommerceException) {
+            return new StoreBranding;
+        }
     }
 
     private function isShopifyConnected(Tenant $tenant): bool

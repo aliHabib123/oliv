@@ -354,7 +354,9 @@ These update the session status to `authorized`, allowing `confirm` to proceed.
 | 402 | Payment not authorized |
 | 404 | Session/tenant not found |
 | 409 | Conflict (duplicate idempotency key or wrong state) |
-| 502 | PSP API error |
+| 409 | `payment_pending` on confirm: payment still pending at the provider; retry confirm after `Retry-After` seconds (at most 10 times; becomes 402 `payment_expired` once the session expires) |
+| 502 | PSP API error; on confirm `psp_error`: gateway disabled/incomplete, credentials refused, or unknown provider status (not a shopper decline) |
+| 503 | `psp_unavailable` on confirm: payment provider unreachable; retry confirm after `Retry-After` seconds |
 
 ---
 

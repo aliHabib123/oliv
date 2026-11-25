@@ -68,6 +68,26 @@ class BrandingOnboardingTest extends TestCase
             ->assertSee('https://cdn.shopify.com/logo.png');
     }
 
+    public function test_show_falls_back_to_defaults_when_the_store_is_unreachable(): void
+    {
+        Http::fake(['*' => Http::response('', 503)]);
+
+        $this->get(BrandingController::signedShowUrl($this->tenant))
+            ->assertOk()
+            ->assertSee('#252621')
+            ->assertSee('#B98B69');
+    }
+
+    public function test_suggested_logo_is_skipped_when_the_store_is_unreachable(): void
+    {
+        Http::fake(['*' => Http::response('', 503)]);
+
+        $this->post(BrandingController::signedSaveUrl($this->tenant), ['app_name' => 'Acme', 'use_suggested_logo' => '1'])
+            ->assertRedirect();
+
+        $this->assertArrayNotHasKey('logo', AppConfiguration::where('tenant_id', $this->tenant->id)->first()->config['basic']);
+    }
+
     public function test_save_requires_app_name(): void
     {
         $this->from(BrandingController::signedShowUrl($this->tenant))

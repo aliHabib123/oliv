@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/orders.schema.json",
+  "title": "Customer order history page v1",
+  "description": "Response of GET /v1/customer/orders?first=20&after=<end_cursor>: the signed-in shopper's orders, newest first. `first` is 1-50 (default 20). Each item is a summary for the list screen; GET /v1/customer/order?id=<id> has the rest.",
+  "type": "object",
+  "required": ["ok", "data", "page"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "data": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/order_summary" }
+    },
+    "page": { "$ref": "common.schema.json#/$defs/page_info" }
+  },
+  "$defs": {
+    "order_summary": {
+      "description": "Field names and meanings as in the full order (order.schema.json). item_count is the total quantity across lines.",
+      "type": "object",
+      "required": ["id", "number", "created_at", "cancelled_at", "payment_status", "fulfillment_status", "tracking_status", "total", "subtotal", "item_count"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "number": { "type": "string", "minLength": 1, "description": "The order number shoppers see, e.g. #1142." },
+        "created_at": { "$ref": "common.schema.json#/$defs/utc_datetime" },
+        "cancelled_at": { "$ref": "common.schema.json#/$defs/utc_datetime_or_null" },
+        "payment_status": { "$ref": "common.schema.json#/$defs/payment_status" },
+        "fulfillment_status": { "$ref": "common.schema.json#/$defs/fulfillment_status" },
+        "tracking_status": { "$ref": "common.schema.json#/$defs/tracking_status" },
+        "total": { "$ref": "common.schema.json#/$defs/money" },
+        "subtotal": { "$ref": "common.schema.json#/$defs/money_or_null" },
+        "item_count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

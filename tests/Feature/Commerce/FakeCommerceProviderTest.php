@@ -11,7 +11,12 @@ class FakeCommerceProviderTest extends AdapterTestKit
 
     protected function provider(): CommerceProvider
     {
-        return $this->fake ??= FakeCommerceProvider::withSampleCatalog();
+        if (! $this->fake) {
+            $this->fake = FakeCommerceProvider::withSampleCatalog();
+            $this->fake->seedCustomer('sara@example.com', 'secret-pass');
+        }
+
+        return $this->fake;
     }
 
     protected function knownIds(): array
@@ -29,6 +34,8 @@ class FakeCommerceProviderTest extends AdapterTestKit
             'order_number' => '1001',
             'missing_order' => 'fake-order-404',
             'missing_cart' => 'fake-cart-404',
+            'customer_email' => 'Sara@Example.com',
+            'customer_password' => 'secret-pass',
         ];
     }
 }

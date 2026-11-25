@@ -12,12 +12,17 @@ use App\Services\Commerce\Data\CartLineInput;
 use App\Services\Commerce\Data\CartLineUpdate;
 use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\Collection;
+use App\Services\Commerce\Data\CustomerAccess;
+use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
+use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreLanguage;
 use App\Services\Commerce\Data\Variant;
+use App\Services\Commerce\Data\WebCheckout;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -38,7 +43,7 @@ abstract class AdapterTestKit extends TestCase
     /**
      * Ids known to the faked store behind provider().
      *
-     * @return array{product: string, product_slug: string, other_product: string, missing_product: string, variant: string, collection: string, missing_collection: string, search_term: string, order: string, order_number: string, missing_order: string, missing_cart: string}
+     * @return array{product: string, product_slug: string, other_product: string, missing_product: string, variant: string, collection: string, missing_collection: string, search_term: string, order: string, order_number: string, missing_order: string, missing_cart: string, customer_email: string, customer_password: string}
      */
     abstract protected function knownIds(): array;
 
@@ -243,6 +248,76 @@ abstract class AdapterTestKit extends TestCase
         // Checkout retries only this step, so it must be safe to repeat.
         $this->provider()->markOrderPaid($order->id, $transaction);
         $this->addToAssertionCount(1);
+    }
+
+    public function test_customer_session_lifecycle(): void
+    {
+        $provider = $this->provider();
+
+        $this->assertNull($provider->logIn($this->known('customer_email'), 'wrong-password'));
+
+        $access = $provider->logIn($this->known('customer_email'), $this->known('customer_password'));
+        $this->assertInstanceOf(CustomerAccess::class, $access);
+        $this->assertNotSame('', $access->token);
+
+        $customer = $provider->customer($access->token);
+        $this->assertNotSame('', $customer->id);
+        $this->assertSame(mb_strtolower($this->known('customer_email')), mb_strtolower($customer->email));
+
+        $addresses = $provider->customerAddresses($access->token);
+        $this->assertLessThanOrEqual(1, count(array_filter($addresses, fn (CustomerAddress $address) => $address->isDefault)));
+        foreach ($addresses as $address) {
+            $this->assertMatchesRegularExpression('/^[A-Z]{2}$/', $address->countryCode);
+            $this->assertStringNotContainsString($access->token, $address->id);
+        }
+
+        foreach ($provider->customerOrders($access->token, 5)->items as $order) {
+            $this->assertInstanceOf(Order::class, $order);
+            $this->assertValidMoney($order->total);
+        }
+
+        $provider->logOut($access->token);
+    }
+
+    public function test_store_settings_and_branding(): void
+    {
+        $settings = $this->provider()->storeSettings();
+
+        $this->assertMatchesRegularExpression('/^[A-Z]{3}$/', $settings->currency);
+        $this->assertMatchesRegularExpression('/^[A-Z]{2}$/', (string) $settings->country);
+        $this->assertContainsOnlyInstancesOf(StoreLanguage::class, $settings->languages);
+        foreach ($settings->languages as $language) {
+            $this->assertMatchesRegularExpression('/^[a-z]{2,3}(-[A-Z0-9]{2,3})?$/', $language->code);
+            $this->assertNotSame('', $language->name);
+        }
+        $this->assertSame(count($settings->languages), count(array_unique(array_map(fn (StoreLanguage $language) => $language->code, $settings->languages))));
+
+        $this->assertInstanceOf(StoreBranding::class, $this->provider()->storeBranding());
+    }
+
+    public function test_web_checkout(): void
+    {
+        $checkout = $this->provider()->webCheckout([new CartLineInput($this->known('variant'), 2)]);
+
+        $this->assertInstanceOf(WebCheckout::class, $checkout);
+        $this->assertNotSame('', $checkout->id);
+        $this->assertStringStartsWith('https://', $checkout->url);
+        $this->assertValidMoney($checkout->total);
+
+        $this->expectException(NotFoundException::class);
+        $this->provider()->webCheckout([new CartLineInput('not-a-variant', 1)]);
+    }
+
+    public function test_all_collections_are_sorted_by_title(): void
+    {
+        $collections = $this->provider()->allCollections();
+
+        $this->assertNotEmpty($collections);
+        $this->assertContainsOnlyInstancesOf(Collection::class, $collections);
+        $titles = array_map(fn (Collection $collection) => $collection->title, $collections);
+        $sorted = $titles;
+        sort($sorted, SORT_NATURAL | SORT_FLAG_CASE);
+        $this->assertSame($sorted, $titles);
     }
 
     protected function assertValidMoney(?Money $money): void

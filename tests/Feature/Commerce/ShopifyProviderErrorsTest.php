@@ -70,6 +70,42 @@ class ShopifyProviderErrorsTest extends TestCase
         $this->provider()->product(ShopifyFixtures::PRODUCT_ID);
     }
 
+    public function test_web_checkout_user_errors_are_commerce_exceptions(): void
+    {
+        ShopifyFixtures::fake(['WebCheckoutCreate' => 'web_checkout_create_error']);
+
+        $this->expectException(CommerceException::class);
+        $this->expectExceptionMessage('Checkout creation failed: The merchandise with id');
+
+        $this->provider()->webCheckout([new CartLineInput(ShopifyFixtures::VARIANT_ID)]);
+    }
+
+    public function test_store_settings_and_branding_surface_store_failures(): void
+    {
+        Http::fake(['*' => Http::response('', 503)]);
+
+        foreach (['storeSettings', 'storeBranding'] as $method) {
+            try {
+                $this->provider()->{$method}();
+                $this->fail("{$method} did not throw");
+            } catch (UnavailableException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_admin_failures_while_setting_up_categories_are_generic(): void
+    {
+        Http::fake(['*' => Http::response(['errors' => [['message' => 'Access denied for menus field. Required access: read_online_store_navigation']]])]);
+
+        try {
+            $this->provider()->allCollections();
+            $this->fail('allCollections did not throw');
+        } catch (CommerceException $exception) {
+            $this->assertSame('The store could not complete the request.', $exception->getMessage());
+        }
+    }
+
     public function test_missing_credentials_are_unauthorized(): void
     {
         $this->tenant->update(['shopify_storefront_token' => null]);

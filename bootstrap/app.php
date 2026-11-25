@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Middleware\ResolveCustomerToken;
 use App\Http\Middleware\ResolveTenantFromAppKey;
+use App\Http\Responses\CustomerError;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
+use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\Exceptions\RateLimitedException;
 use App\Services\Commerce\Exceptions\UnavailableException;
@@ -11,6 +15,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Validation\ValidationException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,7 +35,34 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // The store stopped accepting a signed-in shopper's session: ours goes too.
+        $exceptions->render(function (InvalidCustomerTokenException $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $token = $request->attributes->get(ResolveCustomerToken::ATTRIBUTE);
+            $token?->forceFill(['revoked_at' => now()])->save();
+
+            return CustomerError::make($request, 'token_invalid', 401);
+        });
+
+        // /v1/customer/* answers in the customer/v1 error shape.
+        $exceptions->render(function (ValidationException $e, Request $request) {
+            return $request->is('api/v1/customer/*')
+                ? CustomerError::make($request, 'validation_failed', 422, $e->errors())
+                : null;
+        });
+
         $exceptions->render(function (CommerceException $e, Request $request) {
+            if ($request->is('api/v1/customer/*')) {
+                return match (true) {
+                    $e instanceof InvalidInputException => CustomerError::invalidInput($request, $e->errors),
+                    $e instanceof NotFoundException => CustomerError::make($request, 'not_found', 404),
+                    default => CustomerError::make($request, 'store_unavailable', 503),
+                };
+            }
+
             if (! $request->is('api/*')) {
                 return null;
             }

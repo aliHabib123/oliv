@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
-use App\Services\Shopify\ShopifyAdminService;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Data\Collection;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,12 +16,12 @@ use Illuminate\View\View;
 class CategoriesController extends Controller
 {
     public function __construct(
-        private ShopifyAdminService $admin
+        private CommerceManager $commerce
     ) {}
 
     /**
-     * Step 3 of onboarding — pick which Shopify collections become the app's
-     * main categories. On save we build the `flutter-menu` from the selection.
+     * Step 3 of onboarding — pick which store collections become the app's
+     * main categories. On save the store's category menu is built from the selection.
      */
     public function show(Tenant $tenant): View|RedirectResponse
     {
@@ -32,7 +33,12 @@ class CategoriesController extends Controller
         $error = null;
 
         try {
-            $collections = $this->admin->getCollections($tenant);
+            $collections = array_map(fn (Collection $collection): array => [
+                'id' => $collection->id,
+                'title' => $collection->title,
+                'handle' => $collection->slug,
+                'image_url' => $collection->image?->url,
+            ], $this->commerce->forTenant($tenant)->allCollections());
         } catch (\Throwable $e) {
             Log::error('Onboarding categories: failed to load collections', [
                 'tenant_id' => $tenant->id,
@@ -51,7 +57,7 @@ class CategoriesController extends Controller
     }
 
     /**
-     * Build/refresh the flutter-menu from the selected collections.
+     * Build/refresh the store's category menu from the selected collections.
      */
     public function save(Request $request, Tenant $tenant): RedirectResponse
     {
@@ -67,10 +73,11 @@ class CategoriesController extends Controller
         ]);
 
         try {
-            // Re-fetch from Shopify so titles/GIDs are trusted, ordered by the selection.
-            $all = collect($this->admin->getCollections($tenant))->keyBy('id');
+            // Re-fetch from the store so titles/ids are trusted, ordered by the selection.
+            $store = $this->commerce->forTenant($tenant);
+            $all = collect($store->allCollections())->keyBy('id');
             $chosen = collect($validated['selected_ids'])
-                ->map(fn (string $id): ?array => $all->get($id))
+                ->map(fn (string $id): ?Collection => $all->get($id))
                 ->filter()
                 ->values()
                 ->all();
@@ -79,9 +86,9 @@ class CategoriesController extends Controller
                 return back()->withErrors(['selected_ids' => 'Those collections could not be found in your store.']);
             }
 
-            $this->admin->upsertFlutterMenu($tenant, $chosen);
+            $store->replaceCategories($chosen);
         } catch (\Throwable $e) {
-            Log::error('Onboarding categories: failed to build flutter-menu', [
+            Log::error('Onboarding categories: failed to build the category menu', [
                 'tenant_id' => $tenant->id,
                 'error' => $e->getMessage(),
             ]);

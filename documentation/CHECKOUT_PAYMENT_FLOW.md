@@ -135,6 +135,13 @@ The system supports a **SDK-based checkout flow** where the mobile app handles p
 }
 ```
 
+**Other responses:**
+- `402`: the payment provider declined, rejected, cancelled or expired the payment (`psp_status: "failed"`), does not know the transaction, or there is no payment to verify. `"error": "payment_expired"`: the payment was still pending when the session expired (30 minutes after creation). Final.
+- `409` with `"error": "payment_pending"` and a `Retry-After` header: the provider still reports the payment as pending. The session stays open; call confirm again after `Retry-After` seconds, at most 10 times, then stop and tell the shopper the payment is still processing. After the session expires this becomes `402 payment_expired`. A `409` with `current_status` means the session can't be confirmed any more (failed or expired).
+- `502` with `"error": "psp_error"`: the client's payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not the shopper's decline. Details are logged with the tenant id and PSP name.
+- `503` with `"error": "psp_unavailable"` and a `Retry-After` header: the payment provider could not be reached (timeout, connection error or provider 5xx). The session stays open; call confirm again after `Retry-After` seconds, at most 10 times.
+- `202` with `"status": "processing"`: payment verified, order creation in progress or queued for retry (also when another confirm for the same session is finishing it). Call confirm again to get the order.
+
 ---
 
 ## Session State Machine

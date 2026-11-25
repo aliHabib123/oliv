@@ -308,7 +308,10 @@ request.addHeader("Idempotency-Key", idempotencyKey)
 | 404 | Session not found | Create a new session |
 | 409 | Session state conflict | Check session status |
 | 422 | Validation error | Fix request parameters |
-| 402 | Payment not authorized | Payment failed, show error |
+| 402 | Payment not authorized (or `payment_expired`) | Payment failed, show error. Final for this session |
+| 409 | `payment_pending` on confirm: payment still pending at the provider | Not a refusal. Wait `Retry-After` seconds and call confirm again with the same session, at most 10 times; then show "payment still processing". Becomes `402 payment_expired` once the session expires |
+| 502 | `psp_error` on confirm: the store's payment setup is broken or the provider returned an unknown status | Show a contact-the-store message; don't retry automatically |
+| 503 | `psp_unavailable` on confirm: payment provider unreachable | Not a refusal. Wait `Retry-After` seconds and call confirm again with the same session, at most 10 times; then show "payment still processing" |
 
 ---
 

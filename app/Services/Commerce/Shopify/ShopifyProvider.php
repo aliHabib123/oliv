@@ -6,12 +6,19 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\AddressInput;
 use App\Services\Commerce\Data\Brand;
 use App\Services\Commerce\Data\Cart;
 use App\Services\Commerce\Data\CartLineInput;
 use App\Services\Commerce\Data\CartLineUpdate;
 use App\Services\Commerce\Data\Collection;
 use App\Services\Commerce\Data\CommerceContext;
+use App\Services\Commerce\Data\Customer;
+use App\Services\Commerce\Data\CustomerAccess;
+use App\Services\Commerce\Data\CustomerAddress;
+use App\Services\Commerce\Data\CustomerSignup;
+use App\Services\Commerce\Data\CustomerUpdate;
+use App\Services\Commerce\Data\CustomerUpdateResult;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\PaymentStatus;
@@ -19,10 +26,16 @@ use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
+use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreSettings;
+use App\Services\Commerce\Data\WebCheckout;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
+use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Services\Shopify\ShopifyStorefrontService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -69,6 +82,22 @@ class ShopifyProvider implements CommerceProvider
         'Order' => '~^gid://shopify/Order/\d+$~',
         'Cart' => '~^gid://shopify/Cart/[^\s?]+(\?[a-z]+=[^\s&]+)?$~',
         'CartLine' => '~^gid://shopify/CartLine/[^\s?]+(\?[a-z]+=[^\s&]+)?$~',
+    ];
+
+    /**
+     * Customer error codes meaning the shopper's access token is no longer usable.
+     */
+    private const TOKEN_ERROR_CODES = ['TOKEN_INVALID', 'UNIDENTIFIED_CUSTOMER', 'CUSTOMER_DISABLED'];
+
+    /**
+     * Shopify customer and address input fields => neutral request fields. A saved
+     * address keeps the free-text area in `company` and the region code in `province`.
+     */
+    private const INPUT_FIELDS = [
+        'firstName' => 'first_name', 'lastName' => 'last_name', 'email' => 'email', 'phone' => 'phone',
+        'password' => 'password', 'acceptsMarketing' => 'accepts_marketing',
+        'address1' => 'address1', 'address2' => 'address2', 'city' => 'city', 'company' => 'province',
+        'province' => 'province_code', 'country' => 'country_code', 'zip' => 'zip',
     ];
 
     private ShopifyMapper $mapper;
@@ -279,6 +308,43 @@ class ShopifyProvider implements CommerceProvider
             ->all();
     }
 
+    public function storeSettings(): StoreSettings
+    {
+        $country = $this->context->country;
+        $data = $this->storefront->query($this->tenant, ShopQueries::storeSettings($country), array_filter(['country' => $country]));
+
+        return $this->mapper->storeSettings($data);
+    }
+
+    public function storeBranding(): StoreBranding
+    {
+        return $this->mapper->storeBranding($this->storefront->query($this->tenant, ShopQueries::STORE_BRANDING));
+    }
+
+    /**
+     * From the Admin API: the Storefront API only sees collections published to the app.
+     */
+    public function allCollections(int $limit = 100): array
+    {
+        $collections = $this->admin(fn () => $this->admin->getCollections($this->tenant, $limit));
+
+        return array_map(fn (array $collection) => $this->mapper->collection([
+            'id' => $collection['id'],
+            'title' => $collection['title'],
+            'handle' => $collection['handle'],
+            'image' => $collection['image_url'] ? ['url' => $collection['image_url']] : null,
+        ]), $collections);
+    }
+
+    public function replaceCategories(array $collections): void
+    {
+        $this->admin(fn () => $this->admin->upsertFlutterMenu(
+            $this->tenant,
+            array_map(fn (Collection $collection) => ['id' => $collection->id, 'title' => $collection->title], $collections),
+            self::MENU_HANDLE,
+        ));
+    }
+
     /**
      * The context country becomes the buyer's country, which sets the cart's prices.
      */
@@ -339,6 +405,30 @@ class ShopifyProvider implements CommerceProvider
      * Line items may hold bare numeric variant ids from older app builds; they're
      * sent as GIDs without changing the stored session.
      */
+    /**
+     * A Storefront cart: Shopify's hosted checkout starts from its checkoutUrl.
+     */
+    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout
+    {
+        $input = array_filter([
+            'lines' => $this->cartLines($lines),
+            'buyerIdentity' => $this->context->country ? ['countryCode' => $this->context->country] : null,
+        ]);
+        $payload = $this->storefront(StorefrontQueries::WEB_CHECKOUT_CREATE, ['input' => $input], $customerToken)['cartCreate'] ?? [];
+        $cart = $payload['cart'] ?? null;
+
+        if (! empty($payload['userErrors']) || empty($cart['id']) || empty($cart['checkoutUrl'])) {
+            throw new CommerceException('Checkout creation failed: '.(implode(', ', Arr::pluck($payload['userErrors'] ?? [], 'message')) ?: 'no cart returned.'));
+        }
+
+        return new WebCheckout(
+            id: $cart['id'],
+            url: $cart['checkoutUrl'],
+            subtotal: $this->mapper->money(Arr::get($cart, 'cost.subtotalAmount')),
+            total: $this->mapper->money(Arr::get($cart, 'cost.totalAmount')),
+        );
+    }
+
     public function createOrder(CheckoutSession $session): Order
     {
         $order = clone $session;
@@ -396,6 +486,228 @@ class ShopifyProvider implements CommerceProvider
         }
 
         return $this->admin(fn () => $this->admin->findOrderIdByName($this->tenant, $number));
+    }
+
+    /**
+     * An existing but disabled (never activated) account is reported as a taken email.
+     */
+    public function signUp(CustomerSignup $signup): void
+    {
+        $payload = $this->customerCall(CustomerQueries::CUSTOMER_CREATE, ['input' => array_filter([
+            'email' => $signup->email,
+            'password' => $signup->password,
+            'firstName' => $signup->firstName,
+            'lastName' => $signup->lastName,
+            'phone' => $signup->phone,
+            'acceptsMarketing' => $signup->acceptsMarketing,
+        ], fn ($value) => $value !== null)])['customerCreate'] ?? [];
+
+        $this->throwCustomerErrors(array_map(
+            fn ($error) => is_array($error) && ($error['code'] ?? null) === 'CUSTOMER_DISABLED' ? ['code' => 'TAKEN', 'field' => ['input', 'email']] : $error,
+            $payload['customerUserErrors'] ?? [],
+        ), 'email');
+
+        if (empty($payload['customer']['id'])) {
+            throw new CommerceException('The store did not create the account.');
+        }
+    }
+
+    public function logIn(string $email, string $password): ?CustomerAccess
+    {
+        $token = Arr::get($this->customerCall(CustomerQueries::ACCESS_TOKEN_CREATE, [
+            'input' => ['email' => $email, 'password' => $password],
+        ]), 'customerAccessTokenCreate.customerAccessToken');
+
+        return $this->access($token);
+    }
+
+    public function renewCustomerAccess(string $customerToken): ?CustomerAccess
+    {
+        $token = Arr::get($this->customerCall(CustomerQueries::ACCESS_TOKEN_RENEW, ['token' => $customerToken]), 'customerAccessTokenRenew.customerAccessToken');
+
+        return $this->access($token);
+    }
+
+    public function logOut(string $customerToken): void
+    {
+        $this->customerCall(CustomerQueries::ACCESS_TOKEN_DELETE, ['token' => $customerToken]);
+    }
+
+    /**
+     * Shopify reports unknown emails as an error; it's ignored so the answer can't reveal accounts.
+     */
+    public function requestPasswordReset(string $email): void
+    {
+        $this->customerCall(CustomerQueries::RECOVER, ['email' => $email]);
+    }
+
+    public function customer(string $customerToken): ?Customer
+    {
+        $node = $this->customerCall(CustomerQueries::CUSTOMER.CustomerQueries::CUSTOMER_FRAGMENT.CustomerQueries::ADDRESS_FRAGMENT, ['token' => $customerToken])['customer'] ?? null;
+
+        return is_array($node) && ! empty($node['id']) ? $this->mapper->customer($node) : null;
+    }
+
+    /**
+     * A password change makes Shopify drop every earlier token and return a new one.
+     */
+    public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult
+    {
+        $input = array_filter([
+            'firstName' => $update->firstName,
+            'lastName' => $update->lastName,
+            'email' => $update->email,
+            'phone' => $update->phone,
+            'acceptsMarketing' => $update->acceptsMarketing,
+            'password' => $update->password,
+        ], fn ($value) => $value !== null);
+
+        if ($update->removePhone) {
+            $input['phone'] = null;
+        }
+
+        $payload = $this->customerCall(CustomerQueries::CUSTOMER_UPDATE.CustomerQueries::CUSTOMER_FRAGMENT.CustomerQueries::ADDRESS_FRAGMENT, [
+            'token' => $customerToken,
+            'customer' => $input,
+        ])['customerUpdate'] ?? [];
+
+        $this->throwCustomerErrors($payload['customerUserErrors'] ?? [], 'email');
+
+        if (empty($payload['customer']['id'])) {
+            throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+        }
+
+        return new CustomerUpdateResult(
+            $this->mapper->customer($payload['customer']),
+            $update->password === null ? null : $this->access($payload['customerAccessToken'] ?? null),
+        );
+    }
+
+    public function customerAddresses(string $customerToken): array
+    {
+        return array_values($this->addressBook($customerToken));
+    }
+
+    public function createCustomerAddress(string $customerToken, AddressInput $address, bool $makeDefault = false): string
+    {
+        $payload = $this->customerCall(CustomerQueries::ADDRESS_CREATE, [
+            'token' => $customerToken,
+            'address' => $this->mailingAddress($address),
+        ])['customerAddressCreate'] ?? [];
+
+        $this->throwCustomerErrors($payload['customerUserErrors'] ?? [], 'address1');
+        $id = $payload['customerAddress']['id'] ?? throw new CommerceException('The store did not save the address.');
+
+        if ($makeDefault) {
+            $this->makeDefaultAddress($customerToken, $id);
+        }
+
+        return $this->mapper->addressId($id);
+    }
+
+    public function updateCustomerAddress(string $customerToken, string $addressId, AddressInput $address, bool $makeDefault = false): string
+    {
+        $rawId = $this->rawAddressId($customerToken, $addressId);
+
+        $payload = $this->customerCall(CustomerQueries::ADDRESS_UPDATE, [
+            'token' => $customerToken,
+            'id' => $rawId,
+            'address' => $this->mailingAddress($address),
+        ])['customerAddressUpdate'] ?? [];
+
+        $this->throwCustomerErrors($payload['customerUserErrors'] ?? [], 'address1');
+        $id = $payload['customerAddress']['id'] ?? $rawId;
+
+        if ($makeDefault) {
+            $this->makeDefaultAddress($customerToken, $id);
+        }
+
+        return $this->mapper->addressId($id);
+    }
+
+    public function deleteCustomerAddress(string $customerToken, string $addressId): void
+    {
+        $payload = $this->customerCall(CustomerQueries::ADDRESS_DELETE, [
+            'token' => $customerToken,
+            'id' => $this->rawAddressId($customerToken, $addressId),
+        ])['customerAddressDelete'] ?? [];
+
+        $this->throwCustomerErrors($payload['customerUserErrors'] ?? [], 'id');
+    }
+
+    public function setDefaultCustomerAddress(string $customerToken, string $addressId): void
+    {
+        $this->makeDefaultAddress($customerToken, $this->rawAddressId($customerToken, $addressId));
+    }
+
+    /**
+     * The Storefront API knows the shopper's orders but not delivery dates; one Admin
+     * call finds which shipped orders on the page were delivered. Without it they
+     * read as out for delivery.
+     */
+    public function customerOrders(string $customerToken, int $first = 20, ?string $after = null): Page
+    {
+        $customer = $this->customerCall(CustomerQueries::ORDERS, [
+            'token' => $customerToken,
+            'first' => $first,
+            'after' => $after,
+        ])['customer'] ?? null;
+
+        if (! is_array($customer)) {
+            throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+        }
+
+        $nodes = array_values(array_filter(Arr::get($customer, 'orders.nodes', []), fn ($node) => is_array($node) && ! empty($node['id'])));
+        $shipped = array_map(
+            fn (array $node) => $this->mapper->orderId($node['id']),
+            array_filter($nodes, fn (array $node) => ($node['successfulFulfillments'] ?? []) !== []),
+        );
+
+        $delivered = [];
+
+        if ($shipped !== []) {
+            try {
+                $delivered = $this->admin(fn () => $this->admin->deliveredOrderIds($this->tenant, array_values($shipped)));
+            } catch (CommerceException) {
+                $delivered = [];
+            }
+        }
+
+        return new Page(
+            items: array_map(fn (array $node) => $this->mapper->customerOrder($node, in_array($this->mapper->orderId($node['id']), $delivered, true)), $nodes),
+            hasNextPage: (bool) Arr::get($customer, 'orders.pageInfo.hasNextPage', false),
+            endCursor: Arr::get($customer, 'orders.pageInfo.endCursor'),
+        );
+    }
+
+    /**
+     * Read through the Admin API (the Storefront order lacks delivery dates, discounts and
+     * the payment method), then checked against the shopper's own customer id.
+     */
+    public function customerOrder(string $customerToken, string $orderId): ?Order
+    {
+        $id = $this->gid('Order', $this->mapper->orderId($orderId));
+
+        if (! $this->validId('Order', $id)) {
+            return null;
+        }
+
+        $customerId = $this->customerId($customerToken);
+
+        try {
+            $data = $this->admin(fn () => $this->admin->getOrderStatus($this->tenant, $id));
+        } catch (NotFoundException) {
+            return null;
+        }
+
+        return ($data['customer_id'] ?? null) === $customerId ? $this->mapper->order($data) : null;
+    }
+
+    public function requestCustomerErasure(string $customerToken): void
+    {
+        $customerId = $this->customerId($customerToken);
+
+        $this->admin(fn () => $this->admin->requestCustomerDataErasure($this->tenant, $customerId));
     }
 
     /**
@@ -670,6 +982,144 @@ class ShopifyProvider implements CommerceProvider
                 throw new NotFoundException('Cart line not found.');
             }
         }
+    }
+
+    /**
+     * The shopper's addresses keyed by Shopify's own id (which carries the access token
+     * and is used for mutations), default first, then newest first.
+     *
+     * @return array<string, CustomerAddress>
+     *
+     * @throws InvalidCustomerTokenException
+     */
+    private function addressBook(string $customerToken): array
+    {
+        $customer = $this->customerCall(CustomerQueries::ADDRESSES.CustomerQueries::ADDRESS_FRAGMENT, ['token' => $customerToken])['customer'] ?? null;
+
+        if (! is_array($customer)) {
+            throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+        }
+
+        $defaultId = $this->mapper->addressId((string) Arr::get($customer, 'defaultAddress.id', ''));
+        $book = [];
+
+        foreach (Arr::get($customer, 'addresses.nodes', []) as $node) {
+            if (is_array($node) && ! empty($node['id'])) {
+                $book[$node['id']] = $this->mapper->customerAddress($node, $this->mapper->addressId($node['id']) === $defaultId);
+            }
+        }
+
+        $number = fn (CustomerAddress $address) => preg_match('~/(\d+)~', $address->id, $m) ? (int) $m[1] : 0;
+        uasort($book, fn (CustomerAddress $a, CustomerAddress $b) => [$b->isDefault, $number($b)] <=> [$a->isDefault, $number($a)]);
+
+        return $book;
+    }
+
+    /**
+     * @throws NotFoundException when the address isn't the shopper's
+     */
+    private function rawAddressId(string $customerToken, string $addressId): string
+    {
+        $wanted = $this->mapper->addressId($addressId);
+
+        foreach ($this->addressBook($customerToken) as $rawId => $address) {
+            if ($address->id === $wanted) {
+                return $rawId;
+            }
+        }
+
+        throw new NotFoundException('Address not found.');
+    }
+
+    private function makeDefaultAddress(string $customerToken, string $rawId): void
+    {
+        $payload = $this->customerCall(CustomerQueries::DEFAULT_ADDRESS_UPDATE, [
+            'token' => $customerToken,
+            'addressId' => $rawId,
+        ])['customerDefaultAddressUpdate'] ?? [];
+
+        $this->throwCustomerErrors($payload['customerUserErrors'] ?? [], 'id');
+    }
+
+    /**
+     * @throws InvalidCustomerTokenException
+     */
+    private function customerId(string $customerToken): string
+    {
+        return $this->customerCall(CustomerQueries::CUSTOMER_ID, ['token' => $customerToken])['customer']['id']
+            ?? throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+    }
+
+    /**
+     * Blank optional fields are sent as empty strings so a replace clears them.
+     */
+    private function mailingAddress(AddressInput $address): array
+    {
+        return [
+            'firstName' => $address->firstName,
+            'lastName' => $address->lastName,
+            'address1' => $address->address1,
+            'address2' => $address->address2 ?? '',
+            'city' => $address->city,
+            'company' => $address->province ?? '',
+            'province' => $address->provinceCode ?? '',
+            'country' => $address->countryCode,
+            'zip' => $address->zip ?? '',
+            'phone' => $address->phone ?? '',
+        ];
+    }
+
+    private function access(mixed $token): ?CustomerAccess
+    {
+        if (! is_array($token) || empty($token['accessToken'])) {
+            return null;
+        }
+
+        return new CustomerAccess(
+            $token['accessToken'],
+            empty($token['expiresAt']) ? null : CarbonImmutable::parse($token['expiresAt'])->utc(),
+        );
+    }
+
+    /**
+     * @throws InvalidCustomerTokenException
+     * @throws InvalidInputException
+     */
+    private function throwCustomerErrors(array $errors, string $defaultField): void
+    {
+        $errors = array_values(array_filter($errors, 'is_array'));
+
+        if ($errors === []) {
+            return;
+        }
+
+        if (collect($errors)->contains(fn (array $error) => in_array($error['code'] ?? null, self::TOKEN_ERROR_CODES, true))) {
+            throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+        }
+
+        $fields = [];
+
+        foreach ($errors as $error) {
+            $path = (array) ($error['field'] ?? []);
+            $field = self::INPUT_FIELDS[(string) end($path)] ?? $defaultField;
+            $fields[$field][] = match ($error['code'] ?? null) {
+                'TAKEN' => 'taken',
+                'BLANK' => 'blank',
+                'TOO_LONG' => 'too_long',
+                'TOO_SHORT' => 'too_short',
+                default => 'invalid',
+            };
+        }
+
+        throw new InvalidInputException(array_map(fn (array $codes) => array_values(array_unique($codes)), $fields));
+    }
+
+    /**
+     * Customer calls carry the shopper's token as a variable and no language context.
+     */
+    private function customerCall(string $query, array $variables): array
+    {
+        return $this->storefront->query($this->tenant, $query, $variables);
     }
 
     private function productFragment(): string

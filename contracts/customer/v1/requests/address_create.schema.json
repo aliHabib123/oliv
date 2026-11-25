@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/address_create.schema.json",
+  "title": "POST /v1/customer/addresses/create body",
+  "description": "A new saved address: the saved-address fields without id. Same field names and required fields as shipping_address in POST /v1/checkout/session. Answers 201 addresses.schema.json with address_id. 422 validation_failed when the store rejects the address (e.g. unknown province_code for the country) or the shopper already has 100.",
+  "type": "object",
+  "required": ["first_name", "last_name", "address1", "city", "country_code"],
+  "additionalProperties": false,
+  "properties": {
+    "first_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "last_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "address1": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "address2": { "type": ["string", "null"], "maxLength": 255 },
+    "city": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "province": { "type": ["string", "null"], "maxLength": 255 },
+    "province_code": { "$ref": "../common.schema.json#/$defs/province_code" },
+    "country_code": { "$ref": "../common.schema.json#/$defs/country_code" },
+    "zip": { "type": ["string", "null"], "maxLength": 20 },
+    "phone": { "type": ["string", "null"], "maxLength": 32 },
+    "is_default": { "type": "boolean", "description": "true makes it the default address. false (or absent) leaves the default as it is; the first address saved always becomes the default." }
+  }
+}

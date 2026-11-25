@@ -69,6 +69,11 @@ class ShopifyAdminService
             $orderInput['phone'] = $phone;
         }
 
+        // A signed-in shopper's order shows in their order history.
+        if ($session->customer_id) {
+            $orderInput['customer'] = ['toAssociate' => ['id' => $session->customer_id]];
+        }
+
         $variables = [
             'order' => $orderInput,
             'options' => [
@@ -192,18 +197,18 @@ class ShopifyAdminService
                     totalTaxSet {
                         shopMoney { amount currencyCode }
                     }
+                    totalDiscountsSet {
+                        shopMoney { amount currencyCode }
+                    }
+                    paymentGatewayNames
+                    customer { id }
                     email
                     phone
                     shippingAddress {
-                        firstName
-                        lastName
-                        address1
-                        address2
-                        city
-                        province
-                        country
-                        zip
-                        phone
+                        ...OrderAddress
+                    }
+                    billingAddress {
+                        ...OrderAddress
                     }
                     fulfillments {
                         id
@@ -239,10 +244,37 @@ class ShopifyAdminService
                                 originalTotalSet {
                                     shopMoney { amount currencyCode }
                                 }
+                                discountedTotalSet {
+                                    shopMoney { amount currencyCode }
+                                }
+                                originalUnitPriceSet {
+                                    shopMoney { amount currencyCode }
+                                }
+                                product { id }
+                                variant {
+                                    id
+                                    selectedOptions { name value }
+                                }
+                                image { url altText width height }
                             }
                         }
                     }
                 }
+            }
+
+            fragment OrderAddress on MailingAddress {
+                firstName
+                lastName
+                address1
+                address2
+                city
+                company
+                province
+                provinceCode
+                country
+                countryCodeV2
+                zip
+                phone
             }
         GRAPHQL;
 
@@ -288,20 +320,88 @@ class ShopifyAdminService
                 'shipping' => $order['totalShippingPriceSet']['shopMoney']['amount'] ?? '0',
                 'tax' => $order['totalTaxSet']['shopMoney']['amount'] ?? '0',
                 'total' => $order['totalPriceSet']['shopMoney']['amount'] ?? '0',
+                'discount' => $order['totalDiscountsSet']['shopMoney']['amount'] ?? null,
                 'currency' => $order['totalPriceSet']['shopMoney']['currencyCode'] ?? 'AED',
             ],
+            'payment_gateways' => $order['paymentGatewayNames'] ?? [],
+            'customer_id' => $order['customer']['id'] ?? null,
             'email' => $order['email'] ?? null,
             'phone' => $order['phone'] ?? null,
             'shipping_address' => $order['shippingAddress'] ?? null,
+            'billing_address' => $order['billingAddress'] ?? null,
             'line_items' => collect($order['lineItems']['edges'] ?? [])->map(fn ($edge) => [
                 'title' => $edge['node']['title'],
                 'variant_title' => $edge['node']['variantTitle'] ?? null,
                 'sku' => $edge['node']['sku'] ?? null,
                 'quantity' => $edge['node']['quantity'],
-                'total' => $edge['node']['originalTotalSet']['shopMoney']['amount'] ?? '0',
+                'total' => $edge['node']['discountedTotalSet']['shopMoney']['amount'] ?? $edge['node']['originalTotalSet']['shopMoney']['amount'] ?? '0',
+                'unit_price' => $edge['node']['originalUnitPriceSet']['shopMoney']['amount'] ?? null,
+                'product_id' => $edge['node']['product']['id'] ?? null,
+                'variant_id' => $edge['node']['variant']['id'] ?? null,
+                'options' => $edge['node']['variant']['selectedOptions'] ?? [],
+                'image' => $edge['node']['image'] ?? null,
             ])->all(),
             'fulfillments' => $fulfillments,
         ];
+    }
+
+    /**
+     * Ids of the given orders that have at least one delivered fulfillment.
+     *
+     * @param  list<string>  $orderIds
+     * @return list<string>
+     */
+    public function deliveredOrderIds(Tenant $tenant, array $orderIds): array
+    {
+        if ($orderIds === []) {
+            return [];
+        }
+
+        $query = <<<'GRAPHQL'
+            query orderDeliveries($ids: [ID!]!) {
+                nodes(ids: $ids) {
+                    ... on Order {
+                        id
+                        fulfillments(first: 20) { deliveredAt }
+                    }
+                }
+            }
+        GRAPHQL;
+
+        $data = $this->adminGraphql($tenant, $query, ['ids' => array_values($orderIds)]);
+
+        return collect($data['nodes'] ?? [])
+            ->filter(fn ($node) => is_array($node) && collect($node['fulfillments'] ?? [])->contains(fn ($f) => ! empty($f['deliveredAt'])))
+            ->pluck('id')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * File a customer data erasure request (Shopify carries it out after its waiting period).
+     *
+     * @throws \RuntimeException
+     */
+    public function requestCustomerDataErasure(Tenant $tenant, string $customerId): void
+    {
+        $mutation = <<<'GRAPHQL'
+            mutation customerRequestDataErasure($customerId: ID!) {
+                customerRequestDataErasure(customerId: $customerId) {
+                    customerId
+                    userErrors { field message code }
+                }
+            }
+        GRAPHQL;
+
+        $data = $this->adminGraphql($tenant, $mutation, ['customerId' => $customerId]);
+
+        // Already gone is what was asked for.
+        $errors = collect($data['customerRequestDataErasure']['userErrors'] ?? [])
+            ->reject(fn ($error) => ($error['code'] ?? null) === 'DOES_NOT_EXIST');
+
+        if ($errors->isNotEmpty()) {
+            throw new \RuntimeException('Shopify customerRequestDataErasure failed: '.$errors->pluck('message')->implode(', '));
+        }
     }
 
     /**
@@ -414,6 +514,8 @@ class ShopifyAdminService
             'address1' => $address['address1'] ?? '',
             'address2' => $address['address2'] ?? '',
             'city' => $address['city'] ?? '',
+            // The free-text area goes where Shopify has room for it; saved addresses do the same.
+            'company' => $address['province'] ?? '',
             'provinceCode' => $address['province_code'] ?? '',
             'countryCode' => $address['country_code'] ?? 'AE',
             'zip' => $address['zip'] ?? '',

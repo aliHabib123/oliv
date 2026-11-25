@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "data": [
+    {
+      "id": "gid://shopify/Order/5801234560077",
+      "number": "#1090",
+      "created_at": "2026-09-03T11:00:00Z",
+      "cancelled_at": "2026-09-03T15:20:00Z",
+      "payment_status": "refunded",
+      "fulfillment_status": "unfulfilled",
+      "tracking_status": "order_placed",
+      "total": { "amount": 4250, "currency": "KWD" },
+      "subtotal": { "amount": 4250, "currency": "KWD" },
+      "item_count": 2
+    }
+  ],
+  "page": { "has_next_page": false, "end_cursor": "eyJsYXN0X2lkIjo1ODAxMjM0NTYwMDc3fQ==" }
+}

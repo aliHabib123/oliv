@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/signup.schema.json",
+  "title": "POST /v1/customer/signup body",
+  "description": "Creates the account and signs it in (201, session.schema.json). An email already in use is a 422 validation_failed with errors.email. password: 8-40 characters (40 is the most some store platforms accept).",
+  "type": "object",
+  "required": ["email", "password"],
+  "additionalProperties": false,
+  "properties": {
+    "email": { "$ref": "../common.schema.json#/$defs/email" },
+    "password": { "type": "string", "minLength": 8, "maxLength": 40 },
+    "first_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "last_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "phone": { "$ref": "../common.schema.json#/$defs/phone_e164" },
+    "accepts_marketing": { "type": "boolean", "default": false }
+  }
+}

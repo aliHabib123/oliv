@@ -5,22 +5,27 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutEvent;
 use App\Services\Cart\CartService;
-use App\Services\Shopify\ShopifyStorefrontService;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\CartLineInput;
+use App\Services\Commerce\Data\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
+/**
+ * Legacy web checkout (the store's hosted checkout page); the app uses native checkout
+ * (CheckoutSessionController). Kept until backlog B5.
+ */
 class CheckoutController extends Controller
 {
     public function __construct(
         private CartService $cartService,
-        private ShopifyStorefrontService $shopifyService
     ) {}
 
     #[OA\Post(
         path: '/v1/checkout/create',
         tags: ['Checkout'],
-        summary: 'Create Shopify checkout',
+        summary: 'Create a checkout hosted by the store (legacy web checkout)',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceDeviceId')]
@@ -73,11 +78,9 @@ class CheckoutController extends Controller
             // Get local cart model (for database ID)
             $localCart = $this->cartService->findCartModel($tenant, $customerInfo);
 
-            // Create checkout via Shopify
-            $checkout = $this->shopifyService->createCheckout(
-                tenant: $tenant,
-                lineItems: $validated['line_items'],
-                customerToken: $customerInfo['shopify_token']
+            $checkout = app(CommerceProvider::class)->webCheckout(
+                array_map(fn (array $item) => new CartLineInput($item['variant_id'], (int) $item['quantity']), $validated['line_items']),
+                $customerInfo['shopify_token'],
             );
 
             // Log checkout creation
@@ -85,20 +88,20 @@ class CheckoutController extends Controller
                 'tenant_id' => $tenant->id,
                 'cart_id' => $localCart?->id,
                 'shopify_customer_id' => $customerInfo['shopify_customer_id'],
-                'customer_email' => $customerInfo['customer_email'] ?? $checkout['email'] ?? null,
+                'customer_email' => $customerInfo['customer_email'],
                 'device_id' => $customerInfo['device_id'],
-                'checkout_id' => $checkout['id'],
-                'checkout_url' => $checkout['webUrl'],
+                'checkout_id' => $checkout->id,
+                'checkout_url' => $checkout->url,
                 'event_type' => 'checkout_created',
                 'line_items' => $validated['line_items'],
-                'subtotal_price' => $this->extractPrice($checkout['subtotalPriceV2'] ?? null),
-                'total_price' => $this->extractPrice($checkout['totalPriceV2'] ?? null),
+                'subtotal_price' => $this->price($checkout->subtotal),
+                'total_price' => $this->price($checkout->total),
             ]);
 
             return response()->json([
                 'ok' => true,
-                'checkout_id' => $checkout['id'],
-                'checkout_url' => $checkout['webUrl'],
+                'checkout_id' => $checkout->id,
+                'checkout_url' => $checkout->url,
                 'is_authenticated' => ! empty($customerInfo['shopify_token']),
             ]);
         } catch (\Exception $e) {
@@ -109,12 +112,8 @@ class CheckoutController extends Controller
         }
     }
 
-    private function extractPrice(?array $priceData): ?float
+    private function price(?Money $money): ?float
     {
-        if (! $priceData || ! isset($priceData['amount'])) {
-            return null;
-        }
-
-        return (float) $priceData['amount'];
+        return $money ? (float) $money->toDecimal() : null;
     }
 }

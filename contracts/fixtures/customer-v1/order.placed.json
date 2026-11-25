@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "data": {
+    "id": "gid://shopify/Order/5801234567001",
+    "number": "#1138",
+    "created_at": "2026-11-12T17:40:55Z",
+    "cancelled_at": null,
+    "cancel_reason": null,
+    "payment_status": "pending",
+    "fulfillment_status": "unfulfilled",
+    "tracking_status": "order_placed",
+    "total": { "amount": 12500, "currency": "AED" },
+    "subtotal": null,
+    "shipping": null,
+    "tax": null,
+    "discount": null,
+    "payment_method": null,
+    "email": null,
+    "phone": null,
+    "shipping_address": null,
+    "billing_address": null,
+    "lines": [
+      {
+        "title": "Date Box",
+        "variant_title": null,
+        "quantity": 1,
+        "sku": null,
+        "product_id": "gid://shopify/Product/8123456789099",
+        "variant_id": "gid://shopify/ProductVariant/45123456789099",
+        "image": { "url": "https://cdn.example.com/products/date-box.jpg", "alt": null, "width": null, "height": null },
+        "options": {},
+        "unit_price": null,
+        "total": null
+      }
+    ],
+    "shipments": []
+  }
+}

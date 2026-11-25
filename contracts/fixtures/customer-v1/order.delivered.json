@@ -1,0 +1,82 @@
+{
+  "ok": true,
+  "data": {
+    "id": "gid://shopify/Order/5801234567890",
+    "number": "#1142",
+    "created_at": "2026-11-20T08:14:03Z",
+    "cancelled_at": null,
+    "cancel_reason": null,
+    "payment_status": "paid",
+    "fulfillment_status": "fulfilled",
+    "tracking_status": "delivered",
+    "total": { "amount": 38900, "currency": "AED" },
+    "subtotal": { "amount": 36400, "currency": "AED" },
+    "shipping": { "amount": 2500, "currency": "AED" },
+    "tax": { "amount": 0, "currency": "AED" },
+    "discount": { "amount": 4000, "currency": "AED" },
+    "payment_method": "Tabby",
+    "email": "sara.ali@example.com",
+    "phone": "+971501234567",
+    "shipping_address": {
+      "first_name": "Sara",
+      "last_name": "Ali",
+      "address1": "Building 12, Al Wasl Road",
+      "address2": "Apartment 1404",
+      "city": "Dubai",
+      "province": "Jumeirah 1",
+      "province_code": "DU",
+      "country_code": "AE",
+      "zip": null,
+      "phone": "+971501234567"
+    },
+    "billing_address": null,
+    "lines": [
+      {
+        "title": "Linen Wrap Abaya",
+        "variant_title": "Sand / M",
+        "quantity": 1,
+        "sku": "ABY-LIN-SND-M",
+        "product_id": "gid://shopify/Product/8123456789012",
+        "variant_id": "gid://shopify/ProductVariant/45123456789012",
+        "image": {
+          "url": "https://cdn.example.com/products/linen-wrap-abaya-sand.jpg",
+          "alt": "Linen Wrap Abaya in sand",
+          "width": 1200,
+          "height": 1600
+        },
+        "options": { "Color": "Sand", "Size": "M" },
+        "unit_price": { "amount": 29900, "currency": "AED" },
+        "total": { "amount": 25900, "currency": "AED" }
+      },
+      {
+        "title": "Silk Hijab",
+        "variant_title": null,
+        "quantity": 2,
+        "sku": null,
+        "product_id": "gid://shopify/Product/8123456789055",
+        "variant_id": "gid://shopify/ProductVariant/45123456789055",
+        "image": null,
+        "options": {},
+        "unit_price": { "amount": 5250, "currency": "AED" },
+        "total": { "amount": 10500, "currency": "AED" }
+      }
+    ],
+    "shipments": [
+      {
+        "id": "gid://shopify/Fulfillment/4901234567",
+        "status": "success",
+        "tracking": [
+          { "company": "Aramex", "number": "34567890123", "url": "https://www.aramex.com/track/results?ShipmentNumber=34567890123" }
+        ],
+        "items": [
+          { "title": "Linen Wrap Abaya", "quantity": 1 },
+          { "title": "Silk Hijab", "quantity": 2 }
+        ],
+        "created_at": "2026-11-20T14:02:00Z",
+        "updated_at": "2026-11-21T09:45:12Z",
+        "delivered_at": "2026-11-21T09:45:12Z",
+        "estimated_delivery_at": null
+      }
+    ]
+  }
+}

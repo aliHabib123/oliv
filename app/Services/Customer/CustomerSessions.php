@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Services\Customer;
+
+use App\Models\CustomerToken;
+use App\Models\Tenant;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Data\CustomerAccess;
+use App\Services\Commerce\Exceptions\CommerceException;
+use Illuminate\Support\Str;
+
+/**
+ * The tokens YottoCode gives signed-in shoppers (X-Customer-Token). Each one maps to
+ * the store platform's own session, which stays on the server. Tokens only resolve
+ * for the client that issued them.
+ */
+class CustomerSessions
+{
+    /** Header-safe, as customer/v1 common.schema.json#/$defs/customer_token requires. */
+    public const TOKEN_PATTERN = '/^[A-Za-z0-9._~+\/=-]{20,512}$/';
+
+    /** Lifetime when the platform's session has no expiry of its own. */
+    public const DEFAULT_TTL_DAYS = 30;
+
+    /**
+     * How often a token's store session is checked again (and last_used_at refreshed), so a
+     * session the store ended also ends ours on routes that never call the store.
+     */
+    private const RECHECK_SECONDS = 300;
+
+    public function __construct(private CommerceManager $commerce) {}
+
+    /**
+     * @return array{string, CustomerToken} the token for the app, and its record
+     */
+    public function issue(Tenant $tenant, string $customerId, CustomerAccess $access): array
+    {
+        $token = Str::random(64);
+
+        $record = CustomerToken::create([
+            'tenant_id' => $tenant->id,
+            'token_hash' => self::hash($token),
+            'customer_id' => $customerId,
+            'platform_token' => $access->token,
+            'expires_at' => $access->expiresAt ?? now()->addDays(self::DEFAULT_TTL_DAYS),
+            'last_used_at' => now(),
+        ]);
+
+        return [$token, $record];
+    }
+
+    /**
+     * The client's active session for this token, or null (unknown, expired, revoked,
+     * issued by another client, or no longer accepted by the store, which revokes it).
+     * When the store can't be reached the session is kept and checked on the next use.
+     */
+    public function find(Tenant $tenant, string $token): ?CustomerToken
+    {
+        if (! preg_match(self::TOKEN_PATTERN, $token)) {
+            return null;
+        }
+
+        $record = CustomerToken::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('token_hash', self::hash($token))
+            ->active()
+            ->first();
+
+        if (! $record || ($record->last_used_at && $record->last_used_at->gte(now()->subSeconds(self::RECHECK_SECONDS)))) {
+            return $record;
+        }
+
+        try {
+            $customer = $this->commerce->forTenant($tenant)->customer($record->platform_token);
+        } catch (CommerceException) {
+            return $record;
+        }
+
+        if ($customer?->id !== $record->customer_id) {
+            $this->revoke($record);
+
+            return null;
+        }
+
+        $record->forceFill(['last_used_at' => now()])->saveQuietly();
+
+        return $record;
+    }
+
+    public function revoke(CustomerToken $token): void
+    {
+        $token->forceFill(['revoked_at' => now()])->save();
+    }
+
+    /**
+     * Every session of one shopper of one client.
+     */
+    public function revokeAll(Tenant $tenant, string $customerId): void
+    {
+        CustomerToken::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('customer_id', $customerId)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+    }
+
+    private static function hash(string $token): string
+    {
+        return hash('sha256', $token);
+    }
+}

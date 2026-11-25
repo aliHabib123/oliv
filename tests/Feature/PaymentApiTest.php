@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Tenant;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\StoreSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
+use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
 
 class PaymentApiTest extends TestCase
@@ -24,11 +26,9 @@ class PaymentApiTest extends TestCase
             'status' => 'active',
         ]);
 
-        Cache::put("payment_settings:{$this->tenant->id}", [
-            'currencyCode' => 'AED',
-            'acceptedCardBrands' => ['VISA', 'MASTERCARD', 'AMEX'],
-            'countryCode' => 'AE',
-        ], 3600);
+        $store = new FakeCommerceProvider;
+        $store->settings = new StoreSettings('AED', 'AE', ['VISA', 'MASTERCARD', 'AMEX']);
+        $this->app->instance(CommerceProvider::class, $store);
     }
 
     public function test_payment_endpoint_requires_app_key()

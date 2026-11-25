@@ -1,0 +1,8 @@
+{
+  "data": {
+    "nodes": [
+      { "id": "gid://shopify/Order/5801234567890", "fulfillments": [ { "deliveredAt": "2026-11-21T09:45:12Z" } ] },
+      { "id": "gid://shopify/Order/5801234567500", "fulfillments": [ { "deliveredAt": null } ] }
+    ]
+  }
+}

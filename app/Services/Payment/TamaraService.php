@@ -15,6 +15,7 @@ class TamaraService
      * Initialize a Tamara payment order.
      *
      * @return array{order_id: string, checkout_url: string, psp_session_data: array}
+     *
      * @throws PspApiException
      */
     public function initializePayment(CheckoutSession $session, PaymentGateway $gateway): array
@@ -41,7 +42,7 @@ class TamaraService
                 'session_uuid' => $session->session_uuid,
                 'error' => $e->getMessage(),
             ]);
-            throw new PspApiException('tamara', 'Connection error: ' . $e->getMessage(), null, 0, $e);
+            throw new PspApiException('tamara', 'Connection error: '.$e->getMessage(), null, 0, $e);
         }
 
         if (! $response->successful()) {
@@ -50,7 +51,7 @@ class TamaraService
                 'status' => $response->status(),
                 'body' => $response->json(),
             ]);
-            throw new PspApiException('tamara', 'API returned ' . $response->status(), $response->json());
+            throw new PspApiException('tamara', 'API returned '.$response->status(), $response->json());
         }
 
         $data = $response->json();
@@ -93,12 +94,11 @@ class TamaraService
         Log::info('Tamara verifyPayment response', [
             'order_id' => $orderId,
             'http_status' => $response->status(),
-            'body' => $response->json(),
-            'url' => "{$baseUrl}/orders/{$orderId}",
+            'psp_status' => $response->json('status'),
         ]);
 
         if (! $response->successful()) {
-            throw new PspApiException('tamara', 'Verification failed with status ' . $response->status(), $response->json());
+            throw new PspApiException('tamara', 'Verification failed with status '.$response->status(), $response->json(), $response->status());
         }
 
         $data = $response->json();
@@ -112,15 +112,23 @@ class TamaraService
 
         return match ($status) {
             'approved', 'authorised', 'authorized' => 'authorized',
-            'fully_captured', 'captured' => 'captured',
-            'declined', 'expired', 'canceled' => 'failed',
-            default => 'pending',
+            'fully_captured', 'partially_captured', 'captured' => 'captured',
+            'declined', 'expired', 'canceled', 'cancelled', 'fully_refunded' => 'failed',
+            'new', 'on_hold', 'authorise_pending', 'updated' => 'pending',
+            default => throw $this->unknownStatus($orderId, $data['status'] ?? null),
         };
+    }
+
+    private function unknownStatus(string $orderId, mixed $status): PspApiException
+    {
+        Log::error('Tamara verifyPayment unknown status', ['order_id' => $orderId, 'psp_status' => $status]);
+
+        return new PspApiException('tamara', 'Unknown payment status');
     }
 
     private function buildCreateOrderPayload(CheckoutSession $session, array $config): array
     {
-        $lineItems = collect($session->line_items)->map(fn(array $item) => [
+        $lineItems = collect($session->line_items)->map(fn (array $item) => [
             'name' => $item['title'] ?? $item['variant_id'] ?? 'Item',
             'quantity' => $item['quantity'],
             'unit_price' => [
@@ -141,7 +149,7 @@ class TamaraService
                 'amount' => $session->amount,
                 'currency' => $session->currency,
             ],
-            'description' => 'Order ' . $session->session_uuid,
+            'description' => 'Order '.$session->session_uuid,
             'country_code' => $session->shipping_address['country_code'] ?? 'AE',
             'payment_type' => 'PAY_BY_INSTALMENTS',
             'locale' => 'en_US',
@@ -161,10 +169,10 @@ class TamaraService
                 'phone_number' => $session->shipping_address['phone'] ?? $session->customer_phone,
             ],
             'merchant_url' => [
-                'success' => config('app.url') . '/api/v1/payments/tamara/callback?status=success&session=' . $session->session_uuid,
-                'failure' => config('app.url') . '/api/v1/payments/tamara/callback?status=failure&session=' . $session->session_uuid,
-                'cancel' => config('app.url') . '/api/v1/payments/tamara/callback?status=cancel&session=' . $session->session_uuid,
-                'notification' => config('app.url') . '/webhooks/tamara',
+                'success' => config('app.url').'/api/v1/payments/tamara/callback?status=success&session='.$session->session_uuid,
+                'failure' => config('app.url').'/api/v1/payments/tamara/callback?status=failure&session='.$session->session_uuid,
+                'cancel' => config('app.url').'/api/v1/payments/tamara/callback?status=cancel&session='.$session->session_uuid,
+                'notification' => config('app.url').'/webhooks/tamara',
             ],
         ];
     }

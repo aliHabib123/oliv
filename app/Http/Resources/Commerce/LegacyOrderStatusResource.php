@@ -8,6 +8,7 @@ use App\Services\Commerce\Data\OrderLine;
 use App\Services\Commerce\Data\Shipment;
 use App\Services\Commerce\Data\ShipmentItem;
 use App\Services\Commerce\Data\Tracking;
+use App\Services\Commerce\Data\TrackingStatus;
 
 /**
  * The `/v1/orders/{id}/status` shape from before the commerce layer (amounts as
@@ -16,11 +17,11 @@ use App\Services\Commerce\Data\Tracking;
  */
 class LegacyOrderStatusResource
 {
-    public const ORDER_PLACED = 'order_placed';
+    public const ORDER_PLACED = TrackingStatus::OrderPlaced->value;
 
-    public const OUT_FOR_DELIVERY = 'out_for_delivery';
+    public const OUT_FOR_DELIVERY = TrackingStatus::OutForDelivery->value;
 
-    public const DELIVERED = 'delivered';
+    public const DELIVERED = TrackingStatus::Delivered->value;
 
     /**
      * @param  callable(string): string  $encodeId
@@ -83,11 +84,7 @@ class LegacyOrderStatusResource
      */
     public static function trackingStatus(Order $order): string
     {
-        return match (true) {
-            collect($order->shipments)->contains(fn (Shipment $shipment) => filled($shipment->deliveredAt)) => self::DELIVERED,
-            $order->shipments !== [] => self::OUT_FOR_DELIVERY,
-            default => self::ORDER_PLACED,
-        };
+        return $order->trackingStatus->value;
     }
 
     private static function amount(?Money $money): string

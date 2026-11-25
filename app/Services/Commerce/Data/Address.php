@@ -4,6 +4,11 @@ namespace App\Services\Commerce\Data;
 
 use Illuminate\Contracts\Support\Arrayable;
 
+/**
+ * A postal address on an order. `province` and `country` are names as the store
+ * shows them; `provinceCode` (ISO 3166-2 subdivision part) and `countryCode`
+ * (ISO 3166-1 alpha-2) are codes; `area` is the free-text area or district.
+ */
 final readonly class Address implements Arrayable
 {
     use SerializesData;
@@ -18,5 +23,8 @@ final readonly class Address implements Arrayable
         public ?string $country = null,
         public ?string $postalCode = null,
         public ?string $phone = null,
+        public ?string $provinceCode = null,
+        public ?string $countryCode = null,
+        public ?string $area = null,
     ) {}
 }

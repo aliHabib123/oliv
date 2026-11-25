@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/address_ref.schema.json",
+  "title": "POST /v1/customer/addresses/delete and /set-default body",
+  "description": "The address to delete or make the default. Answers addresses.schema.json (without address_id). Deleting the default makes the newest remaining address the default. 404 not_found when the id isn't the shopper's.",
+  "type": "object",
+  "required": ["id"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "../common.schema.json#/$defs/id" }
+  }
+}

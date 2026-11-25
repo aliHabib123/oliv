@@ -1,0 +1,10 @@
+{
+  "data": {
+    "customerAccessTokenCreate": {
+      "customerAccessToken": null,
+      "customerUserErrors": [
+        { "code": "UNIDENTIFIED_CUSTOMER", "field": ["input"], "message": "Unidentified customer" }
+      ]
+    }
+  }
+}

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\CheckoutSessionController;
 use App\Http\Controllers\Api\ContentController;
+use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PaymentController;
@@ -17,7 +18,9 @@ use App\Http\Controllers\Api\TamaraController;
 use App\Http\Controllers\Api\TapController;
 use App\Http\Middleware\RequireDeviceId;
 use App\Http\Middleware\ResolveCommerceContext;
+use App\Http\Middleware\ResolveCustomerToken;
 use App\Http\Middleware\ResolveTenantFromAppKey;
+use App\Http\Middleware\UseShopperLanguage;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
@@ -52,20 +55,54 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
             Route::get('v1/catalog/collections', [CatalogController::class, 'collections']);
             Route::get('v1/catalog/categories', [CatalogController::class, 'categories']);
             Route::get('v1/catalog/brands', [CatalogController::class, 'brands']);
+            Route::get('v1/catalog/languages', [CatalogController::class, 'languages']);
         });
 
-        // Cart and checkout endpoints: every shopper's cart is keyed by their X-Device-ID
+        // Cart and checkout endpoints: every shopper's cart is keyed by their X-Device-ID.
+        // A signed-in shopper's X-Customer-Token is optional here, but an invalid one is a 401,
+        // except after payment (record-payment, confirm), where it's ignored: the session
+        // already holds the customer.
         Route::middleware(RequireDeviceId::class)->group(function () {
-            Route::post('v1/cart/add', [CartController::class, 'add']);
-            Route::post('v1/cart/remove', [CartController::class, 'remove']);
-            Route::post('v1/cart/update', [CartController::class, 'update']);
-            Route::post('v1/cart/clear', [CartController::class, 'clear']);
-            Route::get('v1/cart', [CartController::class, 'get']);
+            Route::middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::OPTIONAL)->group(function () {
+                Route::post('v1/cart/add', [CartController::class, 'add']);
+                Route::post('v1/cart/remove', [CartController::class, 'remove']);
+                Route::post('v1/cart/update', [CartController::class, 'update']);
+                Route::post('v1/cart/clear', [CartController::class, 'clear']);
+                Route::get('v1/cart', [CartController::class, 'get']);
 
-            Route::post('v1/checkout/create', [CheckoutController::class, 'create']);
-            Route::post('v1/checkout/session', [CheckoutSessionController::class, 'create']);
-            Route::post('v1/checkout/record-payment', [CheckoutSessionController::class, 'recordPayment']);
-            Route::post('v1/checkout/confirm', [CheckoutSessionController::class, 'confirm']);
+                Route::post('v1/checkout/create', [CheckoutController::class, 'create']);
+                Route::post('v1/checkout/session', [CheckoutSessionController::class, 'create']);
+            });
+
+            Route::middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::IGNORE_INVALID)->group(function () {
+                Route::post('v1/checkout/record-payment', [CheckoutSessionController::class, 'recordPayment']);
+                Route::post('v1/checkout/confirm', [CheckoutSessionController::class, 'confirm']);
+            });
+        });
+    });
+
+    // Customer accounts (contracts/customer/v1). Ids travel in bodies and query strings only.
+    Route::middleware([UseShopperLanguage::class, 'throttle:customer'])->prefix('v1/customer')->group(function () {
+        Route::post('signup', [CustomerController::class, 'signup'])->middleware('throttle:customer-signup');
+        Route::post('login', [CustomerController::class, 'login'])->middleware('throttle:customer-login');
+        Route::post('password/reset', [CustomerController::class, 'passwordReset'])->middleware('throttle:customer-password-reset');
+        Route::post('logout', [CustomerController::class, 'logout'])->middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::LENIENT);
+
+        Route::middleware(ResolveCustomerToken::class)->group(function () {
+            Route::post('token/renew', [CustomerController::class, 'renew']);
+            Route::get('profile', [CustomerController::class, 'profile']);
+            Route::post('profile/update', [CustomerController::class, 'updateProfile']);
+            Route::get('addresses', [CustomerController::class, 'addresses']);
+            Route::post('addresses/create', [CustomerController::class, 'createAddress']);
+            Route::post('addresses/update', [CustomerController::class, 'updateAddress']);
+            Route::post('addresses/delete', [CustomerController::class, 'deleteAddress']);
+            Route::post('addresses/set-default', [CustomerController::class, 'setDefaultAddress']);
+            Route::get('orders', [CustomerController::class, 'orders']);
+            Route::get('order', [CustomerController::class, 'order']);
+            Route::get('wishlist', [CustomerController::class, 'wishlist']);
+            Route::post('wishlist/add', [CustomerController::class, 'addToWishlist']);
+            Route::post('wishlist/remove', [CustomerController::class, 'removeFromWishlist']);
+            Route::post('delete', [CustomerController::class, 'delete']);
         });
     });
 

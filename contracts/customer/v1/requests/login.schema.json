@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/login.schema.json",
+  "title": "POST /v1/customer/login body",
+  "description": "200 session.schema.json, or 401 invalid_credentials. Email is matched case-insensitively.",
+  "type": "object",
+  "required": ["email", "password"],
+  "additionalProperties": false,
+  "properties": {
+    "email": { "$ref": "../common.schema.json#/$defs/email" },
+    "password": { "type": "string", "minLength": 1, "maxLength": 255 }
+  }
+}

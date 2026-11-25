@@ -1,0 +1,50 @@
+{
+  "data": {
+    "customer": {
+      "orders": {
+        "nodes": [
+          {
+            "id": "gid://shopify/Order/5801234567890?key=b1946ac92492d2347c6235b4d2611184",
+            "name": "#1142",
+            "processedAt": "2026-11-20T08:14:03Z",
+            "canceledAt": null,
+            "cancelReason": null,
+            "financialStatus": "PAID",
+            "fulfillmentStatus": "FULFILLED",
+            "totalPrice": { "amount": "389.0", "currencyCode": "AED" },
+            "subtotalPrice": { "amount": "364.0", "currencyCode": "AED" },
+            "lineItems": { "nodes": [ { "title": "Linen Wrap Abaya", "quantity": 1 }, { "title": "Silk Hijab", "quantity": 2 } ] },
+            "successfulFulfillments": [ { "trackingCompany": "Aramex" } ]
+          },
+          {
+            "id": "gid://shopify/Order/5801234567500?key=c3fcd3d76192e4007dfb496cca67e13b",
+            "name": "#1140",
+            "processedAt": "2026-11-15T10:00:00Z",
+            "canceledAt": null,
+            "cancelReason": null,
+            "financialStatus": "PAID",
+            "fulfillmentStatus": "PARTIALLY_FULFILLED",
+            "totalPrice": { "amount": "120.0", "currencyCode": "AED" },
+            "subtotalPrice": { "amount": "120.0", "currencyCode": "AED" },
+            "lineItems": { "nodes": [ { "title": "Silk Hijab", "quantity": 2 } ] },
+            "successfulFulfillments": [ { "trackingCompany": null } ]
+          },
+          {
+            "id": "gid://shopify/Order/5801234567001?key=e4da3b7fbbce2345d7772b0674a318d5",
+            "name": "#1138",
+            "processedAt": "2026-11-12T17:40:55Z",
+            "canceledAt": "2026-11-13T09:00:00Z",
+            "cancelReason": "CUSTOMER",
+            "financialStatus": "VOIDED",
+            "fulfillmentStatus": "UNFULFILLED",
+            "totalPrice": { "amount": "125.0", "currencyCode": "AED" },
+            "subtotalPrice": null,
+            "lineItems": { "nodes": [ { "title": "Oud Candle", "quantity": 1 } ] },
+            "successfulFulfillments": []
+          }
+        ],
+        "pageInfo": { "hasNextPage": true, "endCursor": "eyJsYXN0X2lkIjo1ODAxMjM0NTY3MDAxfQ==" }
+      }
+    }
+  }
+}

@@ -118,7 +118,7 @@ class AmazonPaymentService
 
         $payload['signature'] = $this->generateSignature($payload, $config['sha_request_phrase'], $config['sha_type'] ?? 'SHA-256');
 
-        Log::info('APS CHECK_STATUS request', ['fort_id' => $fortId, 'payload' => $payload]);
+        Log::info('APS CHECK_STATUS request', ['fort_id' => $fortId]);
 
         try {
             $response = Http::withHeaders([
@@ -131,6 +131,10 @@ class AmazonPaymentService
             throw new PspApiException('amazon_payment_services', 'Verification connection error', null, 0, $e);
         }
 
+        if ($response->serverError() || in_array($response->status(), [408, 429], true)) {
+            throw new PspApiException('amazon_payment_services', 'Verification failed with status '.$response->status(), null, $response->status());
+        }
+
         $data = $response->json();
         $transactionStatus = strtolower($data['transaction_status'] ?? '');
         $responseCode = $data['response_code'] ?? '';
@@ -140,19 +144,33 @@ class AmazonPaymentService
             'response_code' => $responseCode,
             'transaction_status' => $transactionStatus,
             'response_message' => $data['response_message'] ?? '',
-            'body' => $data,
         ]);
 
         // Response codes: 12000 = CHECK_STATUS success, 14000 = transaction success
         if (in_array($responseCode, ['12000', '14000'])) {
             return match ($transactionStatus) {
                 '02', 'authorized' => 'authorized',
-                '04', 'captured', 'purchase' => 'captured',
-                default => 'pending',
+                '04', '14', 'captured', 'purchase' => 'captured',
+                // Authorization/capture/purchase failed, refunded, voided, incomplete, check-status failed, tokenization failed
+                '03', '05', '06', '08', '10', '11', '13', '17' => 'failed',
+                // Uncertain, pending, on hold
+                '15', '19', '20' => 'pending',
+                // Anything else, including 07 refund failed and 09 void failed, needs staff to look
+                default => throw $this->unknownStatus($fortId, $transactionStatus),
             };
         }
 
-        return 'failed';
+        // Signature mismatch or a bad request: our problem, not the shopper's payment.
+        Log::error('APS CHECK_STATUS request rejected', ['fort_id' => $fortId, 'response_code' => $responseCode]);
+
+        throw new PspApiException('amazon_payment_services', 'Check status rejected');
+    }
+
+    private function unknownStatus(string $fortId, string $status): PspApiException
+    {
+        Log::error('APS CHECK_STATUS unknown transaction status', ['fort_id' => $fortId, 'transaction_status' => $status]);
+
+        return new PspApiException('amazon_payment_services', 'Unknown payment status');
     }
 
     /**

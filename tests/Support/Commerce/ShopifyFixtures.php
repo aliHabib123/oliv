@@ -88,6 +88,18 @@ class ShopifyFixtures
             'orderMarkAsPaid' => 'admin_mark_paid',
             'getOrder' => ($variables['id'] ?? null) === self::ORDER_ID ? 'admin_order' : 'admin_order_not_found',
             'findOrder' => ($variables['query'] ?? null) === 'name:"#1142"' ? 'admin_find_order' : 'admin_find_order_empty',
+            'CustomerAccessTokenCreate' => ($variables['input']['password'] ?? null) === 'secret-pass' ? 'customer_access_token_create' : 'customer_access_token_invalid',
+            'CustomerAccessTokenDelete' => 'customer_access_token_delete',
+            'Customer' => 'customer',
+            'CustomerAddresses' => 'customer_addresses',
+            'CustomerOrders' => 'customer_orders',
+            'orderDeliveries' => 'admin_order_deliveries',
+            'StoreSettings' => 'store_settings',
+            'StoreBranding' => 'store_branding',
+            'WebCheckoutCreate' => 'web_checkout_create',
+            'GetCollections' => 'admin_collections',
+            'GetMenus' => 'admin_menus',
+            'menuUpdate' => 'admin_menu_update',
             default => throw new \RuntimeException("No Shopify fixture for operation [{$operation}]."),
         };
     }

@@ -1,0 +1,14 @@
+{
+  "data": {
+    "shop": {
+      "name": "Acme",
+      "brand": {
+        "logo": { "image": { "url": "https://cdn.shopify.com/s/files/1/0001/files/acme-logo.png" } },
+        "colors": {
+          "primary": [{ "background": "#112233" }],
+          "secondary": []
+        }
+      }
+    }
+  }
+}

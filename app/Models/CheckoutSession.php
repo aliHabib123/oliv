@@ -10,12 +10,19 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class CheckoutSession extends Model
 {
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_PAYMENT_INITIATED = 'payment_initiated';
+
     public const STATUS_AWAITING_CONFIRMATION = 'awaiting_confirmation';
+
     public const STATUS_AUTHORIZED = 'authorized';
+
     public const STATUS_CAPTURED = 'captured';
+
     public const STATUS_ORDER_CREATED = 'order_created';
+
     public const STATUS_FAILED = 'failed';
+
     public const STATUS_EXPIRED = 'expired';
 
     public const ALL_STATUSES = [
@@ -50,6 +57,7 @@ class CheckoutSession extends Model
         'currency',
         'customer_email',
         'customer_phone',
+        'customer_id',
         'shipping_address',
         'line_items',
         'shopify_cart_id',

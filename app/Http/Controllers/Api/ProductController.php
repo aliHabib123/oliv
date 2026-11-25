@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\Shopify\ShopifyStorefrontService;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Data\Variant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
+/**
+ * Legacy helper kept in its old shape until backlog B5; new apps read variants from /v1/catalog/product.
+ */
 class ProductController extends Controller
 {
-    public function __construct(
-        private ShopifyStorefrontService $shopifyService
-    ) {}
+    /** The old endpoint listed at most this many variants. */
+    private const MAX_VARIANTS = 10;
 
     #[OA\Get(
         path: '/v1/products/{productId}/default-variant',
@@ -24,7 +27,7 @@ class ProductController extends Controller
         name: 'productId',
         in: 'path',
         required: true,
-        description: 'Product ID (numeric or GID format)',
+        description: 'Product id as the store knows it (numeric ids are accepted)',
         schema: new OA\Schema(type: 'string')
     )]
     #[OA\Response(
@@ -35,7 +38,7 @@ class ProductController extends Controller
                 new OA\Property(property: 'ok', type: 'boolean'),
                 new OA\Property(property: 'product_id', type: 'string'),
                 new OA\Property(property: 'variant', type: 'object'),
-                new OA\Property(property: 'all_variants', type: 'array', items: new OA\Items())
+                new OA\Property(property: 'all_variants', type: 'array', items: new OA\Items),
             ]
         )
     )]
@@ -46,27 +49,23 @@ class ProductController extends Controller
         try {
             $tenant = $request->attributes->get('tenant');
 
-            if (!$tenant) {
+            if (! $tenant) {
                 return response()->json(['error' => 'Tenant not resolved'], 404);
             }
 
-            // Convert numeric ID to GID format if needed
-            if (!str_starts_with($productId, 'gid://')) {
-                $productId = "gid://shopify/Product/{$productId}";
-            }
+            $product = app(CommerceProvider::class)->product($productId);
 
-            // Fetch product with first variant
-            $product = $this->shopifyService->getProductWithVariants($tenant, $productId);
-
-            if (!$product) {
+            if (! $product) {
                 return response()->json(['error' => 'Product not found'], 404);
             }
 
+            $variants = array_map($this->legacyVariant(...), array_slice($product->variants, 0, self::MAX_VARIANTS));
+
             return response()->json([
                 'ok' => true,
-                'product_id' => $product['id'],
-                'variant' => $product['default_variant'],
-                'all_variants' => $product['variants'] ?? [],
+                'product_id' => $product->id,
+                'variant' => $variants[0] ?? null,
+                'all_variants' => $variants,
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -74,5 +73,15 @@ class ProductController extends Controller
                 'error' => $e->getMessage(),
             ], 400);
         }
+    }
+
+    private function legacyVariant(Variant $variant): array
+    {
+        return [
+            'id' => $variant->id,
+            'title' => $variant->title,
+            'priceV2' => ['amount' => $variant->price->toDecimal(), 'currencyCode' => $variant->price->currency],
+            'availableForSale' => $variant->available,
+        ];
     }
 }

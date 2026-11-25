@@ -768,6 +768,41 @@ X-App-Key: required
 }
 ```
 
+**Payment Provider Unavailable Response (503):**
+
+Returned when the payment provider could not be reached (timeout, connection error or provider 5xx). This is not a refusal: the session stays open, so call confirm again after the `Retry-After` header (seconds, also in `retry_after`).
+```json
+{
+  "ok": false,
+  "error": "psp_unavailable",
+  "message": "The payment provider could not be reached. Try again shortly.",
+  "retry_after": 5
+}
+```
+
+**Payment Pending Response (409):**
+
+The payment provider still reports the payment as pending. The session stays open; call confirm again after `Retry-After` seconds, at most 10 times. Once the session expires (30 minutes after creation) confirm answers `402` with `"error": "payment_expired"`, which is final.
+```json
+{
+  "ok": false,
+  "error": "payment_pending",
+  "message": "The payment is still being processed. Try again shortly.",
+  "retry_after": 5
+}
+```
+
+**Payment Provider Error Response (502):**
+
+The client's payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not the shopper's decline. Show a contact-the-store message; details are logged for staff.
+```json
+{
+  "ok": false,
+  "error": "psp_error",
+  "message": "The payment could not be verified. Please contact the store."
+}
+```
+
 **Order Processing Response (202):**
 ```json
 {

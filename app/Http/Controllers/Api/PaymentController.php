@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\Shopify\ShopifyStorefrontService;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Exceptions\CommerceException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use OpenApi\Attributes as OA;
 
 class PaymentController extends Controller
@@ -31,10 +31,10 @@ class PaymentController extends Controller
                     required: ['email', 'phone'],
                     properties: [
                         new OA\Property(property: 'email', type: 'string', format: 'email'),
-                        new OA\Property(property: 'phone', type: 'string')
+                        new OA\Property(property: 'phone', type: 'string'),
                     ]
                 ),
-                new OA\Property(property: 'items', type: 'array', items: new OA\Items(type: 'object'))
+                new OA\Property(property: 'items', type: 'array', items: new OA\Items(type: 'object')),
             ]
         )
     )]
@@ -49,7 +49,7 @@ class PaymentController extends Controller
                 new OA\Property(property: 'session_id', type: 'string', nullable: true),
                 new OA\Property(property: 'client_secret', type: 'string', nullable: true),
                 new OA\Property(property: 'order_id', type: 'string', nullable: true),
-                new OA\Property(property: 'currency', type: 'string')
+                new OA\Property(property: 'currency', type: 'string'),
             ]
         )
     )]
@@ -58,8 +58,8 @@ class PaymentController extends Controller
     public function pay(Request $request)
     {
         $tenant = $request->attributes->get('tenant');
-        
-        if (!$tenant) {
+
+        if (! $tenant) {
             return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
         }
 
@@ -74,13 +74,11 @@ class PaymentController extends Controller
             'items' => 'required|array',
         ]);
 
-        $paymentSettings = Cache::remember("payment_settings:{$tenant->id}", 3600, function () use ($tenant) {
-            return (new ShopifyStorefrontService())->getPaymentSettings($tenant);
-        });
+        $paymentSettings = $this->storePaymentSettings();
 
         $paymentType = $validated['payment_type'];
 
-        return match($paymentType) {
+        return match ($paymentType) {
             'tabby' => $this->processTabby($validated, $paymentSettings),
             'tamara' => $this->processTamara($validated, $paymentSettings),
             'stripe' => $this->processStripe($validated, $paymentSettings),
@@ -115,7 +113,7 @@ class PaymentController extends Controller
         return response()->json([
             'success' => true,
             'payment_type' => 'stripe',
-            'client_secret' => 'pi_' . uniqid(),
+            'client_secret' => 'pi_'.uniqid(),
             'accepted_cards' => $settings['acceptedCardBrands'] ?? [],
             'currency' => $settings['currencyCode'] ?? $data['currency'],
         ]);
@@ -129,5 +127,19 @@ class PaymentController extends Controller
             'order_id' => uniqid('paypal_'),
             'currency' => $settings['currencyCode'] ?? $data['currency'],
         ]);
+    }
+
+    /**
+     * The store's currency and card brands under the keys the stub responses read.
+     */
+    private function storePaymentSettings(): array
+    {
+        try {
+            $settings = app(CommerceProvider::class)->storeSettings();
+        } catch (CommerceException) {
+            return [];
+        }
+
+        return ['currencyCode' => $settings->currency, 'acceptedCardBrands' => $settings->cardBrands];
     }
 }

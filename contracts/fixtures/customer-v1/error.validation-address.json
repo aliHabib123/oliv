@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "error": "validation_failed",
+  "message": "يرجى التحقق من الحقول المحددة.",
+  "errors": {
+    "province_code": ["المنطقة غير صالحة لهذا البلد."]
+  }
+}

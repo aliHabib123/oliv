@@ -15,6 +15,7 @@ class TabbyService
      * Initialize a Tabby payment session.
      *
      * @return array{payment_id: string, web_url: string, psp_session_data: array}
+     *
      * @throws PspApiException
      */
     public function initializePayment(CheckoutSession $session, PaymentGateway $gateway): array
@@ -42,7 +43,7 @@ class TabbyService
                 'session_uuid' => $session->session_uuid,
                 'error' => $e->getMessage(),
             ]);
-            throw new PspApiException('tabby', 'Connection error: ' . $e->getMessage(), null, 0, $e);
+            throw new PspApiException('tabby', 'Connection error: '.$e->getMessage(), null, 0, $e);
         }
 
         if (! $response->successful()) {
@@ -51,7 +52,7 @@ class TabbyService
                 'status' => $response->status(),
                 'body' => $response->json(),
             ]);
-            throw new PspApiException('tabby', 'API returned ' . $response->status(), $response->json());
+            throw new PspApiException('tabby', 'API returned '.$response->status(), $response->json());
         }
 
         $data = $response->json();
@@ -95,12 +96,11 @@ class TabbyService
         Log::info('Tabby verifyPayment response', [
             'payment_id' => $paymentId,
             'http_status' => $response->status(),
-            'json_body' => $response->json(),
-            'url' => "{$baseUrl}/api/v2/payments/{$paymentId}",
+            'psp_status' => $response->json('status'),
         ]);
 
         if (! $response->successful()) {
-            throw new PspApiException('tabby', 'Verification failed with status ' . $response->status(), $response->json());
+            throw new PspApiException('tabby', 'Verification failed with status '.$response->status(), $response->json(), $response->status());
         }
 
         $data = $response->json();
@@ -115,14 +115,22 @@ class TabbyService
         return match ($status) {
             'authorized', 'approved' => 'authorized',
             'closed', 'captured' => 'captured',
-            'rejected', 'expired', 'error' => 'failed',
-            default => 'pending',
+            'rejected', 'expired', 'error', 'canceled', 'cancelled' => 'failed',
+            'created', 'new' => 'pending',
+            default => throw $this->unknownStatus($paymentId, $data['status'] ?? null),
         };
+    }
+
+    private function unknownStatus(string $paymentId, mixed $status): PspApiException
+    {
+        Log::error('Tabby verifyPayment unknown status', ['payment_id' => $paymentId, 'psp_status' => $status]);
+
+        return new PspApiException('tabby', 'Unknown payment status');
     }
 
     private function buildCreateSessionPayload(CheckoutSession $session, array $config): array
     {
-        $lineItems = collect($session->line_items)->map(fn(array $item) => [
+        $lineItems = collect($session->line_items)->map(fn (array $item) => [
             'title' => $item['title'] ?? $item['variant_id'] ?? 'Item',
             'quantity' => $item['quantity'],
             'unit_price' => number_format(($item['price'] ?? 0), 2, '.', ''),
@@ -137,7 +145,7 @@ class TabbyService
                     'email' => $session->customer_email,
                     'phone' => $session->customer_phone,
                     'name' => trim(
-                        ($session->shipping_address['first_name'] ?? '') . ' ' .
+                        ($session->shipping_address['first_name'] ?? '').' '.
                         ($session->shipping_address['last_name'] ?? '')
                     ),
                 ],
@@ -154,9 +162,9 @@ class TabbyService
             'lang' => 'en',
             'merchant_code' => $config['merchant_code'] ?? 'default',
             'merchant_urls' => [
-                'success' => config('app.url') . '/api/v1/payments/tabby/callback?status=success&session=' . $session->session_uuid,
-                'cancel' => config('app.url') . '/api/v1/payments/tabby/callback?status=cancel&session=' . $session->session_uuid,
-                'failure' => config('app.url') . '/api/v1/payments/tabby/callback?status=failure&session=' . $session->session_uuid,
+                'success' => config('app.url').'/api/v1/payments/tabby/callback?status=success&session='.$session->session_uuid,
+                'cancel' => config('app.url').'/api/v1/payments/tabby/callback?status=cancel&session='.$session->session_uuid,
+                'failure' => config('app.url').'/api/v1/payments/tabby/callback?status=failure&session='.$session->session_uuid,
             ],
         ];
     }

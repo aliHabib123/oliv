@@ -35,13 +35,27 @@ class ShopifyOrderStatusTest extends TestCase
 
     public function test_matches_the_pre_commerce_layer_response(): void
     {
-        $legacy = app(ShopifyAdminService::class)->getOrderStatus($this->tenant, ShopifyFixtures::ORDER_ID);
+        $legacy = $this->withoutCustomerOrderKeys(app(ShopifyAdminService::class)->getOrderStatus($this->tenant, ShopifyFixtures::ORDER_ID));
 
         foreach (['#1142', '1142'] as $orderId) {
             $response = $this->getJson('/api/v1/orders/'.rawurlencode($orderId).'/status?phone=%2B971500000000', ['X-App-Key' => $this->tenant->app_key])->assertOk();
 
             $this->assertSame($this->normaliseAmounts(['ok' => true, ...$legacy]), $this->normaliseAmounts(collect($response->json())->except('data')->all()), $orderId);
         }
+    }
+
+    /**
+     * Card 2.4 reads more of the order for /v1/customer/order; the legacy response never had these.
+     */
+    private function withoutCustomerOrderKeys(array $status): array
+    {
+        unset($status['payment_gateways'], $status['customer_id'], $status['billing_address'], $status['total']['discount']);
+
+        foreach ($status['line_items'] as $i => $line) {
+            unset($status['line_items'][$i]['unit_price'], $status['line_items'][$i]['product_id'], $status['line_items'][$i]['variant_id'], $status['line_items'][$i]['options'], $status['line_items'][$i]['image']);
+        }
+
+        return $status;
     }
 
     /**

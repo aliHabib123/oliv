@@ -18,6 +18,7 @@ use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\Shopify\ShopifyProvider;
 use App\Services\Commerce\Shopify\StorefrontQueries;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use ReflectionClass;
 use Tests\Support\Commerce\ShopifyFixtures;
@@ -62,6 +63,8 @@ class ShopifyProviderTest extends AdapterTestKit
             'order_number' => '#1142',
             'missing_order' => 'gid://shopify/Order/404',
             'missing_cart' => 'gid://shopify/Cart/missing',
+            'customer_email' => 'sara.ali@example.com',
+            'customer_password' => 'secret-pass',
         ];
     }
 
@@ -516,7 +519,10 @@ class ShopifyProviderTest extends AdapterTestKit
         $this->assertSame(FulfillmentStatus::PartiallyFulfilled, $order->fulfillmentStatus);
         $this->assertSame('2026-11-20T10:15:00Z', $order->createdAt);
         $this->assertSame('00000', $order->shippingAddress->postalCode);
-        $this->assertSame(['title' => 'Linen Shirt', 'quantity' => 2, 'total' => ['amount' => 29800, 'currency' => 'AED'], 'variant_title' => 'S', 'sku' => 'LS-S', 'variant_id' => null], $order->lines[0]->toArray());
+        $this->assertSame(
+            ['title' => 'Linen Shirt', 'quantity' => 2, 'total' => ['amount' => 29800, 'currency' => 'AED'], 'variant_title' => 'S', 'sku' => 'LS-S', 'variant_id' => null, 'product_id' => null, 'image' => null, 'options' => [], 'unit_price' => null],
+            json_decode(json_encode($order->lines[0]->toArray()), true),
+        );
         $this->assertSame('success', $order->shipments[0]->status);
         $this->assertSame(['company' => 'Aramex', 'number' => 'AX123', 'url' => 'https://aramex.example/track/AX123'], $order->shipments[0]->tracking[0]->toArray());
         $this->assertSame(['title' => 'Linen Shirt', 'quantity' => 1], $order->shipments[0]->items[0]->toArray());
@@ -527,5 +533,99 @@ class ShopifyProviderTest extends AdapterTestKit
     public function test_order_accepts_a_bare_numeric_id(): void
     {
         $this->assertSame(ShopifyFixtures::ORDER_ID, $this->provider()->order('6001')->id);
+    }
+
+    public function test_store_settings_map_payment_settings_and_languages(): void
+    {
+        $settings = $this->provider()->storeSettings();
+
+        $this->assertSame([
+            'currency' => 'AED',
+            'country' => 'AE',
+            'card_brands' => ['VISA', 'MASTERCARD', 'AMERICAN_EXPRESS'],
+            'digital_wallets' => ['APPLE_PAY', 'GOOGLE_PAY'],
+            'languages' => [
+                ['code' => 'ar', 'name' => 'العربية'],
+                ['code' => 'en', 'name' => 'English'],
+                ['code' => 'pt-BR', 'name' => 'português (Brasil)'],
+            ],
+        ], $settings->toArray());
+        $this->assertStringContainsString('query StoreSettings {', ShopifyFixtures::documentsFor('StoreSettings')[0]);
+    }
+
+    public function test_store_settings_follow_the_country_but_not_the_language(): void
+    {
+        $this->provider()->withContext(new CommerceContext('en', 'SA'))->storeSettings();
+
+        $this->assertStringContainsString('query StoreSettings($country: CountryCode) @inContext(country: $country) {', ShopifyFixtures::documentsFor('StoreSettings')[0]);
+        $this->assertSame(['country' => 'SA'], ShopifyFixtures::variablesFor('StoreSettings')[0]);
+    }
+
+    public function test_store_settings_are_cached_per_client(): void
+    {
+        $this->provider()->storeSettings();
+        $this->provider()->storeSettings();
+
+        $this->assertCount(1, ShopifyFixtures::documentsFor('StoreSettings'));
+    }
+
+    public function test_store_branding(): void
+    {
+        $this->assertSame([
+            'name' => 'Acme',
+            'logo_url' => 'https://cdn.shopify.com/s/files/1/0001/files/acme-logo.png',
+            'primary_color' => '#112233',
+            'secondary_color' => null,
+        ], $this->provider()->storeBranding()->toArray());
+    }
+
+    public function test_web_checkout_maps_the_hosted_checkout(): void
+    {
+        $checkout = $this->provider()->withContext(new CommerceContext(country: 'AE'))->webCheckout([new CartLineInput('2001', 2)], 'customer-token');
+
+        $this->assertSame(ShopifyFixtures::CART_ID, $checkout->id);
+        $this->assertSame('https://acme.myshopify.com/cart/c/Z2NwLXVzLWVhc3QxOjAxSjk?key=abc123', $checkout->url);
+        $this->assertSame(29800, $checkout->subtotal->amount);
+        $this->assertSame(31290, $checkout->total->amount);
+        $this->assertSame(
+            ['lines' => [['merchandiseId' => ShopifyFixtures::VARIANT_ID, 'quantity' => 2]], 'buyerIdentity' => ['countryCode' => 'AE']],
+            ShopifyFixtures::variablesFor('WebCheckoutCreate')[0]['input'],
+        );
+        Http::assertSent(fn ($request) => $request->hasHeader('X-Shopify-Customer-Access-Token', 'customer-token'));
+    }
+
+    public function test_all_collections_come_from_the_admin_api(): void
+    {
+        $collections = $this->provider()->allCollections(50);
+
+        $this->assertSame(['gid://shopify/Collection/3002', 'gid://shopify/Collection/3001'], array_map(fn ($collection) => $collection->id, $collections));
+        $this->assertSame('women', $collections[1]->slug);
+        $this->assertSame('https://cdn.shopify.com/s/files/1/0001/collections/women.jpg', $collections[1]->image->url);
+        $this->assertNull($collections[0]->image);
+        $this->assertSame(['first' => 50], ShopifyFixtures::variablesFor('GetCollections')[0]);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/admin/api/'));
+    }
+
+    public function test_replacing_categories_updates_the_menu_and_drops_the_cached_catalog(): void
+    {
+        $provider = $this->provider();
+        $provider->categories();
+        $provider->categories();
+        $this->assertCount(1, ShopifyFixtures::documentsFor('Menu'));
+
+        $provider->replaceCategories(array_reverse($provider->allCollections()));
+
+        $this->assertSame([
+            'id' => 'gid://shopify/Menu/9',
+            'title' => 'Flutter Menu',
+            'handle' => ShopifyProvider::MENU_HANDLE,
+            'items' => [
+                ['title' => 'Women', 'type' => 'COLLECTION', 'resourceId' => 'gid://shopify/Collection/3001'],
+                ['title' => 'Bags', 'type' => 'COLLECTION', 'resourceId' => 'gid://shopify/Collection/3002'],
+            ],
+        ], ShopifyFixtures::variablesFor('menuUpdate')[0]);
+
+        $provider->categories();
+        $this->assertCount(2, ShopifyFixtures::documentsFor('Menu'));
     }
 }

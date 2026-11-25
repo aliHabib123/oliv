@@ -3,6 +3,7 @@
 namespace App\Services\Cart;
 
 use App\Http\Middleware\ResolveCommerceContext;
+use App\Http\Middleware\ResolveCustomerToken;
 use App\Models\Cart;
 use App\Models\CartEvent;
 use App\Models\Tenant;
@@ -158,16 +159,22 @@ class CartService
     }
 
     /**
-     * Customer context from the request. X-Customer-Token is the neutral header;
-     * X-Shopify-Customer-Token is still read for current app builds. `context` is the
-     * shopper's language and country (see ResolveCommerceContext).
+     * Customer context from the request. A signed-in shopper's X-Customer-Token was resolved
+     * by ResolveCustomerToken to our session record: `shopify_token` is the store platform's
+     * session from it, `customer_id` its store customer id (both null for guests). `context`
+     * is the shopper's language and country (see ResolveCommerceContext).
      */
     public function customerInfoFromRequest(Request $request): array
     {
+        $session = $request->attributes->get(ResolveCustomerToken::ATTRIBUTE);
+
         return $this->extractCustomerInfo([
-            'x-shopify-customer-token' => $request->header('X-Customer-Token') ?? $request->header('X-Shopify-Customer-Token'),
+            'x-shopify-customer-token' => $session?->platform_token,
             'x-device-id' => $request->header('X-Device-ID'),
-        ]) + ['context' => $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)];
+        ]) + [
+            'customer_id' => $session?->customer_id,
+            'context' => $request->attributes->get(ResolveCommerceContext::ATTRIBUTE),
+        ];
     }
 
     public function extractCustomerInfo(array $headers): array

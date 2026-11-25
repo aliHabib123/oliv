@@ -1367,12 +1367,80 @@
                 ]
             }
         },
+        "/v1/catalog/languages": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Languages the app can offer: the store's catalog languages that YottoCode supports (contracts/catalog/v1/languages)",
+                "operationId": "6abf6bb01c6e737346dd5f34c1ea0803",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "At least one language; the store's default first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "default_language": {
+                                                    "type": "string",
+                                                    "example": "en"
+                                                },
+                                                "languages": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "properties": {
+                                                            "code": {
+                                                                "type": "string",
+                                                                "example": "ar"
+                                                            },
+                                                            "name": {
+                                                                "description": "The language's name in itself",
+                                                                "type": "string",
+                                                                "example": "العربية"
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Store unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/checkout/create": {
             "post": {
                 "tags": [
                     "Checkout"
                 ],
-                "summary": "Create Shopify checkout",
+                "summary": "Create a checkout hosted by the store (legacy web checkout)",
                 "operationId": "c1d2a5635ae3f88ba0f9d8cfc556b264",
                 "parameters": [
                     {
@@ -1500,6 +1568,7 @@
                                         "type": "object"
                                     },
                                     "shipping_address": {
+                                        "description": "first_name, last_name, address1, address2?, city, province? (free-text area), province_code?, country_code, zip?, phone?: the same keys as a saved address from /v1/customer/addresses",
                                         "type": "object"
                                     },
                                     "amount": {
@@ -1593,7 +1662,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Payment recorded successfully"
+                        "description": "Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again."
                     },
                     "404": {
                         "description": "Session not found"
@@ -1650,11 +1719,20 @@
                     "200": {
                         "description": "Order created"
                     },
+                    "202": {
+                        "description": "Payment verified; order creation in progress or queued for retry, or another confirm for the same session is finishing it (status \"processing\"). Call confirm again to get the order."
+                    },
                     "402": {
-                        "description": "Payment not authorized"
+                        "description": "Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status \"failed\"), does not know the transaction, or the session has no payment to verify. Error \"payment_expired\": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying."
                     },
                     "409": {
-                        "description": "Already confirmed"
+                        "description": "Error \"payment_pending\": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in \"retry_after\"), at most 10 times. Once the session expires this becomes 402 \"payment_expired\". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired)."
+                    },
+                    "502": {
+                        "description": "Error \"psp_error\": the client's payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs."
+                    },
+                    "503": {
+                        "description": "Error \"psp_unavailable\": the payment provider could not be reached (timeout, connection error or provider 5xx). Not a refusal: the session stays open; call confirm again after Retry-After seconds (also in \"retry_after\")."
                     }
                 },
                 "security": [
@@ -2054,6 +2132,1022 @@
                 ]
             }
         },
+        "/v1/customer/signup": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Create an account and sign in",
+                "description": "3 a minute per IP. An email already in use is 422 validation_failed with errors.email.",
+                "operationId": "402bf52dbb4645fd1be377bfe27ff666",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email",
+                                    "password"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "maxLength": 40,
+                                        "minLength": 8
+                                    },
+                                    "first_name": {
+                                        "type": "string"
+                                    },
+                                    "last_name": {
+                                        "type": "string"
+                                    },
+                                    "phone": {
+                                        "description": "E.164, e.g. +971501234567",
+                                        "type": "string"
+                                    },
+                                    "accepts_marketing": {
+                                        "type": "boolean",
+                                        "default": false
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerSession"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/login": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Sign in with email and password",
+                "description": "5 a minute per IP and email; 20 failed attempts an hour per email from any IP.",
+                "operationId": "1bf1eec5afdb8cf8ae61b045e7e41c86",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email",
+                                    "password"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "password": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerSession"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "invalid_credentials",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/token/renew": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Swap the token for a new one with a later expiry",
+                "description": "The old token stops working.",
+                "operationId": "1d891d89586f1cbdc2212a1fe3ab6b7c",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "New token",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerSession"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "token_missing or token_invalid",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/logout": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Sign out (revokes the token)",
+                "description": "An already invalid token still answers 200.",
+                "operationId": "fb7f1de5b419df9f66a20680e6ce69c9",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Signed out",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAck"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/password/reset": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Email the shopper a password reset link",
+                "description": "Same answer whether or not an account exists. 3 an hour per email and IP, 10 an hour per email.",
+                "operationId": "8a9120f97e3b7a9a8beaf097a7e4917e",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "email"
+                                ],
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAck"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/profile": {
+            "get": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "The signed-in shopper",
+                "operationId": "73953dda9d87d523ed751eed5286d98d",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Profile",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerProfile"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "token_missing or token_invalid",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/profile/update": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Change profile fields (partial)",
+                "description": "Only the keys sent change; phone null removes the phone. A password change needs current_password, revokes every earlier token and returns a new one.",
+                "operationId": "07a10133878d6558fbc6e6fecb5fa840",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "first_name": {
+                                        "type": "string"
+                                    },
+                                    "last_name": {
+                                        "type": "string"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "phone": {
+                                        "description": "E.164; null removes it",
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "accepts_marketing": {
+                                        "type": "boolean"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "maxLength": 40,
+                                        "minLength": 8
+                                    },
+                                    "current_password": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated profile",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerProfile"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed (errors.current_password for a wrong current password)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited: 5 current-password checks a minute per customer",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/addresses": {
+            "get": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Saved addresses",
+                "operationId": "cd1f85c5f0c19c5a03794eb76f6c218c",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Addresses, default first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAddresses"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/addresses/create": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Save a new address",
+                "operationId": "46e1f32a054e12d4ea3c00199d63e1f3",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CustomerAddressInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Every address, plus address_id",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAddresses"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed (also when 100 are saved: errors.addresses)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/addresses/update": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Replace a saved address",
+                "description": "Fields left out become null. Use the returned address_id from then on.",
+                "operationId": "f801452d3e4edcd1eae044cfcd5e86f9",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/CustomerAddressInput"
+                                    },
+                                    {
+                                        "required": [
+                                            "id"
+                                        ],
+                                        "properties": {
+                                            "id": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Every address, plus address_id",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAddresses"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/addresses/delete": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Delete a saved address",
+                "description": "Deleting the default makes the newest remaining address the default.",
+                "operationId": "334073dc9e7303d68836497dcda19bf3",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "id"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Every remaining address",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAddresses"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/addresses/set-default": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Make a saved address the default",
+                "operationId": "92d97b607d29919382ce2a673d6669e4",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "id"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Every address",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAddresses"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/orders": {
+            "get": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Order history, newest first",
+                "operationId": "d5f236b0ae856c7c98549e6e0e3cb9f1",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    },
+                    {
+                        "name": "first",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 50,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "description": "page.end_cursor of the previous page",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of order summaries",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerOrders"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/order": {
+            "get": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "One of the shopper's orders",
+                "operationId": "8b865df06bdf6614dac0cd1e1d567750",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    },
+                    {
+                        "name": "id",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The order",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerOrder"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found: no such order, or not theirs",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/wishlist": {
+            "get": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Saved product ids, newest first",
+                "operationId": "c4c09dfb56b48a8874cc3917647ed72f",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Wishlist",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerWishlist"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/wishlist/add": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Save products (also merges the guest wishlist after sign-in)",
+                "description": "Ids already saved keep their place; new ones go first in the order sent. Past 500 ids: 422 wishlist_full, nothing saved.",
+                "operationId": "38be3517e3342938449797516cc5ad76",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "product_ids"
+                                ],
+                                "properties": {
+                                    "product_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "maxItems": 100,
+                                        "minItems": 1
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Wishlist",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerWishlist"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed or wishlist_full",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/wishlist/remove": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Remove products from the wishlist",
+                "description": "Ids that aren't saved are ignored.",
+                "operationId": "51ba4f4dc3b7fdb1e076d7d9d3c0aed9",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "product_ids"
+                                ],
+                                "properties": {
+                                    "product_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "maxItems": 100,
+                                        "minItems": 1
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Wishlist",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerWishlist"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/delete": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Delete the account",
+                "description": "Needs the current password. Asks the store to erase the shopper's personal data, deletes their wishlist and signs them out everywhere. The store carries out the erasure later, as its privacy rules allow.",
+                "operationId": "eaf93e5680f66e13a75e9c4f01d692b5",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CustomerToken"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "current_password"
+                                ],
+                                "properties": {
+                                    "current_password": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Requested",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerAck"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed (errors.current_password for a wrong password)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited: 5 current-password checks a minute per customer",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "store_unavailable: nothing was deleted, try again",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/device-tokens/register": {
             "post": {
                 "tags": [
@@ -2436,7 +3530,7 @@
                     {
                         "name": "productId",
                         "in": "path",
-                        "description": "Product ID (numeric or GID format)",
+                        "description": "Product id as the store knows it (numeric ids are accepted)",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -3407,6 +4501,28 @@
                             "unknown"
                         ]
                     },
+                    "tracking_status": {
+                        "type": "string",
+                        "enum": [
+                            "order_placed",
+                            "out_for_delivery",
+                            "delivered"
+                        ]
+                    },
+                    "discount": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CommerceMoney"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "Total discounts, a positive amount"
+                    },
+                    "payment_method": {
+                        "description": "Display name, e.g. \"Cash on Delivery\"",
+                        "type": "string",
+                        "nullable": true
+                    },
                     "email": {
                         "type": "string",
                         "nullable": true
@@ -3430,6 +4546,12 @@
                         "nullable": true
                     },
                     "shipping_address": {
+                        "description": "first_name, last_name, address1, address2, city, province, country, postal_code, phone, province_code, country_code, area",
+                        "type": "object",
+                        "nullable": true
+                    },
+                    "billing_address": {
+                        "description": "Same keys as shipping_address",
                         "type": "object",
                         "nullable": true
                     },
@@ -3449,7 +4571,8 @@
                                             "$ref": "#/components/schemas/CommerceMoney"
                                         }
                                     ],
-                                    "nullable": true
+                                    "nullable": true,
+                                    "description": "After discounts"
                                 },
                                 "variant_title": {
                                     "type": "string",
@@ -3462,6 +4585,34 @@
                                 "variant_id": {
                                     "type": "string",
                                     "nullable": true
+                                },
+                                "product_id": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "image": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/CommerceImage"
+                                        }
+                                    ],
+                                    "nullable": true
+                                },
+                                "options": {
+                                    "description": "Option name => value; {} when none",
+                                    "type": "object",
+                                    "example": {
+                                        "Size": "M"
+                                    }
+                                },
+                                "unit_price": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/CommerceMoney"
+                                        }
+                                    ],
+                                    "nullable": true,
+                                    "description": "One unit, before discounts"
                                 }
                             },
                             "type": "object"
@@ -3533,6 +4684,352 @@
                     }
                 },
                 "type": "object"
+            },
+            "CustomerAddress": {
+                "properties": {
+                    "id": {
+                        "description": "OpenAPI components for /v1/customer/* (card 2.4). The JSON contract in\ncontracts/customer/v1 is the full spec; these mirror it for the docs.",
+                        "type": "string"
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    },
+                    "first_name": {
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "type": "string"
+                    },
+                    "address1": {
+                        "type": "string"
+                    },
+                    "address2": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "province": {
+                        "description": "Area or district, free text",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "province_code": {
+                        "type": "string",
+                        "example": "DU",
+                        "nullable": true
+                    },
+                    "country_code": {
+                        "type": "string",
+                        "example": "AE"
+                    },
+                    "zip": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "phone": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerAddressInput": {
+                "required": [
+                    "first_name",
+                    "last_name",
+                    "address1",
+                    "city",
+                    "country_code"
+                ],
+                "properties": {
+                    "first_name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "address1": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "address2": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 255
+                    },
+                    "city": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "province": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 255
+                    },
+                    "province_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9]{1,3}$",
+                        "nullable": true
+                    },
+                    "country_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                    },
+                    "zip": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 20
+                    },
+                    "phone": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 32
+                    },
+                    "is_default": {
+                        "description": "true makes it the default; the first address is always the default",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "Customer": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "phone": {
+                        "description": "E.164",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "accepts_marketing": {
+                        "type": "boolean"
+                    },
+                    "default_address": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CustomerAddress"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerSession": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "token": {
+                        "description": "Send as X-Customer-Token; renew before expires_at",
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "customer": {
+                        "$ref": "#/components/schemas/Customer"
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerProfile": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "customer": {
+                        "$ref": "#/components/schemas/Customer"
+                    },
+                    "token": {
+                        "description": "Only after a password change: the new token (older ones are revoked)",
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "description": "Only with token",
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerAddresses": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "data": {
+                        "description": "Default first, then newest first; at most 100",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CustomerAddress"
+                        }
+                    },
+                    "address_id": {
+                        "description": "Create and update only: the saved address's id",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerOrders": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "data": {
+                        "type": "array",
+                        "items": {
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "number": {
+                                    "type": "string",
+                                    "example": "#1142"
+                                },
+                                "created_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                "cancelled_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                },
+                                "payment_status": {
+                                    "type": "string"
+                                },
+                                "fulfillment_status": {
+                                    "type": "string"
+                                },
+                                "tracking_status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "order_placed",
+                                        "out_for_delivery",
+                                        "delivered"
+                                    ]
+                                },
+                                "total": {
+                                    "$ref": "#/components/schemas/CommerceMoney"
+                                },
+                                "subtotal": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/CommerceMoney"
+                                        }
+                                    ],
+                                    "nullable": true
+                                },
+                                "item_count": {
+                                    "type": "integer"
+                                }
+                            },
+                            "type": "object"
+                        }
+                    },
+                    "page": {
+                        "properties": {
+                            "has_next_page": {
+                                "type": "boolean"
+                            },
+                            "end_cursor": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerOrder": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "data": {
+                        "description": "CommerceOrder with saved-address keys (zip, country_code, province_code, province = area) in shipping_address and billing_address; see contracts/customer/v1/order.schema.json",
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerWishlist": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "product_ids": {
+                        "description": "Newest first, at most 500",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerAck": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerError": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "error": {
+                        "description": "token_missing, token_invalid, invalid_credentials, not_found, validation_failed, wishlist_full, rate_limited, store_unavailable",
+                        "type": "string"
+                    },
+                    "message": {
+                        "description": "In the Accept-Language language (en/ar)",
+                        "type": "string"
+                    },
+                    "errors": {
+                        "description": "validation_failed only: field => messages",
+                        "type": "object"
+                    },
+                    "retry_after": {
+                        "description": "rate_limited only: seconds (also the Retry-After header)",
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
             }
         },
         "parameters": {
@@ -3569,7 +5066,7 @@
             "CommerceCustomerToken": {
                 "name": "X-Customer-Token",
                 "in": "header",
-                "description": "Signed-in shopper's store session token. X-Shopify-Customer-Token is still accepted.",
+                "description": "Signed-in shopper's token from /v1/customer/login (or signup, renew). Optional; an unknown, expired or revoked token is a 401 token_invalid in the customer/v1 error shape.",
                 "required": false,
                 "schema": {
                     "type": "string"
@@ -3583,6 +5080,15 @@
                 "schema": {
                     "type": "string",
                     "format": "uuid"
+                }
+            },
+            "CustomerToken": {
+                "name": "X-Customer-Token",
+                "in": "header",
+                "description": "The token from signup, login or renew. 401 token_missing without it; 401 token_invalid when unknown, expired or revoked.",
+                "required": true,
+                "schema": {
+                    "type": "string"
                 }
             }
         },
@@ -3619,6 +5125,10 @@
         {
             "name": "Content",
             "description": "Content"
+        },
+        {
+            "name": "Customer",
+            "description": "Customer"
         },
         {
             "name": "Device Tokens",

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/profile.schema.json",
+  "title": "Customer profile v1",
+  "description": "Response of GET /v1/customer/profile and POST /v1/customer/profile/update. When the update changed the password, every earlier token is revoked and the response carries the new token and expires_at, which the app must store at once; otherwise both keys are absent.",
+  "type": "object",
+  "required": ["ok", "customer"],
+  "additionalProperties": false,
+  "dependentRequired": {
+    "token": ["expires_at"],
+    "expires_at": ["token"]
+  },
+  "properties": {
+    "ok": { "const": true },
+    "customer": { "$ref": "common.schema.json#/$defs/customer" },
+    "token": { "$ref": "common.schema.json#/$defs/customer_token" },
+    "expires_at": { "$ref": "common.schema.json#/$defs/utc_datetime" }
+  }
+}

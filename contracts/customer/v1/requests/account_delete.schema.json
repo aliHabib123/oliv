@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/account_delete.schema.json",
+  "title": "POST /v1/customer/delete body",
+  "description": "Deleting the account needs the shopper's current password (checked by signing in with it). A wrong one is 422 validation_failed with errors.current_password; checks are limited to 5 a minute per customer and count as failed logins for their email (429 rate_limited). Answers ack.schema.json.",
+  "type": "object",
+  "required": ["current_password"],
+  "additionalProperties": false,
+  "properties": {
+    "current_password": { "type": "string", "minLength": 1, "maxLength": 255 }
+  }
+}

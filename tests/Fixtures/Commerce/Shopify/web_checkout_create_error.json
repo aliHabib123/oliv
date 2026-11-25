@@ -1,0 +1,8 @@
+{
+  "data": {
+    "cartCreate": {
+      "cart": null,
+      "userErrors": [{ "field": ["input", "lines", "0", "merchandiseId"], "message": "The merchandise with id gid://shopify/ProductVariant/2001 does not exist." }]
+    }
+  }
+}

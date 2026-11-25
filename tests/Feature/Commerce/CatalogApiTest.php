@@ -283,4 +283,28 @@ class CatalogApiTest extends TestCase
         $this->catalog('product?slug='.str_repeat('a', 256))->assertUnprocessable();
         $this->catalog('products/by-ids?ids[]='.str_repeat('a', 256))->assertUnprocessable();
     }
+
+    public function test_languages_are_the_stores_supported_languages_cached_per_client_and_country(): void
+    {
+        $this->getJson('/api/v1/catalog/languages')->assertNotFound();
+
+        $this->catalog('languages')->assertOk()->assertExactJson(['ok' => true, 'data' => [
+            'default_language' => 'en',
+            'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']],
+        ]]);
+        $this->catalog('languages')->assertOk();
+        $this->catalog('languages', $this->otherTenant)->assertOk();
+        $this->assertSame(1, collect($this->stores[$this->tenant->id]->calls)->filter(fn ($call) => $call === 'storeSettings')->count());
+
+        $this->getJson('/api/v1/catalog/languages?country=SA', ['X-App-Key' => $this->tenant->app_key])->assertOk();
+        $this->assertSame('SA', $this->stores[$this->tenant->id]->context->country);
+        $this->assertSame(2, collect($this->stores[$this->tenant->id]->calls)->filter(fn ($call) => $call === 'storeSettings')->count());
+    }
+
+    public function test_languages_when_the_store_is_unreachable(): void
+    {
+        $this->stores[$this->tenant->id]->settings = null;
+
+        $this->catalog('languages')->assertStatus(503)->assertJson(['ok' => false]);
+    }
 }

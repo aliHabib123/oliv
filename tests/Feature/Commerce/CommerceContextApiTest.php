@@ -3,12 +3,14 @@
 namespace Tests\Feature\Commerce;
 
 use App\Http\Middleware\ResolveCommerceContext;
+use App\Models\CheckoutSession;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Cart;
 use App\Services\Commerce\Data\CartLineInput;
 use App\Services\Commerce\Data\CommerceContext;
-use App\Services\Shopify\ShopifyStorefrontService;
+use App\Services\Commerce\Data\CustomerAccess;
+use App\Services\Customer\CustomerSessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -158,35 +160,37 @@ class CommerceContextApiTest extends TestCase
         ])->assertUnprocessable();
     }
 
-    public function test_checkout_session_reads_the_cart_with_either_customer_token_header(): void
+    public function test_checkout_session_reads_the_cart_with_the_shoppers_store_session(): void
     {
         $cart = $this->store->createCart([new CartLineInput('fake-product-2-v1', 1)]);
+        [$token] = app(CustomerSessions::class)->issue($this->tenant, 'fake-customer-1', new CustomerAccess('store-session-1'));
 
-        foreach (['X-Customer-Token' => 'neutral-token', 'X-Shopify-Customer-Token' => 'shopify-token'] as $header => $token) {
-            $this->postJson('/api/v1/checkout/session', [
-                'cart_id' => $cart->id,
-                'customer' => ['email' => 'sara@example.com', 'phone' => '+971500000000'],
-                'shipping_address' => ['first_name' => 'Sara', 'last_name' => 'H', 'address1' => 'Marina', 'city' => 'Dubai', 'country_code' => 'AE', 'zip' => '00000'],
-                'amount' => '89.50',
-                'currency' => 'AED',
-            ], ['X-App-Key' => $this->tenant->app_key, 'Idempotency-Key' => (string) Str::uuid(), $header => $token])->assertCreated();
-        }
+        $checkout = fn (array $headers) => $this->postJson('/api/v1/checkout/session', [
+            'cart_id' => $cart->id,
+            'customer' => ['email' => 'sara@example.com', 'phone' => '+971500000000'],
+            'shipping_address' => ['first_name' => 'Sara', 'last_name' => 'H', 'address1' => 'Marina', 'city' => 'Dubai', 'country_code' => 'AE', 'zip' => '00000'],
+            'amount' => '89.50',
+            'currency' => 'AED',
+        ], ['X-App-Key' => $this->tenant->app_key, 'Idempotency-Key' => (string) Str::uuid()] + $headers);
 
-        $this->assertSame(['neutral-token', 'shopify-token'], $this->cartTokens);
+        $checkout(['X-Customer-Token' => $token])->assertCreated();
+        // The store's own token is never accepted from the app.
+        $checkout(['X-Shopify-Customer-Token' => 'store-session-1'])->assertCreated();
+
+        $this->assertSame(['store-session-1', null], $this->cartTokens);
+        $this->assertSame(['fake-customer-1', null], CheckoutSession::orderBy('id')->pluck('customer_id')->all());
     }
 
-    public function test_web_checkout_accepts_the_neutral_customer_token(): void
+    public function test_web_checkout_passes_the_shoppers_store_session(): void
     {
-        $this->mock(ShopifyStorefrontService::class)
-            ->shouldReceive('createCheckout')
-            ->once()
-            ->withArgs(fn ($tenant, $lineItems, $customerToken) => $customerToken === 'neutral-token')
-            ->andReturn(['id' => 'checkout-1', 'webUrl' => 'https://acme.example/checkout/1']);
+        [$token] = app(CustomerSessions::class)->issue($this->tenant, 'fake-customer-1', new CustomerAccess('store-session-1'));
 
         $this->postJson('/api/v1/checkout/create', ['line_items' => [['variant_id' => 'fake-product-1-v1', 'quantity' => 1]]], [
             'X-App-Key' => $this->tenant->app_key,
             'X-Device-ID' => 'device-1',
-            'X-Customer-Token' => 'neutral-token',
-        ])->assertOk()->assertJsonPath('is_authenticated', true);
+            'X-Customer-Token' => $token,
+        ])->assertOk()->assertJsonPath('is_authenticated', true)->assertJsonPath('checkout_url', 'https://fake.store/checkout/1');
+
+        $this->assertSame(['store-session-1'], $this->store->webCheckoutTokens);
     }
 }

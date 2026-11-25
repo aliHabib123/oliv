@@ -11,9 +11,10 @@ use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
 use App\Models\HomeTab;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Home\HomeScreenService;
 use App\Services\Home\HomeTabCache;
-use App\Services\Shopify\ShopifyStorefrontService;
 use App\Services\Welcome\WelcomeScreens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -378,9 +379,12 @@ class ContentController extends Controller
                 ->orderBy('sort_order')
                 ->get();
 
-            // Get Shopify payment settings (currency, card brands, etc.)
-            $shopifyService = new ShopifyStorefrontService;
-            $shopifySettings = $shopifyService->getPaymentSettings($tenant);
+            // The store's currency, country and card brands; defaults below when it's unreachable
+            try {
+                $store = app(CommerceProvider::class)->storeSettings();
+            } catch (CommerceException) {
+                $store = null;
+            }
 
             // Get card brands from database
             $cardBrands = CardBrand::where('tenant_id', $tenant->id)
@@ -441,10 +445,10 @@ class ContentController extends Controller
             })->values();
 
             return [
-                'currency_code' => $shopifySettings['currencyCode'] ?? 'USD',
-                'country_code' => $shopifySettings['countryCode'] ?? 'US',
-                'accepted_card_brands' => ! empty($cardBrands) ? $cardBrands : ($shopifySettings['acceptedCardBrands'] ?? []),
-                'supported_digital_wallets' => ! empty($digitalWallets) ? $digitalWallets : ($shopifySettings['supportedDigitalWallets'] ?? []),
+                'currency_code' => $store?->currency ?? 'USD',
+                'country_code' => $store?->country ?? 'US',
+                'accepted_card_brands' => ! empty($cardBrands) ? $cardBrands : ($store?->cardBrands ?? []),
+                'supported_digital_wallets' => ! empty($digitalWallets) ? $digitalWallets : ($store?->digitalWallets ?? []),
                 'payment_methods' => $paymentMethods,
             ];
         });

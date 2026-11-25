@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "error": "rate_limited",
+  "message": "Too many attempts. Please try again in a minute.",
+  "retry_after": 54
+}
