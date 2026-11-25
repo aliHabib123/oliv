@@ -18,6 +18,12 @@ Both tracks run in parallel. The only hand-off between them is the **section sch
 
 - **Repo tags:** `[API]` backend · `[Portal]` Filament admin (both `~/Herd/oliv`) · `[Mobile]` Flutter app (`~/projects/yottocode-app`) · `[Ops]` tooling
 - **🔑** needs a decision or action from Ali. Everything else arrives as a PR.
+- **Naming** (agreed 24 Nov; "Theme" replaces the brief's "Template"; code uses the on-screen name except `Tenant` = "Client"):
+  - **Theme**: an industry's look and rules (colours, fonts, radius, image ratios, allowed sections, default order). Staff own it, the client picks one.
+  - **Home screen** → made of **tabs** (one per top category plus a default) → each tab holds **sections**; a section's kind is its **section type** (snake_case, e.g. `product_rail`).
+  - **Preset**: ready-made content a client starts from (tab presets, welcome-screen presets), tied to one theme.
+  - **Welcome screens**: the first-launch intro slides.
+  - Tables `themes`, `home_tabs`, `presets`; API `/v1/home` returns `theme` + `sections`.
 - A card is Done when every checklist line is true and the PR is merged.
 
 ## Daily update format
@@ -64,35 +70,37 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ### Phase 2 · Commerce layer, themes, portal look `[Portal & API]`
 **2.1 Platform-neutral commerce layer `[API]`**
-- [ ] Contract DTOs: Product, Variant, Collection, Category, Brand, Cart, Order
-- [ ] `CommerceProvider` interface + `ShopifyProvider` (catalog, menu, cart, orders)
-- [ ] Endpoints for catalog, search, brands, cart; orders go through the provider
-- [ ] Short guide for future adapters (WooCommerce, BigCommerce, Adobe Commerce, OpenCart)
+- [x] Contract DTOs: Product, Variant, Collection, Category, Brand, Cart, Order
+- [x] `CommerceProvider` interface + `ShopifyProvider` (catalog, menu, cart, orders)
+- [x] Endpoints for catalog, search, brands, cart; orders go through the provider
+- [x] Short guide for future adapters (WooCommerce, BigCommerce, Adobe Commerce, OpenCart)
 
 **2.2 Section schema + themes `[API]`** — hand-off to mobile
-- [ ] Versioned section schema: announcement bar, hero, shop by category/brand, product rail, promo banner, banner pair; text as `{en, ar}`
-- [ ] `Theme` model with tokens, allowed sections, default order, image ratios; seeds `fashion` + `grocery`
-- [ ] `/v1/home` v2 returns theme + sections; existing layouts migrated; `Cache::flush()` removed
-- [ ] Shared JSON fixtures tested on both sides
+- [x] Versioned section schema: announcement bar, hero, shop by category/brand, product rail, promo banner, banner pair; text as `{en, ar}`
+- [x] `Theme` model with tokens, allowed sections, default order, image ratios; seeds `fashion` + `grocery`
+- [x] `/v1/home` v2 returns theme + sections; existing layouts migrated; `Cache::flush()` removed
+- [x] Shared JSON fixtures tested on both sides
 
 **2.3 Portal look & navigation `[Portal]`**
-- [ ] Filament theme with yottocode.com colors, type and radius (light + dark)
-- [ ] UI naming: Tenant → Client, Packages → Plans, Home layout → Home screen, etc.
-- [ ] New client and staff sidebars; App Settings split into Branding · Store details · Checkout options
+- [x] Filament theme with yottocode.com colors, type and radius (light + dark)
+- [x] UI naming: Tenant → Client, Packages → Plans, Home layout → Home screen (tabs inside), Introduction → Welcome screens; stop using "layout", "block", "component", "widget" on screen (see Naming)
+- [x] Code renames: `HomeLayout` → `HomeTab` (`home_tabs`); `HomeLayoutAssignments` folded into the Home screen page as tabs; `Template` → `Preset` (`presets`: `theme_id` replaces `industry`, `layout_html`/`layout_css` dropped, "Template Builder" → "Presets")
+- [x] New client and staff sidebars; App Settings split into Branding · Store details · Checkout options; theme picker in Branding and on the Client form (switching allowed after a preview; sections the new theme doesn't allow are hidden, not deleted)
 
 ### Phase M2 · App on YottoCode API + Fashion theme `[Mobile]`
 **M2.1 App runs only on YottoCode API**
-- [ ] Catalog, search, product, cart and checkout call the YottoCode API
+- [x] Catalog, search, product, cart and checkout call the YottoCode API
 - [ ] Direct Shopify code (`lib/Core/Shopify`) removed; full purchase works on device
 
 **M2.2 Theme engine**
-- [ ] Section renderer (`type → widget`), unknown types skipped safely
-- [ ] Theme tokens → `ThemeData`; no hard-coded colors in screens
-- [ ] Reads `/v1/home` v2 from card 2.2
+- [x] Section renderer (`type → widget`), unknown types skipped safely
+- [x] Theme tokens → `ThemeData`; no hard-coded colors in screens
+- [x] Reads `/v1/home` v2 from card 2.2
 
 **M2.3 Fashion theme, all screens**
-- [ ] Current design captured as the Fashion theme (tokens + section widgets)
-- [ ] Every screen restyled from tokens: home, listing, product, search, cart, checkout, account, orders, wishlist
+- [x] Fashion theme captured (tokens + section widgets); backend fashion values win over today's look (Ali, 24 Nov)
+- [x] Fonts bundled: Tajawal + Cairo (Arabic), Poppins; adding a font = drop the files + one registry line, no code change elsewhere
+- [x] Every screen restyled from tokens: home, listing, product, search, cart, checkout, account, orders, wishlist
 - [ ] Side-by-side check against current app screenshots
 
 ---
@@ -101,36 +109,46 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ### Phase 3 · Content editing + dashboards `[Portal & API]`
 **3.1 Home screen editor v2 `[Portal]`**
-- [ ] Sections limited to the client's theme; show/hide; drag to reorder; tabs per top category
-- [ ] One link picker (product, collection, category, brand, URL)
-- [ ] Category/brand grid sources: categories · brands · mixed · auto from menu
-- [ ] Image upload crops to the theme's ratio; draft → publish; live preview
+- [x] Sections limited to the client's theme; show/hide; drag to reorder; tabs per top category
+- [x] One link picker (product, collection, category, brand, URL)
+- [x] Category/brand grid sources: categories · brands · mixed · auto from menu
+- [x] Image upload crops to the theme's ratio; draft → publish; live preview
 
 **3.2 Welcome screens, announcement bar, theme choice `[Portal]`**
-- [ ] 3 welcome-screen presets (content only); current intro data migrated
-- [ ] Announcement bar section
-- [ ] Client picks Fashion or Grocery during onboarding
+- [x] 3 welcome-screen presets (content only); current intro data migrated
+- [x] Announcement bar section
+- [x] Client picks Fashion or Grocery during onboarding
+
+**3.4 Scheduling in the Home screen editor `[Portal]`** — pulled in from B1 (Ali, 25 Nov)
+- [ ] Start/end date-time per section in the editor (client's timezone), shown in the preview and on the Overview's Live now / Coming up
+
+**S1 Security hardening before launch `[API]`** — found by QA on 24–25 Nov; all already on `main`
+- [x] Onboarding: every step's GET and POST on expiring signed links; connecting Shopify refused when the client is already connected (stops Shopify-connection takeover)
+- [x] Logo import: only Shopify CDN hosts, private IPs blocked, JPEG/PNG/WebP only by content (no SVG)
+- [x] Order status needs the shopper's phone or email; tracking-status override staff-only; carts require `X-Device-ID`
+- [x] Editors can't see payment gateway secrets
 
 **3.3 Overview dashboards `[Portal]`**
-- [ ] Client Overview: sales tiles, orders chart, live content
-- [ ] Staff Overview: client tiles, onboarding funnel, clients needing attention
+- [x] Client Overview: sales tiles, orders chart, live content
+- [x] Staff Overview: client tiles, onboarding funnel, clients needing attention
 
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
-- [ ] Figma inventory; gaps flagged 🔑
-- [ ] Grocery tokens, components and all screens (same list as M2.3)
-- [ ] Grocery behaviour: unit/weight display, add-to-cart stepper, minimum order message
-- [ ] Design parity check against Figma frames
+- [x] Figma inventory; gaps flagged 🔑
+- [x] Grocery tokens, components and all screens (same list as M2.3)
+- [x] Grocery behaviour: unit/weight display, add-to-cart stepper, minimum order message
+- [x] Design parity check against Figma frames
 
 **M3.2 Shared app features**
-- [ ] Welcome screens and announcement bar rendered from the API
-- [ ] Arabic: RTL layout and `{en, ar}` content in both themes
-- [ ] Push notifications open the right screen (deep links)
+- [x] Welcome screens and announcement bar rendered from the API
+- [x] Arabic: RTL layout and `{en, ar}` content in both themes
+- [x] Push notifications open the right screen (deep links)
 
 **M3.3 Release-ready**
 - [ ] Repeatable per-client build (flavor + app key → signed iOS/Android build)
 - [ ] TestFlight + Play internal track pipeline 🔑 store accounts
 - [ ] Crash monitoring on; smoke test of both themes on real devices
+- [ ] SF Pro Text replaced by a free font (e.g. Inter) on both platforms (Apple's licence covers Apple platforms only)
 
 ---
 
@@ -141,6 +159,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B1 Campaigns | Portal + Mobile | Scheduling (start/end), landing pages + deep links, schedule calendar, push link picker, version restore |
 | B2 Arabic editing & insights | Portal | AR/EN side-by-side editing, banner tap tracking, content performance, View as client |
 | B3 More commerce platforms 🔑 order | API | WooCommerce, BigCommerce, Adobe Commerce, OpenCart adapters |
+| B6 Push link picker + Arabic push | Portal + API | Send push page builds `data.link = {type, value}` (product/collection/category/brand/url/order/screen) with a picker instead of free-form JSON; push-link schema in `contracts/`; Arabic headings/messages in OneSignalService. |
+| B5 Remove old-app compatibility | API + Mobile | Product isn't launched, so no old app builds exist (Ali, 24 Nov). Remove `/v1/home-layout` + LegacyBlockWriter + `layout_data` sync, legacy cart/order-status shapes, `X-Shopify-Customer-Token` / `shopify_order_*` fields, `FeatureFlags.homeV2` (always on) and the old home path in the app. Do after 2.x/3.x/M2.x merge. |
 | B4 Infrastructure rename 🔑 | Ops | GitHub repos/org, `~/Herd/oliv` folder, `portal.oliv.tech` domain, demo bundle id `tech.olivdemo.app`, Firebase `oliv-mobile`, Apple Pay ids |
 
 ## What needs Ali (🔑)
