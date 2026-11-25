@@ -1,0 +1,254 @@
+<?php
+
+namespace App\Filament\Pages\Settings;
+
+use App\Filament\Pages\HomeScreen;
+use App\Services\CategorySyncService;
+use App\Services\Shopify\ShopifyStorefrontService;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+
+class StoreDetails extends AppConfigurationPage
+{
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
+
+    protected static ?string $navigationLabel = 'Store details';
+
+    protected static ?string $title = 'Store details';
+
+    protected static ?string $slug = 'store-details';
+
+    protected static ?int $navigationSort = 2;
+
+    public static function fields(): array
+    {
+        return [
+            'contact.email',
+            'contact.phone',
+            'contact.address',
+            'social_media.facebook',
+            'social_media.instagram',
+            'social_media.twitter',
+            'social_media.tiktok',
+            'static_pages.privacy_policy',
+            'static_pages.return_policy',
+            'static_pages.shipping_policy',
+            'static_pages.payment_policy',
+            'static_pages.about_us',
+            'addons.whatsapp_chat_number',
+            'basic.show_brands',
+            'basic.use_multiple_home_layouts',
+            'basic.show_level_0_tabs',
+            'basic.show_category_selection_screen',
+        ];
+    }
+
+    protected function savedMessage(): string
+    {
+        return 'Store details saved';
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->statePath('data')
+            ->components([
+                Section::make('Contact')
+                    ->description('How shoppers reach you from the app.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('contact.email')
+                            ->label('Email')
+                            ->email()
+                            ->maxLength(255)
+                            ->placeholder('info@example.com'),
+
+                        TextInput::make('contact.phone')
+                            ->label('Phone')
+                            ->tel()
+                            ->maxLength(255)
+                            ->placeholder('+1234567890'),
+
+                        Textarea::make('contact.address')
+                            ->label('Address')
+                            ->maxLength(500)
+                            ->rows(3)
+                            ->placeholder('123 Fashion Street, City, Country')
+                            ->columnSpanFull(),
+
+                        TextInput::make('addons.whatsapp_chat_number')
+                            ->label('WhatsApp number')
+                            ->tel()
+                            ->maxLength(255)
+                            ->placeholder('+1234567890')
+                            ->helperText('Shoppers can chat with you on WhatsApp from the app.'),
+                    ]),
+
+                Section::make('Social media')
+                    ->description('Links to your pages, shown in the app.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('social_media.facebook')
+                            ->label('Facebook')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://facebook.com/yourpage'),
+
+                        TextInput::make('social_media.instagram')
+                            ->label('Instagram')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://instagram.com/yourpage'),
+
+                        TextInput::make('social_media.twitter')
+                            ->label('X (Twitter)')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://twitter.com/yourpage'),
+
+                        TextInput::make('social_media.tiktok')
+                            ->label('TikTok')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://tiktok.com/@yourpage'),
+                    ]),
+
+                Section::make('Policies and pages')
+                    ->description('Web pages the app opens when shoppers tap these links.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('static_pages.privacy_policy')
+                            ->label('Privacy policy')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://yoursite.com/privacy-policy'),
+
+                        TextInput::make('static_pages.return_policy')
+                            ->label('Return policy')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://yoursite.com/return-policy'),
+
+                        TextInput::make('static_pages.shipping_policy')
+                            ->label('Shipping policy')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://yoursite.com/shipping-policy'),
+
+                        TextInput::make('static_pages.payment_policy')
+                            ->label('Payment policy')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://yoursite.com/payment-policy'),
+
+                        TextInput::make('static_pages.about_us')
+                            ->label('About us')
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://yoursite.com/about-us'),
+                    ]),
+
+                Section::make('Categories and brands')
+                    ->description('How shoppers browse your catalog. Main categories come from the "flutter-menu" menu in Shopify.')
+                    ->schema([
+                        Checkbox::make('basic.show_brands')
+                            ->label('Show brands')
+                            ->helperText('Shoppers can browse by brand.')
+                            ->default(true),
+
+                        Checkbox::make('basic.show_level_0_tabs')
+                            ->label('Show main category tabs')
+                            ->helperText('A tab for each main category at the top of the app.')
+                            ->default(true),
+
+                        Checkbox::make('basic.show_category_selection_screen')
+                            ->label('Show category selection screen')
+                            ->helperText('Shoppers pick a main category when they open the app.')
+                            ->default(true),
+
+                        Checkbox::make('basic.use_multiple_home_layouts')
+                            ->label('Give each category its own home screen tab')
+                            ->helperText('Shoppers see a different home screen for each main category.')
+                            ->default(false)
+                            ->live()
+                            ->hintAction(
+                                Action::make('setUpHomeTabs')
+                                    ->label('Set up tabs')
+                                    ->url(fn (): string => HomeScreen::getUrl())
+                                    ->visible(fn (Get $get): bool => (bool) $get('basic.use_multiple_home_layouts')),
+                            ),
+
+                        Actions::make([
+                            Action::make('syncMainCategories')
+                                ->label('Sync main categories from Shopify')
+                                ->icon('heroicon-o-arrow-path')
+                                ->color('gray')
+                                ->action(fn () => $this->syncMainCategories()),
+                        ]),
+                    ]),
+            ]);
+    }
+
+    public function syncMainCategories(): void
+    {
+        $tenant = $this->tenant();
+
+        $shopifyService = new ShopifyStorefrontService;
+
+        try {
+            $menu = $shopifyService->getMenuByHandle($tenant, 'flutter-menu');
+
+            if (! $menu) {
+                Notification::make()
+                    ->title('Menu not found')
+                    ->body('Your Shopify store has no menu called "flutter-menu". Create it in Shopify Admin > Navigation, then sync again.')
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+
+            if (empty($menu['items'])) {
+                Notification::make()
+                    ->title('Menu is empty')
+                    ->body('The "flutter-menu" menu has no items. Add your main collections to it in Shopify, then sync again.')
+                    ->warning()
+                    ->send();
+
+                return;
+            }
+
+            $result = (new CategorySyncService($shopifyService))->syncCategories($tenant);
+
+            if ($result['success']) {
+                Notification::make()
+                    ->title('Categories synced')
+                    ->body($result['message'].' Now set up a home screen tab for each category.')
+                    ->success()
+                    ->send();
+
+                $this->redirect(HomeScreen::getUrl());
+            } else {
+                Notification::make()
+                    ->title('Sync failed')
+                    ->body($result['message'])
+                    ->danger()
+                    ->send();
+            }
+        } catch (\Throwable $e) {
+            Notification::make()
+                ->title('Sync failed')
+                ->body('Couldn\'t reach Shopify: '.$e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Addons;
 
+use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\Addons\Pages\CreateAddon;
 use App\Filament\Resources\Addons\Pages\EditAddon;
 use App\Filament\Resources\Addons\Pages\ListAddons;
@@ -18,7 +19,13 @@ class AddonResource extends Resource
 {
     protected static ?string $model = Addon::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPuzzlePiece;
+
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::BILLING;
+
+    protected static ?string $navigationLabel = 'Add-ons';
+
+    protected static ?int $navigationSort = 2;
 
     public static function canViewAny(): bool
     {

@@ -3,11 +3,13 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\TenantResource\Pages;
+use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
 use BackedEnum;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -18,7 +20,16 @@ class TenantResource extends Resource
 {
     protected static ?string $model = Tenant::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-building-storefront';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
+
+    protected static ?int $navigationSort = -1;
+
+    // On screen a tenant is a "Client"; the model and table keep the Tenant name.
+    protected static ?string $modelLabel = 'client';
+
+    protected static ?string $pluralModelLabel = 'clients';
+
+    protected static ?string $slug = 'clients';
 
     public static function form(Schema $schema): Schema
     {
@@ -31,21 +42,29 @@ class TenantResource extends Resource
                 ->label('App Key (X-App-Key)')
                 ->disabled()
                 ->dehydrated(false)
-                ->helperText('Public key used by Flutter as X-App-Key; generated automatically.')
+                ->helperText('Public key the mobile app sends with every request; generated automatically.')
                 ->columnSpanFull(),
 
             Forms\Components\TextInput::make('shopify_shop_domain')
                 ->label('Shopify shop domain')
                 ->maxLength(255),
 
+            // Shopify keys and the client's status are staff-only: hidden (and so never saved)
+            // for the client's own users. See also EditTenant::mutateFormDataBeforeSave().
+            Text::make('Your Shopify keys and account status are managed by YottoCode. Contact support to change them.')
+                ->visible(fn (): bool => ! static::isStaff())
+                ->columnSpanFull(),
+
             Forms\Components\Textarea::make('shopify_storefront_token')
                 ->label('Shopify Storefront API token')
+                ->visible(fn (): bool => static::isStaff())
                 ->columnSpanFull(),
 
             Forms\Components\Textarea::make('shopify_admin_token')
                 ->label('Shopify Admin API token (auto-managed)')
                 ->helperText('Auto-refreshed using client credentials. Leave empty if using OAuth.')
                 ->columnSpanFull()
+                ->visible(fn (): bool => static::isStaff())
                 ->disabled(),
 
             Forms\Components\TextInput::make('shopify_client_id')
@@ -57,6 +76,7 @@ class TenantResource extends Resource
                 ->label('Shopify App Client Secret')
                 ->helperText('From your Shopify app credentials')
                 ->password()
+                ->visible(fn (): bool => static::isStaff())
                 ->columnSpanFull(),
 
             Forms\Components\Select::make('status')
@@ -64,10 +84,15 @@ class TenantResource extends Resource
                     'active' => 'Active',
                     'suspended' => 'Suspended',
                 ])
+                ->visible(fn (): bool => static::isStaff())
                 ->required(),
 
+            ThemePicker::make(fn (?Tenant $record): ?Tenant => $record)
+                ->hiddenOn('create')
+                ->columnSpanFull(),
+
             Forms\Components\Repeater::make('home_layout')
-                ->label('Home layout blocks')
+                ->label('Home screen banners')
                 ->hiddenLabel()
                 ->schema([
                     Forms\Components\Hidden::make('type')
@@ -157,7 +182,9 @@ class TenantResource extends Resource
             ])
             ->bulkActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    // TenantPolicy::deleteAny also guards this; staff only.
+                    Actions\DeleteBulkAction::make()
+                        ->authorize(fn (): bool => static::isStaff()),
                 ]),
             ]);
     }
@@ -171,15 +198,10 @@ class TenantResource extends Resource
         ];
     }
 
-    public static function canViewAny(): bool
+    /** Who may do what with a client lives in TenantPolicy (also used by bulk actions). */
+    public static function isStaff(): bool
     {
-        $user = auth()->user();
-
-        if (! $user) {
-            return false;
-        }
-
-        return $user->hasRole('super_admin');
+        return (bool) auth()->user()?->hasRole('super_admin');
     }
 
     public static function canAccess(): bool
@@ -190,41 +212,8 @@ class TenantResource extends Resource
             return false;
         }
 
-        // Resource-level access: super_admin + owner + admin can hit Tenant pages.
+        // Resource-level access: super_admin + owner + admin can hit Client pages.
         return $user->hasAnyRole(['super_admin', 'owner', 'admin']);
-    }
-
-    public static function canCreate(): bool
-    {
-        $user = auth()->user();
-
-        return (bool) $user?->hasRole('super_admin');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        $user = auth()->user();
-
-        if (! $user) {
-            return false;
-        }
-
-        if ($user->hasRole('super_admin')) {
-            return true;
-        }
-
-        if ($user->hasAnyRole(['owner', 'admin'])) {
-            return true;
-        }
-
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        $user = auth()->user();
-
-        return (bool) $user?->hasRole('super_admin');
     }
 
     public static function shouldRegisterNavigation(): bool

@@ -76,9 +76,9 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 
 | Model | Description | Key Relationships |
 |-------|-------------|-------------------|
-| **HomeLayout** | Home page configuration | tenant |
+| **HomeTab** | Home screen tab (default or per top category): legacy blocks + v2 sections; table `home_tabs` | tenant |
 | **AppConfiguration** | App settings and branding | tenant |
-| **Template** | UI templates | - |
+| **Preset** | Ready-made tab content tied to a theme; table `presets` | theme |
 
 ## Controllers
 

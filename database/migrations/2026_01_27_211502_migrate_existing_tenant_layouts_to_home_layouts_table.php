@@ -1,50 +1,59 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-use App\Models\Tenant;
-use App\Models\HomeLayout;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * Copies tenants.home_layout into home_layouts as each tenant's default layout.
+ *
+ * Query builder only, against the table as it was in January 2026 (home_layouts): the
+ * HomeLayout model was renamed to HomeTab in card 2.3, and models may change again, so
+ * migrations must not depend on them.
+ */
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        // Migrate existing tenant.home_layout data to home_layouts table as default layouts
-        $tenants = Tenant::whereNotNull('home_layout')->get();
+        $now = now();
 
-        foreach ($tenants as $tenant) {
-            // Check if this tenant already has a default layout
-            $existingDefault = HomeLayout::where('tenant_id', $tenant->id)
-                ->where('is_default', true)
-                ->first();
+        DB::table('tenants')
+            ->whereNotNull('home_layout')
+            ->orderBy('id')
+            ->each(function (object $tenant) use ($now): void {
+                $layout = json_decode((string) $tenant->home_layout, true);
 
-            // Only migrate if no default layout exists
-            if (!$existingDefault && !empty($tenant->home_layout)) {
-                HomeLayout::create([
+                if (empty($layout)) {
+                    return;
+                }
+
+                $hasDefault = DB::table('home_layouts')
+                    ->where('tenant_id', $tenant->id)
+                    ->where('is_default', true)
+                    ->exists();
+
+                if ($hasDefault) {
+                    return;
+                }
+
+                DB::table('home_layouts')->insert([
                     'tenant_id' => $tenant->id,
                     'category_handle' => null,
                     'category_gid' => null,
                     'category_title' => null,
                     'is_default' => true,
-                    'layout_data' => $tenant->home_layout,
+                    'layout_data' => json_encode($layout),
                     'name' => 'Default Layout',
                     'status' => 'active',
+                    'created_at' => $now,
+                    'updated_at' => $now,
                 ]);
-            }
-        }
+            });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        // Remove all default layouts (those without category_handle)
-        HomeLayout::whereNull('category_handle')
+        DB::table('home_layouts')
+            ->whereNull('category_handle')
             ->where('is_default', true)
             ->delete();
     }

@@ -1,0 +1,18 @@
+{
+    "ok": true,
+    "config": {
+        "basic": {
+            "app_name": "Stored",
+            "logo": "https://app.test/storage/app-settings/logo.png",
+            "sync_level_0_categories": true
+        },
+        "contact": {
+            "email": "stored@store.test"
+        },
+        "categories": {
+            "collection_ids": [
+                "gid://shopify/Collection/1"
+            ]
+        }
+    }
+}

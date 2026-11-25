@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PackagePricings;
 
+use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\PackagePricings\Pages\CreatePackagePricing;
 use App\Filament\Resources\PackagePricings\Pages\EditPackagePricing;
 use App\Filament\Resources\PackagePricings\Pages\ListPackagePricings;
@@ -20,11 +21,17 @@ class PackagePricingResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCurrencyDollar;
 
-    protected static ?string $navigationLabel = 'Package Pricing';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::BILLING;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Pricing';
+    protected static ?string $navigationLabel = 'Plan pricing';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 3;
+
+    protected static ?string $modelLabel = 'plan price';
+
+    protected static ?string $pluralModelLabel = 'plan pricing';
+
+    protected static ?string $slug = 'plan-pricing';
 
     protected static ?string $recordTitleAttribute = 'Package Pricing';
 

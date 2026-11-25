@@ -2,7 +2,7 @@
 
 namespace App\Services\Home;
 
-use App\Models\HomeLayout;
+use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use Illuminate\Support\Carbon;
@@ -15,18 +15,18 @@ use Illuminate\Support\Facades\Log;
  */
 class HomeScreenService
 {
-    public function __construct(private LegacyLayoutConverter $converter) {}
+    public function __construct(private LegacyBlockConverter $converter) {}
 
     /**
      * @return array{theme: array<string, mixed>, sections: list<array<string, mixed>>}|null
      */
     public function build(Tenant $tenant, ?string $categoryHandle = null): ?array
     {
-        $layoutId = HomeLayoutCache::categoryLayoutId($tenant->id, $categoryHandle);
+        $layoutId = HomeTabCache::categoryTabId($tenant->id, $categoryHandle);
 
         $cached = Cache::remember(
-            HomeLayoutCache::key($tenant->id, 'v2', $layoutId),
-            HomeLayoutCache::TTL,
+            HomeTabCache::key($tenant->id, 'v2', $layoutId),
+            HomeTabCache::TTL,
             fn () => $this->load($tenant, $layoutId),
         );
 
@@ -38,7 +38,7 @@ class HomeScreenService
             'theme' => $cached['theme'],
             'sections' => $this->visibleSections($cached['sections'], $cached['theme'], Carbon::now(), [
                 'tenant_id' => $tenant->id,
-                'home_layout_id' => $cached['layout_id'] ?? null,
+                'home_tab_id' => $cached['layout_id'] ?? null,
             ]),
         ];
     }
@@ -51,8 +51,8 @@ class HomeScreenService
             return null;
         }
 
-        $layout = ($layoutId ? HomeLayout::where('tenant_id', $tenant->id)->active()->find($layoutId) : null)
-            ?? HomeLayout::where('tenant_id', $tenant->id)->default()->active()->first();
+        $layout = ($layoutId ? HomeTab::where('tenant_id', $tenant->id)->active()->find($layoutId) : null)
+            ?? HomeTab::where('tenant_id', $tenant->id)->default()->active()->first();
 
         return [
             'theme' => $theme->toContract(),
@@ -61,12 +61,12 @@ class HomeScreenService
         ];
     }
 
-    private function storedSections(Tenant $tenant, ?HomeLayout $layout): array
+    private function storedSections(Tenant $tenant, ?HomeTab $layout): array
     {
         if ($layout) {
             return $layout->sections ?? $this->converter->convert($layout->layout_data ?? [], [
                 'tenant_id' => $tenant->id,
-                'home_layout_id' => $layout->id,
+                'home_tab_id' => $layout->id,
             ]);
         }
 
@@ -112,9 +112,9 @@ class HomeScreenService
     private function logCapped(array $context, array $section, string $themeKey, int $cap): void
     {
         $sectionId = is_string($section['id'] ?? null) ? $section['id'] : null;
-        $notice = "capped:{$context['home_layout_id']}:{$sectionId}:{$themeKey}";
+        $notice = "capped:{$context['home_tab_id']}:{$sectionId}:{$themeKey}";
 
-        if (! HomeLayoutCache::firstNotice($context['tenant_id'], $notice)) {
+        if (! HomeTabCache::firstNotice($context['tenant_id'], $notice)) {
             return;
         }
 

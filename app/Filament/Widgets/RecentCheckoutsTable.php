@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Concerns\ScopesToClient;
 use App\Models\CheckoutEvent;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -11,25 +12,15 @@ class RecentCheckoutsTable extends BaseWidget
 {
     protected static ?int $sort = 4;
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {
-        /** @var \App\Models\User|null $user */
-        $user = auth()->user();
-
-        $tenantId = null;
-
-        if ($user && method_exists($user, 'tenant')) {
-            $tenant = $user->tenant;
-            $tenantId = $tenant?->id;
-        }
-
         return $table
             ->heading('Recent Checkouts')
             ->query(
-                CheckoutEvent::query()
-                    ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+                // Own client's checkouts only; staff see all, unlinked accounts none.
+                ScopesToClient::apply(CheckoutEvent::query())
                     ->latest()
                     ->limit(10)
             )

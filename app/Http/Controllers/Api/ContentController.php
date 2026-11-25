@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Enums\PaymentGatewayType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AppConfigResource;
-use App\Http\Resources\HomeLayoutResource;
+use App\Http\Resources\HomeTabResource;
 use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
-use App\Models\HomeLayout;
-use App\Services\Home\HomeLayoutCache;
+use App\Models\HomeTab;
 use App\Services\Home\HomeScreenService;
+use App\Services\Home\HomeTabCache;
 use App\Services\Shopify\ShopifyStorefrontService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -88,31 +88,31 @@ class ContentController extends Controller
         }
 
         $categoryHandle = $request->query('id');
-        $layoutId = HomeLayoutCache::categoryLayoutId($tenant->id, is_string($categoryHandle) ? $categoryHandle : null);
+        $layoutId = HomeTabCache::categoryTabId($tenant->id, is_string($categoryHandle) ? $categoryHandle : null);
 
         // Keyed on the matched layout, so unknown handles share the default entry
-        $cacheKey = HomeLayoutCache::key($tenant->id, 'v1', $layoutId);
+        $cacheKey = HomeTabCache::key($tenant->id, 'v1', $layoutId);
 
         // Try to get from cache (5 minutes TTL)
-        $layoutData = Cache::remember($cacheKey, HomeLayoutCache::TTL, function () use ($tenant, $layoutId) {
+        $layoutData = Cache::remember($cacheKey, HomeTabCache::TTL, function () use ($tenant, $layoutId) {
             if ($layoutId) {
-                $homeLayout = HomeLayout::where('tenant_id', $tenant->id)
+                $tab = HomeTab::where('tenant_id', $tenant->id)
                     ->where('status', 'active')
                     ->find($layoutId);
 
-                if ($homeLayout) {
-                    return $homeLayout->layout_data;
+                if ($tab) {
+                    return $tab->layout_data;
                 }
             }
 
             // Fallback to default layout if no category-specific layout found
-            $defaultLayout = HomeLayout::where('tenant_id', $tenant->id)
+            $defaultTab = HomeTab::where('tenant_id', $tenant->id)
                 ->where('is_default', true)
                 ->where('status', 'active')
                 ->first();
 
-            if ($defaultLayout) {
-                return $defaultLayout->layout_data;
+            if ($defaultTab) {
+                return $defaultTab->layout_data;
             }
 
             // Final fallback to tenant.home_layout for backward compatibility
@@ -121,7 +121,7 @@ class ContentController extends Controller
 
         return response()->json([
             'ok' => true,
-            'layout' => new HomeLayoutResource($layoutData),
+            'layout' => new HomeTabResource($layoutData),
         ]);
     }
 

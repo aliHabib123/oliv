@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Services\Home\HomeLayoutCache;
+use App\Services\Home\HomeTabCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +38,7 @@ class Theme extends Model
                     ->pluck('id');
 
                 foreach ($tenantIds as $tenantId) {
-                    HomeLayoutCache::forgetTenant($tenantId);
+                    HomeTabCache::forgetTenant($tenantId);
                 }
             });
         });

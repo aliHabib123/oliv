@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\HomeLayout;
+use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
-use App\Services\Home\HomeLayoutCache;
+use App\Services\Home\HomeTabCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -66,9 +66,9 @@ class HomeV2ApiTest extends TestCase
         ]);
     }
 
-    private function layout(Tenant $tenant, array $attributes): HomeLayout
+    private function layout(Tenant $tenant, array $attributes): HomeTab
     {
-        return HomeLayout::create([
+        return HomeTab::create([
             'tenant_id' => $tenant->id,
             'is_default' => true,
             'name' => 'Default Layout',
@@ -188,7 +188,7 @@ class HomeV2ApiTest extends TestCase
         Log::shouldHaveReceived('warning')
             ->once()
             ->withArgs(fn (string $message, array $context) => $context['tenant_id'] === $tenant->id
-                && $context['home_layout_id'] === $layout->id
+                && $context['home_tab_id'] === $layout->id
                 && $context['section_id'] === 'cats_2'
                 && str_contains($context['reason'], 'grocery'));
 
@@ -211,34 +211,34 @@ class HomeV2ApiTest extends TestCase
         ]);
 
         $this->home($tenant, '?category='.str_repeat('x', 500));
-        $this->assertTrue(Cache::has(HomeLayoutCache::key($tenant->id, 'v2')));
-        $this->assertNull(HomeLayoutCache::categoryLayoutId($tenant->id, str_repeat('x', 500)));
+        $this->assertTrue(Cache::has(HomeTabCache::key($tenant->id, 'v2')));
+        $this->assertNull(HomeTabCache::categoryTabId($tenant->id, str_repeat('x', 500)));
 
         $this->home($tenant, '?category=women');
-        $this->assertSame($women->id, HomeLayoutCache::categoryLayoutId($tenant->id, 'women'));
-        $this->assertTrue(Cache::has(HomeLayoutCache::key($tenant->id, 'v2', $women->id)));
+        $this->assertSame($women->id, HomeTabCache::categoryTabId($tenant->id, 'women'));
+        $this->assertTrue(Cache::has(HomeTabCache::key($tenant->id, 'v2', $women->id)));
     }
 
     public function test_cache_is_invalidated_only_after_the_transaction_commits(): void
     {
         $tenant = $this->tenant();
         $layout = $this->layout($tenant, ['layout_data' => [], 'sections' => [$this->section('before')]]);
-        $key = HomeLayoutCache::key($tenant->id, 'v2');
+        $key = HomeTabCache::key($tenant->id, 'v2');
 
         DB::transaction(function () use ($layout, $key): void {
             $layout->update(['sections' => [$this->section('after')]]);
 
-            $this->assertSame($key, HomeLayoutCache::key($layout->tenant_id, 'v2'));
+            $this->assertSame($key, HomeTabCache::key($layout->tenant_id, 'v2'));
         });
 
-        $this->assertNotSame($key, $key = HomeLayoutCache::key($tenant->id, 'v2'));
+        $this->assertNotSame($key, $key = HomeTabCache::key($tenant->id, 'v2'));
 
         DB::beginTransaction();
         $layout->update(['sections' => [$this->section('rolled_back')]]);
         $tenant->update(['theme_id' => Theme::where('key', 'grocery')->value('id')]);
         DB::rollBack();
 
-        $this->assertSame($key, HomeLayoutCache::key($tenant->id, 'v2'));
+        $this->assertSame($key, HomeTabCache::key($tenant->id, 'v2'));
     }
 
     public function test_category_layout_is_used_and_unknown_category_falls_back_to_default(): void
@@ -286,17 +286,17 @@ class HomeV2ApiTest extends TestCase
         $this->home($other);
         $this->getJson('/api/v1/home-layout', ['X-App-Key' => $other->app_key]);
 
-        $otherV2Key = HomeLayoutCache::key($other->id, 'v2');
-        $otherV1Key = HomeLayoutCache::key($other->id, 'v1');
-        $editedKey = HomeLayoutCache::key($edited->id, 'v2');
+        $otherV2Key = HomeTabCache::key($other->id, 'v2');
+        $otherV1Key = HomeTabCache::key($other->id, 'v1');
+        $editedKey = HomeTabCache::key($edited->id, 'v2');
         $this->assertTrue(Cache::has($otherV2Key));
         $this->assertTrue(Cache::has($otherV1Key));
 
         $editedLayout->update(['sections' => [$this->section('after')]]);
 
-        $this->assertNotSame($editedKey, HomeLayoutCache::key($edited->id, 'v2'));
+        $this->assertNotSame($editedKey, HomeTabCache::key($edited->id, 'v2'));
         $this->assertSame('after', $this->home($edited)->json('sections.0.id'));
-        $this->assertSame($otherV2Key, HomeLayoutCache::key($other->id, 'v2'));
+        $this->assertSame($otherV2Key, HomeTabCache::key($other->id, 'v2'));
         $this->assertTrue(Cache::has($otherV2Key));
         $this->assertTrue(Cache::has($otherV1Key));
         $this->assertSame('kept', Cache::get('unrelated:key'));

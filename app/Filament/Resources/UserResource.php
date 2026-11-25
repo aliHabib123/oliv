@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\UserResource\Pages;
 use App\Models\Tenant;
 use App\Models\User;
@@ -14,14 +15,24 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-users';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-users';
+
+    /** Staff manage every user under System; a client manages their own team under Settings. */
+    public static function getNavigationGroup(): string|\UnitEnum|null
+    {
+        return NavigationGroups::isStaff() ? NavigationGroups::SYSTEM : NavigationGroups::SETTINGS;
+    }
+
+    public static function getNavigationSort(): ?int
+    {
+        return NavigationGroups::isStaff() ? 1 : 7;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -42,14 +53,14 @@ class UserResource extends Resource
                 ->required(fn (?User $record) => $record === null)
                 ->dehydrated(fn ($state) => filled($state)),
 
-            Forms\Components\Select::make('tenant_id')
-                ->label('Tenant')
+            SelectComponent::make('tenant_id')
+                ->label('Client')
                 ->options(fn () => Tenant::query()->pluck('name', 'id'))
                 ->searchable()
                 ->nullable()
                 ->visible(fn () => auth()->user()?->hasRole('super_admin')),
 
-            Forms\Components\Select::make('roles')
+            SelectComponent::make('roles')
                 ->label('Roles')
                 ->multiple()
                 ->options(fn () => self::getAssignableRolesForForm())
@@ -79,7 +90,7 @@ class UserResource extends Resource
                     ->searchable(),
 
                 Tables\Columns\TextColumn::make('tenant.name')
-                    ->label('Tenant')
+                    ->label('Client')
                     ->sortable()
                     ->searchable(),
 
@@ -99,7 +110,9 @@ class UserResource extends Resource
             ])
             ->bulkActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    // UserPolicy::deleteAny also guards this; staff only, like single delete.
+                    Actions\DeleteBulkAction::make()
+                        ->authorize(fn (): bool => (bool) auth()->user()?->hasRole('super_admin')),
                 ]),
             ]);
     }
@@ -127,7 +140,8 @@ class UserResource extends Resource
             return $query;
         }
 
-        if ($user->hasRole('owner')) {
+        // An owner without a client would otherwise match tenant_id IS NULL, i.e. staff accounts.
+        if ($user->hasRole('owner') && $user->tenant_id !== null) {
             return $query->where('tenant_id', $user->tenant_id);
         }
 
@@ -155,34 +169,5 @@ class UserResource extends Resource
                 return [$role => Str::headline($role)];
             })
             ->all();
-    }
-
-    protected static function canManageUsers(): bool
-    {
-        $user = auth()->user();
-
-        return (bool) $user?->hasAnyRole(['super_admin', 'owner']);
-    }
-
-    public static function canViewAny(): bool
-    {
-        return self::canManageUsers();
-    }
-
-    public static function canCreate(): bool
-    {
-        return self::canManageUsers();
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return self::canManageUsers();
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        $user = auth()->user();
-
-        return (bool) $user?->hasRole('super_admin');
     }
 }

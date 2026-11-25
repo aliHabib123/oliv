@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Http\Resources\ThemeResource;
 use App\Models\Tenant;
 use App\Models\Theme;
-use App\Services\Home\HomeLayoutCache;
+use App\Services\Home\HomeTabCache;
 use Database\Seeders\ThemeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -67,19 +67,19 @@ class ThemeTest extends TestCase
             'allowed_sections' => json_encode($reorder($theme->allowed_sections)),
             'updated_at' => '2026-01-01 00:00:00',
         ]);
-        $key = HomeLayoutCache::key($tenant->id, 'v2');
+        $key = HomeTabCache::key($tenant->id, 'v2');
 
         $this->seed(ThemeSeeder::class);
 
         $this->assertSame('2026-01-01 00:00:00', DB::table('themes')->where('id', $theme->id)->value('updated_at'));
-        $this->assertSame($key, HomeLayoutCache::key($tenant->id, 'v2'));
+        $this->assertSame($key, HomeTabCache::key($tenant->id, 'v2'));
 
         DB::table('themes')->where('id', $theme->id)->update(['name' => 'Old name']);
 
         $this->seed(ThemeSeeder::class);
 
         $this->assertSame('Fashion', $theme->fresh()->name);
-        $this->assertNotSame($key, HomeLayoutCache::key($tenant->id, 'v2'));
+        $this->assertNotSame($key, HomeTabCache::key($tenant->id, 'v2'));
     }
 
     #[DataProvider('seededThemes')]

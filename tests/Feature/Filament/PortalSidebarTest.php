@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature\Filament;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\TestCase;
+
+/**
+ * Card 2.3: clients and staff get their own sidebars (brief: "client sidebar" / "staff sidebar"),
+ * built only from pages that exist today.
+ */
+class PortalSidebarTest extends TestCase
+{
+    use MakesPortalUsers;
+    use RefreshDatabase;
+
+    private const CLIENT_SIDEBAR = [
+        'Overview',
+        '# Storefront',
+        'Home screen',
+        'Welcome screens',
+        '# Marketing',
+        'Push notifications',
+        'In-app messages',
+        '# Insights',
+        'Cart & checkout',
+        '# Settings',
+        'Branding',
+        'Store details',
+        'Checkout options',
+        'Payments',
+        'Card brands',
+        'Add-ons',
+        'Users',
+    ];
+
+    private const STAFF_SIDEBAR = [
+        'Overview',
+        'Clients',
+        '# Content library',
+        'Presets',
+        '# Billing',
+        'Plans',
+        'Add-ons',
+        'Plan pricing',
+        'Add-on pricing',
+        '# System',
+        'Users',
+        'Reset clients',
+        'APS logs',
+    ];
+
+    /** Client-only pages; staff are sent to the Clients list instead. */
+    private const CLIENT_PAGES = [
+        '/admin/home-screen',
+        '/admin/welcome-screens',
+        '/admin/cart-analytics',
+        '/admin/branding',
+        '/admin/store-details',
+        '/admin/checkout-options',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->setUpPortal();
+    }
+
+    public function test_client_sidebar(): void
+    {
+        $response = $this->actingAs($this->makeClient())->get('/admin')->assertOk();
+
+        $this->assertSame(self::CLIENT_SIDEBAR, $this->sidebar($response));
+    }
+
+    public function test_admin_role_gets_the_client_sidebar_without_users(): void
+    {
+        $user = $this->makeClient();
+        $user->syncRoles(['admin']);
+
+        $response = $this->actingAs($user)->get('/admin')->assertOk();
+
+        $this->assertSame(
+            array_values(array_diff(self::CLIENT_SIDEBAR, ['Users'])),
+            $this->sidebar($response),
+        );
+    }
+
+    public function test_staff_sidebar(): void
+    {
+        $response = $this->actingAs($this->makeStaff())->get('/admin')->assertOk();
+
+        $this->assertSame(self::STAFF_SIDEBAR, $this->sidebar($response));
+    }
+
+    public function test_client_sidebar_has_no_staff_items(): void
+    {
+        $response = $this->actingAs($this->makeClient())->get('/admin/branding')->assertOk();
+
+        $sidebar = $this->sidebar($response);
+
+        foreach (['Clients', '# Content library', 'Presets', '# Billing', 'Plans', 'Plan pricing', 'Add-on pricing', '# System', 'Reset clients', 'APS logs'] as $staffItem) {
+            $this->assertNotContains($staffItem, $sidebar);
+        }
+    }
+
+    public function test_client_cannot_open_staff_pages(): void
+    {
+        $this->actingAs($this->makeClient());
+
+        // /admin/clients stays open to owners: it lists only their own Client record (unchanged).
+        foreach (['/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/presets', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
+            $this->get($url)->assertForbidden();
+        }
+    }
+
+    public function test_client_opens_every_page_in_their_sidebar(): void
+    {
+        $this->actingAs($this->makeClient());
+
+        foreach ([...self::CLIENT_PAGES, '/admin', '/admin/send-notification', '/admin/notifications', '/admin/manage-addons', '/admin/payment-gateways', '/admin/card-brands', '/admin/users'] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_staff_opens_every_page_in_their_sidebar(): void
+    {
+        $this->actingAs($this->makeStaff());
+
+        foreach (['/admin', '/admin/clients', '/admin/presets', '/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/users', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_staff_on_a_client_page_is_sent_to_clients(): void
+    {
+        $this->actingAs($this->makeStaff());
+
+        foreach (self::CLIENT_PAGES as $url) {
+            $this->get($url)->assertRedirect('/admin/clients');
+        }
+
+        // Push notifications and Add-ons were already closed to staff; unchanged.
+        $this->get('/admin/send-notification')->assertForbidden();
+        $this->get('/admin/manage-addons')->assertForbidden();
+    }
+
+    public function test_old_app_settings_url_redirects_to_branding(): void
+    {
+        $this->get('/admin/app-settings')->assertStatus(301)->assertRedirect('/admin/branding');
+        $this->get('/admin/app-settings?tab=contact')->assertStatus(301)->assertRedirect('/admin/branding?tab=contact');
+    }
+}

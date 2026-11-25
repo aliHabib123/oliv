@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Enums\PaymentGatewayType;
+use App\Filament\Concerns\ScopesToClient;
+use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Models\PaymentGateway;
 use Filament\Actions;
@@ -20,9 +22,17 @@ class PaymentGatewayResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::SETTINGS;
 
-    protected static ?int $navigationSort = 3;
+    protected static ?string $navigationLabel = 'Payments';
+
+    protected static ?int $navigationSort = 4;
+
+    /** Client sidebar only; staff opening it keep the old behaviour. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return NavigationGroups::isClient() && static::canAccess();
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -254,26 +264,27 @@ class PaymentGatewayResource extends Resource
         ];
     }
 
+    // Each client sees only their own gateways; staff see every client's.
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        return ScopesToClient::apply(parent::getEloquentQuery());
+    }
 
-        $tenant = filament()->getTenant();
-        if ($tenant) {
-            $query->where('tenant_id', $tenant->id);
-        }
-
-        return $query;
+    // Gateways always belong to the creating user's client; staff have none to create for.
+    public static function canCreate(): bool
+    {
+        return ScopesToClient::tenantId() !== null;
     }
 
     public static function getNavigationBadge(): ?string
     {
-        $tenant = filament()->getTenant();
-        if (!$tenant) {
+        $tenantId = ScopesToClient::tenantId();
+
+        if ($tenantId === null) {
             return null;
         }
 
-        $enabledCount = PaymentGateway::where('tenant_id', $tenant->id)
+        $enabledCount = PaymentGateway::where('tenant_id', $tenantId)
             ->where('is_enabled', true)
             ->count();
 

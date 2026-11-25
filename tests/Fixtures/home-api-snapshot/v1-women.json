@@ -1,0 +1,25 @@
+{
+    "ok": true,
+    "layout": [
+        {
+            "type": "banner",
+            "data": {
+                "title": "Women",
+                "image_url": "home-layout/w.jpg",
+                "cta_target_type": "category",
+                "cta_target_id": "gid://shopify/Collection/1"
+            }
+        },
+        {
+            "type": "product_list",
+            "data": {
+                "title": "Dresses",
+                "products": [
+                    {
+                        "product_id": "gid://shopify/Product/9"
+                    }
+                ]
+            }
+        }
+    ]
+}

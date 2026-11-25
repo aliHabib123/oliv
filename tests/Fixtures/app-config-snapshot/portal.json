@@ -1,0 +1,43 @@
+{
+    "ok": true,
+    "config": {
+        "basic": {
+            "app_name": "My Store",
+            "logo": "https://app.test/storage/app-settings/logo.png",
+            "primary_color": "#112233",
+            "secondary_color": "#ddeeff",
+            "show_brands": false,
+            "use_multiple_home_layouts": true,
+            "show_level_0_tabs": true,
+            "show_category_selection_screen": false
+        },
+        "contact": {
+            "email": "hello@store.test",
+            "phone": "+971500000000",
+            "address": "1 Market St, Dubai"
+        },
+        "social_media": {
+            "facebook": "https://facebook.com/store",
+            "instagram": "https://instagram.com/store",
+            "twitter": "https://twitter.com/store",
+            "tiktok": "https://tiktok.com/@store"
+        },
+        "static_pages": {
+            "privacy_policy": "https://store.test/privacy",
+            "return_policy": "https://store.test/returns",
+            "shipping_policy": "https://store.test/shipping",
+            "payment_policy": "https://store.test/payment",
+            "about_us": "https://store.test/about"
+        },
+        "ecommerce": {
+            "shipping_promise": "Free shipping over AED 200",
+            "payment_options_image": "app-settings/payment-options/cards.png",
+            "tabby_enabled": true,
+            "tabby_text": "Split in 4",
+            "tamara_enabled": false
+        },
+        "addons": {
+            "whatsapp_chat_number": "+971500000001"
+        }
+    }
+}

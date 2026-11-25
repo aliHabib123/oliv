@@ -7,6 +7,7 @@ use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TenantAddonController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -70,3 +71,30 @@ Route::middleware('auth')->group(function () {
     Route::post('/tenant-addons/{addon}/subscribe', [TenantAddonController::class, 'subscribe'])->name('tenant-addons.subscribe');
     Route::delete('/tenant-addons/{addon}/unsubscribe', [TenantAddonController::class, 'unsubscribe'])->name('tenant-addons.unsubscribe');
 });
+
+// Admin pages renamed in card 2.3 (on-screen naming). Old bookmarks keep working:
+// the rest of the path and the query string are carried over.
+$renamedAdminPaths = [
+    'tenants' => 'clients',
+    'packages' => 'plans',
+    'package-pricings' => 'plan-pricing',
+    'templates' => 'presets',
+    'template-builder' => 'preset-editor',
+    'home-layout-assignments' => 'home-screen',
+    'home-screen-tabs' => 'home-screen', // tabs page folded into Home screen (2.3)
+    'home-layout' => 'home-screen',
+    'introduction' => 'welcome-screens',
+    'reset-tenants' => 'reset-clients',
+    'app-settings' => 'branding', // split into Branding, Store details, Checkout options (2.3)
+];
+
+foreach ($renamedAdminPaths as $old => $new) {
+    Route::get("admin/{$old}/{rest?}", function (Request $request, ?string $rest = null) use ($new) {
+        $query = $request->getQueryString();
+
+        return redirect(
+            '/admin/'.$new.($rest !== null ? '/'.$rest : '').($query ? '?'.$query : ''),
+            301,
+        );
+    })->where('rest', '.*');
+}

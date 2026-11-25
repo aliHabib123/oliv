@@ -2,20 +2,18 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Navigation\NavigationGroups;
 use App\Models\Addon;
 use App\Models\Subscription;
 use App\Models\TenantAddon;
 use BackedEnum;
-use Filament\Forms\Components\Grid;
-use Filament\Forms\Components\Section;
-use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Stripe\Price;
 use Stripe\Stripe;
 use Stripe\SubscriptionItem;
 
@@ -23,13 +21,15 @@ class ManageAddons extends Page implements HasForms
 {
     use InteractsWithForms;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-puzzle-piece';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-puzzle-piece';
 
-    protected static ?string $navigationLabel = 'Manage Add-ons';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::SETTINGS;
+
+    protected static ?string $navigationLabel = 'Add-ons';
+
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $title = 'Manage Add-ons';
-
-    protected static ?int $navigationSort = 10;
 
     protected string $view = 'filament.pages.manage-addons';
 
@@ -37,7 +37,7 @@ class ManageAddons extends Page implements HasForms
     {
         $tenant = Auth::user()->tenant;
 
-        if (!$tenant) {
+        if (! $tenant) {
             return [
                 'addons' => [],
                 'subscribedAddons' => [],
@@ -64,7 +64,7 @@ class ManageAddons extends Page implements HasForms
         $user = Auth::user();
 
         // Only accessible by tenant owners and admins, not superadmins
-        if (!$user || !$user->tenant_id) {
+        if (! $user || ! $user->tenant_id) {
             return false;
         }
 
@@ -75,10 +75,10 @@ class ManageAddons extends Page implements HasForms
     {
         $tenant = Auth::user()->tenant;
 
-        if (!$tenant) {
+        if (! $tenant) {
             Notification::make()
                 ->danger()
-                ->title('No tenant associated with your account')
+                ->title('Your account isn\'t linked to a client')
                 ->send();
 
             return;
@@ -86,7 +86,7 @@ class ManageAddons extends Page implements HasForms
 
         $addon = Addon::find($addonId);
 
-        if (!$addon) {
+        if (! $addon) {
             Notification::make()
                 ->danger()
                 ->title('Add-on not found')
@@ -116,7 +116,7 @@ class ManageAddons extends Page implements HasForms
             ->where('status', 'active')
             ->first();
 
-        if (!$subscription || !$subscription->stripe_subscription_id) {
+        if (! $subscription || ! $subscription->stripe_subscription_id) {
             Notification::make()
                 ->danger()
                 ->title('No active subscription')
@@ -136,7 +136,7 @@ class ManageAddons extends Page implements HasForms
                 : $addon->price * 100;
 
             // Create price in Stripe
-            $price = \Stripe\Price::create([
+            $price = Price::create([
                 'currency' => config('services.stripe.currency', 'aed'),
                 'unit_amount' => $unitAmount,
                 'recurring' => ['interval' => $interval],
@@ -191,10 +191,10 @@ class ManageAddons extends Page implements HasForms
     {
         $tenant = Auth::user()->tenant;
 
-        if (!$tenant) {
+        if (! $tenant) {
             Notification::make()
                 ->danger()
-                ->title('No tenant associated with your account')
+                ->title('Your account isn\'t linked to a client')
                 ->send();
 
             return;
@@ -202,7 +202,7 @@ class ManageAddons extends Page implements HasForms
 
         $addon = Addon::find($addonId);
 
-        if (!$addon) {
+        if (! $addon) {
             Notification::make()
                 ->danger()
                 ->title('Add-on not found')
@@ -216,7 +216,7 @@ class ManageAddons extends Page implements HasForms
             ->where('status', 'active')
             ->first();
 
-        if (!$tenantAddon) {
+        if (! $tenantAddon) {
             Notification::make()
                 ->warning()
                 ->title('Not subscribed')
@@ -249,7 +249,7 @@ class ManageAddons extends Page implements HasForms
             Notification::make()
                 ->success()
                 ->title('Successfully unsubscribed')
-                ->body("The addon will remain active until your subscription period ends")
+                ->body('The addon will remain active until your subscription period ends')
                 ->send();
         } catch (\Exception $e) {
             Log::error('Addon unsubscribe failed', [

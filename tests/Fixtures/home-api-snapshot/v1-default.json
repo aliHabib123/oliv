@@ -1,0 +1,83 @@
+{
+    "ok": true,
+    "layout": [
+        {
+            "type": "banner",
+            "data": {
+                "title": "New in",
+                "subtitle": "Autumn edit",
+                "image_url": "home-layout/hero.jpg",
+                "cta_label": "Shop now",
+                "cta_target_type": "product",
+                "cta_target_id": "gid://shopify/Product/1"
+            }
+        },
+        {
+            "type": "banner",
+            "data": {
+                "title": "Second slide",
+                "image_url": "https://cdn.example.com/slide.jpg",
+                "cta_target_type": "url",
+                "cta_target_url": "https://shop.example.com/sale"
+            }
+        },
+        {
+            "type": "category_grid",
+            "data": {
+                "title": "Categories",
+                "categories": [
+                    {
+                        "image_url": "home-layout/c.jpg",
+                        "title": "Women",
+                        "category_id": "gid://shopify/Collection/1"
+                    },
+                    {
+                        "image_url": "home-layout/d.jpg",
+                        "title": "Men",
+                        "category_id": "gid://shopify/Collection/2"
+                    }
+                ]
+            }
+        },
+        {
+            "type": "new_releases",
+            "data": {
+                "title": "New Arrivals",
+                "limit": 10
+            }
+        },
+        {
+            "type": "product_list",
+            "data": {
+                "title": "Picks",
+                "products": [
+                    {
+                        "product_id": "gid://shopify/Product/2"
+                    }
+                ]
+            }
+        },
+        {
+            "type": "promo_card",
+            "data": {
+                "image_url": "home-layout/p.jpg",
+                "title": "Sale",
+                "text": "Now on",
+                "cta_label": "Go"
+            }
+        },
+        {
+            "type": "mini_banner",
+            "data": {
+                "image_url": "home-layout/m.jpg",
+                "url": "https://shop.example.com"
+            }
+        },
+        {
+            "type": "mystery_block",
+            "data": {
+                "x": 1
+            }
+        }
+    ]
+}

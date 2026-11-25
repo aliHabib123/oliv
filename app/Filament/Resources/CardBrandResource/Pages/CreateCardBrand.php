@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\CardBrandResource\Pages;
 
+use App\Filament\Concerns\ScopesToClient;
 use App\Filament\Resources\CardBrandResource;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Facades\Auth;
 
 class CreateCardBrand extends CreateRecord
 {
@@ -12,8 +12,8 @@ class CreateCardBrand extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $tenant = filament()->getTenant();
-        $data['tenant_id'] = $tenant?->id ?? Auth::user()->tenant_id;
+        // Never trust a posted tenant_id: a card brand belongs to the signed-in user's client.
+        $data['tenant_id'] = ScopesToClient::ownTenantIdOrAbort();
 
         // Set name from card brand options based on slug
         $options = CardBrandResource::getCardBrandOptions();

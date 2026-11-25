@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\ScopesToClient;
+use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\CardBrandResource\Pages;
 use App\Models\CardBrand;
 use Filament\Actions;
@@ -16,13 +18,19 @@ class CardBrandResource extends Resource
 {
     protected static ?string $model = CardBrand::class;
 
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-identification';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::SETTINGS;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?string $navigationLabel = 'Card brands';
 
-    protected static ?string $navigationLabel = 'Card Brands';
+    protected static ?int $navigationSort = 5;
+
+    /** Client sidebar only; staff opening it keep the old behaviour. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return NavigationGroups::isClient() && static::canAccess();
+    }
 
     public static function getCardBrandOptions(): array
     {
@@ -53,8 +61,10 @@ class CardBrandResource extends Resource
                 ->required()
                 ->searchable()
                 ->live()
-                ->unique(ignoreRecord: true, modifyRuleUsing: function ($rule) {
-                    $tenantId = filament()->getTenant()?->id ?? auth()->user()?->tenant_id;
+                ->unique(ignoreRecord: true, modifyRuleUsing: function ($rule, ?CardBrand $record) {
+                    // Staff have no client of their own: check against the brand's client.
+                    $tenantId = $record?->tenant_id ?? auth()->user()?->tenant_id;
+
                     return $rule->where('tenant_id', $tenantId);
                 })
                 ->afterStateUpdated(fn ($state, $set) => $set('name', self::getCardBrandOptions()[$state] ?? $state))
@@ -147,22 +157,22 @@ class CardBrandResource extends Resource
         ];
     }
 
+    // Each client sees only their own card brands; staff see every client's.
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        return ScopesToClient::apply(parent::getEloquentQuery());
+    }
 
-        $tenantId = filament()->getTenant()?->id ?? auth()->user()?->tenant_id;
-        if ($tenantId) {
-            $query->where('tenant_id', $tenantId);
-        }
-
-        return $query;
+    // Card brands always belong to the creating user's client; staff have none to create for.
+    public static function canCreate(): bool
+    {
+        return ScopesToClient::tenantId() !== null;
     }
 
     public static function getNavigationBadge(): ?string
     {
-        $tenantId = filament()->getTenant()?->id ?? auth()->user()?->tenant_id;
-        if (!$tenantId) {
+        $tenantId = ScopesToClient::tenantId();
+        if (! $tenantId) {
             return null;
         }
 

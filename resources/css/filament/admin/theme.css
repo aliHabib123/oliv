@@ -1,0 +1,317 @@
+/*
+ * YottoCode admin theme.
+ *
+ * Brand tokens come from yottocode.com (salient-child/assets/css/yottocode.css).
+ * Colour palettes (primary, gray) are registered in AdminPanelProvider::colors();
+ * this file only handles type, radius, shadows and the navy sidebar.
+ *
+ * Fonts: Inter (body) is self-hosted by Filament. Manrope (headings) is loaded
+ * from Bunny Fonts, Filament's default font provider.
+ */
+@import url('https://fonts.bunny.net/css?family=manrope:700,800&display=swap');
+
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/livewire/**/*';
+
+@theme {
+    /* yottocode.css: --yc-font-heading / --yc-font-body */
+    --font-heading: 'Manrope', var(--font-family), ui-sans-serif, system-ui, sans-serif;
+
+    /* Radius, from yottocode.css: 6px pills, 10px badges/images, 20px cards, 24px panels */
+    --radius-md: 0.375rem;
+    --radius-lg: 0.625rem;
+    --radius-xl: 1.25rem;
+    --radius-2xl: 1.5rem;
+}
+
+:root {
+    --yc-navy: #0f1626;
+    --yc-light-blue: #f6fcff;
+    --yc-blue: #5bc3f5;
+    --yc-blue-strong: #2aabee;
+    --yc-title-gradient: linear-gradient(110deg, #00334e 0%, #007ec1 100%);
+    --yc-title-gradient-light: linear-gradient(130deg, #ffffff 26%, #b3e6ff 34.5%);
+
+    /* yottocode.css: .yc-card, .yc-cookie, selected testimonial / open FAQ */
+    --yc-shadow-card: 0 2px 16px rgba(0, 0, 0, 0.06);
+    --yc-shadow-raised: 0 12px 40px rgba(0, 51, 78, 0.08);
+    --yc-shadow-overlay: 0 20px 40px rgba(15, 22, 38, 0.3);
+    --yc-glow: 0 0 24px rgba(42, 171, 238, 0.15);
+}
+
+@layer components {
+    /* ---------- Page ---------- */
+
+    .fi-body {
+        background-color: var(--yc-light-blue);
+
+        &:where(.dark, .dark *) {
+            background-color: var(--color-gray-950);
+        }
+    }
+
+    /* ---------- Headings: Manrope, title gradient ---------- */
+
+    :where(.fi-body) :where(h1, h2, h3),
+    .fi-header-heading,
+    .fi-simple-header-heading,
+    .fi-section-header-heading,
+    .fi-modal-heading,
+    .fi-ta-header-heading,
+    .fi-empty-state-heading,
+    .fi-ta-empty-state-heading,
+    .fi-wi-stats-overview-stat-value {
+        font-family: var(--font-heading);
+    }
+
+    .fi-header-heading,
+    .fi-simple-header-heading {
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        background-image: var(--yc-title-gradient);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+
+        &:where(.dark, .dark *) {
+            background-image: var(--yc-title-gradient-light);
+        }
+    }
+
+    .fi-section-header-heading,
+    .fi-modal-heading,
+    .fi-ta-header-heading {
+        font-weight: 700;
+    }
+
+    /* ---------- Buttons: pills, like the site CTAs ---------- */
+
+    .fi-btn {
+        border-radius: 9999px;
+    }
+
+    /* ---------- Surfaces: soft brand shadows in light mode ---------- */
+
+    .fi-section:not(.fi-section-not-contained),
+    .fi-ta-ctn,
+    .fi-wi-stats-overview-stat,
+    .fi-simple-main {
+        box-shadow: var(--yc-shadow-card);
+
+        &:where(.dark, .dark *) {
+            box-shadow: none;
+        }
+    }
+
+    .fi-modal > .fi-modal-window-ctn > .fi-modal-window {
+        box-shadow: var(--yc-shadow-overlay);
+    }
+
+    .fi-dropdown .fi-dropdown-panel {
+        box-shadow: var(--yc-shadow-raised);
+    }
+
+    /* ---------- Sidebar: navy in both modes ---------- */
+
+    .fi-sidebar {
+        background-color: var(--yc-navy);
+
+        &:where(.dark, .dark *) {
+            border-inline-end: 1px solid rgb(255 255 255 / 0.08);
+        }
+
+        & .fi-sidebar-nav {
+            color: rgb(255 255 255 / 0.85);
+        }
+
+        & .fi-sidebar-group-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: rgb(255 255 255 / 0.6);
+        }
+
+        & .fi-sidebar-group-btn .fi-icon,
+        & .fi-sidebar-group-dropdown-trigger-btn .fi-icon,
+        & .fi-sidebar-item-btn > .fi-icon {
+            color: rgb(255 255 255 / 0.6);
+        }
+
+        & .fi-sidebar-group-dropdown-trigger-btn:hover,
+        & .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover,
+        & .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:focus-visible {
+            background-color: rgb(255 255 255 / 0.08);
+        }
+
+        & .fi-sidebar-item-label {
+            color: rgb(255 255 255 / 0.85);
+        }
+
+        & .fi-sidebar-item-grouped-border-part,
+        & .fi-sidebar-item-grouped-border-part-not-first,
+        & .fi-sidebar-item-grouped-border-part-not-last {
+            background-color: rgb(255 255 255 / 0.3);
+        }
+
+        & .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+            background-color: rgb(91 195 245 / 0.16);
+
+            & > .fi-icon,
+            & > .fi-sidebar-item-label {
+                color: var(--yc-blue);
+            }
+
+            & > .fi-sidebar-item-grouped-border > .fi-sidebar-item-grouped-border-part {
+                background-color: var(--yc-blue);
+            }
+        }
+
+        & .fi-sidebar-group.fi-active .fi-sidebar-group-dropdown-trigger-btn .fi-icon {
+            color: var(--yc-blue);
+        }
+    }
+
+    /* ---------- Theme picker (Branding, Client form) ---------- */
+
+    .yc-theme-card-current {
+        outline: 2px solid var(--yc-blue-strong);
+        outline-offset: -1px;
+    }
+
+    .yc-theme-preview {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .yc-theme-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .yc-theme-swatch svg {
+        width: 2rem;
+        height: 2rem;
+        stroke: var(--color-gray-300);
+        stroke-width: 1;
+
+        &:where(.dark, .dark *) {
+            stroke: var(--color-gray-600);
+        }
+    }
+
+    .yc-theme-meta {
+        display: grid;
+        gap: 0.75rem;
+        font-size: 0.875rem;
+
+        & dt {
+            font-weight: 600;
+            color: var(--color-gray-950);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-white);
+            }
+        }
+
+        & dd {
+            margin-top: 0.25rem;
+            color: var(--color-gray-600);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-300);
+            }
+        }
+    }
+
+    .yc-theme-sections {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+
+        & li {
+            padding: 0.125rem 0.625rem;
+            border-radius: var(--radius-lg);
+            background-color: var(--color-primary-50);
+            color: var(--color-primary-900);
+            font-size: 0.75rem;
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(91 195 245 / 0.12);
+                color: var(--color-primary-200);
+            }
+        }
+    }
+
+    .yc-theme-section-max {
+        opacity: 0.75;
+    }
+
+    .yc-theme-switch {
+        display: grid;
+        gap: 0.75rem;
+        font-size: 0.875rem;
+        text-align: start;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+
+        & ul {
+            display: grid;
+            gap: 0.375rem;
+            margin-top: 0.375rem;
+        }
+
+        & li {
+            display: grid;
+        }
+    }
+
+    .yc-theme-switch-tab-name,
+    .yc-theme-switch-section {
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-theme-switch-reason {
+        font-size: 0.75rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-theme-switch-note {
+        font-weight: 500;
+    }
+
+    /* Copyright line rendered in the sidebar footer (AdminPanelProvider). */
+    .yc-sidebar-footer {
+        margin-top: auto;
+        padding: 1rem 0;
+        border-top: 1px solid rgb(179 230 255 / 0.1);
+        text-align: center;
+        font-size: 0.75rem;
+        color: rgb(255 255 255 / 0.7);
+
+        & a {
+            color: #b3e6ff;
+            text-decoration: none;
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+    }
+}

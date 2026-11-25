@@ -2,6 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Resources\TenantResource;
+use App\Livewire\IntroductionPreview;
 use App\Models\Tenant;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -19,20 +22,30 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
-use UnitEnum;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class Introduction extends Page implements HasForms
 {
     use CanUseDatabaseTransactions;
     use InteractsWithForms;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-sparkles';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Content';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::STOREFRONT;
 
-    protected static ?string $navigationLabel = 'Introduction';
+    protected static ?int $navigationSort = 2;
 
-    protected static ?string $title = 'Introduction Screen';
+    /** Client sidebar only; staff opening it keep the old behaviour. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return NavigationGroups::isClient() && static::canAccess();
+    }
+
+    protected static ?string $navigationLabel = 'Welcome screens';
+
+    protected static ?string $title = 'Welcome screens';
+
+    protected static ?string $slug = 'welcome-screens';
 
     public ?array $data = [];
 
@@ -45,8 +58,11 @@ class Introduction extends Page implements HasForms
     public array $liveFeatureSections = [];
 
     public $banner_image = null;
+
     public $welcome_title = null;
+
     public $welcome_text = null;
+
     public $feature_sections = [];
 
     public function mount(): void
@@ -60,7 +76,7 @@ class Introduction extends Page implements HasForms
 
         // Super admin: use the existing Tenants resource to choose which tenant's intro to edit.
         if ($user->hasRole('super_admin')) {
-            $this->redirect(route('filament.admin.resources.tenants.index'));
+            $this->redirect(TenantResource::getUrl());
 
             return;
         }
@@ -112,14 +128,14 @@ class Introduction extends Page implements HasForms
         $user = auth()->user();
 
         if (! $user || ! method_exists($user, 'tenant')) {
-            abort(403, 'User does not belong to a tenant.');
+            abort(403, 'Your account isn\'t linked to a client.');
         }
 
         /** @var Tenant|null $tenant */
         $tenant = $user->tenant;
 
         if (! $tenant) {
-            abort(403, 'User does not belong to a tenant.');
+            abort(403, 'Your account isn\'t linked to a client.');
         }
 
         return $tenant;
@@ -133,7 +149,7 @@ class Introduction extends Page implements HasForms
             $data = $this->form->getState();
 
             if (! $this->tenant) {
-                abort(403, 'Tenant not resolved.');
+                abort(403, 'Client not found.');
             }
 
             $this->tenant->intro_config = $data;
@@ -142,14 +158,14 @@ class Introduction extends Page implements HasForms
             $this->commitDatabaseTransaction();
 
             Notification::make()
-                ->title('Introduction configuration saved')
+                ->title('Welcome screens saved')
                 ->success()
                 ->send();
         } catch (\Throwable $e) {
             $this->rollBackDatabaseTransaction();
 
             Notification::make()
-                ->title('Failed to save introduction configuration')
+                ->title('Couldn’t save the welcome screens')
                 ->danger()
                 ->send();
 
@@ -171,7 +187,7 @@ class Introduction extends Page implements HasForms
                     // Update live banner state
                     if ($state === null) {
                         $this->liveBannerImage = null;
-                    } elseif ($state instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile) {
+                    } elseif ($state instanceof TemporaryUploadedFile) {
                         try {
                             $this->liveBannerImage = $state->temporaryUrl();
                         } catch (\Exception $e) {
@@ -235,11 +251,11 @@ class Introduction extends Page implements HasForms
 
                                     // Filament wraps uploads in UUID-keyed arrays
                                     // Unwrap if needed: ['uuid' => TemporaryUploadedFile] or ['uuid' => 'path']
-                                    if (is_array($icon) && !empty($icon)) {
+                                    if (is_array($icon) && ! empty($icon)) {
                                         $icon = reset($icon); // Get first value
                                     }
 
-                                    if ($icon instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile) {
+                                    if ($icon instanceof TemporaryUploadedFile) {
                                         try {
                                             $item['icon'] = $icon->temporaryUrl();
                                         } catch (\Exception $e) {
@@ -316,7 +332,7 @@ class Introduction extends Page implements HasForms
                         $this->getFormContentComponent(),
 
                         // Right column: Live preview with sticky positioning to stay on screen during scroll
-                        LivewireComponent::make(\App\Livewire\IntroductionPreview::class)
+                        LivewireComponent::make(IntroductionPreview::class)
                             ->key('introduction-preview')
                             ->data([
                                 'introData' => $this->data,

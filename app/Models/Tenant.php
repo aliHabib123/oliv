@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Services\Home\HomeLayoutCache;
+use App\Services\Home\HomeTabCache;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,7 +58,7 @@ class Tenant extends Model
 
         static::updated(function (Tenant $tenant): void {
             if ($tenant->wasChanged(['theme_id', 'home_layout'])) {
-                DB::afterCommit(fn () => HomeLayoutCache::forgetTenant($tenant->id));
+                DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));
             }
         });
     }
@@ -81,9 +81,9 @@ class Tenant extends Model
         return $this->belongsTo(Theme::class);
     }
 
-    public function homeLayouts()
+    public function homeTabs()
     {
-        return $this->hasMany(HomeLayout::class);
+        return $this->hasMany(HomeTab::class);
     }
 
     public function paymentGateways()

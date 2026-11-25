@@ -38,7 +38,7 @@ class TenantResetService
         'tenant_addons',
         'payment_gateways',
         'app_configurations',
-        'home_layouts',
+        'home_tabs',
         'card_brands',
         'device_tokens',
         'carts',

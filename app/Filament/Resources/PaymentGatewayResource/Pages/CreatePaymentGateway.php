@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\PaymentGatewayResource\Pages;
 
+use App\Filament\Concerns\ScopesToClient;
 use App\Filament\Resources\PaymentGatewayResource;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Facades\Auth;
 
 class CreatePaymentGateway extends CreateRecord
 {
@@ -12,8 +12,8 @@ class CreatePaymentGateway extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $tenant = filament()->getTenant();
-        $data['tenant_id'] = $tenant?->id ?? Auth::user()->tenant_id;
+        // Never trust a posted tenant_id: a gateway belongs to the signed-in user's client.
+        $data['tenant_id'] = ScopesToClient::ownTenantIdOrAbort();
 
         return $data;
     }
