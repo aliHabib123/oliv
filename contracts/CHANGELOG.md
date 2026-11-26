@@ -2,7 +2,7 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php` and `CheckoutV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
 ## 2026-11-26 — checkout v1: Apple Pay / Google Pay (card 3.9)
 
@@ -57,8 +57,6 @@ No new keys; app-config stays v1. The server only narrows what it sends.
   unchanged for 2-decimal currencies). An amount with more decimals than the currency has is a 422, never rounded. The
   app must send KWD/BHD/OMR totals with 3 decimals (it formats every amount with 2 today).
 
-`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php` and `DevicesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
-
 ## 2026-11-26 — devices v1: device registration linked to the signed-in shopper (card 3.10)
 
 New contract `devices/v1` for `POST /v1/device-tokens/register`, which had none. The response gains one key and
@@ -77,8 +75,6 @@ the request drops the unused `user_id` (ignored if sent), so the current app kee
   token renewal keeps the device linked. App side (card M3.7): register with the header after sign-in, without it after
   sign-out, and again after a password change.
 - Fixtures: `fixtures/devices-v1/register.customer.json`, `register.guest.json`, `requests/register.json`.
-
-`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
 ## 2026-11-26 — payments v1: Tamara checkout through the server; no PSP secrets in payment-settings (card 3.11)
 
