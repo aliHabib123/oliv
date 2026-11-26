@@ -3,6 +3,7 @@
 namespace App\Services\Payment;
 
 use App\Enums\PaymentGatewayType;
+use App\Exceptions\ChargeOutcomeUnknownException;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
@@ -12,6 +13,13 @@ use Illuminate\Support\Facades\Log;
 
 class TapService
 {
+    /** Prefix of our per-attempt wallet references (WalletPaymentService). */
+    public const WALLET_REFERENCE_PREFIX = 'yc_';
+
+    private const LOOKUP_PAGE_SIZE = 50;
+
+    private const LOOKUP_MAX_PAGES = 20;
+
     /**
      * Initialize a Tap payment session.
      *
@@ -77,6 +85,16 @@ class TapService
      */
     public function verifyPayment(string $chargeId, PaymentGateway $gateway): string
     {
+        // A wallet attempt whose charge answer never came is held under our reference (yc_...).
+        if (str_starts_with($chargeId, self::WALLET_REFERENCE_PREFIX)) {
+            $attemptAt = CheckoutSession::whereRelation('paymentTransactions', 'psp_transaction_id', $chargeId)->first()
+                ?->paymentTransactions()->where('psp_transaction_id', $chargeId)->first()?->created_at ?? now();
+            $found = $this->findWalletCharge($chargeId, $gateway, $attemptAt);
+
+            // Not at Tap once the charge request can no longer be in flight: it never went through.
+            return $found['status'] ?? ($attemptAt->diffInSeconds(now(), true) < ChargeOutcomeUnknownException::IN_FLIGHT_SECONDS ? 'pending' : 'failed');
+        }
+
         $config = $gateway->getServerConfig();
         $secretKey = $config['secret_key'] ?? null;
         $baseUrl = PaymentGatewayType::TAP->getApiUrl($gateway->is_test_mode);
@@ -109,14 +127,21 @@ class TapService
         }
 
         $data = $response->json();
-        $status = strtolower($data['status'] ?? '');
 
-        return match ($status) {
+        return $this->normalizeStatus($chargeId, $data['status'] ?? null);
+    }
+
+    /**
+     * @return string authorized|captured|failed|pending
+     */
+    private function normalizeStatus(string $chargeId, mixed $status): string
+    {
+        return match (strtolower((string) $status)) {
             'authorized', 'approved' => 'authorized',
             'captured', 'paid' => 'captured',
             'failed', 'cancelled', 'declined', 'voided', 'void', 'abandoned', 'restricted', 'timedout' => 'failed',
             'initiated', 'in_progress' => 'pending',
-            default => throw $this->unknownStatus($chargeId, $data['status'] ?? null),
+            default => throw $this->unknownStatus($chargeId, $status),
         };
     }
 
@@ -125,6 +150,227 @@ class TapService
         Log::error('Tap verify payment unknown status', ['charge_id' => $chargeId, 'psp_status' => $status]);
 
         return new PspApiException('tap', 'Unknown payment status');
+    }
+
+    /**
+     * Charge an Apple Pay or Google Pay token for the session amount: Tap turns the wallet token
+     * into a card token, then charges it. $reference is ours, unique per attempt.
+     *
+     * @param  array  $token  Apple Pay's PKPaymentToken {paymentData, ...}, or the decoded Google Pay token
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}
+     *
+     * @throws PspApiException
+     */
+    public function chargeWallet(CheckoutSession $session, PaymentGateway $gateway, string $wallet, array $token, string $reference, ?string $customerIp = null): array
+    {
+        $config = $gateway->getServerConfig();
+        $secretKey = $config['secret_key'] ?? null;
+
+        if (! $secretKey) {
+            throw new PspApiException('tap', 'Missing secret_key in gateway config');
+        }
+
+        $baseUrl = PaymentGatewayType::TAP->getApiUrl($gateway->is_test_mode);
+
+        $token = $this->walletRequest($session, $secretKey, "{$baseUrl}/v2/tokens", array_filter([
+            'type' => $wallet === PaymentGatewayType::APPLE_PAY ? 'applepay' : 'googlepay',
+            'token_data' => $wallet === PaymentGatewayType::APPLE_PAY ? $token['paymentData'] : $token,
+            'client_ip' => $customerIp,
+        ]), 'token');
+
+        if (! is_string($token['id'] ?? null)) {
+            throw new PspApiException('tap', 'Missing token id in response');
+        }
+
+        try {
+            return $this->createWalletCharge($session, $config, $secretKey, $baseUrl, $wallet, $token['id'], $reference);
+        } catch (PspApiException $e) {
+            // Sent, but no clear answer (connection, timeout, 5xx, unreadable): it may have been charged.
+            if ($e->isTransient() || $e->getCode() === 0) {
+                throw ChargeOutcomeUnknownException::from($e);
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}
+     */
+    private function createWalletCharge(CheckoutSession $session, array $config, string $secretKey, string $baseUrl, string $wallet, string $tokenId, string $reference): array
+    {
+        $charge = $this->walletRequest($session, $secretKey, "{$baseUrl}/v2/charges", [
+            'amount' => $session->amount, // major units, like the card charge
+            'currency' => $session->currency,
+            'threeDSecure' => true,
+            'save_card' => false,
+            'description' => 'Order '.$session->session_uuid,
+            'statement_descriptor' => 'YOTTOCODE',
+            'metadata' => [
+                'session_uuid' => $session->session_uuid,
+                'payment_method' => $wallet,
+            ],
+            'reference' => [
+                'transaction' => $reference,
+                'order' => 'ORD_'.$session->session_uuid,
+            ],
+            'receipt' => [
+                'email' => true,
+                'sms' => false,
+            ],
+            'customer' => [
+                'first_name' => $session->shipping_address['first_name'] ?? '',
+                'last_name' => $session->shipping_address['last_name'] ?? '',
+                'email' => $session->customer_email,
+            ],
+            'source' => [
+                'id' => $tokenId,
+            ],
+            'post' => [
+                'url' => config('app.url').'/api/v1/payments/tap/callback?session='.$session->session_uuid,
+            ],
+            'redirect' => [
+                'url' => PaymentReturnUrls::url('tap', 'redirect'),
+            ],
+            'merchant' => [
+                'id' => $config['merchant_id'] ?? null,
+            ],
+        ], 'charge');
+
+        $chargeId = $charge['id'] ?? null;
+
+        if (! is_string($chargeId) || $chargeId === '') {
+            throw new PspApiException('tap', 'Missing charge_id in response');
+        }
+
+        $status = $this->normalizeStatus($chargeId, $charge['status'] ?? null);
+
+        Log::info('Tap wallet charge', [
+            'session_uuid' => $session->session_uuid,
+            'wallet' => $wallet,
+            'charge_id' => $chargeId,
+            'psp_status' => $charge['status'] ?? null,
+        ]);
+
+        return $this->walletResult($chargeId, $status, $charge);
+    }
+
+    /**
+     * Look a wallet attempt up by our reference (reference.transaction) when its charge answer
+     * never came: Tap lists the charges created around the attempt, page by page. Null when Tap
+     * has no such charge.
+     *
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}|null
+     *
+     * @throws PspApiException when Tap can't be asked or its answer is not conclusive
+     */
+    public function findWalletCharge(string $reference, PaymentGateway $gateway, \DateTimeInterface $attemptAt): ?array
+    {
+        $secretKey = $gateway->getServerConfig()['secret_key'] ?? null;
+
+        if (! $secretKey) {
+            throw new PspApiException('tap', 'Missing secret_key in gateway config');
+        }
+
+        $baseUrl = PaymentGatewayType::TAP->getApiUrl($gateway->is_test_mode);
+        // The charge was created while the attempt's request could still be in flight; 5 min either side for clocks.
+        $period = ['date' => [
+            'from' => ($attemptAt->getTimestamp() - 300) * 1000,
+            'to' => ($attemptAt->getTimestamp() + ChargeOutcomeUnknownException::IN_FLIGHT_SECONDS + 300) * 1000,
+        ]];
+        $startingAfter = null;
+
+        for ($page = 1; $page <= self::LOOKUP_MAX_PAGES; $page++) {
+            try {
+                $response = Http::withHeaders(['Authorization' => "Bearer {$secretKey}"])
+                    ->timeout(30)
+                    ->post("{$baseUrl}/v2/charges/list", array_filter([
+                        'period' => $period,
+                        'limit' => self::LOOKUP_PAGE_SIZE,
+                        'starting_after' => $startingAfter,
+                    ]));
+            } catch (\Throwable $e) {
+                Log::error('Tap wallet lookup connection error', ['reference' => $reference, 'error' => $e->getMessage()]);
+                throw new PspApiException('tap', 'Wallet lookup connection error', null, 0, $e);
+            }
+
+            if (! $response->successful()) {
+                throw new PspApiException('tap', 'Wallet lookup returned '.$response->status(), null, $response->status());
+            }
+
+            $charges = $response->json('charges');
+
+            if (! is_array($charges)) {
+                throw new PspApiException('tap', 'Wallet lookup answer unreadable');
+            }
+
+            foreach ($charges as $charge) {
+                if (($charge['reference']['transaction'] ?? null) === $reference && is_string($charge['id'] ?? null)) {
+                    Log::info('Tap wallet lookup found the charge', ['reference' => $reference, 'charge_id' => $charge['id'], 'psp_status' => $charge['status'] ?? null]);
+
+                    return $this->walletResult($charge['id'], $this->normalizeStatus($charge['id'], $charge['status'] ?? null), $charge);
+                }
+            }
+
+            if (! $response->json('has_more')) {
+                Log::info('Tap wallet lookup: no charge for the reference', ['reference' => $reference, 'pages' => $page]);
+
+                return null;
+            }
+
+            $startingAfter = end($charges)['id'] ?? null;
+
+            if (! is_string($startingAfter)) {
+                throw new PspApiException('tap', 'Wallet lookup cannot page on');
+            }
+        }
+
+        // Too many charges in the window to be sure it isn't there.
+        throw new PspApiException('tap', 'Wallet lookup incomplete');
+    }
+
+    private function walletResult(string $chargeId, string $status, array $charge): array
+    {
+        return [
+            'psp_transaction_id' => $chargeId,
+            'status' => $status,
+            'psp_status' => strtolower((string) ($charge['status'] ?? '')),
+            'redirect_url' => $status === 'pending' ? ($charge['transaction']['url'] ?? null) : null,
+        ];
+    }
+
+    /**
+     * Wallet requests carry the shopper's wallet token: only status and error codes are logged.
+     */
+    private function walletRequest(CheckoutSession $session, string $secretKey, string $url, array $payload, string $step): array
+    {
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => "Bearer {$secretKey}",
+                'Content-Type' => 'application/json',
+            ])
+                ->timeout(30)
+                ->post($url, $payload);
+        } catch (\Throwable $e) {
+            Log::error('Tap wallet connection error', [
+                'session_uuid' => $session->session_uuid,
+                'step' => $step,
+                'error' => $e->getMessage(),
+            ]);
+            throw new PspApiException('tap', "Wallet {$step} connection error", null, 0, $e);
+        }
+
+        if (! $response->successful()) {
+            Log::error('Tap wallet error response', [
+                'session_uuid' => $session->session_uuid,
+                'step' => $step,
+                'status' => $response->status(),
+                'error_codes' => collect($response->json('errors') ?? [])->pluck('code')->filter()->values()->all(),
+            ]);
+            throw new PspApiException('tap', "Wallet {$step} returned ".$response->status(), null, $response->status());
+        }
+
+        return $response->json() ?? [];
     }
 
     /**

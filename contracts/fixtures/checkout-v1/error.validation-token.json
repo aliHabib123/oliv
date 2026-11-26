@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "error": "validation_failed",
+  "message": "The token is not a valid apple pay token.",
+  "errors": {
+    "token": ["The token is not a valid apple pay token."]
+  }
+}

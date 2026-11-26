@@ -290,9 +290,19 @@ class TapController extends Controller
             return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
         }
 
-        $transaction = PaymentTransaction::where('checkout_session_id', $session->id)
-            ->where('psp_type', 'tap')
-            ->first();
+        // This charge's transaction: by charge id, or a wallet attempt whose charge answer never came,
+        // still held under our reference (Tap echoes it as reference.transaction).
+        $reference = $payload['reference']['transaction'] ?? null;
+        $sessionTransactions = PaymentTransaction::where('checkout_session_id', $session->id)->where('psp_type', 'tap');
+
+        $transaction = (clone $sessionTransactions)->where('psp_transaction_id', (string) ($payload['id'] ?? ''))->first();
+
+        // reference.transaction is not in the hashstring: only link a charge no transaction holds yet.
+        if (! $transaction && is_string($reference) && str_starts_with($reference, TapService::WALLET_REFERENCE_PREFIX)
+            && ! PaymentTransaction::where('psp_type', 'tap')->where('psp_transaction_id', (string) ($payload['id'] ?? ''))->exists()) {
+            $transaction = (clone $sessionTransactions)->where('psp_transaction_id', $reference)->first();
+            $transaction?->forceFill(['psp_transaction_id' => (string) ($payload['id'] ?? '')]);
+        }
 
         if (! $transaction) {
             Log::warning('Tap callback: transaction not found', ['session_uuid' => $sessionUuid]);
@@ -305,6 +315,11 @@ class TapController extends Controller
             Log::warning('Tap callback: charge does not match the session', ['session_uuid' => $sessionUuid, 'charge_id' => $payload['id']]);
 
             return response()->json(['ok' => false, 'error' => 'Charge does not match the session'], 400);
+        }
+
+        if ($transaction->isDirty('psp_transaction_id')) {
+            $transaction->psp_session_data = array_diff_key($transaction->psp_session_data ?? [], ['outcome_unknown' => true]);
+            $transaction->save();
         }
 
         // Idempotent: skip if already terminal

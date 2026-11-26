@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "psp_error",
+  "message": "The payment could not be processed. Please contact the store."
+}

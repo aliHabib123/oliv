@@ -1,0 +1,23 @@
+{
+  "session_id": "7d0c2a1e-5b3f-4c8e-9a6d-2f1b0e4c7a91",
+  "psp_type": "tap",
+  "wallet": "apple_pay",
+  "token": {
+    "paymentData": {
+      "version": "EC_v1",
+      "data": "3+f4oOTwPa6f1UZ6tG2Hj0Y6vfn0Ae0nPn9VeXtJcXWcL3Q8bD2kq5d1u0nWw7yRz5u9EXAMPLE==",
+      "signature": "MIAGCSqGSIb3DQEHAqCAMIACAQExDzANBglghkgBZQMEAgEFADCABgkqhkiG9w0BBwEAAKCAMIID4jCCA4igAwIBAgIIEXAMPLE=",
+      "header": {
+        "ephemeralPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexampleEphemeralKeyQ8Yc1mP0r3a2Vt7eHk==",
+        "publicKeyHash": "LbsUwAT6w1JV9tFXocU813TCHks+LSuFF0R/eBkrWnQ=",
+        "transactionId": "4b7c9a1f0e2d3c5b6a7980f1e2d3c4b5a69788f9e0d1c2b3a4958677f8e9d0c1"
+      }
+    },
+    "paymentMethod": {
+      "displayName": "Visa 0492",
+      "network": "Visa",
+      "type": "debit"
+    },
+    "transactionIdentifier": "4B7C9A1F0E2D3C5B6A7980F1E2D3C4B5A69788F9E0D1C2B3A4958677F8E9D0C1"
+  }
+}

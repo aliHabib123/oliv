@@ -23,6 +23,7 @@
                 },
                 "supports_apple_pay": true,
                 "supports_google_pay": false,
+                "wallets": [],
                 "apple_pay_config": {
                     "merchant_id": "merchant.acme",
                     "supported_networks": [

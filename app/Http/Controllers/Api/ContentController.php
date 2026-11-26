@@ -9,6 +9,7 @@ use App\Http\Resources\AppConfigResource;
 use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
+use App\Models\PaymentGateway;
 use App\Services\Checkout\GuestEmail;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
@@ -295,7 +296,11 @@ class ContentController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'payment_settings', type: 'object'),
+                new OA\Property(
+                    property: 'payment_settings',
+                    type: 'object',
+                    description: 'payment_methods[].wallets (card 3.9, contracts/checkout/v1/payment_wallets.schema.json): the wallets the app may offer through that method, for POST /v1/checkout/wallet-pay. apple_pay {psp_type, merchant_id, country_code, supported_networks, merchant_capabilities}; google_pay {psp_type, environment, gateway, gateway_merchant_id (PAYMENT_GATEWAY tokenization), merchant_id, merchant_name, allowed_card_networks, allowed_auth_methods}. Empty object when none. Public values only.',
+                ),
             ]
         )
     )]
@@ -352,7 +357,7 @@ class ContentController extends Controller
             }
 
             // Build payment methods array with only public fields
-            $paymentMethods = $gateways->map(function ($gateway) {
+            $paymentMethods = $gateways->map(function ($gateway) use ($store) {
                 $method = [
                     'type' => $gateway->gateway_type,
                     'display_name' => $gateway->display_name ?: PaymentGatewayType::from($gateway->gateway_type)->getLabel(),
@@ -360,6 +365,7 @@ class ContentController extends Controller
                     'config' => $gateway->getPublicConfig(),
                     'supports_apple_pay' => $gateway->apple_pay_enabled,
                     'supports_google_pay' => $gateway->google_pay_enabled,
+                    'wallets' => $this->walletsFor($gateway, $store?->country),
                 ];
 
                 // Include Apple Pay config for enabled gateways
@@ -398,5 +404,45 @@ class ContentController extends Controller
             'ok' => true,
             'payment_settings' => $paymentSettings,
         ]);
+    }
+
+    /**
+     * Wallets the app may offer through this gateway (card 3.9), for POST /v1/checkout/wallet-pay:
+     * switched on, chargeable by the server and with the public ids the wallet sheets need.
+     * contracts/checkout/v1/payment_wallets.schema.json
+     */
+    private function walletsFor(PaymentGateway $gateway, ?string $storeCountry): object
+    {
+        $type = PaymentGatewayType::from($gateway->gateway_type);
+        $config = $gateway->getPublicConfig();
+        $walletConfig = $gateway->getPublicWalletConfig();
+        $wallets = [];
+
+        if ($gateway->offersWallet(PaymentGatewayType::APPLE_PAY) && filled($walletConfig['apple_pay_merchant_id'] ?? null)) {
+            $wallets[PaymentGatewayType::APPLE_PAY] = [
+                'psp_type' => $type->checkoutPspType(),
+                'merchant_id' => $walletConfig['apple_pay_merchant_id'],
+                'country_code' => $storeCountry ?: 'AE',
+                'supported_networks' => ['visa', 'masterCard', 'amex', 'mada'],
+                'merchant_capabilities' => ['supports3DS'],
+            ];
+        }
+
+        $tokenization = $type->googlePayTokenization();
+
+        if ($tokenization && $gateway->offersWallet(PaymentGatewayType::GOOGLE_PAY) && filled($config[$tokenization['merchant_id_field']] ?? null)) {
+            $wallets[PaymentGatewayType::GOOGLE_PAY] = [
+                'psp_type' => $type->checkoutPspType(),
+                'environment' => $gateway->is_test_mode ? 'TEST' : 'PRODUCTION',
+                'gateway' => $tokenization['gateway'],
+                'gateway_merchant_id' => $config[$tokenization['merchant_id_field']],
+                'merchant_id' => $walletConfig['google_pay_merchant_id'] ?? null,
+                'merchant_name' => $walletConfig['google_pay_merchant_name'] ?? null,
+                'allowed_card_networks' => ['VISA', 'MASTERCARD', 'AMEX'],
+                'allowed_auth_methods' => ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
+            ];
+        }
+
+        return (object) $wallets;
     }
 }

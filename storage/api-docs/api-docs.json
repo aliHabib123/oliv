@@ -1957,6 +1957,7 @@
                                             "type": "boolean"
                                         },
                                         "payment_settings": {
+                                            "description": "payment_methods[].wallets (card 3.9, contracts/checkout/v1/payment_wallets.schema.json): the wallets the app may offer through that method, for POST /v1/checkout/wallet-pay. apple_pay {psp_type, merchant_id, country_code, supported_networks, merchant_capabilities}; google_pay {psp_type, environment, gateway, gateway_merchant_id (PAYMENT_GATEWAY tokenization), merchant_id, merchant_name, allowed_card_networks, allowed_auth_methods}. Empty object when none. Public values only.",
                                             "type": "object"
                                         }
                                     },
@@ -3563,6 +3564,97 @@
                     },
                     "502": {
                         "description": "Tap API error"
+                    }
+                },
+                "security": [
+                    {
+                        "AppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/checkout/wallet-pay": {
+            "post": {
+                "tags": [
+                    "Checkout"
+                ],
+                "summary": "Pay a checkout session with Apple Pay or Google Pay",
+                "description": "Charges the session amount (never an amount from the app) with the wallet token through the client's PSP and records the payment, like record-payment does for a card. Then call /v1/checkout/confirm. One payment per session: calling again returns the payment already on the session instead of charging twice. Which PSP takes which wallet, with the merchant ids for the wallet sheets, is in /v1/payment-settings payment_methods[].wallets. Contract: contracts/checkout/v1 (requests/wallet_pay, wallet_pay, error).",
+                "operationId": "c60d2dc98550aaebb68eb010b138f37d",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceDeviceId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "session_id",
+                                    "psp_type",
+                                    "wallet",
+                                    "token"
+                                ],
+                                "properties": {
+                                    "session_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    },
+                                    "psp_type": {
+                                        "description": "payment_methods[].wallets.<wallet>.psp_type from /v1/payment-settings. Other PSPs answer 422 wallet_not_supported.",
+                                        "type": "string",
+                                        "enum": [
+                                            "tap",
+                                            "aps"
+                                        ]
+                                    },
+                                    "wallet": {
+                                        "type": "string",
+                                        "enum": [
+                                            "apple_pay",
+                                            "google_pay"
+                                        ]
+                                    },
+                                    "token": {
+                                        "description": "apple_pay: the PKPaymentToken as an object {paymentData: {version, data, signature, header: {ephemeralPublicKey, publicKeyHash, transactionId}}, paymentMethod?: {displayName, network, type}, transactionIdentifier?}. google_pay: paymentMethodData.tokenizationData.token, the JSON string as Google Pay returns it.",
+                                        "oneOf": [
+                                            {
+                                                "type": "object"
+                                            },
+                                            {
+                                                "type": "string"
+                                            }
+                                        ]
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Payment recorded: {ok, transaction_id, status (captured|authorized|pending), psp_type, wallet, redirect_url}. captured or authorized: call confirm. pending: open redirect_url (3-D Secure) when set, then call confirm. Calling wallet-pay again while it is pending asks the PSP: still pending returns it, failed or abandoned charges the new token."
+                    },
+                    "402": {
+                        "description": "Error \"payment_declined\": the PSP declined the card or refused the token. The session stays open: the shopper can try again or pick another method."
+                    },
+                    "404": {
+                        "description": "Error \"session_not_found\""
+                    },
+                    "409": {
+                        "description": "Error \"session_not_payable\" (failed or expired session; current_status), \"session_expiring\" (under 2 minutes left, no new charge; start a new checkout), or \"payment_in_progress\": another call for this session is charging (retry_after), or another method's payment is already on the session."
+                    },
+                    "422": {
+                        "description": "Error \"validation_failed\" (errors per field), or \"wallet_not_supported\": this PSP cannot take this wallet or the client has not switched it on."
+                    },
+                    "502": {
+                        "description": "Error \"psp_error\": the client's payment setup is broken or the PSP refused our request. Not a shopper decline."
+                    },
+                    "503": {
+                        "description": "Error \"psp_unavailable\": the PSP could not be reached or its answer to the charge was unclear. The shopper may have been charged: call wallet-pay again after retry_after seconds (also in Retry-After) with the same session and a fresh token; the server first settles the earlier attempt with the PSP and answers it if it went through, and only charges again once the PSP shows it did not."
                     }
                 },
                 "security": [

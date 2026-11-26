@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/checkout/v1/requests/wallet_pay.schema.json",
+  "title": "POST /v1/checkout/wallet-pay body",
+  "description": "Pays a checkout session (POST /v1/checkout/session) with Apple Pay or Google Pay. Headers: X-App-Key, X-Device-ID. There is no amount: the server always charges the session amount in the session currency, so the app shows that amount on the wallet sheet. psp_type and the ids for the wallet sheet come from GET /v1/payment-settings payment_methods[].wallets (payment_wallets.schema.json). Answers wallet_pay.schema.json or error.schema.json; then call POST /v1/checkout/confirm as after a card payment. Calling again for the same session never charges twice: it answers the payment already on the session.",
+  "type": "object",
+  "required": ["session_id", "psp_type", "wallet", "token"],
+  "additionalProperties": false,
+  "properties": {
+    "session_id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "session_id from POST /v1/checkout/session." },
+    "psp_type": { "type": "string", "enum": ["tap", "aps"], "description": "wallets.<wallet>.psp_type from /v1/payment-settings. Other known PSPs answer 422 wallet_not_supported." },
+    "wallet": { "type": "string", "enum": ["apple_pay", "google_pay"] },
+    "token": {
+      "description": "The wallet's payment token, never logged or stored by the server.",
+      "anyOf": [
+        { "$ref": "#/$defs/apple_pay_token" },
+        { "type": "string", "minLength": 2, "maxLength": 20000, "description": "Google Pay: paymentMethodData.tokenizationData.token exactly as Google Pay returns it (a JSON string with signature, protocolVersion, signedMessage and, for ECv2, intermediateSigningKey)." }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "wallet": { "const": "apple_pay" } } },
+      "then": { "properties": { "token": { "$ref": "#/$defs/apple_pay_token" } } },
+      "else": { "properties": { "token": { "type": "string" } } }
+    }
+  ],
+  "$defs": {
+    "apple_pay_token": {
+      "description": "Apple Pay: the PKPaymentToken as an object. paymentData is the encrypted payment data as Apple returns it (the PSP decrypts it) (the pay plugin gives it as a JSON string: decode it); paymentMethod and transactionIdentifier as Apple returns them.",
+      "type": "object",
+      "required": ["paymentData"],
+      "additionalProperties": false,
+      "properties": {
+        "paymentData": {
+          "type": "object",
+          "required": ["version", "data", "signature", "header"],
+          "properties": {
+            "version": { "type": "string", "minLength": 1 },
+            "data": { "type": "string", "minLength": 1 },
+            "signature": { "type": "string", "minLength": 1 },
+            "header": {
+              "type": "object",
+              "required": ["ephemeralPublicKey", "publicKeyHash", "transactionId"],
+              "properties": {
+                "ephemeralPublicKey": { "type": "string", "minLength": 1 },
+                "publicKeyHash": { "type": "string", "minLength": 1 },
+                "transactionId": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
+        "paymentMethod": {
+          "type": "object",
+          "properties": {
+            "displayName": { "type": "string" },
+            "network": { "type": "string" },
+            "type": { "type": "string" }
+          }
+        },
+        "transactionIdentifier": { "type": "string" }
+      }
+    }
+  }
+}

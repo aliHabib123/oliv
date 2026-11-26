@@ -223,21 +223,22 @@ class PspWebhookSignatureTest extends TestCase
     public static function mismatchedCharges(): array
     {
         return [
-            'another charge' => [['id' => 'chg_TS01OTHER']],
-            'lower amount' => [['amount' => 1]],
-            'other currency' => [['currency' => 'SAR']],
+            // A charge id the session doesn't hold has no transaction to update (card 3.9).
+            'another charge' => [['id' => 'chg_TS01OTHER'], 404, 'Transaction not found'],
+            'lower amount' => [['amount' => 1], 400, 'Charge does not match the session'],
+            'other currency' => [['currency' => 'SAR'], 400, 'Charge does not match the session'],
         ];
     }
 
     #[DataProvider('mismatchedCharges')]
-    public function test_tap_signed_charge_for_another_session_is_rejected(array $change): void
+    public function test_tap_signed_charge_for_another_session_is_rejected(array $change, int $status, string $error): void
     {
         $transaction = $this->transaction('tap', self::SECRETS['tap'], self::TAP_CHARGE['id']);
         $charge = [...self::TAP_CHARGE, ...$change];
 
         $this->tapCallback($transaction, $charge, ['hashstring' => self::tapHashFor($charge, 'sk_test_tap')])
-            ->assertStatus(400)
-            ->assertJson(['ok' => false, 'error' => 'Charge does not match the session']);
+            ->assertStatus($status)
+            ->assertJson(['ok' => false, 'error' => $error]);
         $this->assertUnchanged($transaction);
         $this->assertNull($transaction->fresh()->psp_session_data);
     }

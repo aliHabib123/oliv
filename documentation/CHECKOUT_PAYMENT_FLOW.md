@@ -107,6 +107,32 @@ The system supports a **SDK-based checkout flow** where the mobile app handles p
 
 ---
 
+### 2b. Apple Pay / Google Pay (instead of Record Payment)
+
+**Endpoint:** `POST /v1/checkout/wallet-pay` (card 3.9; contract `contracts/checkout/v1`)
+
+The wallet sheet gives the app a token; the server charges it, so there is no PSP SDK step and no record-payment call.
+
+```json
+{
+  "session_id": "uuid-here",
+  "psp_type": "tap",
+  "wallet": "apple_pay",
+  "token": { "paymentData": { "version": "EC_v1", "data": "...", "signature": "...", "header": { "...": "..." } }, "paymentMethod": { "...": "..." } }
+}
+```
+
+- Google Pay: `token` is `paymentMethodData.tokenizationData.token`, the JSON string as Google returns it.
+- Which PSP takes which wallet, with the Apple merchant id and the Google Pay gateway ids: `/v1/payment-settings` `payment_methods[].wallets`. Today: Tap (Apple Pay, Google Pay), APS (Apple Pay). Others answer `422 wallet_not_supported`.
+- The amount is always the session's. Tap: wallet token -> `POST /v2/tokens` -> charge in major units. APS: `PURCHASE` with `digital_wallet=APPLE_PAY`, amount in minor units, a new merchant reference per attempt.
+- `200 {ok, transaction_id, status, psp_type, wallet, redirect_url}`: `captured`/`authorized` -> call confirm. `pending` -> open `redirect_url` (3-D Secure), then confirm.
+- `402 payment_declined`: session stays open, the shopper can try again (only explicit PSP declines fail an attempt). `502 psp_error`: setup problem. `409 session_not_payable` / `payment_in_progress`.
+- `503 psp_unavailable` (Retry-After): the PSP was unreachable or its answer to the charge unclear. The attempt stays `pending` under our reference (`yc_...`, flag `outcome_unknown`). The next wallet-pay for the session first looks it up (Tap: charge list by `reference.transaction`; APS: CHECK_STATUS by `merchant_reference`): paid there -> that is the answer, no second charge; not found -> failed and charged again, but only 90 s after the attempt (it may still be in flight). Confirm on a Tap attempt like this looks it up the same way.
+- One payment per session: a repeat call answers the payment already on it; a 3-D Secure payment still pending is asked again first (failed or abandoned at the PSP: the new token is charged). No new charge with under 2 minutes left on the session (`409 session_expiring`). Tokens are never logged or stored.
+- Tap callbacks find their transaction by charge id, or for an unsettled wallet attempt by `reference.transaction`.
+
+---
+
 ### 3. Confirm Checkout
 
 **Endpoint:** `POST /v1/checkout/confirm`

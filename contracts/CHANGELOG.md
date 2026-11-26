@@ -2,7 +2,33 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php` and `AppConfigV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php` and `CheckoutV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-11-26 — checkout v1: Apple Pay / Google Pay (card 3.9)
+
+New contract `checkout/v1` (additive; nothing the app reads today changes).
+
+- `POST /v1/checkout/wallet-pay`, body `requests/wallet_pay.schema.json`: `{session_id, psp_type, wallet, token}`.
+  `wallet` is `apple_pay` (token: the PKPaymentToken object, `paymentData` decoded from the string the pay plugin gives)
+  or `google_pay` (token: `paymentMethodData.tokenizationData.token`, the JSON string as Google returns it). No amount:
+  the server charges the session amount. Replaces record-payment for wallets; call `POST /v1/checkout/confirm` after it.
+- 200 answer `wallet_pay.schema.json`: `{ok, transaction_id, status: captured|authorized|pending, psp_type, wallet,
+  redirect_url}`; `redirect_url` (3-D Secure) only when pending. A repeat call for the session answers the same payment.
+- Errors `error.schema.json`: 402 `payment_declined` (session stays open), 404 `session_not_found` / `client_not_found`,
+  409 `session_not_payable` (`current_status`) / `session_expiring` (under 2 minutes left: no new charge) / `payment_in_progress` (`retry_after` when a concurrent call is charging),
+  422 `validation_failed` (`errors`) / `wallet_not_supported`, 502 `psp_error`, 503 `psp_unavailable` (`retry_after`).
+  On 503 the shopper may have been charged: call wallet-pay again for the session after `retry_after` (up to 90 s);
+  the server settles the earlier attempt with the PSP first and never charges twice.
+  A call while a 3-D Secure payment is pending asks the PSP again: still pending answers it, failed or abandoned
+  lets a new charge go ahead.
+- `GET /v1/payment-settings`: each `payment_methods[]` gains `wallets` (`payment_wallets.schema.json`), the wallets the
+  app may offer through it with their public ids: `apple_pay {psp_type, merchant_id, country_code, supported_networks,
+  merchant_capabilities}`, `google_pay {psp_type, environment, gateway, gateway_merchant_id, merchant_id, merchant_name,
+  allowed_card_networks, allowed_auth_methods}`. `{}` when none. Offer a wallet only from here: the older
+  `supports_apple_pay` / `apple_pay_config` / `google_pay_config` / `supported_digital_wallets` keys stay but may list
+  a wallet the server can't charge (e.g. APS Google Pay, Stripe).
+- Fixtures: `fixtures/checkout-v1/` (wallet_pay captured, authorized, pending-3ds; one per error code; payment_wallets
+  for Tap, APS and none; Apple Pay and Google Pay request bodies).
 
 ## 2026-11-26 — old app shapes removed (card 3.7; app side M3.5)
 

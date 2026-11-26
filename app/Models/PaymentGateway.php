@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PaymentGatewayType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -55,9 +56,9 @@ class PaymentGateway extends Model
      */
     public function getPublicConfig(): array
     {
-        $gatewayType = \App\Enums\PaymentGatewayType::tryFrom($this->gateway_type);
+        $gatewayType = PaymentGatewayType::tryFrom($this->gateway_type);
 
-        if (!$gatewayType) {
+        if (! $gatewayType) {
             return [];
         }
 
@@ -65,6 +66,37 @@ class PaymentGateway extends Model
         $publicFields = $gatewayType->getPublicFields();
 
         return array_intersect_key($config, array_flip($publicFields));
+    }
+
+    /**
+     * Wallet settings that are safe to expose in the public API (e.g. the Apple Pay merchant id).
+     */
+    public function getPublicWalletConfig(): array
+    {
+        $gatewayType = PaymentGatewayType::tryFrom($this->gateway_type);
+
+        if (! $gatewayType) {
+            return [];
+        }
+
+        return array_intersect_key($this->wallet_config ?? [], array_flip($gatewayType->getPublicWalletFields()));
+    }
+
+    /**
+     * Whether shoppers may pay with this wallet (apple_pay, google_pay) here: switched on for
+     * the client and one the server can charge.
+     */
+    public function offersWallet(string $wallet): bool
+    {
+        $gatewayType = PaymentGatewayType::tryFrom($this->gateway_type);
+
+        $switchedOn = match ($wallet) {
+            PaymentGatewayType::APPLE_PAY => $this->apple_pay_enabled,
+            PaymentGatewayType::GOOGLE_PAY => $this->google_pay_enabled,
+            default => false,
+        };
+
+        return $this->is_enabled && $switchedOn && $gatewayType && in_array($wallet, $gatewayType->chargeableWallets(), true);
     }
 
     /**
@@ -81,9 +113,9 @@ class PaymentGateway extends Model
      */
     public function hasValidConfig(): bool
     {
-        $gatewayType = \App\Enums\PaymentGatewayType::tryFrom($this->gateway_type);
+        $gatewayType = PaymentGatewayType::tryFrom($this->gateway_type);
 
-        if (!$gatewayType) {
+        if (! $gatewayType) {
             return false;
         }
 

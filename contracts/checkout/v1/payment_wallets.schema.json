@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/checkout/v1/payment_wallets.schema.json",
+  "title": "GET /v1/payment-settings payment_methods[].wallets",
+  "description": "The wallets the app may offer through one payment method, for POST /v1/checkout/wallet-pay: switched on by the client, chargeable by the server and with every public id the wallet sheet needs. An empty object when none. Offer a wallet only when it is here (the older supports_apple_pay / supports_google_pay / apple_pay_config / google_pay_config keys stay, but may list a wallet the server can't charge). Public values only: no secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "apple_pay": {
+      "type": "object",
+      "required": ["psp_type", "merchant_id", "country_code", "supported_networks", "merchant_capabilities"],
+      "additionalProperties": false,
+      "properties": {
+        "psp_type": { "type": "string", "enum": ["tap", "aps"] },
+        "merchant_id": { "type": "string", "minLength": 1, "description": "Apple Pay merchant identifier (PKPaymentRequest.merchantIdentifier); the app's entitlement must include it." },
+        "country_code": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "supported_networks": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "merchant_capabilities": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "google_pay": {
+      "type": "object",
+      "required": ["psp_type", "environment", "gateway", "gateway_merchant_id", "merchant_id", "merchant_name", "allowed_card_networks", "allowed_auth_methods"],
+      "additionalProperties": false,
+      "properties": {
+        "psp_type": { "type": "string", "enum": ["tap", "aps"] },
+        "environment": { "type": "string", "enum": ["TEST", "PRODUCTION"] },
+        "gateway": { "type": "string", "minLength": 1, "description": "tokenizationSpecification.parameters.gateway (type PAYMENT_GATEWAY)." },
+        "gateway_merchant_id": { "type": "string", "minLength": 1, "description": "tokenizationSpecification.parameters.gatewayMerchantId." },
+        "merchant_id": { "type": ["string", "null"], "description": "merchantInfo.merchantId (Google Pay Business Console); needed in PRODUCTION." },
+        "merchant_name": { "type": ["string", "null"], "description": "merchantInfo.merchantName; the app may use the client's name when null." },
+        "allowed_card_networks": { "type": "array", "minItems": 1, "items": { "type": "string", "enum": ["AMEX", "DISCOVER", "INTERAC", "JCB", "MASTERCARD", "VISA"] } },
+        "allowed_auth_methods": { "type": "array", "minItems": 1, "items": { "type": "string", "enum": ["PAN_ONLY", "CRYPTOGRAM_3DS"] } }
+      }
+    }
+  }
+}

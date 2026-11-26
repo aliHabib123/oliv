@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\ShopifyWebhookController;
 use App\Http\Controllers\Api\TabbyController;
 use App\Http\Controllers\Api\TamaraController;
 use App\Http\Controllers\Api\TapController;
+use App\Http\Controllers\Api\WalletPaymentController;
 use App\Http\Middleware\RequireDeviceId;
 use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Middleware\ResolveCustomerToken;
@@ -54,7 +55,7 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
 
         // Cart and checkout endpoints: every shopper's cart is keyed by their X-Device-ID.
         // A signed-in shopper's X-Customer-Token is optional here, but an invalid one is a 401,
-        // except after payment (record-payment, confirm), where it's ignored: the session
+        // except after payment (record-payment, wallet-pay, confirm), where it's ignored: the session
         // already holds the customer.
         Route::middleware(RequireDeviceId::class)->group(function () {
             Route::middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::OPTIONAL)->group(function () {
@@ -69,6 +70,7 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
 
             Route::middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::IGNORE_INVALID)->group(function () {
                 Route::post('v1/checkout/record-payment', [CheckoutSessionController::class, 'recordPayment']);
+                Route::post('v1/checkout/wallet-pay', [WalletPaymentController::class, 'pay']);
                 Route::post('v1/checkout/confirm', [CheckoutSessionController::class, 'confirm']);
             });
         });
