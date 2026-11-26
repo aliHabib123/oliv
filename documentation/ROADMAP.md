@@ -170,23 +170,24 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Send push to one customer or a customer segment from the portal
 
 **3.12 Paid amount matches the checkout `[API]`** — was B15 (Ali, 26 Nov)
-- [ ] `verifyPayment()` for Tabby, Tamara, Tap and APS returns status + amount + currency (APS minor units, others decimal, via the currency exponent helpers)
-- [ ] Confirm, record-payment, webhooks/callbacks and the reconciler compare the paid amount and currency to the session total; on a mismatch flag for review (`amount_mismatch`) + staff alert, never place the order; also clear the `mark_paid_failed` flag when a session reaches `order_created` (from B16)
+- [x] `verifyPayment()` for Tabby, Tamara, Tap and APS returns status + amount + currency (APS minor units, others decimal, via the currency exponent helpers)
+- [x] Confirm, record-payment, webhooks/callbacks and the reconciler compare the paid amount and currency to the session total; on a mismatch flag for review (`amount_mismatch`) + staff alert, never place the order; also clear the `mark_paid_failed` flag when a session reaches `order_created` (from B16)
 - [ ] 🔑 Confirm which amount/currency fields APS CHECK_STATUS returns, in sandbox (Ali)
 
 **3.13 Remove old wallet endpoints + Tamara authorise `[API]`** — was B13 (Ali, 26 Nov)
-- [ ] Delete `/v1/payments/tap/apple-pay`, `/v1/payments/aps/apple-pay`, `/aps/apple-pay/session`; retire `/v1/payments/aps/initialize` (hosted page that returns `access_code`; the app doesn't call it)
-- [ ] Wallet path on 3.6: `isSystemError()` instead of `UNCLEAR_MESSAGES`, `recordPaid()` in WalletPaymentService; a declined/abandoned 3DS Tap callback fails the attempt, not the session; the expiry job settles `outcome_unknown` wallet attempts; an exception after the PSP call keeps the attempt pending
-- [ ] Call Tamara `POST /orders/{id}/authorise` after an `approved` notification/confirm
+- [x] Delete `/v1/payments/tap/apple-pay`, `/v1/payments/aps/apple-pay`, `/aps/apple-pay/session`; retire `/v1/payments/aps/initialize` (hosted page that returns `access_code`; the app doesn't call it)
+- [x] Wallet path on 3.6: `isSystemError()` instead of `UNCLEAR_MESSAGES`, `recordPaid()` in WalletPaymentService; a declined/abandoned 3DS Tap callback fails the attempt, not the session; the expiry job settles `outcome_unknown` wallet attempts; an exception after the PSP call keeps the attempt pending
+- [x] Call Tamara `POST /orders/{id}/authorise` after an `approved` notification/confirm
+- [x] One payment can't pay two sessions (from 3.12 QA): APS `sessionReferences()` only from server-issued references (sdk-token / wallet `psp_session_data`), never the app's `psp_transaction_id`; drop the app-chosen `merchant_reference` in sdk-token; record-payment refuses a `(tenant, psp_type, psp_transaction_id)` already on another session (unique index); fix the OpenAPI note that `payment_pending` always becomes 402 `payment_expired`
 
 **3.14 Shopify compliance + webhook setup `[API]`** — was B12 (Ali, 26 Nov)
-- [ ] Mandatory compliance webhooks: `customers/data_request`, `customers/redact`, `shop/redact` (verified with the 3.8 HMAC check)
-- [ ] Register webhook subscriptions in code when a client connects Shopify; per-client app secrets if clients use custom apps
-- [ ] `TapService::createRefund` uses the session currency, not hard-coded SAR
+- [x] Mandatory compliance webhooks: `customers/data_request`, `customers/redact`, `shop/redact` (verified with the 3.8 HMAC check)
+- [x] Register webhook subscriptions in code when a client connects Shopify; per-client app secrets if clients use custom apps
+- [x] `TapService::createRefund` uses the session currency, not hard-coded SAR
 
 **3.15 Push hardening `[API]` `[Portal]`** — was B14 (Ali, 26 Nov)
-- [ ] One-customer push searches the store's whole customer list (CommerceProvider customer search; Shopify `read_customers`)
-- [ ] Re-registering a device without proof of ownership can't unlink it; `device_tokens.push_token` unique per client instead of global
+- [x] One-customer push searches the store's whole customer list (CommerceProvider customer search; Shopify `read_customers`)
+- [x] Re-registering a device without proof of ownership can't unlink it; `device_tokens.push_token` unique per client instead of global
 
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
@@ -226,8 +227,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Stop reading APS `access_code` (removed from sdk-token in 3.11); remove the APS/Tap token and hash prints still in aps_payment_service.dart / payment_service.dart if M3.5 hasn't
 
 **M3.10 App checkout follow-ups** — was B16 (Ali, 26 Nov); server part is in 3.12
-- [ ] Handle 409 `order_with_store` from confirm: "Your payment was received; the store is completing your order" (en/ar), no confirm retry, no new charge; handle `payment_pending` the same way if still missing
-- [ ] Wallet edge cases from M3.6 QA: same person with a new cart id (guest → customer sign-in, country switch) confirms the kept wallet session before a new charge, without resetting the new cart; an unclear 3DS-closed attempt isn't shown as "being confirmed"; `retryPending` clears `WalletRetryStore.current`
+- [x] Handle 409 `order_with_store` from confirm: "Your payment was received; the store is completing your order" (en/ar), no confirm retry, no new charge; handle `payment_pending` the same way if still missing
+- [x] Wallet edge cases from M3.6 QA: same person with a new cart id (guest → customer sign-in, country switch) confirms the kept wallet session before a new charge, without resetting the new cart; an unclear 3DS-closed attempt isn't shown as "being confirmed"; `retryPending` clears `WalletRetryStore.current`
 
 **M3.8 Store release 🔑** — needs store accounts
 - [ ] Signed builds per client; TestFlight + Play internal track pipeline
@@ -249,6 +250,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B15 → 3.12 Paid amount matches the checkout | API | `verifyPayment()` for Tabby, Tamara, Tap and APS returns amount + currency (APS minor units, others decimal; confirm APS CHECK_STATUS fields in sandbox); confirm, record-payment, webhooks and the reconciler compare it to the session total and flag + alert on a mismatch instead of placing the order. Today a session is paid on PSP status alone |
 | B16 → M3.10 (+ 3.12) App checkout follow-ups | Mobile | Handle 409 `order_with_store` from confirm ("payment received, the store is completing your order"; no retry, no new charge). M3.6 LOWs: same person with a new cart id (guest → customer sign-in, country switch) confirms the kept wallet session before the new charge, without resetting the new cart; an unclear 3DS-closed attempt isn't shown as "being confirmed"; `retryPending` clears `WalletRetryStore.current`. Server: clear the `mark_paid_failed` flag when the session reaches `order_created` |
 | B12 → 3.14 Shopify compliance + webhook setup | API | Mandatory Shopify compliance webhooks (customers/data_request, customers/redact, shop/redact); register webhook subscriptions in code on connect; per-client app secrets if clients use custom apps; `TapService::createRefund` hard-codes SAR |
+| B17 Payment follow-ups (from 3.13 QA) | API + Mobile | Skip Tamara authorise unless the session is still payable (or alert staff when another payment lands on an `order_created` session); Tap callback merges only a whitelist of payload fields into `psp_session_data`; app handles 409 `payment_already_used`; decide whether to keep the APS callback (only removed flows used it); OAuth connect clears a leftover custom-app `shopify_client_secret` (else platform-signed webhooks for that client are rejected, incl. compliance); set `shopify_connected_at` for custom-app clients too (30-day redact fallback); app retries a failed server logout on next start/resume (since 3.15 a guest re-register no longer unlinks, so a failed logout leaves the device linked up to 14 days); sync `contracts/devices/v1` (description only) to the app |
 | B4 Infrastructure rename 🔑 | Ops | GitHub repos/org, `~/Herd/oliv` folder, `portal.oliv.tech` domain, demo bundle id `tech.olivdemo.app`, Firebase `oliv-mobile`, Apple Pay ids |
 
 ## What needs Ali (🔑)

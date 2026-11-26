@@ -39,11 +39,11 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | M3.6 | Mobile | merged | card/M3.6-wallet-payments | yottocode-app | Merged locally (26 Nov, 8551264) after a 3rd fix pass; QA PASS at 5aee381. LOW follow-ups → B16. 🔑 Device tests: wallets, KWD on APS/Tap, sign-out with a kept wallet session. Details: card-notes/M3.6.md |
 | M3.7 | Mobile | merged | card/M3.7-customer-push | yottocode-app | Merged locally (26 Nov, 3712d7c) with 3.10. 🔑 Device test: push after sign-in/sign-out. |
 | M3.9 | Mobile | merged | card/M3.9-tamara-server | yottocode-app | Merged locally (26 Nov, 2b85b3e) with 3.11. 🔑 Device test: Tamara via the server (en/ar), APS card with the server's merchant reference. |
-| 3.12 | API | todo | | oliv | Was B15. Paid amount/currency checked against the session. |
-| 3.13 | API | todo | | oliv | Was B13. Needs 3.12 merged or as base (same payment files). |
-| 3.14 | API | todo | | oliv | Was B12. |
-| 3.15 | API | todo | | oliv | Was B14. |
-| M3.10 | Mobile | todo | | yottocode-app | Was B16 (app part). Base app main (has 3.6's 409 `order_with_store`). |
+| 3.12 | API | review | card/3.12-paid-amount-check | oliv | QA PASS (26 Nov) at bc8fc3a (1535 tests). Fails closed: a paid answer without an amount places no order (`payment_pending`, then flagged `psp_answer_unclear`). New 409 `payment_review`; merge with app M3.10. 🔑 APS sandbox: does CHECK_STATUS return `merchant_reference` + `authorized_amount`/`captured_amount` (minor units) + `currency`? Until confirmed, APS payments may be flagged for staff instead of placed. Replay of one payment on a same-total session → 3.13. |
+| 3.13 | API | review | card/3.13-old-wallet-endpoints | oliv | QA PASS (26 Nov) at 3cd683c (1585 tests). Base 3.12: merge after it. Deploy: migrate (unique payment id per client; renames existing duplicates). 🔑 Tamara sandbox: authorise response; APS sandbox: CHECK_STATUS with Apple Pay credentials. LOWs → B17. |
+| 3.14 | API | review | card/3.14-shopify-compliance | oliv | QA PASS (27 Nov) at 7cc427e (1541 tests). Deploy: migrate; `php artisan commerce:register-webhooks`; check no two active clients share a shop domain. 🔑 Partner dashboard compliance URLs; scope for customer data erasure; shop/redact keeps the client + emptied financial records: OK? Encrypt `shopify_client_secret`? Export retention? A client with a leftover custom secret loses platform webhooks → B17. |
+| 3.15 | API | review | card/3.15-push-hardening | oliv | QA PASS (27 Nov) at 273ae74 (1514 tests). Deploy: migrate (push_token unique per client). 🔑 Add `read_customers` to the Shopify app + production SHOPIFY_APP_SCOPES (stores re-approve; Protected Customer Data). Known limit: anyone with an account can relink a device whose push token they know (needs device attestation to close). Failed app logout → B17. |
+| M3.10 | Mobile | review | card/M3.10-checkout-followups | yottocode-app | QA PASS (26 Nov) at b6390d8 (1221 tests). Merge with/after backend 3.12 (`payment_review`). Ali: a guest who signs in is treated as the same shopper; after `payment_review` the bag is kept. Device checks in card-notes/M3.10.md |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -178,3 +178,19 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-11-26 · all · Ali: merge everything into local main. Backend main: 3.7–3.11 + 3.6 squashed, plus merge fixups (1494 tests, 1 known fail) · d54d65e
 2026-11-26 · all · App main: M3.3, M3.5, M3.7, M3.9, M3.6 squashed, plus merge fixups (1167 tests, 0 analyzer errors). Nothing pushed · 53497da
 2026-11-26 · plan · Ali: backlog B15, B13, B12, B14 → Week 3 API cards 3.12–3.15 (in that order); B16 → M3.10 (+ server part in 3.12) · —
+2026-11-26 · 3.12 · started (items 1–2) · —
+2026-11-26 · M3.10 · started (items 1–2) · —
+2026-11-26 · M3.10 · built (11e2ecc) → QA FAIL (202 on kept session charged again) → fix pass → QA PASS → review · b6390d8
+2026-11-26 · 3.12 · built (f5d6288) → QA FAIL (no amount = no check) → fix pass → QA PASS → review · bc8fc3a
+2026-11-26 · 3.13 · started on 3.12 (items 1–2); replay fix added as item 4 · —
+2026-11-26 · 3.13 · items 1–2: old wallet endpoints + aps/initialize removed, wallet path on 3.6 recordPaid/isSystemError, unknown attempts settled by the reconciler (1559 tests) · 1bc4e86
+2026-11-26 · 3.13 · items 3–4: aps/charge removed, Tamara authorise, one payment per checkout (unique index), APS Apple Pay credentials for rechecks (1585 tests); QA running · 3cd683c
+2026-11-26 · 3.13 · QA PASS → review (LOWs → backlog B17) · 3cd683c
+2026-11-26 · 3.14 · started (items 1–3) · —
+2026-11-26 · 3.14 · compliance webhooks, webhook registration, Tap refund currency (1525 tests); removing public refund endpoint before QA · 1820a76
+2026-11-26 · 3.14 · QA FAIL (per-client secret could sign for another client on the same domain); fix pass running · ef4e18e
+2026-11-27 · 3.14 · fix pass (signature decides the client, domain staff-only + unique, refund guard, replay skip) → QA PASS → review · 7cc427e
+2026-11-27 · 3.15 · started (items 1–2) · —
+2026-11-27 · 3.15 · store-wide customer search for push, device link needs proof, push_token unique per client (1514 tests); QA running · 273ae74
+2026-11-27 · 3.15 · QA PASS → review · 273ae74
+2026-11-27 · all · every card is review, merged or blocked 🔑 (M3.8 store accounts); loop stopped · —
