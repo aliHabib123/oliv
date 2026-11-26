@@ -142,6 +142,29 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Client Overview: sales tiles, orders chart, live content
 - [x] Staff Overview: client tiles, onboarding funnel, clients needing attention
 
+**3.6 Payment reconciliation `[API]`** — was B11 (Ali, 26 Nov)
+- [ ] Before `checkout:expire-sessions` expires a `payment_initiated` session, ask the PSP; if paid, place the order (no charged shopper without an order)
+- [ ] APS system-error response codes retryable, not declined; staff alert when a PSP rejects our credentials; fix `CheckoutSession::STATUS_COMPLETED` (undefined) in the Tap/APS controllers
+- [ ] 🔑 Verify the PSP status tables from 2.4 in each sandbox (Ali, needs sandbox access)
+
+**3.7 Remove old-app compatibility `[API]`** — was B5, server side (Ali, 26 Nov); app side is M3.5
+- [ ] Remove `/v1/home-layout` + LegacyBlockWriter + `layout_data` sync, legacy cart/order-status shapes, `X-Shopify-Customer-Token` / `shopify_order_*` fields
+- [ ] Delete unused `/v1/products/{id}/default-variant`, `/v1/checkout/create`, `/v1/pay` (stub); drop dead ShopifyStorefrontService methods
+- [ ] Move Filament StoreDetails / ManagesHomeTabs / PopularProductsChart and CategorySyncService onto the commerce provider
+
+**3.8 Webhook hardening `[API]`** — was B9 (Ali, 26 Nov)
+- [ ] Shopify webhook HMAC check; the five older static page links https-only
+- [ ] `checkout_sessions.amount` to 3 decimals for KWD/BHD/OMR (end to end: session, PSP calls, order)
+- [ ] 🔑 Check each PSP webhook against its real signing scheme in sandbox (Tamara JWT `tamaraToken`, Tabby auth header, Tap `hashstring`, APS) (Ali, needs sandbox access)
+
+**3.9 Apple Pay / Google Pay, server side `[API]`** — was B10 (Ali, 26 Nov); app side is M3.6
+- [ ] Charge path per PSP with the wallet token, through checkout session + record-payment + confirm like card payments
+- [ ] Contract for the wallet payment request synced to the app
+
+**3.10 Push to signed-in customers, server side `[API]`** — was B8 (Ali, 26 Nov); app side is M3.7
+- [ ] Device registration links the token to the customer via `X-Customer-Token`; unlinked on logout / account delete
+- [ ] Send push to one customer or a customer segment from the portal
+
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
 - [x] Figma inventory; gaps flagged 🔑
@@ -159,11 +182,23 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Guest email and Tap/Tamara return URLs read from `/v1/app-config`; `celavogue.com`, `olivapp.com`, `olivapp://` removed
 - [x] Client brand colours from the backend show on top of the theme
 
-**M3.3 Release-ready**
-- [ ] Repeatable per-client build (flavor + app key → signed iOS/Android build)
-- [ ] TestFlight + Play internal track pipeline 🔑 store accounts
-- [ ] Crash monitoring on; smoke test of both themes on real devices
-- [ ] SF Pro Text replaced by a free font (e.g. Inter) on both platforms (Apple's licence covers Apple platforms only)
+**M3.3 Release-ready (no store accounts needed)** — split 26 Nov; the store part is M3.8
+- [ ] SF Pro Text replaced by Inter (Google Fonts, bundled) on both platforms (Apple's licence covers Apple platforms only)
+- [ ] Repeatable per-client build: one command takes a client config (app key, name, API URL, scheme) and builds iOS/Android; no changes to bundle ids, signing or Firebase (B4)
+- [ ] Crash monitoring on, using the existing Firebase project; if it needs Firebase config changes → 🔑
+
+**M3.5 Remove old-app compatibility, app side** — was B5 (Ali, 26 Nov); pairs with 3.7
+- [ ] Remove `FeatureFlags.homeV2` (always on), the old home path and any use of legacy endpoints/shapes removed in 3.7
+
+**M3.6 Apple Pay / Google Pay for real, app side** — was B10; needs 3.9
+- [ ] Wallet payment through the new server path; turn `FeatureFlags.walletPayments` on
+
+**M3.7 Push to signed-in customers, app side** — was B8; needs 3.10
+- [ ] Register the device with `X-Customer-Token` when signed in; re-register on login/logout
+
+**M3.8 Store release 🔑** — needs store accounts
+- [ ] Signed builds per client; TestFlight + Play internal track pipeline
+- [ ] Smoke test of both themes on real devices
 
 ---
 
@@ -175,11 +210,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B2 Arabic editing & insights | Portal | AR/EN side-by-side editing, banner tap tracking, content performance, View as client |
 | B3 More commerce platforms 🔑 order | API | WooCommerce, BigCommerce, Adobe Commerce, OpenCart adapters |
 | B6 Push link picker + Arabic push | Portal + API | Send push page builds `data.link = {type, value}` (product/collection/category/brand/url/order/screen) with a picker instead of free-form JSON; push-link schema in `contracts/`; Arabic headings/messages in OneSignalService. |
-| B5 Remove old-app compatibility | API + Mobile | Product isn't launched, so no old app builds exist (Ali, 24 Nov). Remove `/v1/home-layout` + LegacyBlockWriter + `layout_data` sync, legacy cart/order-status shapes, `X-Shopify-Customer-Token` / `shopify_order_*` fields, `FeatureFlags.homeV2` (always on) and the old home path in the app. Do after 2.x/3.x/M2.x merge. Also (from 2.4): delete unused `/v1/products/{id}/default-variant`, `/v1/checkout/create`, `/v1/pay` (stub); move Filament StoreDetails/ManagesHomeTabs/PopularProductsChart and CategorySyncService onto the provider; drop dead ShopifyStorefrontService methods. |
-| B8 Push to signed-in customers | API + Mobile | Link device tokens to customers via `X-Customer-Token` on device registration (app registers without a user id since M2.1); send push to a customer / customer segments. |
-| B9 Webhook signatures per provider | API | Check each PSP webhook against the provider's real signing scheme in sandbox (Tamara JWT `tamaraToken`, Tabby custom auth header, Tap `hashstring`, APS); add Shopify webhook HMAC; make the five older static page links https-only; `checkout_sessions.amount` to 3 decimals for KWD/BHD/OMR. |
-| B10 Apple Pay / Google Pay for real | API + Mobile | Today a stub that never charges or creates an order (hidden in M3.4). Backend charge path per PSP with the wallet token, checkout session + confirm like card payments, then turn the app flag on. |
-| B11 Payment reconciliation | API | Before `checkout:expire-sessions` expires a `payment_initiated` session, ask the PSP; if paid, place the order. Treat APS system-error response codes as retryable, not declined. Staff alert when a PSP rejects our credentials. Fix `CheckoutSession::STATUS_COMPLETED` (undefined) in Tap/APS controllers. Verify the PSP status tables from 2.4 in each sandbox. |
+| B5, B8, B9, B10, B11 | — | Moved into Week 3 (Ali, 26 Nov): B11 → 3.6, B5 → 3.7 + M3.5, B9 → 3.8, B10 → 3.9 + M3.6, B8 → 3.10 + M3.7 |
 | B4 Infrastructure rename 🔑 | Ops | GitHub repos/org, `~/Herd/oliv` folder, `portal.oliv.tech` domain, demo bundle id `tech.olivdemo.app`, Firebase `oliv-mobile`, Apple Pay ids |
 
 ## What needs Ali (🔑)
