@@ -14,6 +14,7 @@ use App\Services\Checkout\CheckoutReconciler;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\CartLineInput;
+use App\Services\Payment\AmazonPaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
@@ -92,6 +93,8 @@ class CheckoutReconciliationTest extends TestCase
                 'checkout_session_id' => $session->id,
                 'psp_type' => $psp,
                 'psp_transaction_id' => 'psp-tx-1',
+                // APS: the merchant reference the server issued (sdk-token), as PspAnswer echoes it.
+                'psp_session_data' => in_array($psp, ['aps', 'amazon_payment_services'], true) ? [AmazonPaymentService::SERVER_REFERENCE => 'psp-tx-1'] : null,
                 'status' => PaymentTransaction::STATUS_PENDING,
                 'amount' => '298.00',
                 'currency' => 'AED',
@@ -139,7 +142,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_paid_at_expiry_places_the_order_once(string $psp, string $answer, string $transactionStatus): void
     {
         $session = $this->staleSession($psp);
-        Http::fake(fn () => Http::response(PspAnswer::with(self::answer($psp, $answer))));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(PspAnswer::with(self::answer($psp, $answer)))));
 
         $this->expireSessions();
         $this->expireSessions();
@@ -150,7 +153,8 @@ class CheckoutReconciliationTest extends TestCase
         $this->assertSame('fake-order-2', ShopifyOrderMapping::sole()->shopify_order_id);
         $this->assertSame(['fake-order-2'], $this->store->paidOrderIds);
         $this->assertCount(2, $this->store->orders);
-        Http::assertSentCount(1);
+        // One status call; Tamara's approved order is also authorised, once (card 3.13).
+        Http::assertSentCount($psp === 'tamara' ? 2 : 1);
 
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created', 'order_id' => 'fake-order-2']);
         $this->assertSame(1, ShopifyOrderMapping::count());
@@ -184,7 +188,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_declined_at_expiry_expires_the_session(string $psp, string $answer): void
     {
         $session = $this->staleSession($psp);
-        Http::fake(fn () => Http::response(PspAnswer::with(self::answer($psp, $answer))));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(PspAnswer::with(self::answer($psp, $answer)))));
 
         $this->expireSessions();
 
@@ -580,7 +584,7 @@ class CheckoutReconciliationTest extends TestCase
         PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => $psp, 'is_enabled' => true, 'is_test_mode' => true, 'config' => $config]);
         $session = $this->expiredSession($psp);
         // Tamara's notification has no amount: the webhook reads the order's (card 3.12).
-        Http::fake(['*/orders/psp-tx-1' => Http::response(['status' => 'approved', 'total_amount' => ['amount' => 298, 'currency' => 'AED']])]);
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(['status' => 'approved', 'total_amount' => ['amount' => 298, 'currency' => 'AED']])));
 
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
@@ -694,7 +698,7 @@ class CheckoutReconciliationTest extends TestCase
     {
         PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => $psp, 'is_enabled' => true, 'is_test_mode' => true, 'config' => $config]);
         $session = $this->flaggedSession($psp);
-        Http::fake(['*/orders/psp-tx-1' => Http::response(PspAnswer::with(['status' => 'approved']))]);
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(PspAnswer::with(['status' => 'approved']))));
 
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
@@ -938,8 +942,8 @@ class CheckoutReconciliationTest extends TestCase
     {
         $session = $this->staleSession('aps');
         $charged = $session->paymentTransactions()->sole();
-        $charged->update(['psp_transaction_id' => 'yc_'.str_repeat('a', 32)]);
-        $this->addTransaction($session, 'yc_'.str_repeat('b', 32));
+        $charged->update(['psp_transaction_id' => 'yc_'.str_repeat('a', 32), 'psp_session_data' => [AmazonPaymentService::SERVER_REFERENCE => 'yc_'.str_repeat('a', 32)]]);
+        $this->addTransaction($session, 'yc_'.str_repeat('b', 32))->update(['psp_session_data' => [AmazonPaymentService::SERVER_REFERENCE => 'yc_'.str_repeat('b', 32)]]);
         Http::fake(fn ($request) => Http::response($request['merchant_reference'] === $charged->psp_transaction_id
             ? PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14'], apsReference: $charged->psp_transaction_id)
             : ['response_code' => '12036', 'response_message' => 'Invalid merchant reference']));

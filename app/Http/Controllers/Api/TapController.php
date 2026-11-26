@@ -251,7 +251,7 @@ class TapController extends Controller
         tags: ['Payment'],
         summary: 'Tap payment callback/webhook'
     )]
-    #[OA\Response(response: 200, description: 'Callback processed. A paid charge with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order.')]
+    #[OA\Response(response: 200, description: 'Callback processed. A paid charge with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order. A declined or abandoned wallet (Apple Pay / Google Pay) charge fails only that attempt: the checkout stays open for another payment.')]
     #[OA\Response(response: 400, description: 'Missing session, or the charge id does not match the session\'s payment (a charge linked by our wallet reference must also have the session\'s amount and currency)')]
     #[OA\Response(response: 401, description: 'Missing or invalid hashstring header, or no secret key configured for the client')]
     public function callback(Request $request): JsonResponse
@@ -333,6 +333,8 @@ class TapController extends Controller
         $chargeId = $payload['id'];
         $status = strtolower($payload['status'] ?? '');
 
+        $isWallet = isset($transaction->psp_session_data['wallet']);
+
         // Update transaction with callback data
         $transaction->update([
             'psp_session_data' => array_merge($transaction->psp_session_data ?? [], $payload),
@@ -358,12 +360,19 @@ class TapController extends Controller
                 ]);
                 $this->sessionService->captureFromPsp($session, $transaction, 'Tap');
             }
-        } elseif (in_array($status, ['failed', 'cancelled', 'declined', 'voided'])) {
+        } elseif (in_array($status, ['failed', 'cancelled', 'declined', 'voided']) || ($isWallet && in_array($status, ['abandoned', 'timedout', 'restricted', 'void']))) {
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_FAILED,
                 'failure_reason' => "Tap status: {$status}",
             ]);
-            $this->sessionService->failFromPsp($session, $transaction, "Tap payment {$status}");
+
+            // A wallet attempt declined or abandoned at 3-D Secure: the shopper can pay again in this
+            // checkout; checkout:expire-sessions expires it if nobody does.
+            if ($isWallet) {
+                Log::info('Tap callback: wallet attempt failed, session left open', ['session_uuid' => $sessionUuid, 'transaction_id' => $transaction->id, 'status' => $status]);
+            } else {
+                $this->sessionService->failFromPsp($session, $transaction, "Tap payment {$status}");
+            }
         }
 
         return response()->json(['ok' => true]);
@@ -527,100 +536,6 @@ class TapController extends Controller
             return response()->json([
                 'ok' => false,
                 'error' => 'Refund failed',
-            ], 502);
-        }
-    }
-
-    #[OA\Post(
-        path: '/v1/payments/tap/apple-pay',
-        tags: ['Payment'],
-        summary: 'Process Apple Pay payment via Tap',
-        security: [['AppKey' => []]]
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(
-            required: ['session_id', 'apple_pay_token'],
-            properties: [
-                new OA\Property(property: 'session_id', type: 'string', format: 'uuid'),
-                new OA\Property(property: 'apple_pay_token', type: 'object'),
-            ]
-        )
-    )]
-    #[OA\Response(response: 200, description: 'Apple Pay charge processed')]
-    #[OA\Response(response: 502, description: 'Tap API error')]
-    public function applePay(Request $request): JsonResponse
-    {
-        $tenant = $request->attributes->get('tenant');
-        if (! $tenant) {
-            return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
-        }
-
-        $validated = $request->validate([
-            'session_id' => 'required|string',
-            'apple_pay_token' => 'required|array',
-        ]);
-
-        $session = $this->sessionService->findByUuid($tenant, $validated['session_id']);
-        if (! $session) {
-            return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
-        }
-
-        $gateway = $tenant->paymentGateways()
-            ->where('gateway_type', 'tap')
-            ->where('is_enabled', true)
-            ->where('apple_pay_enabled', true)
-            ->first();
-
-        if (! $gateway) {
-            return response()->json([
-                'ok' => false,
-                'error' => 'Tap Apple Pay not configured for this tenant',
-            ], 400);
-        }
-
-        try {
-            $result = $this->tapService->initializeApplePayPayment($session, $gateway, $validated['apple_pay_token']);
-
-            $transaction = PaymentTransaction::create([
-                'tenant_id' => $tenant->id,
-                'checkout_session_id' => $session->id,
-                'psp_type' => 'tap',
-                'psp_transaction_id' => $result['charge_id'],
-                'psp_session_data' => $result['psp_session_data'],
-                'status' => PaymentTransaction::STATUS_PENDING,
-                'amount' => $session->amount,
-                'currency' => $session->currency,
-                'idempotency_key' => Str::uuid()->toString(),
-            ]);
-
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
-            $session->update(['psp_type' => 'tap']);
-
-            // Check if payment was already captured (Apple Pay is typically instant)
-            if (in_array($result['status'], ['captured', 'paid'])) {
-                $transaction->update([
-                    'status' => PaymentTransaction::STATUS_CAPTURED,
-                    'captured_at' => now(),
-                ]);
-                $this->sessionService->captureFromPsp($session, $transaction, 'Tap');
-            }
-
-            return response()->json([
-                'ok' => true,
-                'charge_id' => $result['charge_id'],
-                'status' => $result['status'],
-                'psp_type' => 'tap',
-            ]);
-        } catch (PspApiException $e) {
-            Log::error('Tap Apple Pay failed', [
-                'session_uuid' => $session->session_uuid,
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'ok' => false,
-                'error' => 'Apple Pay payment failed',
             ], 502);
         }
     }

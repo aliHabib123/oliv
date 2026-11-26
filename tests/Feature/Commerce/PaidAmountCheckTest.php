@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Checkout\CheckoutReconciler;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Payment\AmazonPaymentService;
 use App\Services\Payment\PspPaymentStatus;
 use App\Support\CurrencyExponent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +24,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 /**
@@ -92,6 +94,8 @@ class PaidAmountCheckTest extends TestCase
             'checkout_session_id' => $session->id,
             'psp_type' => $psp,
             'psp_transaction_id' => $pspId,
+            // APS: the merchant reference the server issued (sdk-token), as PspAnswer echoes it.
+            'psp_session_data' => in_array($psp, ['aps', 'amazon_payment_services'], true) ? [AmazonPaymentService::SERVER_REFERENCE => 'psp-tx-1'] : null,
             'status' => PaymentTransaction::STATUS_PENDING,
             'amount' => $amount,
             'currency' => $currency,
@@ -142,7 +146,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession($psp);
         $ordersBefore = count($this->store->orders);
-        Http::fake(fn () => Http::response(self::paidAnswer($psp, '29.80')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer($psp, '29.80'))));
 
         $this->confirm($session)
             ->assertStatus(409)
@@ -160,7 +164,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession('tabby');
         $ordersBefore = count($this->store->orders);
-        Http::fake(fn () => Http::response(self::paidAnswer('tabby', '298.00', 'SAR')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tabby', '298.00', 'SAR'))));
 
         $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_review']);
         $this->assertFlaggedWithoutOrder($session, $ordersBefore);
@@ -171,7 +175,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession($psp, stale: true);
         $ordersBefore = count($this->store->orders);
-        Http::fake(fn () => Http::response(self::paidAnswer($psp, '300.00')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer($psp, '300.00'))));
 
         $this->assertSame(0, Artisan::call('checkout:expire-sessions'));
         $this->assertSame(0, Artisan::call('checkout:expire-sessions'));
@@ -186,7 +190,7 @@ class PaidAmountCheckTest extends TestCase
         $session = $this->checkoutSession('tap', pspId: 'chg_other');
         $session->paymentTransactions()->delete();
         $ordersBefore = count($this->store->orders);
-        Http::fake(fn () => Http::response(self::paidAnswer('tap', '1.00')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tap', '1.00'))));
 
         $this->postJson('/api/v1/checkout/record-payment', ['session_id' => $session->session_uuid, 'psp_type' => 'tap', 'psp_transaction_id' => 'chg_paid'], ['X-App-Key' => $this->tenant->app_key])
             ->assertOk()
@@ -214,7 +218,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession('tamara');
         $ordersBefore = count($this->store->orders);
-        Http::fake(['*/orders/psp-tx-1' => Http::response(self::paidAnswer('tamara', '150.00'))]);
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tamara', '150.00'))));
         $payload = ['order_id' => 'psp-tx-1', 'event_type' => 'order_approved'];
 
         $this->postJson('/api/webhooks/tamara', $payload, ['X-Tamara-Signature' => hash_hmac('sha256', json_encode($payload), 'tamara-secret')])->assertOk();
@@ -292,7 +296,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession('aps', pspId: 'fort-1');
         $ordersBefore = count($this->store->orders);
-        $payload = ['response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', ...$amount];
+        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', ...$amount];
 
         $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])->assertOk();
 
@@ -302,7 +306,7 @@ class PaidAmountCheckTest extends TestCase
     public function test_aps_callback_with_the_session_amount_is_paid(): void
     {
         $session = $this->checkoutSession('aps', '10.505', 'KWD', pspId: 'fort-1');
-        $payload = ['response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', 'amount' => '10505', 'currency' => 'KWD'];
+        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', 'amount' => '10505', 'currency' => 'KWD'];
 
         $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])->assertOk();
 
@@ -316,7 +320,7 @@ class PaidAmountCheckTest extends TestCase
     public function test_three_decimal_kwd_exact_match_places_the_order(string $psp): void
     {
         $session = $this->checkoutSession($psp, '10.505', 'KWD');
-        Http::fake(fn () => Http::response(self::paidAnswer($psp, '10.505', 'KWD')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer($psp, '10.505', 'KWD'))));
 
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
 
@@ -329,7 +333,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession('tap', '10.505', 'KWD');
         $ordersBefore = count($this->store->orders);
-        Http::fake(fn () => Http::response(self::paidAnswer('tap', '10.504', 'KWD')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tap', '10.504', 'KWD'))));
 
         $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_review']);
         $this->assertFlaggedWithoutOrder($session, $ordersBefore);
@@ -354,7 +358,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession($psp);
         $ordersBefore = count($this->store->orders);
-        Http::fake(fn () => Http::response(self::paidAnswer($psp, $amount)));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer($psp, $amount))));
 
         $this->confirm($session)->assertStatus(409)->assertHeader('Retry-After')->assertJson(['error' => 'payment_pending']);
         $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
@@ -379,7 +383,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession('tap');
         $session->paymentTransactions()->delete();
-        Http::fake(fn () => Http::response(self::paidAnswer('tap', null)));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tap', null))));
 
         $this->postJson('/api/v1/checkout/record-payment', ['session_id' => $session->session_uuid, 'psp_type' => 'tap', 'psp_transaction_id' => 'chg_paid'], ['X-App-Key' => $this->tenant->app_key])
             ->assertOk()
@@ -392,7 +396,7 @@ class PaidAmountCheckTest extends TestCase
     public function test_tap_verify_endpoint_does_not_record_a_payment_without_an_amount(): void
     {
         $session = $this->checkoutSession('tap', pspId: 'chg_TS01A1');
-        Http::fake(fn () => Http::response(self::paidAnswer('tap', null)));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tap', null))));
 
         $this->postJson('/api/v1/payments/tap/verify/chg_TS01A1', [], ['X-App-Key' => $this->tenant->app_key])
             ->assertStatus(409)
@@ -434,7 +438,7 @@ class PaidAmountCheckTest extends TestCase
     public function test_aps_answer_for_another_fort_id_is_not_verified(): void
     {
         $session = $this->checkoutSession('aps', pspId: '169996200000158270');
-        $session->paymentTransactions()->sole()->update(['psp_session_data' => ['merchant_reference' => 'psp-tx-1']]);
+        $session->paymentTransactions()->sole()->update(['psp_session_data' => [AmazonPaymentService::SERVER_REFERENCE => 'psp-tx-1']]);
         $fortId = '169996200000999999';
         Http::fake(function () use (&$fortId) {
             return Http::response([...self::paidAnswer('aps', '298.00'), 'fort_id' => $fortId]);
@@ -470,7 +474,7 @@ class PaidAmountCheckTest extends TestCase
     {
         $session = $this->checkoutSession('tabby');
         $ordersBefore = count($this->store->orders);
-        Http::fake(fn () => Http::response(self::paidAnswer('tabby', '1.00')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tabby', '1.00'))));
         $this->confirm($session)->assertStatus(409);
 
         $payload = ['id' => 'psp-tx-1', 'status' => 'authorized'];
@@ -523,7 +527,7 @@ class PaidAmountCheckTest extends TestCase
     public function test_mismatch_alert_tells_staff_to_check_for_a_store_order(): void
     {
         $session = $this->checkoutSession('tabby');
-        Http::fake(fn () => Http::response(self::paidAnswer('tabby', '1.00')));
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(self::paidAnswer('tabby', '1.00'))));
 
         $this->confirm($session)->assertStatus(409);
 

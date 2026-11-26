@@ -8,6 +8,7 @@ use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Payment\AmazonPaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -71,6 +72,8 @@ class CheckoutPspVerificationTest extends TestCase
                 'checkout_session_id' => $session->id,
                 'psp_type' => $pspType,
                 'psp_transaction_id' => 'psp-tx-1',
+                // APS: the merchant reference the server issued (sdk-token), as PspAnswer echoes it.
+                'psp_session_data' => in_array($pspType, ['aps', 'amazon_payment_services'], true) ? [AmazonPaymentService::SERVER_REFERENCE => 'psp-tx-1'] : null,
                 'status' => PaymentTransaction::STATUS_PENDING,
                 'amount' => '298.00',
                 'currency' => 'AED',

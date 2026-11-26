@@ -5,6 +5,7 @@ namespace App\Services\Checkout;
 use App\Enums\PaymentGatewayType;
 use App\Exceptions\ChargeOutcomeUnknownException;
 use App\Exceptions\InvalidStateTransitionException;
+use App\Exceptions\PaymentAmountMismatchException;
 use App\Exceptions\PaymentUnverifiedException;
 use App\Exceptions\PspApiException;
 use App\Exceptions\WalletPaymentException;
@@ -12,6 +13,7 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\AmazonPaymentService;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TapService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -101,7 +103,7 @@ class WalletPaymentService
         // An earlier attempt may have charged the shopper: settle it with the PSP first.
         foreach ($session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->get() as $attempt) {
             if (! empty($attempt->psp_session_data['outcome_unknown'])) {
-                $settled = $this->settleUnknownAttempt($session, $attempt);
+                $settled = $this->settleBeforeCharging($session, $attempt);
 
                 if ($settled) {
                     return $settled;
@@ -130,28 +132,19 @@ class WalletPaymentService
     }
 
     /**
-     * Ask the PSP what became of an attempt whose charge answer never came. Paid or still in
-     * progress there: that is the session's payment. Unknown to the PSP (once the charge request
-     * can no longer be in flight) or declined: failed, so a new charge may go ahead.
+     * The next wallet-pay settles an attempt whose charge answer never came before charging again.
      *
      * @throws WalletPaymentException when the PSP can't tell yet
      */
-    private function settleUnknownAttempt(CheckoutSession $session, PaymentTransaction $attempt): ?PaymentTransaction
+    private function settleBeforeCharging(CheckoutSession $session, PaymentTransaction $attempt): ?PaymentTransaction
     {
-        $reference = $attempt->psp_session_data['wallet_reference'];
-        [$gatewayType, $gateway] = $this->attemptGateway($session, $attempt);
-
         try {
-            $found = match ($gatewayType) {
-                PaymentGatewayType::TAP => $this->tapService->findWalletCharge($reference, $gateway, $attempt->created_at),
-                PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->findWalletCharge($reference, $gateway, $session->currency),
-                default => throw new PspApiException((string) $attempt->psp_type, 'No wallet lookup for this PSP'),
-            };
+            $paid = $this->settleUnknownAttempt($session, $attempt);
         } catch (PspApiException $e) {
             Log::warning('wallet-pay: earlier attempt could not be settled', [
                 'session_uuid' => $session->session_uuid,
                 'tenant_id' => $session->tenant_id,
-                'reference' => $reference,
+                'reference' => $attempt->psp_session_data['wallet_reference'] ?? null,
                 'transient' => $e->isTransient(),
                 'error' => $e->getMessage(),
             ]);
@@ -159,18 +152,49 @@ class WalletPaymentService
             throw $e->isTransient() ? WalletPaymentException::unavailable() : WalletPaymentException::pspError();
         }
 
-        if ($found === null) {
-            $waited = (int) $attempt->created_at->diffInSeconds(now(), true);
+        // The charge request may still be in flight at the PSP: never charge again until it can't be.
+        if ($paid === null) {
+            throw WalletPaymentException::unavailable(self::UNKNOWN_OUTCOME_GRACE_SECONDS - (int) $attempt->created_at->diffInSeconds(now(), true));
+        }
 
-            // The charge request may still be in flight at the PSP: never charge again until it can't be.
-            if ($waited < self::UNKNOWN_OUTCOME_GRACE_SECONDS) {
-                throw WalletPaymentException::unavailable(self::UNKNOWN_OUTCOME_GRACE_SECONDS - $waited);
+        if ($paid->status === 'failed') {
+            return null;
+        }
+
+        $this->record($session, $attempt, $paid);
+
+        return $attempt->fresh();
+    }
+
+    /**
+     * Ask the PSP what became of an attempt whose charge answer never came, by our reference, and
+     * keep the charge found on the attempt. Shared with checkout:expire-sessions. Declined, or
+     * unknown to the PSP once the charge request can no longer be in flight: the attempt fails.
+     *
+     * @return PspPaymentStatus|null null while the PSP has no such charge but the request may still be in flight
+     *
+     * @throws PspApiException when the PSP can't be asked or its answer is not conclusive
+     */
+    public function settleUnknownAttempt(CheckoutSession $session, PaymentTransaction $attempt): ?PspPaymentStatus
+    {
+        $reference = $attempt->psp_session_data['wallet_reference'];
+        [$gatewayType, $gateway] = $this->attemptGateway($session, $attempt);
+
+        $found = match ($gatewayType) {
+            PaymentGatewayType::TAP => $this->tapService->findWalletCharge($reference, $gateway, $attempt->created_at),
+            PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->findWalletCharge($reference, $gateway, $session->currency),
+            default => throw new PspApiException((string) $attempt->psp_type, 'No wallet lookup for this PSP'),
+        };
+
+        if ($found === null) {
+            if ((int) $attempt->created_at->diffInSeconds(now(), true) < self::UNKNOWN_OUTCOME_GRACE_SECONDS) {
+                return null;
             }
 
-            Log::info('wallet-pay: earlier attempt unknown to the PSP, charging again', ['session_uuid' => $session->session_uuid, 'reference' => $reference]);
+            Log::info('wallet: earlier attempt unknown to the PSP, failed', ['session_uuid' => $session->session_uuid, 'reference' => $reference]);
             $attempt->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'Wallet charge: not found at the PSP after an unclear answer']);
 
-            return null;
+            return new PspPaymentStatus('failed');
         }
 
         $data = $attempt->psp_session_data;
@@ -181,19 +205,13 @@ class WalletPaymentService
             'psp_session_data' => [...$data, 'psp_status' => $found['psp_status'], 'redirect_url' => $found['redirect_url']],
         ]);
 
-        Log::info('wallet-pay: earlier attempt settled', ['session_uuid' => $session->session_uuid, 'reference' => $reference, 'status' => $found['status']]);
+        Log::info('wallet: earlier attempt settled', ['session_uuid' => $session->session_uuid, 'reference' => $reference, 'status' => $found['status']]);
 
         if ($found['status'] === 'failed') {
             $attempt->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => "Declined by PSP ({$found['psp_status']})"]);
-
-            return null;
         }
 
-        if ($this->sessionService->paidAmountMatches($session, $attempt, $found['paid'], 'wallet-pay')) {
-            $this->recordPaid($session, $attempt, $found['status']);
-        }
-
-        return $attempt->fresh();
+        return $found['paid'];
     }
 
     /**
@@ -204,12 +222,11 @@ class WalletPaymentService
      */
     private function recheckPendingAttempt(CheckoutSession $session, PaymentTransaction $attempt): ?PaymentTransaction
     {
-        [$gatewayType, $gateway] = $this->attemptGateway($session, $attempt);
-
         try {
+            [$gatewayType, $gateway] = $this->attemptGateway($session, $attempt);
             $paid = match ($gatewayType) {
                 PaymentGatewayType::TAP => $this->tapService->verifyPayment($attempt->psp_transaction_id, $gateway),
-                PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->verifyPayment($attempt->psp_transaction_id, $gateway, $session),
+                PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->verifyPayment($attempt->psp_transaction_id, $gateway, $session, applePay: true),
                 default => throw new PspApiException((string) $attempt->psp_type, 'No wallet lookup for this PSP'),
             };
         } catch (PspApiException $e) {
@@ -239,10 +256,7 @@ class WalletPaymentService
             return null;
         }
 
-        // Another amount than the session's: flagged for staff; confirm answers payment_review.
-        if ($this->sessionService->paidAmountMatches($session, $attempt, $paid, 'wallet-pay')) {
-            $this->recordPaid($session, $attempt, $status);
-        }
+        $this->record($session, $attempt, $paid);
 
         return $attempt->fresh();
     }
@@ -251,6 +265,8 @@ class WalletPaymentService
      * The client's gateway an earlier attempt was charged through (even if switched off since).
      *
      * @return array{0: PaymentGatewayType, 1: PaymentGateway}
+     *
+     * @throws PspApiException
      */
     private function attemptGateway(CheckoutSession $session, PaymentTransaction $attempt): array
     {
@@ -260,9 +276,9 @@ class WalletPaymentService
             : null;
 
         if (! $gateway) {
-            Log::error('wallet-pay: earlier attempt\'s gateway is gone, cannot check it', ['session_uuid' => $session->session_uuid, 'transaction_id' => $attempt->id]);
+            Log::error('wallet: earlier attempt\'s gateway is gone, cannot check it', ['session_uuid' => $session->session_uuid, 'transaction_id' => $attempt->id]);
 
-            throw WalletPaymentException::pspError();
+            throw new PspApiException((string) $attempt->psp_type, 'Gateway gone');
         }
 
         return [$gatewayType, $gateway];
@@ -283,7 +299,8 @@ class WalletPaymentService
             'checkout_session_id' => $session->id,
             'psp_type' => $pspType,
             'psp_transaction_id' => $reference,
-            'psp_session_data' => ['wallet' => $wallet, 'wallet_reference' => $reference],
+            // Unknown until the PSP answers clearly: whatever happens meanwhile, the attempt is looked up before any new charge.
+            'psp_session_data' => ['wallet' => $wallet, 'wallet_reference' => $reference, 'outcome_unknown' => true],
             'status' => PaymentTransaction::STATUS_PENDING,
             'amount' => $session->amount,
             'currency' => $session->currency,
@@ -314,8 +331,6 @@ class WalletPaymentService
                 'error' => $e->getMessage(),
             ]);
 
-            $transaction->update(['psp_session_data' => [...$transaction->psp_session_data, 'outcome_unknown' => true]]);
-
             throw WalletPaymentException::unavailable();
         } catch (PspApiException $e) {
             $error = match (true) {
@@ -336,19 +351,31 @@ class WalletPaymentService
                 'error' => $e->getMessage(),
             ]);
 
-            $transaction->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => "Wallet charge: {$error->error}"]);
+            $transaction->update([
+                'status' => PaymentTransaction::STATUS_FAILED,
+                'failure_reason' => "Wallet charge: {$error->error}",
+                'psp_session_data' => $this->withoutUnknown($transaction),
+            ]);
 
             throw $error;
         } catch (\Throwable $e) {
-            $transaction->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'Wallet charge: unexpected error']);
+            // The charge may have gone through: kept pending, looked up like an unclear answer.
+            report($e);
+            Log::error('wallet-pay: unexpected error during the charge, attempt kept pending', [
+                'session_uuid' => $session->session_uuid,
+                'tenant_id' => $session->tenant_id,
+                'psp_type' => $pspType,
+                'reference' => $reference,
+                'exception' => $e::class,
+            ]);
 
-            throw $e;
+            throw WalletPaymentException::unavailable();
         }
 
         $transaction->update([
             'psp_transaction_id' => $result['psp_transaction_id'],
             'psp_session_data' => [
-                ...$transaction->psp_session_data,
+                ...$this->withoutUnknown($transaction),
                 'psp_status' => $result['psp_status'],
                 'redirect_url' => $result['redirect_url'],
             ],
@@ -361,42 +388,39 @@ class WalletPaymentService
             throw WalletPaymentException::declined();
         }
 
-        // Another amount than the session's: flagged for staff; confirm answers payment_review.
-        if ($this->sessionService->paidAmountMatches($session, $transaction, $result['paid'], 'wallet-pay')) {
-            $this->recordPaid($session, $transaction, $result['status']);
-        }
+        $this->record($session, $transaction, $result['paid']);
 
         return ['transaction' => $transaction->fresh(), 'redirect_url' => $result['redirect_url']];
     }
 
-    /**
-     * Like record-payment. Card 3.6 has CheckoutSessionService::recordPaid() and
-     * paidOnClosedSession() for this; use them once it is merged.
-     */
-    private function recordPaid(CheckoutSession $session, PaymentTransaction $transaction, string $status): void
+    private function withoutUnknown(PaymentTransaction $transaction): array
     {
-        if ($status === 'pending') {
+        return array_diff_key($transaction->psp_session_data ?? [], ['outcome_unknown' => true]);
+    }
+
+    /**
+     * Like record-payment. Another amount than the session's: flagged for staff (confirm answers
+     * payment_review). Paid on a session closed meanwhile: its order is placed or staff alerted.
+     */
+    private function record(CheckoutSession $session, PaymentTransaction $transaction, PspPaymentStatus $paid): void
+    {
+        if (! $paid->isPaid()) {
             return;
         }
 
         try {
-            if ($status === 'authorized') {
-                $transaction->update(['status' => PaymentTransaction::STATUS_AUTHORIZED, 'authorized_at' => now()]);
-                $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-
-                return;
-            }
-
-            $transaction->update(['status' => PaymentTransaction::STATUS_CAPTURED, 'captured_at' => now()]);
-            $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-            $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
+            $this->sessionService->recordPaid($session->fresh(), $transaction, $paid, 'wallet-pay');
+        } catch (PaymentAmountMismatchException) {
+            // Flagged and staff alerted by recordPaid().
         } catch (InvalidStateTransitionException $e) {
-            Log::error('wallet-pay: paid, but the session moved on', [
+            Log::warning('wallet-pay: paid, but the session moved on', [
                 'session_uuid' => $session->session_uuid,
                 'tenant_id' => $session->tenant_id,
                 'transaction_id' => $transaction->id,
                 'error' => $e->getMessage(),
             ]);
+
+            $this->sessionService->paidOnClosedSession($session, $transaction, 'wallet-pay');
         }
     }
 }

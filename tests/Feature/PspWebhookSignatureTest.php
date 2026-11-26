@@ -6,12 +6,14 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
+use App\Services\Payment\AmazonPaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 /**
@@ -63,6 +65,8 @@ class PspWebhookSignatureTest extends TestCase
             'checkout_session_id' => $session->id,
             'psp_type' => $psp,
             'psp_transaction_id' => $pspId,
+            // APS: the merchant reference the server issued (sdk-token), as PspAnswer echoes it.
+            'psp_session_data' => in_array($psp, ['aps', 'amazon_payment_services'], true) ? [AmazonPaymentService::SERVER_REFERENCE => 'psp-tx-1'] : null,
             'status' => PaymentTransaction::STATUS_PENDING,
             'amount' => $amount,
             'currency' => $currency,
@@ -123,7 +127,7 @@ class PspWebhookSignatureTest extends TestCase
     public function test_valid_signature_is_accepted(string $psp, string $uri, string $header, array $payload, string $secretField): void
     {
         $transaction = $this->transaction($psp, self::SECRETS[$psp]);
-        Http::fake(['*/orders/psp-123' => Http::response(['status' => 'approved', 'total_amount' => ['amount' => 100, 'currency' => 'AED']])]);
+        Http::fake(PspAnswer::withTamaraAuthorise(fn () => Http::response(['status' => 'approved', 'total_amount' => ['amount' => 100, 'currency' => 'AED']])));
 
         $this->postJson($uri, $payload, [$header => self::hmac($payload, self::SECRETS[$psp][$secretField])])->assertOk()->assertJson(['ok' => true]);
         $this->assertAuthorized($transaction);
@@ -285,7 +289,7 @@ class PspWebhookSignatureTest extends TestCase
     {
         $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req']);
         $uuid = $transaction->checkoutSession->session_uuid;
-        $payload = ['response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
+        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
 
         $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => self::apsSignature($payload, '')])
             ->assertUnauthorized()
@@ -297,7 +301,7 @@ class PspWebhookSignatureTest extends TestCase
     {
         $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp']);
         $uuid = $transaction->checkoutSession->session_uuid;
-        $payload = ['response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
+        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
 
         $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'wrong')])->assertUnauthorized();
         $this->assertUnchanged($transaction);
@@ -314,7 +318,7 @@ class PspWebhookSignatureTest extends TestCase
     {
         $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp']);
         $uuid = $transaction->checkoutSession->session_uuid;
-        $payload = ['response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
+        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
 
         $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'fort_id' => ['fort-1'], 'signature' => self::apsSignature($payload, 'resp')])->assertUnauthorized();
         $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => [self::apsSignature($payload, 'resp')]])->assertUnauthorized();

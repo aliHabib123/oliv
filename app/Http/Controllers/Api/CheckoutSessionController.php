@@ -18,6 +18,7 @@ use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Checkout\PaymentVerifier;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\IdCodec;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -173,7 +174,7 @@ class CheckoutSessionController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again. A paid amount or currency other than the session total leaves the transaction pending and flags the session; confirm then answers 409 payment_review.')]
     #[OA\Response(response: 404, description: 'Session not found')]
-    #[OA\Response(response: 409, description: 'Session not in valid state, or a Tamara order the server did not create')]
+    #[OA\Response(response: 409, description: 'Session not in valid state, or a Tamara order the server did not create. Error "payment_already_used": the psp_transaction_id is already recorded on another checkout session of this client (one payment pays one checkout). Final: do not retry with that id.')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function recordPayment(Request $request): JsonResponse
     {
@@ -251,17 +252,40 @@ class CheckoutSessionController extends Controller
             ], 409);
         }
 
-        // Create payment transaction record
-        $transaction = PaymentTransaction::create([
-            'tenant_id' => $tenant->id,
-            'checkout_session_id' => $session->id,
-            'psp_type' => $validated['psp_type'],
-            'psp_transaction_id' => $validated['psp_transaction_id'],
-            'status' => PaymentTransaction::STATUS_PENDING,
-            'amount' => $session->amount,
-            'currency' => $session->currency,
-            'idempotency_key' => Str::uuid()->toString(),
-        ]);
+        // One payment pays one checkout: never record one already on another session (the APS
+        // endpoints store the gateway type, record-payment the short name).
+        $pspTypes = $validated['psp_type'] === 'aps' ? ['aps', 'amazon_payment_services'] : [$validated['psp_type']];
+        $paymentInUse = fn () => PaymentTransaction::where('tenant_id', $tenant->id)
+            ->whereIn('psp_type', $pspTypes)
+            ->where('psp_transaction_id', $validated['psp_transaction_id'])
+            ->where('checkout_session_id', '!=', $session->id)
+            ->exists();
+
+        if ($paymentInUse()) {
+            return $this->paymentAlreadyUsed($session, $validated);
+        }
+
+        try {
+            $transaction = PaymentTransaction::create([
+                'tenant_id' => $tenant->id,
+                'checkout_session_id' => $session->id,
+                'psp_type' => $validated['psp_type'],
+                'psp_transaction_id' => $validated['psp_transaction_id'],
+                'status' => PaymentTransaction::STATUS_PENDING,
+                'amount' => $session->amount,
+                'currency' => $session->currency,
+                'idempotency_key' => Str::uuid()->toString(),
+            ]);
+        } catch (UniqueConstraintViolationException $e) {
+            // Recorded meanwhile by a concurrent call: for another session, refused; for this one, answered.
+            if ($paymentInUse()) {
+                return $this->paymentAlreadyUsed($session, $validated);
+            }
+
+            $existing = $session->paymentTransactions()->where('psp_transaction_id', $validated['psp_transaction_id'])->firstOrFail();
+
+            return response()->json(['ok' => true, 'transaction_id' => $existing->id, 'status' => $existing->status, 'message' => 'Transaction already recorded']);
+        }
 
         // Update session state and psp_type
         if ($session->isInState(CheckoutSession::STATUS_PENDING)) {
@@ -345,8 +369,8 @@ class CheckoutSessionController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Order created')]
     #[OA\Response(response: 202, description: 'Payment verified; order creation in progress or queued for retry, or another confirm for the same session is finishing it (status "processing"). Call confirm again to get the order.')]
-    #[OA\Response(response: 402, description: 'Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status "failed"), does not know the transaction, or the session has no payment to verify. Error "payment_expired": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying.')]
-    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. Once the session expires this becomes 402 "payment_expired". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error "order_with_store": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error "payment_review" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again.')]
+    #[OA\Response(response: 402, description: 'Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status "failed"), does not know the transaction, or the session has no payment to verify. Error "payment_expired": the payment provider still reported the payment as pending after the session expired (30 minutes after creation). Final for the app: stop retrying. If the payment completes later, the server still places the order (checkout:expire-sessions keeps asking the provider and flags the session for staff if it stays pending).')]
+    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. After the session expires_at, a payment the provider still reports as pending is answered 402 "payment_expired" instead; one reported paid without a checkable amount stays 409 "payment_pending". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error "order_with_store": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error "payment_review" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again.')]
     #[OA\Response(response: 502, description: 'Error "psp_error": the client\'s payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs.')]
     #[OA\Response(response: 503, description: 'Error "psp_unavailable": the payment provider could not be reached (timeout, connection error or provider 5xx). Not a refusal: the session stays open; call confirm again after Retry-After seconds (also in "retry_after").')]
     public function confirm(Request $request): JsonResponse
@@ -578,6 +602,22 @@ class CheckoutSessionController extends Controller
             'order_id' => $orderId ? $this->ids->encode($platform, $orderId) : null,
             'order_number' => $orderNumber,
         ];
+    }
+
+    private function paymentAlreadyUsed(CheckoutSession $session, array $validated): JsonResponse
+    {
+        Log::warning('record-payment: payment already recorded on another checkout, refused', [
+            'session_uuid' => $session->session_uuid,
+            'tenant_id' => $session->tenant_id,
+            'psp_type' => $validated['psp_type'],
+            'psp_transaction_id' => $validated['psp_transaction_id'],
+        ]);
+
+        return response()->json([
+            'ok' => false,
+            'error' => 'payment_already_used',
+            'message' => 'This payment belongs to another checkout.',
+        ], 409);
     }
 
     private function customerToken(Request $request): ?string

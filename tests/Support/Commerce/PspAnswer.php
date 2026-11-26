@@ -3,6 +3,9 @@
 namespace Tests\Support\Commerce;
 
 use App\Support\CurrencyExponent;
+use Closure;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 
 /**
  * A PSP status answer with the paid amount each PSP reports (card 3.12: no amount, no order).
@@ -30,5 +33,16 @@ final class PspAnswer
             'total_amount' => ['amount' => (float) $amount, 'currency' => $currency],
             ...$answer,
         ];
+    }
+
+    /**
+     * Wraps an Http::fake closure: Tamara's POST /orders/{id}/authorise answers "authorised" (card
+     * 3.13; the amount then comes from the order), every other request goes to $answer.
+     */
+    public static function withTamaraAuthorise(Closure $answer): Closure
+    {
+        return fn (Request $request) => str_ends_with($request->url(), '/authorise')
+            ? Http::response(['order_id' => 'psp-tx-1', 'status' => 'authorised', 'auto_captured' => false])
+            : $answer($request);
     }
 }

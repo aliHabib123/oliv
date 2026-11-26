@@ -221,14 +221,16 @@ class CheckoutV1ContractTest extends TestCase
 
         $status = 'CAPTURED';
         $reachable = true;
-        Http::fake(function ($request) use (&$status, &$reachable) {
+        $charges = 0;
+        Http::fake(function ($request) use (&$status, &$reachable, &$charges) {
             if (! $reachable) {
                 throw new ConnectionException('timed out');
             }
 
+            // Tap charge ids are unique: one per charge request.
             return str_ends_with($request->url(), '/v2/tokens')
                 ? Http::response(['id' => 'tok_1'])
-                : Http::response(['id' => 'chg_1', 'status' => $status, 'transaction' => ['url' => 'https://sandbox.payments.tap.company/3ds/chg_1']]);
+                : Http::response(['id' => 'chg_'.(++$charges), 'status' => $status, 'transaction' => ['url' => 'https://sandbox.payments.tap.company/3ds/chg_1']]);
         });
 
         foreach (['wallet_pay.apple-pay', 'wallet_pay.google-pay'] as $fixture) {

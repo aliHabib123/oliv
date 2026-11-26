@@ -108,13 +108,9 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::post('v1/payments/tamara/initialize', [TamaraController::class, 'initialize']);
 
     // Amazon Payment Services (PayFort) endpoints
-    Route::post('v1/payments/aps/initialize', [AmazonPaymentController::class, 'initialize']);
     Route::post('v1/payments/aps/sdk-token', [AmazonPaymentController::class, 'sdkToken']);
-    Route::post('v1/payments/aps/charge', [AmazonPaymentController::class, 'charge']);
     Route::post('v1/payments/aps/callback', [AmazonPaymentController::class, 'callback']);
     Route::post('v1/payments/aps/verify/{fort_id}', [AmazonPaymentController::class, 'verify']);
-    Route::post('v1/payments/aps/apple-pay', [AmazonPaymentController::class, 'applePay']);
-    Route::post('v1/payments/aps/apple-pay/session', [AmazonPaymentController::class, 'applePaySession']);
 
     // Tap Payments endpoints
     Route::post('v1/payments/tap/hash', [TapController::class, 'hash']);
@@ -123,7 +119,6 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::post('v1/payments/tap/callback', [TapController::class, 'callback']);
     Route::post('v1/payments/tap/verify/{charge_id}', [TapController::class, 'verify']);
     Route::post('v1/payments/tap/refund', [TapController::class, 'refund']);
-    Route::post('v1/payments/tap/apple-pay', [TapController::class, 'applePay']);
 
     // Orders. Status needs the shopper's phone or email; the tracking override is a staff
     // testing tool behind a server-to-server secret (commerce.tracking_override_secret).

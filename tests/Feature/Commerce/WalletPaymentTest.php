@@ -8,19 +8,25 @@ use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Services\Checkout\WalletPaymentService;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Payment\AmazonPaymentService;
+use App\Services\Payment\PspPaymentStatus;
+use App\Services\Payment\TapService;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
@@ -162,11 +168,14 @@ class WalletPaymentTest extends TestCase
         return $this->postJson('/api/v1/checkout/confirm', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key]);
     }
 
+    private int $tapCharges = 0;
+
     private function fakeTap(string $status = 'CAPTURED', array $charge = []): void
     {
         Http::fake([
             self::TAP_URL.'/v2/tokens' => Http::response(['id' => 'tok_wallet_1', 'object' => 'token']),
-            self::TAP_URL.'/v2/charges' => Http::response(['id' => 'chg_wallet_1', 'status' => $status, ...$charge]),
+            // Tap charge ids are unique: one per charge request.
+            self::TAP_URL.'/v2/charges' => fn () => Http::response(['id' => 'chg_wallet_'.(++$this->tapCharges), 'status' => $status, ...$charge]),
         ]);
     }
 
@@ -1187,5 +1196,295 @@ class WalletPaymentTest extends TestCase
         // The shopper's retry now answers that payment.
         $this->fakePsp(['tap_charge' => fn () => $this->fail('No second charge')]);
         $this->walletPay($session, 'tap', 'apple_pay')->assertOk()->assertJson(['transaction_id' => $attempt->id, 'status' => 'authorized']);
+    }
+
+    /* ---- Card 3.13: wallet path on 3.6 reconciliation ---- */
+
+    public static function apsSystemErrors(): array
+    {
+        return collect(AmazonPaymentService::SYSTEM_ERROR_MESSAGES)->mapWithKeys(fn ($code) => ["14{$code}" => ["14{$code}"]])->all();
+    }
+
+    #[DataProvider('apsSystemErrors')]
+    public function test_an_aps_system_error_on_the_purchase_keeps_the_attempt_pending(string $responseCode): void
+    {
+        $this->apsGateway();
+        $this->fakePsp(['aps_purchase' => fn () => Http::response(PspAnswer::with(['response_code' => $responseCode, 'status' => '14', 'fort_id' => '169996200005']))]);
+
+        $this->walletPay($this->checkoutSession(), 'aps', 'apple_pay')->assertStatus(503)->assertJson(['error' => 'psp_unavailable']);
+
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::sole()->status);
+        $this->assertTrue(PaymentTransaction::sole()->psp_session_data['outcome_unknown']);
+    }
+
+    public function test_an_unexpected_error_during_the_charge_keeps_the_attempt_pending_and_the_retry_looks_it_up(): void
+    {
+        $this->tapGateway();
+        $session = $this->checkoutSession();
+        $this->partialMock(TapService::class, fn ($mock) => $mock->shouldReceive('chargeWallet')->andThrow(new \RuntimeException('Bug after the charge request')));
+
+        $this->walletPay($session, 'tap', 'apple_pay')->assertStatus(503)->assertJson(['error' => 'psp_unavailable']);
+
+        $attempt = PaymentTransaction::sole();
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, $attempt->status);
+        $this->assertTrue($attempt->psp_session_data['outcome_unknown']);
+        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
+
+        $this->instance(TapService::class, $this->app->build(TapService::class));
+        $this->fakePsp([
+            'tap_list' => fn () => Http::response(['charges' => [['id' => 'chg_1', 'status' => 'CAPTURED', 'amount' => 298, 'currency' => 'AED', 'reference' => ['transaction' => $this->attemptReference()]]], 'has_more' => false]),
+            'tap_charge' => fn () => $this->fail('No second charge'),
+        ]);
+
+        $this->walletPay($session, 'tap', 'apple_pay')->assertOk()->assertJson(['transaction_id' => $attempt->id, 'status' => 'captured']);
+        $this->assertSame('chg_1', $attempt->fresh()->psp_transaction_id);
+    }
+
+    public function test_a_clear_charge_answer_clears_the_unknown_outcome_mark(): void
+    {
+        $this->tapGateway();
+        $this->fakeTap();
+
+        $this->walletPay($this->checkoutSession(), 'tap', 'apple_pay')->assertOk();
+
+        $this->assertArrayNotHasKey('outcome_unknown', PaymentTransaction::sole()->psp_session_data);
+    }
+
+    public function test_a_wallet_charge_paid_on_a_session_closed_meanwhile_gets_its_order(): void
+    {
+        Role::create(['name' => 'super_admin']);
+        $staff = User::create(['name' => 'Staff', 'email' => 'staff@yottocode.com', 'password' => 'secret-pass']);
+        $staff->assignRole('super_admin');
+        $this->tapGateway();
+        $session = $this->checkoutSession();
+
+        $this->partialMock(TapService::class, fn ($mock) => $mock->shouldReceive('chargeWallet')->andReturnUsing(function (CheckoutSession $charged) {
+            CheckoutSession::whereKey($charged->id)->update(['status' => CheckoutSession::STATUS_EXPIRED]);
+
+            return ['psp_transaction_id' => 'chg_late', 'status' => 'captured', 'psp_status' => 'captured', 'redirect_url' => null, 'paid' => PspPaymentStatus::fromDecimal('captured', 298, 'AED')];
+        }));
+
+        $this->walletPay($session, 'tap', 'apple_pay')->assertOk();
+
+        $this->assertSame(CheckoutSession::STATUS_ORDER_CREATED, $session->fresh()->status);
+        $this->assertSame(CheckoutSession::REVIEW_PAID_AFTER_CLOSE, $session->fresh()->review_reason);
+        $this->assertSame(1, ShopifyOrderMapping::count());
+        $this->assertSame(1, $staff->notifications()->count());
+    }
+
+    public static function failedTapStatuses(): array
+    {
+        return ['declined' => ['DECLINED'], 'abandoned' => ['ABANDONED'], 'cancelled' => ['CANCELLED']];
+    }
+
+    #[DataProvider('failedTapStatuses')]
+    public function test_a_failed_3ds_tap_callback_fails_the_wallet_attempt_not_the_session(string $status): void
+    {
+        $this->tapGateway();
+        $session = $this->checkoutSession();
+        $this->fakePsp(['tap_charge' => fn () => Http::response(['id' => 'chg_3ds', 'status' => 'INITIATED', 'transaction' => ['url' => 'https://sandbox.payments.tap.company/3ds/chg_3ds']])]);
+        $this->walletPay($session, 'tap', 'apple_pay')->assertOk()->assertJson(['status' => 'pending']);
+
+        $this->signedTapCallback($session, self::tapCharge('chg_3ds', $status))->assertOk();
+
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, PaymentTransaction::sole()->status);
+        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
+
+        // The shopper pays again in the same checkout without asking Tap about the failed attempt.
+        $this->fakePsp(['tap_charge' => fn () => Http::response(['id' => 'chg_2', 'status' => 'CAPTURED', 'amount' => 298, 'currency' => 'AED'])]);
+        $this->walletPay($session, 'tap', 'apple_pay', self::appleToken('apple-tx-2'))->assertOk()->assertJson(['status' => 'captured']);
+        $this->assertSame(0, $this->calls('tap_verify'));
+        $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
+    }
+
+    public function test_a_declined_tap_callback_for_a_card_payment_still_fails_the_session(): void
+    {
+        $this->tapGateway();
+        $session = $this->checkoutSession(overrides: ['status' => CheckoutSession::STATUS_PAYMENT_INITIATED, 'psp_type' => 'tap']);
+        PaymentTransaction::create(['tenant_id' => $this->tenant->id, 'checkout_session_id' => $session->id, 'psp_type' => 'tap', 'psp_transaction_id' => 'chg_card', 'status' => 'pending', 'amount' => '298.00', 'currency' => 'AED', 'idempotency_key' => (string) Str::uuid()]);
+
+        $this->signedTapCallback($session, self::tapCharge('chg_card', 'DECLINED'))->assertOk();
+
+        $this->assertSame(CheckoutSession::STATUS_FAILED, $session->fresh()->status);
+    }
+
+    private function expireAndReconcile(): void
+    {
+        $this->travel(31)->minutes();
+        Artisan::call('checkout:expire-sessions');
+    }
+
+    public function test_the_expiry_job_settles_an_unknown_tap_attempt_that_was_charged(): void
+    {
+        $this->tapGateway();
+        $session = $this->checkoutSession();
+        $this->fakePsp(['tap_charge' => self::timeout()]);
+        $this->walletPay($session, 'tap', 'apple_pay')->assertStatus(503);
+        $attempt = PaymentTransaction::sole();
+        $reference = $this->attemptReference();
+
+        $this->fakePsp(['tap_list' => fn () => Http::response(['charges' => [['id' => 'chg_found', 'status' => 'CAPTURED', 'amount' => 298, 'currency' => 'AED', 'reference' => ['transaction' => $reference]]], 'has_more' => false])]);
+        $this->expireAndReconcile();
+
+        $this->assertSame(CheckoutSession::STATUS_ORDER_CREATED, $session->fresh()->status);
+        $this->assertSame(1, ShopifyOrderMapping::count());
+        $attempt->refresh();
+        $this->assertSame('chg_found', $attempt->psp_transaction_id);
+        $this->assertSame(PaymentTransaction::STATUS_CAPTURED, $attempt->status);
+        $this->assertArrayNotHasKey('outcome_unknown', $attempt->psp_session_data);
+        $this->assertSame(0, $this->calls('tap_verify'));
+    }
+
+    public function test_the_expiry_job_fails_an_unknown_tap_attempt_tap_never_charged_and_expires_the_session(): void
+    {
+        $this->tapGateway();
+        $session = $this->checkoutSession();
+        $this->fakePsp(['tap_charge' => self::timeout()]);
+        $this->walletPay($session, 'tap', 'apple_pay')->assertStatus(503);
+
+        $this->fakePsp(['tap_list' => fn () => Http::response(['charges' => [], 'has_more' => false])]);
+        $this->expireAndReconcile();
+
+        $this->assertSame(CheckoutSession::STATUS_EXPIRED, $session->fresh()->status);
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, PaymentTransaction::sole()->status);
+        $this->assertSame(0, ShopifyOrderMapping::count());
+    }
+
+    public static function unsettledLookups(): array
+    {
+        return [
+            'tap unreachable' => [fn () => throw new ConnectionException('timed out')],
+            'tap list missing' => [fn () => Http::response('', 404)],
+        ];
+    }
+
+    #[DataProvider('unsettledLookups')]
+    public function test_the_expiry_job_keeps_an_unknown_attempt_open_while_the_psp_cannot_tell(Closure $list): void
+    {
+        $this->tapGateway();
+        $session = $this->checkoutSession();
+        $this->fakePsp(['tap_charge' => self::timeout()]);
+        $this->walletPay($session, 'tap', 'apple_pay')->assertStatus(503);
+
+        $this->fakePsp(['tap_list' => $list]);
+        $this->expireAndReconcile();
+
+        $session->refresh();
+        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->status);
+        $this->assertSame(1, $session->reconcile_attempts);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::sole()->status);
+        $this->assertTrue(PaymentTransaction::sole()->psp_session_data['outcome_unknown']);
+    }
+
+    public function test_the_expiry_job_settles_an_unknown_aps_attempt_with_the_apple_pay_credentials(): void
+    {
+        $this->apsGateway(['wallet_config' => ['apple_pay_merchant_id' => 'merchant.com.sahara', 'apple_pay_access_code' => 'aps-apple-access', 'apple_pay_sha_request_phrase' => 'aps-apple-phrase']]);
+        $session = $this->checkoutSession();
+        $this->fakePsp(['aps_purchase' => self::timeout()]);
+        $this->walletPay($session, 'aps', 'apple_pay')->assertStatus(503);
+        $reference = $this->attemptReference();
+
+        $this->fakePsp(['aps_lookup' => function (HttpRequest $request) use ($reference) {
+            $this->assertSame('aps-apple-access', $request['access_code']);
+            $this->assertSame($reference, $request['merchant_reference']);
+
+            return Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => '169996200077']));
+        }]);
+        $this->expireAndReconcile();
+
+        $this->assertSame(1, $this->calls('aps_lookup'));
+        $this->assertSame(CheckoutSession::STATUS_ORDER_CREATED, $session->fresh()->status);
+        $this->assertSame('169996200077', PaymentTransaction::sole()->psp_transaction_id);
+    }
+
+    public function test_the_expiry_job_expires_an_unknown_aps_attempt_aps_declined(): void
+    {
+        $this->apsGateway();
+        $session = $this->checkoutSession();
+        $this->fakePsp(['aps_purchase' => self::timeout()]);
+        $this->walletPay($session, 'aps', 'apple_pay')->assertStatus(503);
+
+        $this->fakePsp(['aps_lookup' => fn () => Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '13', 'fort_id' => '169996200078']))]);
+        $this->expireAndReconcile();
+
+        $this->assertSame(CheckoutSession::STATUS_EXPIRED, $session->fresh()->status);
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, PaymentTransaction::sole()->status);
+    }
+
+    private function apsGatewayWithApplePayCredentials(): void
+    {
+        $this->apsGateway(['wallet_config' => ['apple_pay_merchant_id' => 'merchant.com.sahara', 'apple_pay_access_code' => 'aps-apple-access', 'apple_pay_sha_request_phrase' => 'aps-apple-phrase']]);
+    }
+
+    private function pendingApsWalletAttempt(CheckoutSession $session): void
+    {
+        $this->fakePsp(['aps_purchase' => fn () => Http::response(PspAnswer::with(['response_code' => '20064', 'status' => '20', 'fort_id' => '169996200011', '3ds_url' => 'https://sbcheckout.payfort.com/3ds/1']))]);
+        $this->walletPay($session, 'aps', 'apple_pay')->assertOk()->assertJson(['status' => 'pending']);
+    }
+
+    private static function signedWith(HttpRequest $request, string $phrase): bool
+    {
+        $params = $request->data();
+        unset($params['signature']);
+        ksort($params);
+        $string = $phrase;
+        foreach ($params as $key => $value) {
+            $string .= "{$key}={$value}";
+        }
+
+        return hash('sha256', $string.$phrase) === $request['signature'];
+    }
+
+    public function test_a_pending_aps_wallet_attempt_is_rechecked_with_the_apple_pay_credentials(): void
+    {
+        $this->apsGatewayWithApplePayCredentials();
+        $session = $this->checkoutSession();
+        $this->pendingApsWalletAttempt($session);
+
+        $this->fakePsp([
+            'aps_lookup' => function (HttpRequest $request) {
+                $this->assertSame('aps-apple-access', $request['access_code']);
+                $this->assertTrue(self::signedWith($request, 'aps-apple-phrase'));
+
+                return Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => $request['fort_id']], apsReference: $this->attemptReference()));
+            },
+            'aps_purchase' => fn () => $this->fail('No second purchase'),
+        ]);
+
+        $this->walletPay($session, 'aps', 'apple_pay', self::appleToken('apple-tx-2'))->assertOk()->assertJson(['status' => 'captured']);
+        $this->assertSame(1, $this->calls('aps_lookup'));
+    }
+
+    public function test_confirm_asks_aps_about_a_wallet_attempt_with_the_apple_pay_credentials(): void
+    {
+        $this->apsGatewayWithApplePayCredentials();
+        $session = $this->checkoutSession();
+        $this->pendingApsWalletAttempt($session);
+
+        $this->fakePsp(['aps_lookup' => function (HttpRequest $request) {
+            $this->assertSame('aps-apple-access', $request['access_code']);
+            $this->assertTrue(self::signedWith($request, 'aps-apple-phrase'));
+
+            return Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => $request['fort_id']], apsReference: $this->attemptReference()));
+        }]);
+
+        $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
+        $this->assertSame(1, $this->calls('aps_lookup'));
+    }
+
+    public function test_confirm_asks_aps_about_a_card_payment_with_the_main_credentials(): void
+    {
+        $this->apsGatewayWithApplePayCredentials();
+        $session = $this->checkoutSession(overrides: ['status' => CheckoutSession::STATUS_PAYMENT_INITIATED, 'psp_type' => 'aps']);
+        PaymentTransaction::create(['tenant_id' => $this->tenant->id, 'checkout_session_id' => $session->id, 'psp_type' => 'aps', 'psp_transaction_id' => 'yc_card', 'psp_session_data' => [AmazonPaymentService::SERVER_REFERENCE => 'yc_card', 'flow' => 'sdk'], 'status' => 'pending', 'amount' => '298.00', 'currency' => 'AED', 'idempotency_key' => (string) Str::uuid()]);
+
+        $this->fakePsp(['aps_lookup' => function (HttpRequest $request) {
+            $this->assertSame('aps-access', $request['access_code']);
+            $this->assertTrue(self::signedWith($request, 'aps-request-phrase'));
+
+            return Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => '169996200099'], apsReference: 'yc_card'));
+        }]);
+
+        $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
     }
 }

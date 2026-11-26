@@ -12,7 +12,6 @@ use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
-use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Order;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\StaffAlerts;
@@ -222,9 +221,7 @@ class CheckoutSessionService
             return true;
         }
 
-        $currencyMatches = $paid->currency === null || $paid->currency === strtoupper((string) $session->currency);
-
-        if ($currencyMatches && Money::fromDecimal($paid->amount, $session->currency)->amount === Money::fromDecimal($session->amount, $session->currency)->amount) {
+        if ($paid->isFor((string) $session->amount, (string) $session->currency)) {
             return true;
         }
 

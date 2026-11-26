@@ -41,6 +41,9 @@ class AmazonPaymentService
     /** The APS docs list no currency in CHECK_STATUS; read when present, else the session currency gives the exponent. */
     public const CHECK_STATUS_CURRENCY_FIELD = 'currency';
 
+    /** psp_session_data key of the merchant reference sdk-token issued; written by the server only. */
+    public const SERVER_REFERENCE = 'server_merchant_reference';
+
     /**
      * Our reference for an app (SDK) payment, sent to APS as merchant_reference. Unique per
      * attempt: APS refuses a reference it has seen before.
@@ -79,116 +82,34 @@ class AmazonPaymentService
     }
 
     /**
-     * Initialize an Amazon Payment Services (PayFort) payment.
-     *
-     * @return array{fort_id: string, payment_url: string, psp_session_data: array}
-     *
-     * @throws PspApiException
-     */
-    public function initializePayment(CheckoutSession $session, PaymentGateway $gateway): array
-    {
-        $config = $gateway->getServerConfig();
-        $merchantIdentifier = $config['merchant_identifier'] ?? null;
-        $accessCode = $config['access_code'] ?? null;
-        $shaRequestPhrase = $config['sha_request_phrase'] ?? null;
-
-        if (! $merchantIdentifier || ! $accessCode || ! $shaRequestPhrase) {
-            throw new PspApiException('amazon_payment_services', 'Missing required credentials in gateway config');
-        }
-
-        $baseUrl = PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getApiUrl($gateway->is_test_mode);
-        $payload = $this->buildTokenizationPayload($session, $config, $gateway->is_test_mode);
-
-        return [
-            'merchant_identifier' => $merchantIdentifier,
-            'access_code' => $accessCode,
-            'payment_url' => $baseUrl.'/FortAPI/paymentPage',
-            'tokenization_url' => $baseUrl.'/FortAPI/paymentApi',
-            'request_params' => $payload,
-            'psp_session_data' => [
-                'merchant_reference' => $payload['merchant_reference'],
-                'amount' => $session->amount,
-                'currency' => $session->currency,
-            ],
-        ];
-    }
-
-    /**
-     * Create a charge/purchase request to APS.
-     *
-     * @return array{fort_id: string, status: string, response_code: string, psp_session_data: array}
-     *
-     * @throws PspApiException
-     */
-    public function createCharge(CheckoutSession $session, PaymentGateway $gateway, string $tokenName): array
-    {
-        $config = $gateway->getServerConfig();
-        $baseUrl = PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getApiUrl($gateway->is_test_mode);
-
-        $payload = $this->buildPurchasePayload($session, $config, $tokenName);
-
-        try {
-            $response = Http::withHeaders([
-                'Content-Type' => 'application/json',
-            ])
-                ->timeout(30)
-                ->post("{$baseUrl}/FortAPI/paymentApi", $payload);
-        } catch (\Throwable $e) {
-            Log::error('APS API connection error', [
-                'session_uuid' => $session->session_uuid,
-                'error' => $e->getMessage(),
-            ]);
-            throw new PspApiException('amazon_payment_services', 'Connection error: '.$e->getMessage(), null, 0, $e);
-        }
-
-        $data = $response->json();
-        $responseCode = $data['response_code'] ?? '';
-        $status = $data['status'] ?? '';
-
-        // APS response codes: 14000 = success, 20064 = 3DS required
-        if (! in_array($responseCode, ['14000', '20064'])) {
-            Log::error('APS API error response', [
-                'session_uuid' => $session->session_uuid,
-                'response_code' => $responseCode,
-                'response_message' => $data['response_message'] ?? '',
-                'body' => $data,
-            ]);
-            throw new PspApiException('amazon_payment_services', $data['response_message'] ?? 'Payment failed', $data, reason: self::errorReason((string) $responseCode));
-        }
-
-        return [
-            'fort_id' => $data['fort_id'] ?? '',
-            'status' => $status,
-            'response_code' => $responseCode,
-            '3ds_url' => $data['3ds_url'] ?? null,
-            'psp_session_data' => $data,
-        ];
-    }
-
-    /**
      * Verify an APS payment status, by fort id or, before APS gave us one, by merchant reference.
      * The answer must be for one of the session's merchant references (and the fort id asked for);
      * the session currency gives the exponent of the minor-unit amount when APS reports no currency.
      *
+     * $applePay: a wallet (Apple Pay) attempt, asked with the Apple Pay credentials.
+     *
      * @throws PaymentUnverifiedException when the answer is for another payment, or paid without an amount
      */
-    public function verifyPayment(string $fortId, PaymentGateway $gateway, CheckoutSession $session): PspPaymentStatus
+    public function verifyPayment(string $fortId, PaymentGateway $gateway, CheckoutSession $session, bool $applePay = false): PspPaymentStatus
     {
         $currency = $session->currency;
         $idField = self::isFortId($fortId) ? 'fort_id' : 'merchant_reference';
 
-        $config = $gateway->getServerConfig();
+        // An Apple Pay purchase is asked about with the access code and phrase it was made with.
+        [$config, $accessCode, $shaRequestPhrase] = $applePay
+            ? $this->applePayCredentials($gateway)
+            : [$gateway->getServerConfig(), $gateway->getServerConfig()['access_code'], $gateway->getServerConfig()['sha_request_phrase']];
         $baseUrl = PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getApiUrl($gateway->is_test_mode);
 
         $payload = [
             'query_command' => 'CHECK_STATUS',
             'merchant_identifier' => $config['merchant_identifier'],
-            'access_code' => $config['access_code'],
+            'access_code' => $accessCode,
             $idField => $fortId,
             'language' => 'en',
         ];
 
-        $payload['signature'] = $this->generateSignature($payload, $config['sha_request_phrase'], $config['sha_type'] ?? 'SHA-256');
+        $payload['signature'] = $this->generateSignature($payload, $shaRequestPhrase, $config['sha_type'] ?? 'SHA-256');
 
         Log::info('APS CHECK_STATUS request', [$idField => $fortId]);
 
@@ -255,7 +176,8 @@ class AmazonPaymentService
     }
 
     /**
-     * The merchant references we gave APS for the session's payments (SDK, hosted page, wallet).
+     * The merchant references the server issued for the session's payments (sdk-token, wallet).
+     * Never the app's psp_transaction_id: an app could send another session's reference.
      *
      * @return list<string>
      */
@@ -263,10 +185,9 @@ class AmazonPaymentService
     {
         return $session->paymentTransactions()
             ->whereIn('psp_type', ['amazon_payment_services', 'aps'])
-            ->get(['psp_transaction_id', 'psp_session_data'])
+            ->get(['psp_session_data'])
             ->flatMap(fn ($transaction) => [
-                $transaction->psp_transaction_id,
-                $transaction->psp_session_data['merchant_reference'] ?? null,
+                $transaction->psp_session_data[self::SERVER_REFERENCE] ?? null,
                 $transaction->psp_session_data['wallet_reference'] ?? null,
             ])
             ->filter(fn ($reference) => is_string($reference) && $reference !== '' && ! self::isFortId($reference))
@@ -384,13 +305,6 @@ class AmazonPaymentService
     }
 
     /**
-     * Temporary APS failures (technical problem, connection or confirmation lost, timeouts, still
-     * processing): a wallet purchase answered with one may still have gone through. Card 3.6 has
-     * the same list as SYSTEM_ERROR_MESSAGES; use isSystemError() once it is merged.
-     */
-    private const UNCLEAR_MESSAGES = ['006', '071', '777', '778', '779', '780', '781', '784'];
-
-    /**
      * Charge an Apple Pay token for the session amount (PURCHASE, digital_wallet APPLE_PAY). APS
      * decrypts the token with the client's Apple Pay certificate in the APS portal. $reference is
      * our merchant reference, unique per attempt.
@@ -478,7 +392,7 @@ class AmazonPaymentService
         // A temporary APS failure or an answer we can't read may still have charged the shopper.
         $status = match (true) {
             $responseCode === '' => throw $unclear('no answer'),
-            strlen($responseCode) === 5 && in_array(substr($responseCode, 2), self::UNCLEAR_MESSAGES, true) => throw $unclear("system error {$responseCode}"),
+            self::isSystemError($responseCode) => throw $unclear("system error {$responseCode}"),
             $responseCode === '14000' => 'captured',
             $pspStatus === '02' => 'authorized',
             $responseCode === '20064', in_array($pspStatus, ['15', '19', '20'], true) => 'pending',
@@ -620,52 +534,6 @@ class AmazonPaymentService
         return hash_equals($calculatedSignature, $receivedSignature);
     }
 
-    private function buildTokenizationPayload(CheckoutSession $session, array $config, bool $isTestMode): array
-    {
-        $merchantReference = 'ORD-'.$session->session_uuid;
-        $amount = CurrencyExponent::toMinor($session->amount, $session->currency); // APS expects amount in minor units
-
-        $payload = [
-            'service_command' => 'TOKENIZATION',
-            'merchant_identifier' => $config['merchant_identifier'],
-            'access_code' => $config['access_code'],
-            'merchant_reference' => $merchantReference,
-            'language' => 'en',
-            'return_url' => config('app.url').'/api/v1/payments/aps/callback?session='.$session->session_uuid,
-        ];
-
-        $payload['signature'] = $this->generateSignature($payload, $config['sha_request_phrase'], $config['sha_type'] ?? 'SHA-256');
-
-        return $payload;
-    }
-
-    private function buildPurchasePayload(CheckoutSession $session, array $config, string $tokenName): array
-    {
-        $merchantReference = 'ORD-'.$session->session_uuid;
-        $amount = CurrencyExponent::toMinor($session->amount, $session->currency);
-
-        $payload = [
-            'command' => 'PURCHASE',
-            'merchant_identifier' => $config['merchant_identifier'],
-            'access_code' => $config['access_code'],
-            'merchant_reference' => $merchantReference,
-            'amount' => (string) $amount,
-            'currency' => $session->currency,
-            'language' => 'en',
-            'customer_email' => $session->customer_email,
-            'token_name' => $tokenName,
-            'return_url' => config('app.url').'/api/v1/payments/aps/callback?session='.$session->session_uuid,
-        ];
-
-        if (! empty($session->customer_phone)) {
-            $payload['phone_number'] = $session->customer_phone;
-        }
-
-        $payload['signature'] = $this->generateSignature($payload, $config['sha_request_phrase'], $config['sha_type'] ?? 'SHA-256');
-
-        return $payload;
-    }
-
     /**
      * Generate SHA signature for APS request/response.
      */
@@ -692,136 +560,5 @@ class AmazonPaymentService
         };
 
         return hash($algorithm, $signatureString);
-    }
-
-    /**
-     * Initialize an Apple Pay payment with APS.
-     *
-     * @return array{fort_id: string, status: string, psp_session_data: array}
-     *
-     * @throws PspApiException
-     */
-    public function initializeApplePayPayment(CheckoutSession $session, PaymentGateway $gateway, array $applePayData): array
-    {
-        $config = $gateway->getServerConfig();
-        $walletConfig = $gateway->wallet_config ?? [];
-
-        $merchantIdentifier = $config['merchant_identifier'] ?? null;
-        $accessCode = $config['access_code'] ?? null;
-
-        if (! $merchantIdentifier || ! $accessCode) {
-            throw new PspApiException('amazon_payment_services', 'Missing required credentials in gateway config');
-        }
-
-        $baseUrl = PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getApiUrl($gateway->is_test_mode);
-        $payload = $this->buildApplePayPayload($session, $config, $walletConfig, $applePayData);
-
-        try {
-            $response = Http::withHeaders([
-                'Content-Type' => 'application/json',
-            ])
-                ->timeout(30)
-                ->post("{$baseUrl}/FortAPI/paymentApi", $payload);
-        } catch (\Throwable $e) {
-            Log::error('APS Apple Pay API connection error', [
-                'session_uuid' => $session->session_uuid,
-                'error' => $e->getMessage(),
-            ]);
-            throw new PspApiException('amazon_payment_services', 'Connection error: '.$e->getMessage(), null, 0, $e);
-        }
-
-        $data = $response->json();
-        $responseCode = $data['response_code'] ?? '';
-        $status = $data['status'] ?? '';
-
-        if ($responseCode !== '14000') {
-            Log::error('APS Apple Pay API error response', [
-                'session_uuid' => $session->session_uuid,
-                'response_code' => $responseCode,
-                'response_message' => $data['response_message'] ?? '',
-                'body' => $data,
-            ]);
-            throw new PspApiException('amazon_payment_services', $data['response_message'] ?? 'Apple Pay payment failed', $data);
-        }
-
-        return [
-            'fort_id' => $data['fort_id'] ?? '',
-            'status' => $status,
-            'response_code' => $responseCode,
-            'psp_session_data' => $data,
-        ];
-    }
-
-    /**
-     * Create Apple Pay merchant session for domain validation.
-     */
-    public function createApplePaySession(PaymentGateway $gateway, string $validationUrl): array
-    {
-        $walletConfig = $gateway->wallet_config ?? [];
-
-        $merchantId = $walletConfig['apple_pay_merchant_id'] ?? null;
-        $certificate = $walletConfig['apple_pay_certificate'] ?? null;
-        $privateKey = $walletConfig['apple_pay_key'] ?? null;
-        $domain = $walletConfig['apple_pay_domain'] ?? null;
-
-        if (! $merchantId || ! $certificate || ! $privateKey || ! $domain) {
-            throw new PspApiException('amazon_payment_services', 'Missing Apple Pay configuration');
-        }
-
-        // Create temporary certificate files
-        $certFile = tempnam(sys_get_temp_dir(), 'apple_cert_');
-        $keyFile = tempnam(sys_get_temp_dir(), 'apple_key_');
-
-        file_put_contents($certFile, $certificate);
-        file_put_contents($keyFile, $privateKey);
-
-        try {
-            $response = Http::withOptions([
-                'cert' => $certFile,
-                'ssl_key' => $keyFile,
-            ])
-                ->timeout(30)
-                ->post($validationUrl, [
-                    'merchantIdentifier' => $merchantId,
-                    'displayName' => 'YottoCode',
-                    'initiative' => 'web',
-                    'initiativeContext' => $domain,
-                ]);
-
-            return $response->json();
-        } catch (\Throwable $e) {
-            Log::error('Apple Pay session creation failed', ['error' => $e->getMessage()]);
-            throw new PspApiException('amazon_payment_services', 'Apple Pay session creation failed: '.$e->getMessage());
-        } finally {
-            @unlink($certFile);
-            @unlink($keyFile);
-        }
-    }
-
-    private function buildApplePayPayload(CheckoutSession $session, array $config, array $walletConfig, array $applePayData): array
-    {
-        $merchantReference = 'ORD-'.$session->session_uuid;
-        $amount = CurrencyExponent::toMinor($session->amount, $session->currency);
-
-        $payload = [
-            'command' => 'PURCHASE',
-            'merchant_identifier' => $config['merchant_identifier'],
-            'access_code' => $config['access_code'],
-            'merchant_reference' => $merchantReference,
-            'amount' => (string) $amount,
-            'currency' => $session->currency,
-            'language' => 'en',
-            'customer_email' => $session->customer_email,
-            'digital_wallet' => 'APPLE_PAY',
-            'apple_data' => $applePayData['paymentData']['data'] ?? '',
-            'apple_signature' => $applePayData['paymentData']['signature'] ?? '',
-            'apple_header' => json_encode($applePayData['paymentData']['header'] ?? []),
-            'apple_paymentMethod' => json_encode($applePayData['paymentMethod'] ?? []),
-            'return_url' => config('app.url').'/api/v1/payments/aps/apple-pay/callback?session='.$session->session_uuid,
-        ];
-
-        $payload['signature'] = $this->generateSignature($payload, $config['sha_request_phrase'], $config['sha_type'] ?? 'SHA-256');
-
-        return $payload;
     }
 }

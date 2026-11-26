@@ -9,6 +9,7 @@ use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Payment\AmazonPaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +17,6 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
-use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 /**
@@ -47,14 +47,13 @@ class PspCaptureStatusTest extends TestCase
         app(CommerceManager::class)->extend('fake', fn () => $this->store);
     }
 
-    private function checkoutSession(string $gatewayType, array $config, string $status = CheckoutSession::STATUS_PAYMENT_INITIATED, ?string $pspId = 'chg_TS01A1234567890', bool $applePay = false): CheckoutSession
+    private function checkoutSession(string $gatewayType, array $config, string $status = CheckoutSession::STATUS_PAYMENT_INITIATED, ?string $pspId = 'chg_TS01A1234567890'): CheckoutSession
     {
         PaymentGateway::create([
             'tenant_id' => $this->tenant->id,
             'gateway_type' => $gatewayType,
             'is_enabled' => true,
             'is_test_mode' => true,
-            'apple_pay_enabled' => $applePay,
             'config' => $config,
         ]);
 
@@ -79,6 +78,8 @@ class PspCaptureStatusTest extends TestCase
                 'checkout_session_id' => $session->id,
                 'psp_type' => $gatewayType,
                 'psp_transaction_id' => $pspId,
+                // APS: the merchant reference the server issued (sdk-token), as PspAnswer echoes it.
+                'psp_session_data' => in_array($gatewayType, ['aps', 'amazon_payment_services'], true) ? [AmazonPaymentService::SERVER_REFERENCE => 'psp-tx-1'] : null,
                 'status' => PaymentTransaction::STATUS_PENDING,
                 'amount' => '100.00',
                 'currency' => 'AED',
@@ -181,18 +182,6 @@ class PspCaptureStatusTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_tap_apple_pay_captured_charge(): void
-    {
-        $session = $this->checkoutSession('tap', self::TAP_CONFIG, CheckoutSession::STATUS_PENDING, null, applePay: true);
-        Http::fake(['api.tap.company/*' => Http::response(['id' => 'chg_apple_1', 'status' => 'CAPTURED'])]);
-
-        $this->postJson('/api/v1/payments/tap/apple-pay', ['session_id' => $session->session_uuid, 'apple_pay_token' => ['data' => 'token']], ['X-App-Key' => $this->tenant->app_key])
-            ->assertOk()
-            ->assertJson(['ok' => true, 'charge_id' => 'chg_apple_1']);
-
-        $this->assertCaptured($session);
-    }
-
     /* ---- Amazon Payment Services ---- */
 
     private static function apsSignature(array $params, string $phrase): string
@@ -215,7 +204,7 @@ class PspCaptureStatusTest extends TestCase
     public function test_aps_captured_callback_moves_the_session_to_captured(string $status): void
     {
         $session = $this->checkoutSession('amazon_payment_services', self::APS_CONFIG, pspId: 'ORD-ref');
-        $payload = ['response_code' => '14000', 'status' => $status, 'fort_id' => 'fort-1'];
+        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => $status, 'fort_id' => 'fort-1'];
 
         $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])
             ->assertOk();
@@ -230,7 +219,7 @@ class PspCaptureStatusTest extends TestCase
         $staff = User::create(['name' => 'Staff', 'email' => 'staff@yottocode.com', 'password' => 'secret-pass']);
         $staff->assignRole('super_admin');
         $session = $this->checkoutSession('amazon_payment_services', self::APS_CONFIG, CheckoutSession::STATUS_EXPIRED, pspId: 'ORD-ref');
-        $payload = ['response_code' => '14000', 'status' => '02', 'fort_id' => '1700000000002'];
+        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => '1700000000002'];
 
         $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])
             ->assertOk();
@@ -238,21 +227,6 @@ class PspCaptureStatusTest extends TestCase
         $this->assertSame(CheckoutSession::STATUS_ORDER_CREATED, $session->fresh()->status);
         $this->assertSame(1, ShopifyOrderMapping::count());
         $this->assertSame(1, $staff->notifications()->count());
-    }
-
-    public function test_aps_apple_pay_captured_charge(): void
-    {
-        $session = $this->checkoutSession('amazon_payment_services', self::APS_CONFIG, CheckoutSession::STATUS_PENDING, null, applePay: true);
-        Http::fake(['sbcheckout.payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-apple-1']))]);
-
-        $this->postJson('/api/v1/payments/aps/apple-pay', [
-            'session_id' => $session->session_uuid,
-            'apple_pay_data' => ['paymentData' => ['data' => 'd', 'signature' => 's', 'header' => []], 'paymentMethod' => []],
-        ], ['X-App-Key' => $this->tenant->app_key])
-            ->assertOk()
-            ->assertJson(['ok' => true, 'fort_id' => 'fort-apple-1']);
-
-        $this->assertCaptured($session);
     }
 
     public function test_captured_session_nobody_confirmed_gets_its_order_from_the_reconciler(): void

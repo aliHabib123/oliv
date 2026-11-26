@@ -78,50 +78,6 @@
                 ]
             }
         },
-        "/v1/payments/aps/initialize": {
-            "post": {
-                "tags": [
-                    "Payment"
-                ],
-                "summary": "Initialize Amazon Payment Services (PayFort) payment for a checkout session",
-                "operationId": "ce45ae0eeabf9372513f08c2c58cc4a1",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "session_id"
-                                ],
-                                "properties": {
-                                    "session_id": {
-                                        "type": "string",
-                                        "format": "uuid"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "APS payment session created"
-                    },
-                    "409": {
-                        "description": "Session not in pending state"
-                    },
-                    "502": {
-                        "description": "APS API error"
-                    }
-                },
-                "security": [
-                    {
-                        "XAppKey": []
-                    }
-                ]
-            }
-        },
         "/v1/payments/aps/sdk-token": {
             "post": {
                 "tags": [
@@ -148,11 +104,6 @@
                                     "device_id": {
                                         "description": "Unique device identifier from the mobile app",
                                         "type": "string"
-                                    },
-                                    "merchant_reference": {
-                                        "description": "Deprecated: a reference the app chose itself. Leave it out and use the returned merchant_reference.",
-                                        "type": "string",
-                                        "maxLength": 40
                                     }
                                 },
                                 "type": "object"
@@ -206,54 +157,6 @@
                 ]
             }
         },
-        "/v1/payments/aps/charge": {
-            "post": {
-                "tags": [
-                    "Payment"
-                ],
-                "summary": "Create a charge with Amazon Payment Services using token",
-                "operationId": "ad1ee468de7a198bf7274e99f37360b3",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "session_id",
-                                    "token_name"
-                                ],
-                                "properties": {
-                                    "session_id": {
-                                        "type": "string",
-                                        "format": "uuid"
-                                    },
-                                    "token_name": {
-                                        "type": "string"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "APS charge created"
-                    },
-                    "502": {
-                        "description": "APS API error"
-                    },
-                    "503": {
-                        "description": "Error \"psp_unavailable\": APS reported a temporary system error, not a decline. The shopper may have been charged: call checkout confirm instead of charging again."
-                    }
-                },
-                "security": [
-                    {
-                        "XAppKey": []
-                    }
-                ]
-            }
-        },
         "/v1/payments/aps/callback": {
             "post": {
                 "tags": [
@@ -264,6 +167,9 @@
                 "responses": {
                     "200": {
                         "description": "Callback processed. A paid response with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order."
+                    },
+                    "400": {
+                        "description": "Missing session, or the signed merchant_reference is not one the server issued for this session (sdk-token or wallet-pay)"
                     },
                     "401": {
                         "description": "Invalid signature, or no SHA response phrase configured for the client"
@@ -284,88 +190,6 @@
                     },
                     "404": {
                         "description": "Transaction not found"
-                    }
-                },
-                "security": [
-                    {
-                        "XAppKey": []
-                    }
-                ]
-            }
-        },
-        "/v1/payments/aps/apple-pay": {
-            "post": {
-                "tags": [
-                    "Payment"
-                ],
-                "summary": "Process Apple Pay payment via Amazon Payment Services",
-                "operationId": "512d888615cab0b38437d99350668ee9",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "session_id",
-                                    "apple_pay_data"
-                                ],
-                                "properties": {
-                                    "session_id": {
-                                        "type": "string",
-                                        "format": "uuid"
-                                    },
-                                    "apple_pay_data": {
-                                        "type": "object"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Apple Pay charge processed"
-                    },
-                    "502": {
-                        "description": "APS API error"
-                    }
-                },
-                "security": [
-                    {
-                        "XAppKey": []
-                    }
-                ]
-            }
-        },
-        "/v1/payments/aps/apple-pay/session": {
-            "post": {
-                "tags": [
-                    "Payment"
-                ],
-                "summary": "Create Apple Pay merchant session for domain validation",
-                "operationId": "89412412136b373840cfdb7db48fd15c",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "validation_url"
-                                ],
-                                "properties": {
-                                    "validation_url": {
-                                        "type": "string"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Apple Pay session created"
                     }
                 },
                 "security": [
@@ -1570,7 +1394,7 @@
                         "description": "Session not found"
                     },
                     "409": {
-                        "description": "Session not in valid state, or a Tamara order the server did not create"
+                        "description": "Session not in valid state, or a Tamara order the server did not create. Error \"payment_already_used\": the psp_transaction_id is already recorded on another checkout session of this client (one payment pays one checkout). Final: do not retry with that id."
                     },
                     "422": {
                         "description": "Validation error"
@@ -1625,10 +1449,10 @@
                         "description": "Payment verified; order creation in progress or queued for retry, or another confirm for the same session is finishing it (status \"processing\"). Call confirm again to get the order."
                     },
                     "402": {
-                        "description": "Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status \"failed\"), does not know the transaction, or the session has no payment to verify. Error \"payment_expired\": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying."
+                        "description": "Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status \"failed\"), does not know the transaction, or the session has no payment to verify. Error \"payment_expired\": the payment provider still reported the payment as pending after the session expired (30 minutes after creation). Final for the app: stop retrying. If the payment completes later, the server still places the order (checkout:expire-sessions keeps asking the provider and flags the session for staff if it stays pending)."
                     },
                     "409": {
-                        "description": "Error \"payment_pending\": the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). The session stays open; call confirm again after Retry-After seconds (also in \"retry_after\"), at most 10 times. Once the session expires this becomes 402 \"payment_expired\". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error \"order_with_store\": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error \"payment_review\" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again."
+                        "description": "Error \"payment_pending\": the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). The session stays open; call confirm again after Retry-After seconds (also in \"retry_after\"), at most 10 times. After the session expires_at, a payment the provider still reports as pending is answered 402 \"payment_expired\" instead; one reported paid without a checkable amount stays 409 \"payment_pending\". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error \"order_with_store\": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error \"payment_review\" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again."
                     },
                     "502": {
                         "description": "Error \"psp_error\": the client's payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs."
@@ -3370,7 +3194,7 @@
                         "description": "Missing or invalid signature, or no notification secret configured for the client"
                     },
                     "503": {
-                        "description": "An approval whose order amount could not be read from Tamara: nothing changed, Tamara retries"
+                        "description": "An approval the server could not authorise with Tamara (POST /orders/{id}/authorise), or whose order amount could not be read: nothing changed, Tamara retries"
                     }
                 }
             }
@@ -3518,7 +3342,7 @@
                 "operationId": "32bf713015844ea6da6430c6bd7aee66",
                 "responses": {
                     "200": {
-                        "description": "Callback processed. A paid charge with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order."
+                        "description": "Callback processed. A paid charge with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order. A declined or abandoned wallet (Apple Pay / Google Pay) charge fails only that attempt: the checkout stays open for another payment."
                     },
                     "400": {
                         "description": "Missing session, or the charge id does not match the session's payment (a charge linked by our wallet reference must also have the session's amount and currency)"
@@ -3587,51 +3411,6 @@
                 "responses": {
                     "200": {
                         "description": "Refund created"
-                    },
-                    "502": {
-                        "description": "Tap API error"
-                    }
-                },
-                "security": [
-                    {
-                        "AppKey": []
-                    }
-                ]
-            }
-        },
-        "/v1/payments/tap/apple-pay": {
-            "post": {
-                "tags": [
-                    "Payment"
-                ],
-                "summary": "Process Apple Pay payment via Tap",
-                "operationId": "8fc10a8452b0c843a2e865a65478471c",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "session_id",
-                                    "apple_pay_token"
-                                ],
-                                "properties": {
-                                    "session_id": {
-                                        "type": "string",
-                                        "format": "uuid"
-                                    },
-                                    "apple_pay_token": {
-                                        "type": "object"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Apple Pay charge processed"
                     },
                     "502": {
                         "description": "Tap API error"

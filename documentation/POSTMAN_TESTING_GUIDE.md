@@ -8,7 +8,6 @@
 | `POST /v1/checkout/confirm` | ✅ Implemented | Confirms & creates Shopify order |
 | `POST /v1/checkout/record-payment` | ✅ Implemented | Records SDK payment |
 | `POST /v1/payments/tap/initialize` | ✅ Implemented | Server-initiated Tap payment |
-| `POST /v1/payments/aps/initialize` | ✅ Implemented | Server-initiated APS payment |
 | `POST /v1/payments/tabby/initialize` | ✅ Implemented | BNPL - Tabby |
 | `POST /v1/payments/tamara/initialize` | ✅ Implemented | BNPL - Tamara |
 

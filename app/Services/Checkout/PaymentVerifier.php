@@ -108,9 +108,9 @@ class PaymentVerifier
         try {
             return match ($psp) {
                 'tabby' => $this->tabbyService->verifyPayment($transaction->psp_transaction_id, $gateway),
-                'tamara' => $this->tamaraService->verifyPayment($transaction->psp_transaction_id, $gateway),
+                'tamara' => $this->tamaraService->verifyPayment($transaction->psp_transaction_id, $gateway, $session),
                 'tap' => $this->tapService->verifyPayment($transaction->psp_transaction_id, $gateway),
-                'aps' => $this->apsService->verifyPayment($transaction->psp_transaction_id, $gateway, $session),
+                'aps' => $this->apsService->verifyPayment($transaction->psp_transaction_id, $gateway, $session, isset($transaction->psp_session_data['wallet'])),
                 default => new PspPaymentStatus('failed'),
             };
         } catch (PspApiException $e) {

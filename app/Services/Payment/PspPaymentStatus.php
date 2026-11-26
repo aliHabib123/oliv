@@ -70,6 +70,17 @@ final readonly class PspPaymentStatus
         return $this;
     }
 
+    /**
+     * Whether the reported amount (and currency, when reported) is $amount in $currency, at the
+     * currency's exponent. False without an amount.
+     */
+    public function isFor(string $amount, string $currency): bool
+    {
+        return $this->amount !== null
+            && ($this->currency === null || $this->currency === strtoupper($currency))
+            && Money::fromDecimal($this->amount, $currency)->amount === Money::fromDecimal($amount, $currency)->amount;
+    }
+
     public function isPaid(): bool
     {
         return in_array($this->status, ['authorized', 'captured'], true);

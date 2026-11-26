@@ -4,6 +4,29 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-26 — old wallet endpoints and the APS hosted page removed; one payment, one checkout; Tamara authorise (card 3.13)
+
+Removals; no schema change. The app calls none of these (checked in `lib/`).
+
+- Removed `POST /v1/payments/tap/apple-pay`, `POST /v1/payments/aps/apple-pay` and
+  `POST /v1/payments/aps/apple-pay/session` (now 404). Apple Pay / Google Pay go through `POST /v1/checkout/wallet-pay`.
+- Removed `POST /v1/payments/aps/initialize` (the hosted payment page that returned `access_code`, `payment_url` and
+  `tokenization_url`; now 404). The app pays APS through the SDK: `POST /v1/payments/aps/sdk-token`.
+- `POST /v1/payments/tap/callback`: a declined, cancelled or abandoned 3-D Secure wallet charge fails only that attempt;
+  the checkout stays open, so `wallet-pay` can be called again with a new token.
+- Removed `POST /v1/payments/aps/charge` (the token charge of the hosted page; it recorded no payment; now 404).
+- `POST /v1/payments/aps/sdk-token`: the request's `merchant_reference` is ignored; always use the returned one (app
+  `main` doesn't send it).
+- `POST /v1/checkout/record-payment` answers `409` with `error: "payment_already_used"` and `message` when the
+  `psp_transaction_id` is already recorded on another checkout session of the client. Final: don't retry with that id.
+- `POST /v1/payments/aps/callback` answers `400` when the signed `merchant_reference` isn't one the server issued for
+  the session in the `session` parameter.
+- Tamara: an approved order is authorised by the server (`POST /orders/{id}/authorise`) before it counts as paid. Until
+  it is, confirm answers `409 payment_pending` (or `503 psp_unavailable` when Tamara can't be reached) and
+  `POST /webhooks/tamara` answers `503` so Tamara retries.
+- Confirm OpenAPI: `payment_pending` only becomes `402 payment_expired` when the provider still reports the payment
+  pending after the session expired (not for a paid answer without a checkable amount).
+
 ## 2026-11-26 — checkout confirm: `409 payment_review` (card 3.12)
 
 Additive; no schema change (confirm responses have no schema in `contracts/` yet).

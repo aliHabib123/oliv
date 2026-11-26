@@ -166,7 +166,9 @@ class CheckoutAmountDecimalsTest extends TestCase
             'merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'res',
         ]);
 
-        app(AmazonPaymentService::class)->createCharge($this->checkoutSession($amount, $currency), $gateway, 'token');
+        app(AmazonPaymentService::class)->chargeApplePay($this->checkoutSession($amount, $currency), $gateway, [
+            'paymentData' => ['data' => 'd', 'signature' => 's', 'header' => ['transactionId' => 't', 'ephemeralPublicKey' => 'e', 'publicKeyHash' => 'h']],
+        ], 'yc_test');
 
         $payload = $this->sentPayload();
         $this->assertSame($minor, $payload['amount']);

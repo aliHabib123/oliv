@@ -3,6 +3,7 @@
 namespace App\Services\Payment;
 
 use App\Enums\PaymentGatewayType;
+use App\Exceptions\PaymentUnverifiedException;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
@@ -85,8 +86,10 @@ class TamaraService
 
     /**
      * Verify a Tamara payment/order status. Tamara reports total_amount {amount, currency} as decimals.
+     * An approved order is authorised here (card 3.13), but only when its total is $session's: one
+     * for another amount is answered unauthorised with its amount, so the caller flags it for staff.
      */
-    public function verifyPayment(string $orderId, PaymentGateway $gateway): PspPaymentStatus
+    public function verifyPayment(string $orderId, PaymentGateway $gateway, ?CheckoutSession $session = null): PspPaymentStatus
     {
         $config = $gateway->getServerConfig();
         $apiToken = $config['api_token'] ?? null;
@@ -122,15 +125,89 @@ class TamaraService
             'normalized_status' => $status,
         ]);
 
-        $status = match ($status) {
-            'approved', 'authorised', 'authorized' => 'authorized',
-            'fully_captured', 'partially_captured', 'captured' => 'captured',
-            'declined', 'expired', 'canceled', 'cancelled', 'fully_refunded' => 'failed',
-            'new', 'on_hold', 'authorise_pending', 'updated' => 'pending',
-            default => throw $this->unknownStatus($orderId, $data['status'] ?? null),
-        };
+        // Approved by the shopper, but Tamara only holds the payment once we authorise the order;
+        // an approved order left unauthorised lapses.
+        if ($status === 'approved') {
+            $total = PspPaymentStatus::fromDecimal('authorized', $data['total_amount']['amount'] ?? null, $data['total_amount']['currency'] ?? null);
+
+            if ($session && $total->amount !== null && ! $total->isFor((string) $session->amount, (string) $session->currency)) {
+                Log::warning('Tamara order not authorised: its total is not the checkout total', ['order_id' => $orderId, 'session_uuid' => $session->session_uuid]);
+
+                return $total;
+            }
+
+            return $this->authoriseOrder($orderId, $gateway, $data);
+        }
+
+        $status = $this->normalizeStatus($orderId, $data['status'] ?? null);
 
         return PspPaymentStatus::fromDecimal($status, $data['total_amount']['amount'] ?? null, $data['total_amount']['currency'] ?? null)->verified('tamara');
+    }
+
+    /**
+     * @return string authorized|captured|failed|pending
+     */
+    private function normalizeStatus(string $orderId, mixed $status): string
+    {
+        return match (strtolower((string) $status)) {
+            'authorised', 'authorized' => 'authorized',
+            'fully_captured', 'partially_captured', 'captured' => 'captured',
+            'declined', 'expired', 'canceled', 'cancelled', 'fully_refunded' => 'failed',
+            'new', 'on_hold', 'authorise_pending', 'updated', 'approved' => 'pending',
+            default => throw $this->unknownStatus($orderId, $status),
+        };
+    }
+
+    /**
+     * Authorise an approved order (POST /orders/{id}/authorise; idempotent at Tamara). Answers
+     * {order_id, status: authorised (or fully_captured with auto-capture), authorized_amount}. Not
+     * authorised: never reported paid, so no order is placed on "approved" alone.
+     *
+     * @param  array  $order  the GET /orders/{id} answer, for the total when the authorise answer has no amount
+     *
+     * @throws PspApiException when Tamara can't be reached
+     * @throws PaymentUnverifiedException when Tamara does not authorise the order
+     */
+    public function authoriseOrder(string $orderId, PaymentGateway $gateway, array $order = []): PspPaymentStatus
+    {
+        $apiToken = $gateway->getServerConfig()['api_token'] ?? null;
+        $baseUrl = PaymentGatewayType::TAMARA->getApiUrl($gateway->is_test_mode);
+
+        try {
+            $response = Http::withHeaders(['Authorization' => "Bearer {$apiToken}"])
+                ->timeout(30)
+                ->post("{$baseUrl}/orders/{$orderId}/authorise");
+        } catch (\Throwable $e) {
+            Log::error('Tamara authorise connection error', ['order_id' => $orderId, 'error' => $e->getMessage()]);
+            throw new PspApiException('tamara', 'Authorise connection error', null, 0, $e);
+        }
+
+        if (! $response->successful()) {
+            $errorCodes = $this->errorCodes($response->json());
+            Log::error('Tamara authorise refused', ['order_id' => $orderId, 'http_status' => $response->status(), 'error_codes' => $errorCodes]);
+
+            if ($response->serverError() || in_array($response->status(), [401, 403, 408, 429], true)) {
+                throw new PspApiException('tamara', 'Authorise returned '.$response->status(), ['error_codes' => $errorCodes], $response->status());
+            }
+
+            // Approved but not authorised: not paid, not declined. Asked again; staff flagged if it stays so.
+            throw new PaymentUnverifiedException('tamara', 'Authorise returned '.$response->status());
+        }
+
+        $data = $response->json() ?? [];
+        $status = strtolower((string) ($data['status'] ?? ''));
+
+        Log::info('Tamara order authorised', ['order_id' => $orderId, 'psp_status' => $status, 'auto_captured' => $data['auto_captured'] ?? null]);
+
+        $paid = match ($status) {
+            'authorised', 'authorized' => 'authorized',
+            'fully_captured', 'partially_captured' => 'captured',
+            default => throw new PaymentUnverifiedException('tamara', "Authorise answered status \"{$status}\""),
+        };
+
+        $amount = $data['authorized_amount'] ?? $order['total_amount'] ?? [];
+
+        return PspPaymentStatus::fromDecimal($paid, $amount['amount'] ?? null, $amount['currency'] ?? null)->verified('tamara');
     }
 
     private function unknownStatus(string $orderId, mixed $status): PspApiException

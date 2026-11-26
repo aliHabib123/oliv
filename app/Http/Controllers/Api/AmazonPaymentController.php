@@ -9,7 +9,6 @@ use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Payment\AmazonPaymentService;
 use App\Services\Payment\PspPaymentStatus;
-use App\Services\StaffAlerts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -21,104 +20,7 @@ class AmazonPaymentController extends Controller
     public function __construct(
         private AmazonPaymentService $apsService,
         private CheckoutSessionService $sessionService,
-        private StaffAlerts $alerts,
     ) {}
-
-    #[OA\Post(
-        path: '/v1/payments/aps/initialize',
-        tags: ['Payment'],
-        summary: 'Initialize Amazon Payment Services (PayFort) payment for a checkout session',
-        security: [['XAppKey' => []]]
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(
-            required: ['session_id'],
-            properties: [
-                new OA\Property(property: 'session_id', type: 'string', format: 'uuid'),
-            ]
-        )
-    )]
-    #[OA\Response(response: 200, description: 'APS payment session created')]
-    #[OA\Response(response: 409, description: 'Session not in pending state')]
-    #[OA\Response(response: 502, description: 'APS API error')]
-    public function initialize(Request $request): JsonResponse
-    {
-        $tenant = $request->attributes->get('tenant');
-        if (! $tenant) {
-            return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
-        }
-
-        $validated = $request->validate([
-            'session_id' => 'required|string',
-        ]);
-
-        $session = $this->sessionService->findByUuid($tenant, $validated['session_id']);
-        if (! $session) {
-            return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
-        }
-
-        if (! $session->isInState(CheckoutSession::STATUS_PENDING)) {
-            return response()->json([
-                'ok' => false,
-                'error' => 'Session is not in pending state',
-                'current_status' => $session->status,
-            ], 409);
-        }
-
-        $gateway = $tenant->paymentGateways()
-            ->where('gateway_type', 'amazon_payment_services')
-            ->where('is_enabled', true)
-            ->first();
-
-        if (! $gateway) {
-            return response()->json([
-                'ok' => false,
-                'error' => 'Amazon Payment Services not configured for this tenant',
-                'fallback_checkout_url' => $session->fallback_url,
-            ], 400);
-        }
-
-        try {
-            $result = $this->apsService->initializePayment($session, $gateway);
-
-            $transaction = PaymentTransaction::create([
-                'tenant_id' => $tenant->id,
-                'checkout_session_id' => $session->id,
-                'psp_type' => 'amazon_payment_services',
-                'psp_transaction_id' => $result['merchant_reference'],
-                'psp_session_data' => $result['psp_session_data'],
-                'status' => PaymentTransaction::STATUS_PENDING,
-                'amount' => $session->amount,
-                'currency' => $session->currency,
-                'idempotency_key' => Str::uuid()->toString(),
-            ]);
-
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
-            $session->update(['psp_type' => 'amazon_payment_services']);
-
-            return response()->json([
-                'ok' => true,
-                'merchant_identifier' => $result['merchant_identifier'],
-                'access_code' => $result['access_code'],
-                'payment_url' => $result['payment_url'],
-                'tokenization_url' => $result['tokenization_url'],
-                'request_params' => $result['request_params'],
-                'psp_type' => 'amazon_payment_services',
-            ]);
-        } catch (PspApiException $e) {
-            Log::error('APS initialization failed', [
-                'session_uuid' => $session->session_uuid,
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'ok' => false,
-                'error' => 'Amazon Payment Services initialization failed',
-                'fallback_checkout_url' => $session->fallback_url,
-            ], 502);
-        }
-    }
 
     #[OA\Post(
         path: '/v1/payments/aps/sdk-token',
@@ -134,7 +36,6 @@ class AmazonPaymentController extends Controller
             properties: [
                 new OA\Property(property: 'session_id', type: 'string', format: 'uuid', description: 'Checkout session UUID'),
                 new OA\Property(property: 'device_id', type: 'string', description: 'Unique device identifier from the mobile app'),
-                new OA\Property(property: 'merchant_reference', type: 'string', maxLength: 40, description: 'Deprecated: a reference the app chose itself. Leave it out and use the returned merchant_reference.'),
             ]
         )
     )]
@@ -163,7 +64,6 @@ class AmazonPaymentController extends Controller
         $validated = $request->validate([
             'session_id' => 'required|string',
             'device_id' => 'required|string',
-            'merchant_reference' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_.\-]+$/'],
         ]);
 
         $session = $this->sessionService->findByUuid($tenant, $validated['session_id']);
@@ -196,20 +96,19 @@ class AmazonPaymentController extends Controller
             $result = $this->apsService->generateSdkToken($session, $gateway, $validated['device_id']);
 
             // Recorded now, so checkout:expire-sessions can ask APS about it even if the app never calls record-payment.
-            $merchantReference = $validated['merchant_reference'] ?? AmazonPaymentService::newMerchantReference();
+            $merchantReference = AmazonPaymentService::newMerchantReference();
 
-            PaymentTransaction::firstOrCreate(
-                ['checkout_session_id' => $session->id, 'psp_transaction_id' => $merchantReference],
-                [
-                    'tenant_id' => $tenant->id,
-                    'psp_type' => 'amazon_payment_services',
-                    'psp_session_data' => ['merchant_reference' => $merchantReference, 'flow' => 'sdk'],
-                    'status' => PaymentTransaction::STATUS_PENDING,
-                    'amount' => $session->amount,
-                    'currency' => $session->currency,
-                    'idempotency_key' => Str::uuid()->toString(),
-                ],
-            );
+            PaymentTransaction::create([
+                'tenant_id' => $tenant->id,
+                'checkout_session_id' => $session->id,
+                'psp_type' => 'amazon_payment_services',
+                'psp_transaction_id' => $merchantReference,
+                'psp_session_data' => [AmazonPaymentService::SERVER_REFERENCE => $merchantReference, 'flow' => 'sdk'],
+                'status' => PaymentTransaction::STATUS_PENDING,
+                'amount' => $session->amount,
+                'currency' => $session->currency,
+                'idempotency_key' => Str::uuid()->toString(),
+            ]);
 
             // Transition to payment_initiated if still pending
             if ($session->isInState(CheckoutSession::STATUS_PENDING)) {
@@ -238,119 +137,12 @@ class AmazonPaymentController extends Controller
     }
 
     #[OA\Post(
-        path: '/v1/payments/aps/charge',
-        tags: ['Payment'],
-        summary: 'Create a charge with Amazon Payment Services using token',
-        security: [['XAppKey' => []]]
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(
-            required: ['session_id', 'token_name'],
-            properties: [
-                new OA\Property(property: 'session_id', type: 'string', format: 'uuid'),
-                new OA\Property(property: 'token_name', type: 'string'),
-            ]
-        )
-    )]
-    #[OA\Response(response: 200, description: 'APS charge created')]
-    #[OA\Response(response: 502, description: 'APS API error')]
-    #[OA\Response(response: 503, description: 'Error "psp_unavailable": APS reported a temporary system error, not a decline. The shopper may have been charged: call checkout confirm instead of charging again.')]
-    public function charge(Request $request): JsonResponse
-    {
-        $tenant = $request->attributes->get('tenant');
-        if (! $tenant) {
-            return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
-        }
-
-        $validated = $request->validate([
-            'session_id' => 'required|string',
-            'token_name' => 'required|string',
-        ]);
-
-        $session = $this->sessionService->findByUuid($tenant, $validated['session_id']);
-        if (! $session) {
-            return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
-        }
-
-        $gateway = $tenant->paymentGateways()
-            ->where('gateway_type', 'amazon_payment_services')
-            ->where('is_enabled', true)
-            ->first();
-
-        if (! $gateway) {
-            return response()->json([
-                'ok' => false,
-                'error' => 'Amazon Payment Services not configured for this tenant',
-            ], 400);
-        }
-
-        try {
-            $result = $this->apsService->createCharge($session, $gateway, $validated['token_name']);
-
-            // Update transaction with fort_id
-            $transaction = PaymentTransaction::where('psp_type', 'amazon_payment_services')
-                ->where('psp_transaction_id', 'ORD-'.$session->session_uuid)
-                ->first();
-
-            if ($transaction) {
-                $transaction->update([
-                    'psp_transaction_id' => $result['fort_id'],
-                    'psp_session_data' => array_merge(
-                        $transaction->psp_session_data ?? [],
-                        $result['psp_session_data']
-                    ),
-                ]);
-            }
-
-            return response()->json([
-                'ok' => true,
-                'fort_id' => $result['fort_id'],
-                'status' => $result['status'],
-                'response_code' => $result['response_code'],
-                '3ds_url' => $result['3ds_url'],
-                'psp_type' => 'amazon_payment_services',
-            ]);
-        } catch (PspApiException $e) {
-            Log::error('APS charge failed', [
-                'session_uuid' => $session->session_uuid,
-                'error' => $e->getMessage(),
-            ]);
-
-            if ($e->credentialsRejected()) {
-                $this->alerts->pspCredentialsRejected($tenant->id, $gateway->id, 'amazon_payment_services', $tenant->name);
-            }
-
-            if ($e->isTransient()) {
-                $fortId = $e->responseData['fort_id'] ?? null;
-
-                if (is_string($fortId) && $fortId !== '') {
-                    PaymentTransaction::where('tenant_id', $tenant->id)
-                        ->where('psp_type', 'amazon_payment_services')
-                        ->where('psp_transaction_id', 'ORD-'.$session->session_uuid)
-                        ->update(['psp_transaction_id' => $fortId]);
-                }
-
-                return response()->json([
-                    'ok' => false,
-                    'error' => 'psp_unavailable',
-                    'message' => 'The payment provider had a temporary problem. Confirm the checkout to check the payment.',
-                ], 503);
-            }
-
-            return response()->json([
-                'ok' => false,
-                'error' => 'Amazon Payment Services charge failed',
-            ], 502);
-        }
-    }
-
-    #[OA\Post(
         path: '/v1/payments/aps/callback',
         tags: ['Payment'],
         summary: 'Amazon Payment Services payment callback/webhook'
     )]
     #[OA\Response(response: 200, description: 'Callback processed. A paid response with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order.')]
+    #[OA\Response(response: 400, description: 'Missing session, or the signed merchant_reference is not one the server issued for this session (sdk-token or wallet-pay)')]
     #[OA\Response(response: 401, description: 'Invalid signature, or no SHA response phrase configured for the client')]
     public function callback(Request $request): JsonResponse
     {
@@ -393,6 +185,16 @@ class AmazonPaymentController extends Controller
             Log::warning('APS callback: invalid signature', ['session_uuid' => $sessionUuid]);
 
             return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
+        }
+
+        // APS signs merchant_reference but not our session parameter: only a payment made under one of
+        // this session's server references can settle it, so one payment never pays two sessions.
+        $merchantReference = $payload['merchant_reference'] ?? null;
+
+        if (! is_string($merchantReference) || ! in_array($merchantReference, AmazonPaymentService::sessionReferences($session), true)) {
+            Log::warning('APS callback: payment is not for this session', ['session_uuid' => $sessionUuid, 'fort_id' => $payload['fort_id'] ?? null]);
+
+            return response()->json(['ok' => false, 'error' => 'Payment does not belong to this session'], 400);
         }
 
         // The attempt APS reports on (by fort id or our merchant reference), else the latest one.
@@ -483,7 +285,7 @@ class AmazonPaymentController extends Controller
         }
 
         $transaction = PaymentTransaction::where('tenant_id', $tenant->id)
-            ->where('psp_type', 'amazon_payment_services')
+            ->whereIn('psp_type', ['amazon_payment_services', 'aps'])
             ->where('psp_transaction_id', $fortId)
             ->first();
 
@@ -501,7 +303,7 @@ class AmazonPaymentController extends Controller
         }
 
         try {
-            $paid = $this->apsService->verifyPayment($fortId, $gateway, $transaction->checkoutSession);
+            $paid = $this->apsService->verifyPayment($fortId, $gateway, $transaction->checkoutSession, isset($transaction->psp_session_data['wallet']));
 
             return response()->json([
                 'ok' => true,
@@ -517,165 +319,6 @@ class AmazonPaymentController extends Controller
             return response()->json([
                 'ok' => false,
                 'error' => 'Verification failed',
-            ], 502);
-        }
-    }
-
-    #[OA\Post(
-        path: '/v1/payments/aps/apple-pay',
-        tags: ['Payment'],
-        summary: 'Process Apple Pay payment via Amazon Payment Services',
-        security: [['XAppKey' => []]]
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(
-            required: ['session_id', 'apple_pay_data'],
-            properties: [
-                new OA\Property(property: 'session_id', type: 'string', format: 'uuid'),
-                new OA\Property(property: 'apple_pay_data', type: 'object'),
-            ]
-        )
-    )]
-    #[OA\Response(response: 200, description: 'Apple Pay charge processed')]
-    #[OA\Response(response: 502, description: 'APS API error')]
-    public function applePay(Request $request): JsonResponse
-    {
-        $tenant = $request->attributes->get('tenant');
-        if (! $tenant) {
-            return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
-        }
-
-        $validated = $request->validate([
-            'session_id' => 'required|string',
-            'apple_pay_data' => 'required|array',
-        ]);
-
-        $session = $this->sessionService->findByUuid($tenant, $validated['session_id']);
-        if (! $session) {
-            return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
-        }
-
-        $gateway = $tenant->paymentGateways()
-            ->where('gateway_type', 'amazon_payment_services')
-            ->where('is_enabled', true)
-            ->where('apple_pay_enabled', true)
-            ->first();
-
-        if (! $gateway) {
-            return response()->json([
-                'ok' => false,
-                'error' => 'APS Apple Pay not configured for this tenant',
-            ], 400);
-        }
-
-        try {
-            $result = $this->apsService->initializeApplePayPayment($session, $gateway, $validated['apple_pay_data']);
-
-            $transaction = PaymentTransaction::create([
-                'tenant_id' => $tenant->id,
-                'checkout_session_id' => $session->id,
-                'psp_type' => 'amazon_payment_services',
-                'psp_transaction_id' => $result['fort_id'],
-                'psp_session_data' => $result['psp_session_data'],
-                'status' => PaymentTransaction::STATUS_PENDING,
-                'amount' => $session->amount,
-                'currency' => $session->currency,
-                'idempotency_key' => Str::uuid()->toString(),
-            ]);
-
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
-            $session->update(['psp_type' => 'amazon_payment_services']);
-
-            // Check if payment was already captured
-            if (in_array($result['status'], ['04', '14', 'captured', 'purchase'])) {
-                $transaction->update([
-                    'status' => PaymentTransaction::STATUS_CAPTURED,
-                    'captured_at' => now(),
-                ]);
-                $this->sessionService->captureFromPsp($session, $transaction, 'Amazon Payment Services');
-            } elseif (in_array($result['status'], ['02', 'authorized'])) {
-                $transaction->update([
-                    'status' => PaymentTransaction::STATUS_AUTHORIZED,
-                    'authorized_at' => now(),
-                ]);
-                $this->sessionService->authorizeFromPsp($session, $transaction, 'Amazon Payment Services Apple Pay');
-            }
-
-            return response()->json([
-                'ok' => true,
-                'fort_id' => $result['fort_id'],
-                'status' => $result['status'],
-                'psp_type' => 'amazon_payment_services',
-            ]);
-        } catch (PspApiException $e) {
-            Log::error('APS Apple Pay failed', [
-                'session_uuid' => $session->session_uuid,
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'ok' => false,
-                'error' => 'Apple Pay payment failed',
-            ], 502);
-        }
-    }
-
-    #[OA\Post(
-        path: '/v1/payments/aps/apple-pay/session',
-        tags: ['Payment'],
-        summary: 'Create Apple Pay merchant session for domain validation',
-        security: [['XAppKey' => []]]
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(
-            required: ['validation_url'],
-            properties: [
-                new OA\Property(property: 'validation_url', type: 'string'),
-            ]
-        )
-    )]
-    #[OA\Response(response: 200, description: 'Apple Pay session created')]
-    public function applePaySession(Request $request): JsonResponse
-    {
-        $tenant = $request->attributes->get('tenant');
-        if (! $tenant) {
-            return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
-        }
-
-        $validated = $request->validate([
-            'validation_url' => 'required|url',
-        ]);
-
-        $gateway = $tenant->paymentGateways()
-            ->where('gateway_type', 'amazon_payment_services')
-            ->where('is_enabled', true)
-            ->where('apple_pay_enabled', true)
-            ->first();
-
-        if (! $gateway) {
-            return response()->json([
-                'ok' => false,
-                'error' => 'APS Apple Pay not configured for this tenant',
-            ], 400);
-        }
-
-        try {
-            $sessionData = $this->apsService->createApplePaySession($gateway, $validated['validation_url']);
-
-            return response()->json([
-                'ok' => true,
-                'session' => $sessionData,
-            ]);
-        } catch (PspApiException $e) {
-            Log::error('Apple Pay session creation failed', [
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'ok' => false,
-                'error' => 'Apple Pay session creation failed',
             ], 502);
         }
     }

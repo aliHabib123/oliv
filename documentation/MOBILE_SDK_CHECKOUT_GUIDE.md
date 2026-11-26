@@ -129,9 +129,13 @@ Before initializing the APS SDK, you must request an SDK token from the server.
 {
   "ok": true,
   "sdk_token": "token-from-aps",
-  "merchant_identifier": "merchant_id"
+  "merchant_identifier": "merchant_id",
+  "merchant_reference": "yc_3f2b9c0e8a7d4e1f9b6c5a4d3e2f1a0b"
 }
 ```
+
+Pass `merchant_reference` to the SDK as the payment's merchant reference and to record-payment as `psp_transaction_id`.
+It is new on every call; the server ignores a reference chosen by the app.
 
 **Step 2b: Initialize APS SDK with token**
 

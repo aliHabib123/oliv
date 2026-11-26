@@ -53,6 +53,7 @@ class CheckoutReconciler
     public function __construct(
         private CheckoutSessionService $sessions,
         private PaymentVerifier $verifier,
+        private WalletPaymentService $wallets,
         private CommerceManager $commerce,
         private CartService $carts,
         private StaffAlerts $alerts,
@@ -120,11 +121,21 @@ class CheckoutReconciler
         $expireReason = null;
 
         foreach ($open as $transaction) {
+            // A wallet attempt whose charge answer never came is held under our reference: looked up by it.
+            $unknownWallet = ! empty($transaction->psp_session_data['outcome_unknown']);
+
             try {
-                $paid = $this->verifier->verify($session, $transaction);
+                $paid = $unknownWallet
+                    ? ($this->wallets->settleUnknownAttempt($session, $transaction) ?? new PspPaymentStatus('pending'))->verified((string) $transaction->psp_type)
+                    : $this->verifier->verify($session, $transaction);
                 $pspStatus = $paid->status;
             } catch (\Throwable $e) {
                 $outcome = $this->verifier->outcome($e);
+
+                // The lookup answers "no such charge" itself; a failed lookup proves nothing.
+                if ($unknownWallet && $outcome === PaymentVerifier::DECLINED) {
+                    $outcome = PaymentVerifier::PSP_ERROR;
+                }
 
                 if ($outcome === PaymentVerifier::DECLINED) {
                     $transaction->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'Unknown to the payment provider']);
@@ -151,7 +162,9 @@ class CheckoutReconciler
                 continue;
             }
 
-            $transaction->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'Payment provider: '.$pspStatus]);
+            if ($transaction->status !== PaymentTransaction::STATUS_FAILED) {
+                $transaction->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'Payment provider: '.$pspStatus]);
+            }
             $expireReason ??= 'Payment '.$pspStatus.' at the payment provider';
         }
 

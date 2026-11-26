@@ -708,39 +708,11 @@ X-App-Key: required
 
 ---
 
-### Process Apple Pay with Tap
+### Apple Pay / Google Pay
 
-Process an Apple Pay payment through Tap.
-
-**Endpoint:** `POST /v1/payments/tap/apple-pay`
-
-**Headers:**
-```
-X-App-Key: required
-Content-Type: application/json
-```
-
-**Request Body:**
-```json
-{
-  "session_id": "a8636002-dfc4-4822-b287-46613b3d5c56",
-  "apple_pay_token": {
-    "paymentData": "...",
-    "paymentMethod": { "..." },
-    "transactionIdentifier": "..."
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "ok": true,
-  "charge_id": "chg_TS01A1234567890",
-  "status": "captured",
-  "psp_type": "tap"
-}
-```
+Wallet payments (Tap and APS) go through `POST /v1/checkout/wallet-pay` (see `contracts/checkout/v1`). The old
+`POST /v1/payments/tap/apple-pay`, `/v1/payments/aps/apple-pay` and `/v1/payments/aps/apple-pay/session` were removed
+in card 3.13, with the APS hosted page (`/v1/payments/aps/initialize`, `/v1/payments/aps/charge`).
 
 ---
 

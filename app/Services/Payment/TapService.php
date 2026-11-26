@@ -502,64 +502,6 @@ class TapService
     }
 
     /**
-     * Initialize an Apple Pay payment with Tap.
-     *
-     * @return array{charge_id: string, payment_url: string, psp_session_data: array}
-     *
-     * @throws PspApiException
-     */
-    public function initializeApplePayPayment(CheckoutSession $session, PaymentGateway $gateway, array $applePayToken): array
-    {
-        $config = $gateway->getServerConfig();
-        $secretKey = $config['secret_key'] ?? null;
-
-        if (! $secretKey) {
-            throw new PspApiException('tap', 'Missing secret_key in gateway config');
-        }
-
-        $baseUrl = PaymentGatewayType::TAP->getApiUrl($gateway->is_test_mode);
-        $payload = $this->buildApplePayChargePayload($session, $config, $applePayToken);
-
-        try {
-            $response = Http::withHeaders([
-                'Authorization' => "Bearer {$secretKey}",
-                'Content-Type' => 'application/json',
-            ])
-                ->timeout(30)
-                ->post("{$baseUrl}/v2/charges", $payload);
-        } catch (\Throwable $e) {
-            Log::error('Tap Apple Pay API connection error', [
-                'session_uuid' => $session->session_uuid,
-                'error' => $e->getMessage(),
-            ]);
-            throw new PspApiException('tap', 'Connection error: '.$e->getMessage(), null, 0, $e);
-        }
-
-        if (! $response->successful()) {
-            Log::error('Tap Apple Pay API error response', [
-                'session_uuid' => $session->session_uuid,
-                'status' => $response->status(),
-                'body' => $response->json(),
-            ]);
-            throw new PspApiException('tap', 'API returned '.$response->status(), $response->json());
-        }
-
-        $data = $response->json();
-        $chargeId = $data['id'] ?? null;
-        $status = strtolower($data['status'] ?? '');
-
-        if (! $chargeId) {
-            throw new PspApiException('tap', 'Missing charge_id in response', $data);
-        }
-
-        return [
-            'charge_id' => $chargeId,
-            'status' => $status,
-            'psp_session_data' => $data,
-        ];
-    }
-
-    /**
      * Generate HMAC-SHA256 hash for Tap SDK authentication.
      *
      * @param  string  $amount  Formatted to the currency's decimals (e.g. "118.00" AED, "11.800" KWD)
@@ -598,47 +540,5 @@ class TapService
         ]);
 
         return hash_hmac('sha256', $hashString, $secretKey);
-    }
-
-    private function buildApplePayChargePayload(CheckoutSession $session, array $config, array $applePayToken): array
-    {
-        return [
-            'amount' => $session->amount,
-            'currency' => $session->currency,
-            'threeDSecure' => false, // Apple Pay handles authentication
-            'save_card' => false,
-            'description' => 'Order '.$session->session_uuid,
-            'statement_descriptor' => 'YOTTOCODE',
-            'metadata' => [
-                'session_uuid' => $session->session_uuid,
-                'payment_method' => 'apple_pay',
-            ],
-            'reference' => [
-                'transaction' => 'txn_'.$session->session_uuid,
-                'order' => 'ORD_'.$session->session_uuid,
-            ],
-            'receipt' => [
-                'email' => true,
-                'sms' => false,
-            ],
-            'customer' => [
-                'first_name' => $session->shipping_address['first_name'] ?? '',
-                'last_name' => $session->shipping_address['last_name'] ?? '',
-                'email' => $session->customer_email,
-            ],
-            'source' => [
-                'id' => 'src_apple_pay',
-                'token' => $applePayToken,
-            ],
-            'post' => [
-                'url' => config('app.url').'/api/v1/payments/tap/apple-pay/callback?session='.$session->session_uuid,
-            ],
-            'redirect' => [
-                'url' => PaymentReturnUrls::url('tap', 'redirect'),
-            ],
-            'merchant' => [
-                'id' => $config['merchant_id'] ?? null,
-            ],
-        ];
     }
 }
