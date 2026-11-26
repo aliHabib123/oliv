@@ -7,6 +7,7 @@ use App\Exceptions\ChargeOutcomeUnknownException;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Models\PaymentTransaction;
 use App\Support\CurrencyExponent;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -377,22 +378,34 @@ class TapService
     }
 
     /**
-     * Create a refund for a Tap charge.
+     * Refund (part of) a Tap charge, in the charge's own currency. `$amount` is in major units and
+     * is sent with exactly that currency's decimals ("10.500" KWD, "10.50" AED).
+     *
+     * Refunds are a staff/client decision, meant to be triggered from a portal action (not built
+     * yet), never from the mobile API: the public refund endpoint was removed in card 3.14. The
+     * caller checks the amount fits the currency and the charge (CurrencyExponent::fits/compare).
      *
      * @return array{refund_id: string, status: string}
      *
      * @throws PspApiException
+     * @throws \InvalidArgumentException when the charge isn't Tap or belongs to another client than the gateway
      */
-    public function createRefund(string $chargeId, float $amount, PaymentGateway $gateway): array
+    public function createRefund(PaymentTransaction $transaction, string $amount, PaymentGateway $gateway): array
     {
+        if ($transaction->psp_type !== 'tap' || (int) $transaction->tenant_id !== (int) $gateway->tenant_id || $gateway->gateway_type !== 'tap') {
+            throw new \InvalidArgumentException('Refund needs a Tap charge and the same client\'s Tap gateway.');
+        }
+
+        $chargeId = (string) $transaction->psp_transaction_id;
+        $currency = strtoupper($transaction->currency ?: (string) $transaction->checkoutSession?->currency);
         $config = $gateway->getServerConfig();
         $secretKey = $config['secret_key'] ?? null;
         $baseUrl = PaymentGatewayType::TAP->getApiUrl($gateway->is_test_mode);
 
         $payload = [
             'charge_id' => $chargeId,
-            'amount' => $amount,
-            'currency' => 'SAR', // Default currency, should be dynamic based on original charge
+            'amount' => CurrencyExponent::format($amount, $currency),
+            'currency' => $currency,
             'reason' => 'Customer requested refund',
             'metadata' => [
                 'refund_source' => 'yottocode_platform',
@@ -536,7 +549,6 @@ class TapService
 
         Log::info('Tap hash generation', [
             'transaction_reference' => $transactionReference,
-            'hash_string' => $hashString,
         ]);
 
         return hash_hmac('sha256', $hashString, $secretKey);

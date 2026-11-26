@@ -3378,51 +3378,6 @@
                 ]
             }
         },
-        "/v1/payments/tap/refund": {
-            "post": {
-                "tags": [
-                    "Payment"
-                ],
-                "summary": "Create a refund for a Tap charge",
-                "operationId": "e8049d2e75f4e29c53a544cbbb7760a0",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "charge_id",
-                                    "amount"
-                                ],
-                                "properties": {
-                                    "charge_id": {
-                                        "type": "string"
-                                    },
-                                    "amount": {
-                                        "type": "number",
-                                        "format": "float"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Refund created"
-                    },
-                    "502": {
-                        "description": "Tap API error"
-                    }
-                },
-                "security": [
-                    {
-                        "AppKey": []
-                    }
-                ]
-            }
-        },
         "/v1/checkout/wallet-pay": {
             "post": {
                 "tags": [

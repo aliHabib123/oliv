@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Onboarding;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\RegisterStoreWebhooks;
 use App\Models\Tenant;
 use App\Services\Shopify\ShopifyOAuthService;
 use App\Support\Onboarding\OnboardingLink;
@@ -17,6 +18,8 @@ class ShopifyOnboardingController extends Controller
     public function __construct(
         private ShopifyOAuthService $oauth
     ) {}
+
+    public const SHOP_TAKEN = 'This Shopify store is already connected to another client. Contact support.';
 
     public const ALREADY_CONNECTED = 'This client is already connected to a Shopify store. To connect a different store, sign in to the portal as the client\'s owner and open this link again, or contact support.';
 
@@ -113,6 +116,13 @@ class ShopifyOnboardingController extends Controller
             return $this->failRedirect($tenant->id, 'Could not verify the response from Shopify. Please try again.');
         }
 
+        // One active client per shop: the domain decides whose data a signed shop webhook touches.
+        if (Tenant::where('shopify_shop_domain', $shop)->where('status', 'active')->whereKeyNot($tenant->id)->exists()) {
+            Log::warning('Shopify OAuth callback refused: shop already used by another client', ['tenant_id' => $tenant->id]);
+
+            return $this->failRedirect($tenant->id, self::SHOP_TAKEN);
+        }
+
         $tokens = $this->oauth->exchangeCodeForToken($shop, $code);
 
         if (! $tokens) {
@@ -122,6 +132,8 @@ class ShopifyOnboardingController extends Controller
         $storefrontToken = $this->oauth->createStorefrontToken($shop, $tokens['access_token']);
 
         $this->oauth->storeCredentials($tenant, $shop, $tokens, $storefrontToken);
+        $tenant->forceFill(['shopify_connected_at' => now()])->save();
+        RegisterStoreWebhooks::dispatch($tenant->id);
 
         Log::info('Shopify store connected for tenant', [
             'tenant_id' => $tenant->id,

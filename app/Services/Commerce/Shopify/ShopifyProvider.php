@@ -84,6 +84,17 @@ class ShopifyProvider implements CommerceProvider
     ];
 
     /**
+     * Webhook topics YottoCode handles => their path under /api/webhooks/shopify/ (routes/api.php).
+     * The compliance topics are set in the Partner app config instead; Shopify doesn't let apps
+     * subscribe to them through the API.
+     */
+    public const WEBHOOK_TOPICS = [
+        'CHECKOUTS_CREATE' => 'checkouts/create',
+        'CHECKOUTS_UPDATE' => 'checkouts/update',
+        'ORDERS_CREATE' => 'orders/create',
+    ];
+
+    /**
      * Customer error codes meaning the shopper's access token is no longer usable.
      */
     private const TOKEN_ERROR_CODES = ['TOKEN_INVALID', 'UNIDENTIFIED_CUSTOMER', 'CUSTOMER_DISABLED'];
@@ -683,6 +694,19 @@ class ShopifyProvider implements CommerceProvider
         $customerId = $this->customerId($customerToken);
 
         $this->admin(fn () => $this->admin->requestCustomerDataErasure($this->tenant, $customerId));
+    }
+
+    /**
+     * Callback URLs are built on app.url, the address Shopify reaches this server at.
+     */
+    public function registerWebhooks(): array
+    {
+        $base = rtrim((string) config('app.url'), '/').'/api/webhooks/shopify/';
+        $uris = array_map(fn (string $path) => $base.$path, self::WEBHOOK_TOPICS);
+
+        $this->admin(fn () => $this->admin->syncWebhookSubscriptions($this->tenant, $uris));
+
+        return array_values(self::WEBHOOK_TOPICS);
     }
 
     /**

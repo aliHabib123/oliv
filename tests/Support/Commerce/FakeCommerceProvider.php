@@ -69,6 +69,9 @@ class FakeCommerceProvider implements CommerceProvider
     /** Number of upcoming markOrderPaid() calls that throw UnavailableException. */
     public int $markPaidFailures = 0;
 
+    /** Number of registerWebhooks() calls. */
+    public int $webhookRegistrations = 0;
+
     /** @var list<string> catalog method calls, to assert caching */
     public array $calls = [];
 
@@ -585,6 +588,13 @@ class FakeCommerceProvider implements CommerceProvider
     public function requestCustomerErasure(string $customerToken): void
     {
         $this->erasureRequests[] = $this->customerIdFor($customerToken);
+    }
+
+    public function registerWebhooks(): array
+    {
+        $this->webhookRegistrations++;
+
+        return ['fake/event'];
     }
 
     private function assertUp(): void

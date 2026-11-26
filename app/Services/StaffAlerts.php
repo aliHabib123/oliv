@@ -57,4 +57,28 @@ class StaffAlerts
             self::CREDENTIALS_WINDOW_SECONDS,
         );
     }
+
+    /**
+     * A shopper asked the client's store for their data: staff download the export from
+     * Privacy requests and give it to the client.
+     */
+    public function shopperDataExportReady(int $tenantId, int $requestId, ?string $clientName): bool
+    {
+        return $this->send(
+            "shopper-data-export:{$tenantId}:{$requestId}",
+            'Customer data request ready',
+            sprintf('A customer of client "%s" asked for the data we hold about them (privacy request #%d). Download the export from Privacy requests and send it to the client; the store platform expects it within 30 days.', $clientName ?? "#{$tenantId}", $requestId),
+            ['tenant_id' => $tenantId, 'request_id' => $requestId],
+        );
+    }
+
+    public function shopperDataRequestFailed(int $tenantId, int $requestId, string $type): bool
+    {
+        return $this->send(
+            "shopper-data-failed:{$tenantId}:{$requestId}",
+            'Privacy request failed',
+            sprintf('Privacy request #%d (%s) for client #%d could not be completed after retries. Retry it from Privacy requests.', $requestId, $type, $tenantId),
+            ['tenant_id' => $tenantId, 'request_id' => $requestId, 'type' => $type],
+        );
+    }
 }

@@ -478,68 +478,6 @@ class TapController extends Controller
         }
     }
 
-    #[OA\Post(
-        path: '/v1/payments/tap/refund',
-        tags: ['Payment'],
-        summary: 'Create a refund for a Tap charge',
-        security: [['AppKey' => []]]
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(
-            required: ['charge_id', 'amount'],
-            properties: [
-                new OA\Property(property: 'charge_id', type: 'string'),
-                new OA\Property(property: 'amount', type: 'number', format: 'float'),
-            ]
-        )
-    )]
-    #[OA\Response(response: 200, description: 'Refund created')]
-    #[OA\Response(response: 502, description: 'Tap API error')]
-    public function refund(Request $request): JsonResponse
-    {
-        $tenant = $request->attributes->get('tenant');
-        if (! $tenant) {
-            return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
-        }
-
-        $validated = $request->validate([
-            'charge_id' => 'required|string',
-            'amount' => 'required|numeric|min:0.01',
-        ]);
-
-        $gateway = $tenant->paymentGateways()
-            ->where('gateway_type', 'tap')
-            ->where('is_enabled', true)
-            ->first();
-
-        if (! $gateway) {
-            return response()->json(['ok' => false, 'error' => 'Tap gateway not configured'], 400);
-        }
-
-        try {
-            $result = $this->tapService->createRefund($validated['charge_id'], $validated['amount'], $gateway);
-
-            return response()->json([
-                'ok' => true,
-                'refund_id' => $result['refund_id'],
-                'status' => $result['status'],
-                'psp_session_data' => $result['psp_session_data'],
-            ]);
-        } catch (PspApiException $e) {
-            Log::error('Tap refund failed', [
-                'charge_id' => $validated['charge_id'],
-                'amount' => $validated['amount'],
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'ok' => false,
-                'error' => 'Refund failed',
-            ], 502);
-        }
-    }
-
     private function chargeIdMatches(array $charge, PaymentTransaction $transaction): bool
     {
         return filled($transaction->psp_transaction_id)

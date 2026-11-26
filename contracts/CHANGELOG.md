@@ -4,6 +4,13 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-26 — Tap refund endpoint removed (card 3.14)
+
+No schema changes; it was never part of the contract and the app never called it.
+
+- `POST /v1/payments/tap/refund` is removed (404). Anyone with the app's public key could refund the client's Tap
+  charges. Refunds will be a staff-only portal action (`TapService::createRefund`, in the charge's currency).
+
 ## 2026-11-26 — old wallet endpoints and the APS hosted page removed; one payment, one checkout; Tamara authorise (card 3.13)
 
 Removals; no schema change. The app calls none of these (checked in `lib/`).

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\ContentController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\ShopifyComplianceController;
 use App\Http\Controllers\Api\ShopifyWebhookController;
 use App\Http\Controllers\Api\TabbyController;
 use App\Http\Controllers\Api\TamaraController;
@@ -118,7 +119,6 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::post('v1/payments/tap/initialize', [TapController::class, 'initialize']);
     Route::post('v1/payments/tap/callback', [TapController::class, 'callback']);
     Route::post('v1/payments/tap/verify/{charge_id}', [TapController::class, 'verify']);
-    Route::post('v1/payments/tap/refund', [TapController::class, 'refund']);
 
     // Orders. Status needs the shopper's phone or email; the tracking override is a staff
     // testing tool behind a server-to-server secret (commerce.tracking_override_secret).
@@ -133,6 +133,13 @@ Route::middleware(VerifyShopifyWebhook::class)->prefix('webhooks/shopify')->grou
     Route::post('checkouts/create', [ShopifyWebhookController::class, 'checkoutCreate']);
     Route::post('checkouts/update', [ShopifyWebhookController::class, 'checkoutUpdate']);
     Route::post('orders/create', [ShopifyWebhookController::class, 'orderCreate']);
+});
+
+// Shopify's mandatory compliance webhooks (set in the Partner app config, not registered by API)
+Route::middleware(VerifyShopifyWebhook::class)->prefix('webhooks/shopify')->group(function () {
+    Route::post('customers/data_request', [ShopifyComplianceController::class, 'customersDataRequest']);
+    Route::post('customers/redact', [ShopifyComplianceController::class, 'customersRedact']);
+    Route::post('shop/redact', [ShopifyComplianceController::class, 'shopRedact']);
 });
 
 // PSP Webhook endpoints (no tenant middleware — resolved from payload)

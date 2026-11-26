@@ -18,6 +18,8 @@ use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\Shopify\ShopifyProvider;
 use App\Services\Commerce\Shopify\StorefrontQueries;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use ReflectionClass;
@@ -261,6 +263,40 @@ class ShopifyProviderTest extends AdapterTestKit
 
         $this->assertSame([['variantId' => ShopifyFixtures::VARIANT_ID, 'quantity' => 2]], ShopifyFixtures::variablesFor('orderCreate')[0]['order']['lineItems']);
         $this->assertSame([['variant_id' => '2001', 'quantity' => 2]], $session->line_items);
+    }
+
+    /**
+     * Card 3.14: order creation logs ids, never the shopper's email, phone or address.
+     */
+    public function test_order_creation_logs_no_shopper_details(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged): void {
+            $logged[] = json_encode([$event->message, $event->context]);
+        });
+
+        $session = CheckoutSession::create([
+            'tenant_id' => $this->tenant->id,
+            'session_uuid' => (string) Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(),
+            'status' => CheckoutSession::STATUS_CAPTURED,
+            'amount' => '298.00',
+            'currency' => 'AED',
+            'customer_email' => 'sara@example.com',
+            'customer_phone' => '+971500000000',
+            'shipping_address' => ['first_name' => 'Sara', 'last_name' => 'Haddad', 'address1' => 'Marina Walk 12', 'city' => 'Dubai', 'country_code' => 'AE'],
+            'line_items' => [['variant_id' => '2001', 'quantity' => 2]],
+        ]);
+
+        $order = $this->provider()->createOrder($session);
+
+        $lines = implode("\n", $logged);
+        $this->assertStringContainsString('Shopify orderCreate response', $lines);
+        $this->assertStringContainsString($session->session_uuid, $lines);
+        $this->assertStringContainsString(json_encode($order->id), $lines);
+        foreach (['sara@example.com', '971500000000', 'Haddad', 'Marina Walk'] as $personal) {
+            $this->assertStringNotContainsString($personal, $lines);
+        }
     }
 
     public function test_cart_ids_in_other_shapes_are_still_sent_to_shopify(): void

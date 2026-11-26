@@ -270,6 +270,11 @@ class CachingCommerceProvider implements CommerceProvider
         $this->inner->requestCustomerErasure($customerToken);
     }
 
+    public function registerWebhooks(): array
+    {
+        return $this->inner->registerWebhooks();
+    }
+
     public function key(string $method, array $args): string
     {
         return sprintf(

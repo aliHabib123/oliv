@@ -4,21 +4,35 @@ namespace App\Http\Middleware;
 
 use App\Models\Tenant;
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Inbound Shopify webhooks carry no app key. X-Shopify-Hmac-Sha256 is the base64 HMAC-SHA256 of
- * the raw body, keyed with the platform Shopify app's client secret. Fails closed: no secret, no
- * header or a wrong signature is a 401 before anything is read. Only a signed request resolves
- * the client, from X-Shopify-Shop-Domain.
+ * the raw body, keyed with the client secret of the Shopify app that sent it. Fails closed: no
+ * secret, no header or a wrong signature is a 401 before anything is read.
+ *
+ * Which clients a signed request is for depends on the secret that signed it (card 3.14 QA): a
+ * client with its own custom app secret only accepts requests signed with that secret, and the
+ * platform app's secret only speaks for clients on the shop that have none. So a client can't
+ * reach another client on the same shop domain by signing with its own secret. `tenant` is the
+ * active one of those clients, `shopify_tenants` all of them whatever their status (compliance
+ * webhooks handle suspended clients' shopper data too).
  */
 class VerifyShopifyWebhook
 {
+    public const PLATFORM_SECRET = 'platform';
+
     public function handle(Request $request, Closure $next): Response
     {
-        if (! self::hasValidSignature($request)) {
+        $shop = self::shopDomain($request);
+        $tenants = $shop ? Tenant::where('shopify_shop_domain', $shop)->orderBy('id')->get() : new Collection;
+
+        $signers = self::signers($request, $tenants);
+
+        if ($signers === null) {
             Log::warning('Shopify webhook rejected: missing or invalid signature', [
                 'topic' => $request->header('X-Shopify-Topic'),
                 'path' => $request->path(),
@@ -27,27 +41,57 @@ class VerifyShopifyWebhook
             return response()->json(['ok' => false, 'error' => 'Invalid signature.'], 401);
         }
 
-        $shop = strtolower(trim((string) $request->header('X-Shopify-Shop-Domain', '')));
-        $tenant = preg_match('/\A[a-z0-9][a-z0-9-]*\.myshopify\.com\z/', $shop)
-            ? Tenant::where('shopify_shop_domain', $shop)->where('status', 'active')->first()
-            : null;
-
-        $request->attributes->set('tenant', $tenant);
+        $request->attributes->set('tenant', $signers->firstWhere('status', 'active'));
+        $request->attributes->set('shopify_tenants', $signers);
 
         return $next($request);
     }
 
-    public static function hasValidSignature(Request $request): bool
+    /**
+     * The clients on the shop the signature speaks for, or null when no known secret signed it.
+     */
+    public static function signers(Request $request, Collection $tenants): ?Collection
     {
-        $secret = config('services.shopify.client_secret');
-        $signature = $request->header('X-Shopify-Hmac-Sha256');
+        $matched = self::hasValidSignature($request, $tenants->pluck('shopify_client_secret', 'id')->all());
 
-        if (! is_string($secret) || $secret === '' || ! is_string($signature) || $signature === '') {
-            return false;
+        if ($matched === null) {
+            return null;
         }
 
-        $expected = base64_encode(hash_hmac('sha256', $request->getContent(), $secret, true));
+        return $tenants->filter(fn (Tenant $tenant) => filled($tenant->shopify_client_secret)
+            ? $matched === (string) $tenant->id
+            : $matched === self::PLATFORM_SECRET)->values();
+    }
 
-        return hash_equals($expected, $signature);
+    /**
+     * Which secret signed the request: a client id (its own app's secret), PLATFORM_SECRET, or null.
+     *
+     * @param  array<int|string, string|null>  $clientSecrets  client id => that client's app secret
+     */
+    public static function hasValidSignature(Request $request, array $clientSecrets = []): ?string
+    {
+        $signature = $request->header('X-Shopify-Hmac-Sha256');
+
+        if (! is_string($signature) || $signature === '') {
+            return null;
+        }
+
+        $matches = fn (mixed $secret) => is_string($secret) && $secret !== ''
+            && hash_equals(base64_encode(hash_hmac('sha256', $request->getContent(), $secret, true)), $signature);
+
+        foreach ($clientSecrets as $tenantId => $secret) {
+            if ($matches($secret)) {
+                return (string) $tenantId;
+            }
+        }
+
+        return $matches(config('services.shopify.client_secret')) ? self::PLATFORM_SECRET : null;
+    }
+
+    private static function shopDomain(Request $request): ?string
+    {
+        $shop = strtolower(trim((string) $request->header('X-Shopify-Shop-Domain', '')));
+
+        return preg_match('/\A[a-z0-9][a-z0-9-]*\.myshopify\.com\z/', $shop) ? $shop : null;
     }
 }

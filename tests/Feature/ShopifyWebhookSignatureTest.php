@@ -170,4 +170,69 @@ class ShopifyWebhookSignatureTest extends TestCase
 
         $this->assertNotProcessed();
     }
+
+    /**
+     * Card 3.14: a client on its own Shopify custom app signs with that app's secret, set on the
+     * client by staff. Its webhooks then need that secret: the platform app's no longer speaks for it.
+     */
+    public function test_a_clients_own_app_secret_verifies_its_webhooks(): void
+    {
+        $this->tenant->update(['shopify_client_secret' => 'client-own-secret']);
+        $body = $this->orderBody();
+
+        $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
+            ->assertNotFound();
+        $this->assertNotProcessed();
+
+        $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body, 'client-own-secret'), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
+            ->assertOk();
+        $this->assertNotNull(CheckoutEvent::sole()->completed_at);
+    }
+
+    public function test_a_clients_secret_only_signs_for_its_own_shop(): void
+    {
+        Tenant::create(['name' => 'Other', 'status' => 'active', 'shopify_shop_domain' => 'other.myshopify.com', 'shopify_client_secret' => 'other-secret']);
+        $body = $this->orderBody();
+
+        $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body, 'other-secret'), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
+            ->assertUnauthorized();
+        $this->assertNotProcessed();
+    }
+
+    /**
+     * Card 3.14 QA: two clients on one shop domain, one with its own app secret. Each signature
+     * reaches only the client it belongs to.
+     */
+    public function test_two_clients_on_one_shop_each_get_only_their_own_webhooks(): void
+    {
+        // Acme (platform app) is active; the intruder set its domain to Acme's shop and has its own secret.
+        $intruder = Tenant::create(['name' => 'Intruder', 'status' => 'active', 'shopify_client_secret' => 'intruder-secret']);
+        $intruder->forceFill(['shopify_shop_domain' => 'acme.myshopify.com'])->save();
+        CheckoutEvent::create(['tenant_id' => $intruder->id, 'device_id' => 'device-2', 'checkout_id' => 'gid://shopify/Checkout/abc123', 'checkout_url' => 'https://x', 'event_type' => 'checkout_created']);
+        $body = $this->orderBody();
+        $completed = fn (Tenant $tenant) => CheckoutEvent::where('tenant_id', $tenant->id)->whereNotNull('completed_at')->count();
+
+        // Signed with the intruder's own secret: only the intruder's data is touched.
+        $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body, 'intruder-secret'), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
+            ->assertOk();
+        $this->assertSame([0, 1], [$completed($this->tenant), $completed($intruder)]);
+
+        // Signed with the platform secret: only Acme, which has no secret of its own.
+        CheckoutEvent::query()->update(['completed_at' => null]);
+        $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
+            ->assertOk();
+        $this->assertSame([1, 0], [$completed($this->tenant), $completed($intruder)]);
+    }
+
+    public function test_a_clients_secret_works_without_a_platform_secret(): void
+    {
+        config(['services.shopify.client_secret' => null]);
+        $this->tenant->update(['shopify_client_secret' => 'client-own-secret']);
+        $body = $this->orderBody();
+
+        $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body, 'client-own-secret'), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
+            ->assertOk();
+        $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body, ''), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
+            ->assertUnauthorized();
+    }
 }

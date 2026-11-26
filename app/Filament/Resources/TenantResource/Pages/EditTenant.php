@@ -16,6 +16,7 @@ class EditTenant extends EditRecord
     /** Fields only staff may change; the form hides them from everyone else. */
     public const STAFF_ONLY_FIELDS = [
         'status',
+        'shopify_shop_domain',
         'shopify_storefront_token',
         'shopify_admin_token',
         'shopify_client_secret',

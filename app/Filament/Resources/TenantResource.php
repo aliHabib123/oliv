@@ -6,10 +6,12 @@ use App\Filament\Resources\TenantResource\Pages;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
 use BackedEnum;
+use Closure;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -45,9 +47,14 @@ class TenantResource extends Resource
                 ->helperText('Public key the mobile app sends with every request; generated automatically.')
                 ->columnSpanFull(),
 
+            // Staff-only (card 3.14 QA): the domain decides which client a signed Shopify webhook
+            // (including shop/redact) applies to. Clients see it read-only.
             Forms\Components\TextInput::make('shopify_shop_domain')
                 ->label('Shopify shop domain')
-                ->maxLength(255),
+                ->maxLength(255)
+                ->disabled(fn (): bool => ! static::isStaff())
+                ->dehydrated(fn (): bool => static::isStaff())
+                ->rule(fn (Get $get, ?Tenant $record) => static::uniqueActiveShopDomain($get, $record)),
 
             // Shopify keys and the client's status are staff-only: hidden (and so never saved)
             // for the client's own users. See also EditTenant::mutateFormDataBeforeSave().
@@ -196,6 +203,31 @@ class TenantResource extends Resource
             'create' => Pages\CreateTenant::route('/create'),
             'edit' => Pages\EditTenant::route('/{record}/edit'),
         ];
+    }
+
+    /**
+     * No two active clients on one shop domain. Saving a suspended client is not blocked, so staff
+     * can always untangle a duplicate.
+     */
+    public static function uniqueActiveShopDomain(Get $get, ?Tenant $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+            $domain = strtolower(trim((string) $value));
+            $status = $get('status') ?? $record?->status ?? 'active';
+
+            if ($domain === '' || $status !== 'active') {
+                return;
+            }
+
+            $taken = Tenant::whereRaw('lower(shopify_shop_domain) = ?', [$domain])
+                ->where('status', 'active')
+                ->when($record, fn (Builder $query) => $query->whereKeyNot($record->getKey()))
+                ->exists();
+
+            if ($taken) {
+                $fail('Another active client already uses this Shopify shop domain.');
+            }
+        };
     }
 
     /** Who may do what with a client lives in TenantPolicy (also used by bulk actions). */

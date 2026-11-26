@@ -280,4 +280,14 @@ interface CommerceProvider
      * @throws InvalidCustomerTokenException
      */
     public function requestCustomerErasure(string $customerToken): void;
+
+    /**
+     * Subscribe the store to the events YottoCode handles (orders, checkouts), delivered to
+     * this server. Called when the client connects the store and again on reconnect, so it
+     * is idempotent: a subscription that already exists is kept, one pointing elsewhere is
+     * moved here, and none is duplicated. Platforms that push no events do nothing.
+     *
+     * @return list<string> the platform's event names now subscribed
+     */
+    public function registerWebhooks(): array;
 }

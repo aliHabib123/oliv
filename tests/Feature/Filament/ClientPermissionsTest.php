@@ -83,6 +83,42 @@ class ClientPermissionsTest extends TestCase
         $this->assertSame('storefront-secret-123', $tenant->shopify_storefront_token);
     }
 
+    /**
+     * Card 3.14 QA: the shop domain decides which client a signed Shopify webhook (shop/redact
+     * included) applies to, so only staff change it.
+     */
+    public function test_owner_cannot_change_the_shop_domain(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->assertFormFieldDisabled('shopify_shop_domain')
+            ->set('data.shopify_shop_domain', 'victim.myshopify.com')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('mine.myshopify.com', $this->tenant->fresh()->shopify_shop_domain);
+    }
+
+    public function test_no_two_active_clients_share_a_shop_domain(): void
+    {
+        Tenant::create(['name' => 'Victim', 'status' => 'active', 'shopify_shop_domain' => 'victim.myshopify.com']);
+        $this->actingAs($this->makeStaff());
+
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->fillForm(['status' => 'active', 'shopify_shop_domain' => 'Victim.myshopify.com'])
+            ->call('save')
+            ->assertHasFormErrors(['shopify_shop_domain']);
+        $this->assertSame('mine.myshopify.com', $this->tenant->fresh()->shopify_shop_domain);
+
+        // Staff can still save a suspended client on the domain, e.g. while untangling a duplicate.
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->fillForm(['status' => 'suspended', 'shopify_shop_domain' => 'victim.myshopify.com'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame('victim.myshopify.com', $this->tenant->fresh()->shopify_shop_domain);
+    }
+
     public function test_owner_cannot_delete_their_client(): void
     {
         $owner = $this->makeClient($this->tenant);

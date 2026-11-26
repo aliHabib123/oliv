@@ -48,6 +48,7 @@ class Tenant extends Model
         'welcome_screens_draft_saved_at' => 'datetime',
         'welcome_screens_published_at' => 'datetime',
         'shopify_admin_token_expires_at' => 'datetime',
+        'shopify_connected_at' => 'datetime',
     ];
 
     protected static function booted(): void

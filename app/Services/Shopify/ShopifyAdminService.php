@@ -86,14 +86,15 @@ class ShopifyAdminService
             'tenant_id' => $tenant->id,
             'line_items_count' => count($lineItems),
             'currency' => $session->currency,
-            'customer_email' => $session->customer_email,
         ]);
 
         $data = $this->adminGraphql($tenant, $mutation, $variables);
 
+        // Ids only: no shopper details in logs (card 3.14).
         Log::info('Shopify orderCreate response', [
             'session_uuid' => $session->session_uuid,
-            'response' => $data,
+            'order_id' => $data['orderCreate']['order']['id'] ?? null,
+            'order_name' => $data['orderCreate']['order']['name'] ?? null,
         ]);
 
         $errors = $data['orderCreate']['userErrors'] ?? [];
@@ -405,6 +406,76 @@ class ShopifyAdminService
     }
 
     /**
+     * Make the app's subscriptions match `$uris` (topic => callback URL), idempotently: one already
+     * at the URL is kept, one for the topic at another URL is moved to it, otherwise one is created.
+     * Lists only this app's subscriptions, so other apps on the shop are untouched.
+     *
+     * @param  array<string, string>  $uris  e.g. ['ORDERS_CREATE' => 'https://…/api/webhooks/shopify/orders/create']
+     * @return array<string, string> topic => 'kept' | 'updated' | 'created'
+     *
+     * @throws \RuntimeException
+     */
+    public function syncWebhookSubscriptions(Tenant $tenant, array $uris): array
+    {
+        $query = <<<'GRAPHQL'
+            query webhookSubscriptions($topics: [WebhookSubscriptionTopic!]) {
+                webhookSubscriptions(first: 100, topics: $topics) {
+                    nodes { id topic uri }
+                }
+            }
+        GRAPHQL;
+
+        $existing = collect($this->adminGraphql($tenant, $query, ['topics' => array_keys($uris)])['webhookSubscriptions']['nodes'] ?? [])
+            ->groupBy('topic');
+
+        $result = [];
+
+        foreach ($uris as $topic => $uri) {
+            $subscriptions = $existing->get($topic, collect());
+            $input = ['uri' => $uri, 'format' => 'JSON'];
+
+            if ($subscriptions->contains('uri', $uri)) {
+                $result[$topic] = 'kept';
+            } elseif ($subscriptions->isNotEmpty()) {
+                $this->webhookMutation($tenant, 'webhookSubscriptionUpdate', <<<'GRAPHQL'
+                    mutation webhookSubscriptionUpdate($id: ID!, $webhookSubscription: WebhookSubscriptionInput!) {
+                        webhookSubscriptionUpdate(id: $id, webhookSubscription: $webhookSubscription) {
+                            webhookSubscription { id }
+                            userErrors { field message }
+                        }
+                    }
+                GRAPHQL, ['id' => $subscriptions->first()['id'], 'webhookSubscription' => $input]);
+                $result[$topic] = 'updated';
+            } else {
+                $this->webhookMutation($tenant, 'webhookSubscriptionCreate', <<<'GRAPHQL'
+                    mutation webhookSubscriptionCreate($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) {
+                        webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) {
+                            webhookSubscription { id }
+                            userErrors { field message }
+                        }
+                    }
+                GRAPHQL, ['topic' => $topic, 'webhookSubscription' => $input]);
+                $result[$topic] = 'created';
+            }
+        }
+
+        return $result;
+    }
+
+    private function webhookMutation(Tenant $tenant, string $root, string $mutation, array $variables): void
+    {
+        $payload = $this->adminGraphql($tenant, $mutation, $variables)[$root] ?? null;
+
+        // Shopify answers a concurrent duplicate with "Address for this topic has already been taken".
+        $errors = collect($payload['userErrors'] ?? [])
+            ->reject(fn ($error) => str_contains(strtolower((string) ($error['message'] ?? '')), 'already been taken'));
+
+        if (! is_array($payload) || $errors->isNotEmpty()) {
+            throw new \RuntimeException("Shopify {$root} failed: ".($errors->pluck('message')->implode(', ') ?: 'no result'));
+        }
+    }
+
+    /**
      * Find order ID by order name (e.g., "#1142" or "1142").
      */
     public function findOrderIdByName(Tenant $tenant, string $orderName): ?string
@@ -462,8 +533,6 @@ class ShopifyAdminService
         Log::info('Shopify Admin API request', [
             'tenant_id' => $tenant->id,
             'endpoint' => $endpoint,
-            'has_token' => ! empty($token),
-            'token_preview' => substr($token, 0, 10).'...',
         ]);
 
         try {

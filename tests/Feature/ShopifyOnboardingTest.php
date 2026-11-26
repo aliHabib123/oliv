@@ -184,6 +184,25 @@ class ShopifyOnboardingTest extends TestCase
         $this->assertTrue($this->tenant->shopify_admin_token_expires_at->greaterThan(now()->addMinutes(50)));
     }
 
+    public function test_callback_refuses_a_shop_another_active_client_uses_and_records_the_connect_time(): void
+    {
+        Http::fake([
+            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => 'read_products', 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
+            '*/admin/api/*/graphql.json' => Http::response(['data' => ['storefrontAccessTokenCreate' => ['storefrontAccessToken' => ['accessToken' => 'sft_new'], 'userErrors' => []]]]),
+        ]);
+        $session = ['shopify_oauth' => ['state' => 'state123', 'tenant_id' => $this->tenant->id, 'shop' => 'mystore.myshopify.com']];
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active', 'shopify_shop_domain' => 'mystore.myshopify.com']);
+
+        $this->withSession($session)->get($this->callbackUrl('mystore.myshopify.com', 'auth-code', 'state123'))
+            ->assertSessionHasErrors(['shop_domain' => ShopifyOnboardingController::SHOP_TAKEN]);
+        $this->assertNull($this->tenant->fresh()->shopify_admin_token);
+
+        $other->update(['status' => 'suspended']);
+        $this->withSession($session)->get($this->callbackUrl('mystore.myshopify.com', 'auth-code', 'state123'))->assertRedirect();
+        $this->assertSame('shpat_new', $this->tenant->fresh()->shopify_admin_token);
+        $this->assertNotNull($this->tenant->fresh()->shopify_connected_at);
+    }
+
     public function test_admin_token_service_refreshes_expired_token(): void
     {
         Http::fake([

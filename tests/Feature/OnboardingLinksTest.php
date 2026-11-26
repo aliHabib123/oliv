@@ -293,6 +293,8 @@ class OnboardingLinksTest extends TestCase
         $this->mock(ShopifyAdminService::class, function (MockInterface $mock) use ($collections) {
             $mock->shouldReceive('getCollections')->andReturn($collections);
             $mock->shouldReceive('upsertFlutterMenu')->once();
+            // Card 3.14: connecting subscribes the store to the webhooks YottoCode handles.
+            $mock->shouldReceive('syncWebhookSubscriptions')->once()->andReturn([]);
         });
 
         // Step 1: the signup link, then OAuth.
