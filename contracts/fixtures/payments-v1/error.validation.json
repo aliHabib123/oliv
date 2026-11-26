@@ -1,0 +1,10 @@
+{
+    "ok": false,
+    "error": "validation_failed",
+    "message": "The session id field is required.",
+    "errors": {
+        "session_id": [
+            "The session id field is required."
+        ]
+    }
+}

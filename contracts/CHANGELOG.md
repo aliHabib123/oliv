@@ -78,6 +78,35 @@ the request drops the unused `user_id` (ignored if sent), so the current app kee
   sign-out, and again after a password change.
 - Fixtures: `fixtures/devices-v1/register.customer.json`, `register.guest.json`, `requests/register.json`.
 
+`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-11-26 — payments v1: Tamara checkout through the server; no PSP secrets in payment-settings (card 3.11)
+
+New contract `payments/v1`. Breaking for the app's Tamara flow (app card M3.9); nothing else changes.
+
+- `GET /v1/payment-settings` no longer sends Tamara's `api_token` (the app read it as `api_token` / `merchant_token`)
+  or APS's `access_code`. Tamara's `config` now holds only `merchant_url` (when set). The app must not call Tamara's
+  API itself any more.
+- `POST /v1/payments/aps/sdk-token` no longer answers `access_code`: `{ok, sdk_token, merchant_identifier}`. The APS
+  SDK's request needs only `sdk_token`; stop reading `access_code` (app: `aps_payment_service.dart`).
+- `POST /v1/payments/tamara/initialize`, body `requests/tamara_checkout.schema.json`: `{session_id, language?}`
+  (`en` | `ar`, the Tamara page language, English when absent). No amount, lines or credentials: the server takes
+  them from the session and the client's settings and calls Tamara with the client's token.
+- 200 answer `tamara_checkout.schema.json`: `{ok, transaction_id, order_id, checkout_url, psp_type: "tamara"}`. Open
+  `checkout_url` in the web view, match `checkout.return_urls.tamara` from `/v1/app-config` by prefix, then call
+  `POST /v1/checkout/confirm`. A repeat call for the session answers the same checkout; it never creates a second
+  Tamara order.
+- Errors `error.schema.json` (`{ok: false, error, message}`, branch on `error`): 404 `session_not_found` /
+  `client_not_found`; 409 `session_not_payable` (`current_status`; when `authorized`, `awaiting_confirmation`,
+  `captured` or `order_created` it is already paid, call confirm) / `payment_in_progress` (`retry_after` when another
+  call is creating the checkout; without it another method's payment is on the session); 422 `validation_failed`
+  (`errors`) / `psp_not_configured` (hide Tamara); 502 `psp_error` (Tamara refused; nothing charged); 503
+  `psp_unavailable` (`retry_after`, also in Retry-After). `psp_*` errors carry `fallback_checkout_url` (nullable).
+  This replaces the endpoint's earlier `{ok: false, error: "<sentence>"}` errors and its 400 for a client without Tamara.
+- `POST /v1/checkout/record-payment` with `psp_type: "tamara"` now answers 409 unless `psp_transaction_id` is the
+  order `tamara/initialize` created (then it answers that payment as before).
+- Fixtures: `fixtures/payments-v1/` (the created checkout, one per error code, two request bodies).
+
 ## 2026-11-25 — app-config v1: per-client guest email, more page links (card 3.5 follow-up)
 
 Additive; app-config stays v1 and every key the app reads today is unchanged.

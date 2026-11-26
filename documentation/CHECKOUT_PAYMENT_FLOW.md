@@ -198,7 +198,16 @@ payment_initiated → expired (terminal)
 | **Tap** | Cards | ✅ Mobile SDK creates charge |
 | **APS (PayFort)** | Cards | ✅ SDK with tokenization |
 | **Tabby** | BNPL | WebView redirect |
-| **Tamara** | BNPL | WebView redirect |
+| **Tamara** | BNPL | WebView redirect; the server creates the checkout (below) |
+
+### Tamara (card 3.11)
+
+The app never holds Tamara's token. After step 1 it calls `POST /v1/payments/tamara/initialize {session_id, language?}`:
+the server builds the Tamara order from the session (amount, lines priced by the store, consumer, addresses, return and
+notification URLs), calls Tamara with the client's server-side token, records a pending payment and answers
+`{transaction_id, order_id, checkout_url}`. A repeat call answers the same open checkout. The app opens `checkout_url`,
+and on a `checkout.return_urls.tamara` page calls confirm (step 4). `record-payment` refuses a Tamara order the server did
+not create. Contract: `contracts/payments/v1`.
 
 ---
 

@@ -68,7 +68,7 @@ enum PaymentGatewayType: string
                     'label' => 'API Token',
                     'type' => 'password',
                     'required' => true,
-                    'public' => true,
+                    'public' => false, // server-side only: grants Tamara's merchant API
                     'hint' => 'Your Tamara API authentication token',
                 ],
                 'merchant_url' => [
@@ -157,7 +157,7 @@ enum PaymentGatewayType: string
                     'label' => 'Access Code',
                     'type' => 'password',
                     'required' => true,
-                    'public' => true,
+                    'public' => false, // server-side only: the app gets an SDK token instead
                     'hint' => 'Your APS access code',
                 ],
                 'sha_request_phrase' => [

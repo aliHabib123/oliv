@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/payments/v1/error.schema.json",
+  "title": "POST /v1/payments/tamara/initialize error",
+  "description": "Every non-2xx answer of tamara/initialize. The app branches on `error`, never on `message`. 404 session_not_found; 404 client_not_found (bad X-App-Key). 409 session_not_payable (`current_status`): expired or failed, start a new checkout; awaiting_confirmation, authorized, captured or order_created, the session is already paid, call POST /v1/checkout/confirm. 409 payment_in_progress: with `retry_after`, another call for this session is creating the checkout right now (retry, it then answers that checkout); without, another method's payment is already on the session. 422 validation_failed (`errors` per field). 422 psp_not_configured: the client has no Tamara set up; hide Tamara. 502 psp_error: Tamara refused the checkout (the client's Tamara setup, or the shopper or order is not eligible); nothing was charged, offer another method. 503 psp_unavailable: Tamara could not be reached; retry after `retry_after` seconds (also in the Retry-After header). psp_not_configured, psp_error and psp_unavailable carry `fallback_checkout_url`, the store's web checkout for the session (null when there is none). New codes may be added; treat an unknown one by its HTTP status.",
+  "type": "object",
+  "required": ["ok", "error", "message"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": false },
+    "error": {
+      "type": "string",
+      "enum": ["session_not_found", "client_not_found", "session_not_payable", "payment_in_progress", "validation_failed", "psp_not_configured", "psp_error", "psp_unavailable"]
+    },
+    "message": { "type": "string", "minLength": 1 },
+    "errors": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+    },
+    "retry_after": { "type": "integer", "minimum": 1 },
+    "current_status": { "type": "string", "enum": ["expired", "failed", "authorized", "captured", "order_created", "awaiting_confirmation"] },
+    "fallback_checkout_url": { "type": ["string", "null"], "pattern": "^https://" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "error": { "const": "validation_failed" } } },
+      "then": { "required": ["errors"] },
+      "else": { "not": { "required": ["errors"] } }
+    },
+    {
+      "if": { "properties": { "error": { "const": "session_not_payable" } } },
+      "then": { "required": ["current_status"] },
+      "else": { "not": { "required": ["current_status"] } }
+    },
+    {
+      "if": { "properties": { "error": { "const": "psp_unavailable" } } },
+      "then": { "required": ["retry_after"] }
+    },
+    {
+      "if": { "properties": { "error": { "enum": ["psp_unavailable", "payment_in_progress"] } } },
+      "else": { "not": { "required": ["retry_after"] } }
+    },
+    {
+      "if": { "properties": { "error": { "enum": ["psp_not_configured", "psp_error", "psp_unavailable"] } } },
+      "then": { "required": ["fallback_checkout_url"] },
+      "else": { "not": { "required": ["fallback_checkout_url"] } }
+    }
+  ]
+}

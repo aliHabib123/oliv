@@ -128,7 +128,7 @@
                     "Payment"
                 ],
                 "summary": "Generate SDK token for APS mobile SDK integration",
-                "description": "Generates a signed SDK token that the mobile app uses to initialize the APS payment SDK. The SDK handles card input UI natively and returns a token for completing the payment.",
+                "description": "Generates a signed SDK token that the mobile app uses to initialize the APS payment SDK. The SDK handles card input UI natively and returns a token for completing the payment. The APS access code stays on the server: the SDK needs only the token.",
                 "operationId": "43674aa20b722dc46af083824de6ca20",
                 "requestBody": {
                     "required": true,
@@ -171,9 +171,6 @@
                                             "type": "string"
                                         },
                                         "merchant_identifier": {
-                                            "type": "string"
-                                        },
-                                        "access_code": {
                                             "type": "string"
                                         }
                                     },
@@ -1533,7 +1530,7 @@
                                         "format": "uuid"
                                     },
                                     "psp_type": {
-                                        "description": "Payment service provider",
+                                        "description": "Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409.",
                                         "type": "string",
                                         "enum": [
                                             "tap",
@@ -1560,7 +1557,7 @@
                         "description": "Session not found"
                     },
                     "409": {
-                        "description": "Session not in valid state"
+                        "description": "Session not in valid state, or a Tamara order the server did not create"
                     },
                     "422": {
                         "description": "Validation error"
@@ -3259,7 +3256,8 @@
                 "tags": [
                     "Payment"
                 ],
-                "summary": "Initialize Tamara payment for a checkout session",
+                "summary": "Create the Tamara checkout for a checkout session",
+                "description": "The server creates the Tamara checkout with the client's Tamara token (never sent to the app): the amount, lines, consumer and addresses come from the session, the return and notification URLs from checkout.return_urls.tamara. Records a pending payment and answers the Tamara checkout_url for the web view. Calling again for the session answers the same open checkout. When the web view reaches a return URL, call /v1/checkout/confirm. Contract: contracts/payments/v1 (tamara_checkout, error).",
                 "operationId": "600b5ecf92fb4ef34f1145512846263f",
                 "requestBody": {
                     "required": true,
@@ -3273,6 +3271,15 @@
                                     "session_id": {
                                         "type": "string",
                                         "format": "uuid"
+                                    },
+                                    "language": {
+                                        "description": "Language of the Tamara checkout page; English when absent. Only the first call for a session sets it.",
+                                        "type": "string",
+                                        "nullable": true,
+                                        "enum": [
+                                            "en",
+                                            "ar"
+                                        ]
                                     }
                                 },
                                 "type": "object"
@@ -3282,13 +3289,50 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Tamara order created"
+                        "description": "The Tamara checkout of the session",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "transaction_id": {
+                                            "type": "integer"
+                                        },
+                                        "order_id": {
+                                            "description": "Tamara order id",
+                                            "type": "string"
+                                        },
+                                        "checkout_url": {
+                                            "type": "string",
+                                            "format": "uri"
+                                        },
+                                        "psp_type": {
+                                            "type": "string",
+                                            "example": "tamara"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Error \"session_not_found\", or \"client_not_found\" (bad X-App-Key)"
                     },
                     "409": {
-                        "description": "Session not in pending state"
+                        "description": "Error \"session_not_payable\" (current_status: expired, failed, or already paid: authorized, captured, order_created, then call confirm), or \"payment_in_progress\": another call for this session is creating the checkout (retry_after), or another method's payment is on the session."
+                    },
+                    "422": {
+                        "description": "Error \"validation_failed\" (errors per field), or \"psp_not_configured\": the client has no Tamara set up; hide Tamara."
                     },
                     "502": {
-                        "description": "Tamara API error"
+                        "description": "Error \"psp_error\": Tamara refused the checkout (e.g. the client's Tamara setup is broken or the shopper is not eligible). Nothing was charged."
+                    },
+                    "503": {
+                        "description": "Error \"psp_unavailable\": Tamara could not be reached. Retry after retry_after seconds (also in Retry-After)."
                     }
                 },
                 "security": [

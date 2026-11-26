@@ -121,7 +121,7 @@ class AmazonPaymentController extends Controller
         path: '/v1/payments/aps/sdk-token',
         tags: ['Payment'],
         summary: 'Generate SDK token for APS mobile SDK integration',
-        description: 'Generates a signed SDK token that the mobile app uses to initialize the APS payment SDK. The SDK handles card input UI natively and returns a token for completing the payment.',
+        description: 'Generates a signed SDK token that the mobile app uses to initialize the APS payment SDK. The SDK handles card input UI natively and returns a token for completing the payment. The APS access code stays on the server: the SDK needs only the token.',
         security: [['XAppKey' => []]]
     )]
     #[OA\RequestBody(
@@ -142,7 +142,6 @@ class AmazonPaymentController extends Controller
                 new OA\Property(property: 'ok', type: 'boolean', example: true),
                 new OA\Property(property: 'sdk_token', type: 'string', description: 'Token to initialize APS mobile SDK'),
                 new OA\Property(property: 'merchant_identifier', type: 'string'),
-                new OA\Property(property: 'access_code', type: 'string'),
             ]
         )
     )]
@@ -200,7 +199,6 @@ class AmazonPaymentController extends Controller
                 'ok' => true,
                 'sdk_token' => $result['sdk_token'],
                 'merchant_identifier' => $result['merchant_identifier'],
-                'access_code' => $result['access_code'],
             ]);
         } catch (PspApiException $e) {
             Log::error('APS SDK token generation failed', [

@@ -129,8 +129,7 @@ Before initializing the APS SDK, you must request an SDK token from the server.
 {
   "ok": true,
   "sdk_token": "token-from-aps",
-  "merchant_identifier": "merchant_id",
-  "access_code": "access_code"
+  "merchant_identifier": "merchant_id"
 }
 ```
 
@@ -141,7 +140,6 @@ Before initializing the APS SDK, you must request an SDK token from the server.
 let fortRequest = FORTRequest()
 fortRequest.sdkToken = sdkTokenResponse.sdkToken
 fortRequest.merchantIdentifier = sdkTokenResponse.merchantIdentifier
-fortRequest.accessCode = sdkTokenResponse.accessCode
 fortRequest.amount = "15000" // in fils
 fortRequest.currency = "AED"
 // ... configure request
@@ -153,7 +151,6 @@ fortRequest.currency = "AED"
 val fortRequest = FortRequest()
 fortRequest.sdkToken = sdkTokenResponse.sdkToken
 fortRequest.merchantIdentifier = sdkTokenResponse.merchantIdentifier
-fortRequest.accessCode = sdkTokenResponse.accessCode
 fortRequest.amount = "15000"
 fortRequest.currency = "AED"
 // On success, you'll receive a fort_id

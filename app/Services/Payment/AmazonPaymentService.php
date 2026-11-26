@@ -178,7 +178,7 @@ class AmazonPaymentService
     /**
      * Generate an SDK token for mobile SDK integration.
      *
-     * @return array{sdk_token: string, merchant_identifier: string, access_code: string}
+     * @return array{sdk_token: string, merchant_identifier: string}
      *
      * @throws PspApiException
      */
@@ -227,15 +227,13 @@ class AmazonPaymentService
                 'session_uuid' => $session->session_uuid,
                 'response_code' => $responseCode,
                 'response_message' => $data['response_message'] ?? '',
-                'body' => $data,
             ]);
-            throw new PspApiException('amazon_payment_services', $data['response_message'] ?? 'Failed to generate SDK token', $data);
+            throw new PspApiException('amazon_payment_services', $data['response_message'] ?? 'Failed to generate SDK token', ['response_code' => $responseCode]);
         }
 
         return [
             'sdk_token' => $data['sdk_token'] ?? '',
             'merchant_identifier' => $merchantIdentifier,
-            'access_code' => $accessCode,
         ];
     }
 

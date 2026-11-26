@@ -1,0 +1,140 @@
+{
+    "ok": true,
+    "payment_settings": {
+        "currency_code": "AED",
+        "country_code": "AE",
+        "accepted_card_brands": [
+            "VISA",
+            "MASTERCARD"
+        ],
+        "supported_digital_wallets": {
+            "apple_pay": "tap",
+            "google_pay": "tap"
+        },
+        "payment_methods": [
+            {
+                "type": "tabby",
+                "display_name": "Tabby",
+                "is_test_mode": true,
+                "config": {
+                    "public_key": "tabby.public_key",
+                    "merchant_code": "tabby.merchant_code"
+                },
+                "supports_apple_pay": false,
+                "supports_google_pay": false
+            },
+            {
+                "type": "tamara",
+                "display_name": "Tamara",
+                "is_test_mode": true,
+                "config": {
+                    "merchant_url": "tamara.merchant_url"
+                },
+                "supports_apple_pay": false,
+                "supports_google_pay": false
+            },
+            {
+                "type": "stripe",
+                "display_name": "Stripe",
+                "is_test_mode": true,
+                "config": {
+                    "publishable_key": "stripe.publishable_key"
+                },
+                "supports_apple_pay": true,
+                "supports_google_pay": true,
+                "apple_pay_config": {
+                    "merchant_id": null,
+                    "supported_networks": [
+                        "visa",
+                        "masterCard",
+                        "amex",
+                        "mada"
+                    ],
+                    "merchant_capabilities": [
+                        "supports3DS"
+                    ],
+                    "country_code": "AE"
+                },
+                "google_pay_config": {
+                    "merchant_id": null,
+                    "merchant_name": null
+                }
+            },
+            {
+                "type": "paypal",
+                "display_name": "PayPal",
+                "is_test_mode": true,
+                "config": {
+                    "client_id": "paypal.client_id"
+                },
+                "supports_apple_pay": false,
+                "supports_google_pay": false
+            },
+            {
+                "type": "telr",
+                "display_name": "Telr",
+                "is_test_mode": true,
+                "config": {
+                    "store_id": "telr.store_id"
+                },
+                "supports_apple_pay": false,
+                "supports_google_pay": false
+            },
+            {
+                "type": "amazon_payment_services",
+                "display_name": "Amazon Payment Services",
+                "is_test_mode": true,
+                "config": {
+                    "merchant_identifier": "amazon_payment_services.merchant_identifier"
+                },
+                "supports_apple_pay": true,
+                "supports_google_pay": true,
+                "apple_pay_config": {
+                    "merchant_id": "amazon_payment_services.apple_pay_merchant_id",
+                    "supported_networks": [
+                        "visa",
+                        "masterCard",
+                        "amex",
+                        "mada"
+                    ],
+                    "merchant_capabilities": [
+                        "supports3DS"
+                    ],
+                    "country_code": "AE"
+                },
+                "google_pay_config": {
+                    "merchant_id": "amazon_payment_services.google_pay_merchant_id",
+                    "merchant_name": "amazon_payment_services.google_pay_merchant_name"
+                }
+            },
+            {
+                "type": "tap",
+                "display_name": "Tap Payments",
+                "is_test_mode": true,
+                "config": {
+                    "public_key": "tap.public_key",
+                    "merchant_id": "tap.merchant_id"
+                },
+                "supports_apple_pay": true,
+                "supports_google_pay": true,
+                "apple_pay_config": {
+                    "merchant_id": "tap.apple_pay_merchant_id",
+                    "supported_networks": [
+                        "visa",
+                        "masterCard",
+                        "amex",
+                        "mada"
+                    ],
+                    "merchant_capabilities": [
+                        "supports3DS"
+                    ],
+                    "country_code": "AE"
+                },
+                "google_pay_config": {
+                    "merchant_id": "tap.google_pay_merchant_id",
+                    "merchant_name": null
+                }
+            }
+        ]
+    }
+}

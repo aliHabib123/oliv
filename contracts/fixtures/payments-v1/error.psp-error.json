@@ -1,0 +1,6 @@
+{
+    "ok": false,
+    "error": "psp_error",
+    "message": "Tamara could not start the payment.",
+    "fallback_checkout_url": null
+}

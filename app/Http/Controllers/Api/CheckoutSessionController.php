@@ -179,14 +179,14 @@ class CheckoutSessionController extends Controller
             required: ['session_id', 'psp_type', 'psp_transaction_id'],
             properties: [
                 new OA\Property(property: 'session_id', type: 'string', format: 'uuid', description: 'The checkout session ID'),
-                new OA\Property(property: 'psp_type', type: 'string', enum: ['tap', 'aps', 'tabby', 'tamara'], description: 'Payment service provider'),
+                new OA\Property(property: 'psp_type', type: 'string', enum: ['tap', 'aps', 'tabby', 'tamara'], description: 'Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409.'),
                 new OA\Property(property: 'psp_transaction_id', type: 'string', description: 'Transaction ID from PSP (charge_id for Tap, fort_id for APS)'),
             ]
         )
     )]
     #[OA\Response(response: 200, description: 'Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again.')]
     #[OA\Response(response: 404, description: 'Session not found')]
-    #[OA\Response(response: 409, description: 'Session not in valid state')]
+    #[OA\Response(response: 409, description: 'Session not in valid state, or a Tamara order the server did not create')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function recordPayment(Request $request): JsonResponse
     {
@@ -254,6 +254,14 @@ class CheckoutSessionController extends Controller
                 'status' => $existingTransaction->status,
                 'message' => 'Transaction already recorded',
             ]);
+        }
+
+        // Tamara checkouts are created by the server (tamara/initialize); an order id from the app can't be trusted.
+        if ($validated['psp_type'] === 'tamara') {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Tamara payments start with POST /v1/payments/tamara/initialize',
+            ], 409);
         }
 
         // Create payment transaction record
