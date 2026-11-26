@@ -63,6 +63,9 @@ class FakeCommerceProvider implements CommerceProvider
     /** Runs at the start of createOrder(), e.g. to simulate a concurrent caller. */
     public ?Closure $onCreateOrder = null;
 
+    /** Runs at the start of cart(), e.g. to change state while confirm clears the cart. */
+    public ?Closure $onCart = null;
+
     /** Number of upcoming markOrderPaid() calls that throw UnavailableException. */
     public int $markPaidFailures = 0;
 
@@ -297,6 +300,10 @@ class FakeCommerceProvider implements CommerceProvider
 
     public function cart(string $cartId, ?string $customerToken = null): ?Cart
     {
+        if ($this->onCart) {
+            ($this->onCart)($cartId);
+        }
+
         return $this->carts[$cartId] ?? null;
     }
 

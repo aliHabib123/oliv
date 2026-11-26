@@ -103,6 +103,14 @@ New contract `payments/v1`. Breaking for the app's Tamara flow (app card M3.9); 
   order `tamara/initialize` created (then it answers that payment as before).
 - Fixtures: `fixtures/payments-v1/` (the created checkout, one per error code, two request bodies).
 
+## 2026-11-26 — checkout confirm: `409 order_with_store` (card 3.6)
+
+Additive; no schema change (checkout responses have no schema in `contracts/` yet).
+
+- `POST /v1/checkout/confirm` can answer `409` with `error: "order_with_store"`, `message` and `current_status: "failed"`:
+  the shopper paid but the store order could not be created, and the store completes it by hand. Final: show the
+  message ("Your payment was received; the store is completing your order."), don't retry confirm or charge again.
+
 ## 2026-11-25 — app-config v1: per-client guest email, more page links (card 3.5 follow-up)
 
 Additive; app-config stays v1 and every key the app reads today is unchanged.

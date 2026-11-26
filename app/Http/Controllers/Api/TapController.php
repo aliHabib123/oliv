@@ -341,25 +341,20 @@ class TapController extends Controller
                     'status' => PaymentTransaction::STATUS_AUTHORIZED,
                     'authorized_at' => now(),
                 ]);
-                try {
-                    $this->sessionService->transition($session, CheckoutSession::STATUS_AWAITING_CONFIRMATION);
-                    $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_AUTHORIZED);
-                } catch (\Exception $e) {
-                    Log::warning('Tap callback: state transition failed', ['error' => $e->getMessage()]);
-                }
+                $this->sessionService->authorizeFromPsp($session, $transaction, 'Tap callback');
             } else {
                 $transaction->update([
                     'status' => PaymentTransaction::STATUS_CAPTURED,
                     'captured_at' => now(),
                 ]);
-                $this->sessionService->transition($session, CheckoutSession::STATUS_COMPLETED);
+                $this->sessionService->captureFromPsp($session, $transaction, 'Tap');
             }
         } elseif (in_array($status, ['failed', 'cancelled', 'declined', 'voided'])) {
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_FAILED,
                 'failure_reason' => "Tap status: {$status}",
             ]);
-            $this->sessionService->fail($session, "Tap payment {$status}");
+            $this->sessionService->failFromPsp($session, $transaction, "Tap payment {$status}");
         }
 
         return response()->json(['ok' => true]);
@@ -380,7 +375,8 @@ class TapController extends Controller
             return response()->json(['ok' => false, 'error' => 'Tenant not found'], 404);
         }
 
-        $transaction = PaymentTransaction::where('psp_type', 'tap')
+        $transaction = PaymentTransaction::where('tenant_id', $tenant->id)
+            ->where('psp_type', 'tap')
             ->where('psp_transaction_id', $chargeId)
             ->first();
 
@@ -418,16 +414,11 @@ class TapController extends Controller
                 $session = $transaction->checkoutSession;
                 if ($session) {
                     if ($status === PaymentTransaction::STATUS_AUTHORIZED) {
-                        try {
-                            $this->sessionService->transition($session, CheckoutSession::STATUS_AWAITING_CONFIRMATION);
-                            $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_AUTHORIZED);
-                        } catch (\Exception $e) {
-                            Log::warning('Tap verify: state transition failed', ['error' => $e->getMessage()]);
-                        }
+                        $this->sessionService->authorizeFromPsp($session, $transaction, 'Tap verify');
                     } elseif ($status === PaymentTransaction::STATUS_CAPTURED) {
-                        $this->sessionService->transition($session, CheckoutSession::STATUS_COMPLETED);
+                        $this->sessionService->captureFromPsp($session, $transaction, 'Tap');
                     } elseif ($status === PaymentTransaction::STATUS_FAILED) {
-                        $this->sessionService->fail($session, 'Verification: payment failed');
+                        $this->sessionService->failFromPsp($session, $transaction, 'Verification: payment failed');
                     }
                 }
             }
@@ -584,7 +575,7 @@ class TapController extends Controller
                     'status' => PaymentTransaction::STATUS_CAPTURED,
                     'captured_at' => now(),
                 ]);
-                $this->sessionService->transition($session, CheckoutSession::STATUS_COMPLETED);
+                $this->sessionService->captureFromPsp($session, $transaction, 'Tap');
             }
 
             return response()->json([

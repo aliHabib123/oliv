@@ -10,9 +10,60 @@ use App\Models\PaymentGateway;
 use App\Support\CurrencyExponent;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class AmazonPaymentService
 {
+    /**
+     * An APS response code is two digits for the command and three for the message. These messages
+     * are temporary APS/acquirer failures (technical problem, connection or confirmation lost,
+     * timeouts, still processing), not a refusal of the shopper's card: retry, never decline.
+     */
+    public const SYSTEM_ERROR_MESSAGES = ['006', '071', '777', '778', '779', '780', '781', '784'];
+
+    /** Signature mismatch, invalid merchant identifier or access code, inactive merchant account. */
+    public const CREDENTIAL_ERROR_MESSAGES = ['008', '009', '010', '015'];
+
+    /** Order not found: APS has no payment for the reference, so nothing was charged. */
+    public const NOT_FOUND_MESSAGES = ['036'];
+
+    /**
+     * Our reference for an app (SDK) payment, sent to APS as merchant_reference. Unique per
+     * attempt: APS refuses a reference it has seen before.
+     */
+    public static function newMerchantReference(): string
+    {
+        return 'yc_'.str_replace('-', '', (string) Str::uuid());
+    }
+
+    /**
+     * APS fort ids are numeric. Anything else we hold for an APS payment is a merchant reference
+     * (ours, or one the app chose).
+     */
+    public static function isFortId(string $id): bool
+    {
+        return ctype_digit($id);
+    }
+
+    public static function isSystemError(string $responseCode): bool
+    {
+        return strlen($responseCode) === 5 && in_array(substr($responseCode, 2), self::SYSTEM_ERROR_MESSAGES, true);
+    }
+
+    public static function isCredentialError(string $responseCode): bool
+    {
+        return strlen($responseCode) === 5 && in_array(substr($responseCode, 2), self::CREDENTIAL_ERROR_MESSAGES, true);
+    }
+
+    private static function errorReason(string $responseCode): ?string
+    {
+        return match (true) {
+            self::isSystemError($responseCode) => PspApiException::SYSTEM_ERROR,
+            self::isCredentialError($responseCode) => PspApiException::CREDENTIALS_REJECTED,
+            default => null,
+        };
+    }
+
     /**
      * Initialize an Amazon Payment Services (PayFort) payment.
      *
@@ -88,7 +139,7 @@ class AmazonPaymentService
                 'response_message' => $data['response_message'] ?? '',
                 'body' => $data,
             ]);
-            throw new PspApiException('amazon_payment_services', $data['response_message'] ?? 'Payment failed', $data);
+            throw new PspApiException('amazon_payment_services', $data['response_message'] ?? 'Payment failed', $data, reason: self::errorReason((string) $responseCode));
         }
 
         return [
@@ -101,12 +152,14 @@ class AmazonPaymentService
     }
 
     /**
-     * Verify an APS payment status.
+     * Verify an APS payment status, by fort id or, before APS gave us one, by merchant reference.
      *
      * @return string normalized status: authorized|captured|failed|pending
      */
     public function verifyPayment(string $fortId, PaymentGateway $gateway): string
     {
+        $idField = self::isFortId($fortId) ? 'fort_id' : 'merchant_reference';
+
         $config = $gateway->getServerConfig();
         $baseUrl = PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getApiUrl($gateway->is_test_mode);
 
@@ -114,13 +167,13 @@ class AmazonPaymentService
             'query_command' => 'CHECK_STATUS',
             'merchant_identifier' => $config['merchant_identifier'],
             'access_code' => $config['access_code'],
-            'fort_id' => $fortId,
+            $idField => $fortId,
             'language' => 'en',
         ];
 
         $payload['signature'] = $this->generateSignature($payload, $config['sha_request_phrase'], $config['sha_type'] ?? 'SHA-256');
 
-        Log::info('APS CHECK_STATUS request', ['fort_id' => $fortId]);
+        Log::info('APS CHECK_STATUS request', [$idField => $fortId]);
 
         try {
             $response = Http::withHeaders([
@@ -162,10 +215,22 @@ class AmazonPaymentService
             };
         }
 
+        if (strlen((string) $responseCode) === 5 && in_array(substr((string) $responseCode, 2), self::NOT_FOUND_MESSAGES, true)) {
+            Log::info('APS CHECK_STATUS order not found', ['fort_id' => $fortId, 'response_code' => $responseCode]);
+
+            throw new PspApiException('amazon_payment_services', 'Order not found', null, 404);
+        }
+
+        if (self::isSystemError((string) $responseCode)) {
+            Log::warning('APS CHECK_STATUS system error, retryable', ['fort_id' => $fortId, 'response_code' => $responseCode]);
+
+            throw new PspApiException('amazon_payment_services', 'Check status system error', reason: PspApiException::SYSTEM_ERROR);
+        }
+
         // Signature mismatch or a bad request: our problem, not the shopper's payment.
         Log::error('APS CHECK_STATUS request rejected', ['fort_id' => $fortId, 'response_code' => $responseCode]);
 
-        throw new PspApiException('amazon_payment_services', 'Check status rejected');
+        throw new PspApiException('amazon_payment_services', 'Check status rejected', reason: self::errorReason((string) $responseCode));
     }
 
     private function unknownStatus(string $fortId, string $status): PspApiException

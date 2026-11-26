@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
@@ -176,18 +175,13 @@ class TabbyController extends Controller
                 'status' => PaymentTransaction::STATUS_AUTHORIZED,
                 'authorized_at' => now(),
             ]);
-            try {
-                $this->sessionService->transition($session, CheckoutSession::STATUS_AWAITING_CONFIRMATION);
-                $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_AUTHORIZED);
-            } catch (InvalidStateTransitionException $e) {
-                Log::warning('Tabby webhook: state transition failed', ['error' => $e->getMessage()]);
-            }
+            $this->sessionService->authorizeFromPsp($session, $transaction, 'Tabby webhook');
         } elseif (in_array($status, ['rejected', 'expired', 'error', 'canceled'])) {
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_FAILED,
                 'failure_reason' => "Tabby status: {$status}",
             ]);
-            $this->sessionService->fail($session, "Tabby payment {$status}");
+            $this->sessionService->failFromPsp($session, $transaction, "Tabby payment {$status}");
         }
 
         return response()->json(['ok' => true]);

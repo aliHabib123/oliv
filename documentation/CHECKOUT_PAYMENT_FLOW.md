@@ -214,7 +214,7 @@ not create. Contract: `contracts/payments/v1`.
 ## TODO Items
 
 - [x] Implement `/v1/checkout/record-payment` endpoint
-- [x] Add Tap/APS verification to `verifyWithPsp()`
+- [x] Add Tap/APS verification (`PaymentVerifier`)
 - [ ] Add cart clearing after order creation in `confirm()`
 - [ ] Add Google Pay support
 
@@ -224,6 +224,8 @@ not create. Contract: `contracts/payments/v1`.
 
 - `app/Http/Controllers/Api/CheckoutSessionController.php`
 - `app/Services/Checkout/CheckoutSessionService.php`
+- `app/Services/Checkout/PaymentVerifier.php` (PSP status check shared by record-payment, confirm and reconciliation)
+- `app/Services/Checkout/CheckoutReconciler.php` (`checkout:expire-sessions`)
 - `app/Models/CheckoutSession.php`
 - `app/Models/PaymentTransaction.php`
 
@@ -234,3 +236,7 @@ not create. Contract: `contracts/payments/v1`.
 - **Idempotency:** Both session creation and confirm are idempotent
 - **Fallback:** If Shopify order creation fails, it's queued for retry via `CreateShopifyOrderJob`
 - **Session expiry:** Sessions expire after 30 minutes
+- **Reconciliation (card 3.6):** every 5 minutes `checkout:expire-sessions` asks the PSP about every open payment of each `payment_initiated` session past `expires_at` before expiring it (an earlier attempt may be the charged one). Paid → the order is placed as confirm would (one order per session, safe alongside a concurrent confirm). Declined or unknown to the PSP → expired. PSP still pending, PSP unreachable, APS system error, credentials rejected or an unknown status → kept open and asked again; after 12 runs the session is flagged (`needs_review_at`) and staff get an admin-panel notification. `authorized`/`captured` sessions past expiry that nobody confirmed get their order too. A payment the PSP reports paid after the session expired or failed (confirm, record-payment, any webhook/callback, the reconciler) reopens the session, places the order and alerts staff (`review_reason` `paid_after_close`). A failed payment only fails the session if it is the latest one and no other payment on the session is paid. A session flagged while its payment was open (`psp_unreachable`, `psp_answer_unclear`, `psp_still_pending`) that is later reported paid has its flag lifted (`paid_after_flag`), gets its order (straight away from a webhook/callback, else via confirm or the next run) and staff are told not to create it by hand. A paid session whose store order fails after all retries is failed as `order_failed` and handed to staff; a later paid report only alerts and never places an order. Confirm on such a session answers `409 order_with_store`. An order that exists but could not be marked paid after all retries is flagged `mark_paid_failed` (status unchanged) and staff are alerted. Each payment is verified with its own PSP (a session can hold Tabby and Tap payments).
+- **APS SDK flow:** `/v1/payments/aps/sdk-token` records a pending payment and returns a server `merchant_reference` (`yc_…`, new per call) for the app to pass to the SDK. APS payments without a numeric fort id are checked by merchant reference; APS "order not found" (036) counts as not paid.
+- **Staff alerts:** a PSP rejecting a client's credentials (HTTP 401/403, APS signature/merchant/access-code errors) notifies staff (super_admin, admin panel bell) once per gateway every 6 hours. A captured payment on a closed session and an order that failed after all retries also alert staff.
+- **APS system errors** (response message codes 006, 071, 777–781, 784) are temporary: confirm answers 503 `psp_unavailable`, callbacks leave the payment open, `/v1/payments/aps/charge` answers 503 `psp_unavailable` (call confirm, don't charge again).

@@ -128,7 +128,7 @@
                     "Payment"
                 ],
                 "summary": "Generate SDK token for APS mobile SDK integration",
-                "description": "Generates a signed SDK token that the mobile app uses to initialize the APS payment SDK. The SDK handles card input UI natively and returns a token for completing the payment. The APS access code stays on the server: the SDK needs only the token.",
+                "description": "Generates a signed SDK token that the mobile app uses to initialize the APS payment SDK. The SDK handles card input UI natively and returns a token for completing the payment. Pass the returned merchant_reference to the SDK as the payment's merchant reference: the server uses it to ask APS about the payment if the app never confirms. A new reference is returned on every call (APS refuses a reused one). The APS access code stays on the server: the SDK needs only the token.",
                 "operationId": "43674aa20b722dc46af083824de6ca20",
                 "requestBody": {
                     "required": true,
@@ -148,6 +148,11 @@
                                     "device_id": {
                                         "description": "Unique device identifier from the mobile app",
                                         "type": "string"
+                                    },
+                                    "merchant_reference": {
+                                        "description": "Deprecated: a reference the app chose itself. Leave it out and use the returned merchant_reference.",
+                                        "type": "string",
+                                        "maxLength": 40
                                     }
                                 },
                                 "type": "object"
@@ -172,6 +177,11 @@
                                         },
                                         "merchant_identifier": {
                                             "type": "string"
+                                        },
+                                        "merchant_reference": {
+                                            "description": "Merchant reference for this payment attempt; pass it to the APS SDK",
+                                            "type": "string",
+                                            "example": "yc_3f2b9c0e8a7d4e1f9b6c5a4d3e2f1a0b"
                                         }
                                     },
                                     "type": "object"
@@ -232,6 +242,9 @@
                     },
                     "502": {
                         "description": "APS API error"
+                    },
+                    "503": {
+                        "description": "Error \"psp_unavailable\": APS reported a temporary system error, not a decline. The shopper may have been charged: call checkout confirm instead of charging again."
                     }
                 },
                 "security": [
@@ -1615,7 +1628,7 @@
                         "description": "Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status \"failed\"), does not know the transaction, or the session has no payment to verify. Error \"payment_expired\": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying."
                     },
                     "409": {
-                        "description": "Error \"payment_pending\": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in \"retry_after\"), at most 10 times. Once the session expires this becomes 402 \"payment_expired\". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired)."
+                        "description": "Error \"payment_pending\": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in \"retry_after\"), at most 10 times. Once the session expires this becomes 402 \"payment_expired\". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error \"order_with_store\": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again."
                     },
                     "502": {
                         "description": "Error \"psp_error\": the client's payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs."

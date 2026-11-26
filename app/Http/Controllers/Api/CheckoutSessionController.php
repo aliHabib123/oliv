@@ -14,12 +14,9 @@ use App\Models\Tenant;
 use App\Rules\AmountFitsCurrency;
 use App\Services\Cart\CartService;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\PaymentVerifier;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\IdCodec;
-use App\Services\Payment\AmazonPaymentService;
-use App\Services\Payment\TabbyService;
-use App\Services\Payment\TamaraService;
-use App\Services\Payment\TapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -30,23 +27,12 @@ class CheckoutSessionController extends Controller
 {
     private const PSP_RETRY_AFTER_SECONDS = 5;
 
-    /** Server config each PSP's verify call needs. */
-    private const VERIFY_CONFIG_KEYS = [
-        'tabby' => ['secret_key'],
-        'tamara' => ['api_token'],
-        'tap' => ['secret_key'],
-        'aps' => ['merchant_identifier', 'access_code', 'sha_request_phrase'],
-    ];
-
     public function __construct(
         private CheckoutSessionService $sessionService,
         private CommerceManager $commerce,
         private CartService $cartService,
         private IdCodec $ids,
-        private TabbyService $tabbyService,
-        private TamaraService $tamaraService,
-        private TapService $tapService,
-        private AmazonPaymentService $apsService,
+        private PaymentVerifier $verifier,
     ) {}
 
     #[OA\Post(
@@ -285,7 +271,7 @@ class CheckoutSessionController extends Controller
 
         // Verify payment status with PSP immediately
         try {
-            $pspStatus = $this->verifyWithPsp($session, $transaction);
+            $pspStatus = $this->verifier->verify($session, $transaction);
 
             Log::info('record-payment: PSP verification result', [
                 'session_uuid' => $session->session_uuid,
@@ -294,16 +280,15 @@ class CheckoutSessionController extends Controller
                 'psp_status' => $pspStatus,
             ]);
 
-            if ($pspStatus === 'authorized') {
-                $transaction->update(['status' => PaymentTransaction::STATUS_AUTHORIZED, 'authorized_at' => now()]);
-                $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-            } elseif ($pspStatus === 'captured') {
-                $transaction->update(['status' => PaymentTransaction::STATUS_CAPTURED, 'captured_at' => now()]);
-                $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-                $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
+            if (in_array($pspStatus, ['authorized', 'captured'], true)) {
+                try {
+                    $this->sessionService->recordPaid($session, $transaction, $pspStatus, 'record-payment');
+                } catch (InvalidStateTransitionException) {
+                    $this->sessionService->paidOnClosedSession($session, $transaction, 'record-payment');
+                }
             } elseif ($pspStatus === 'failed') {
                 $transaction->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'PSP verification failed']);
-                $this->sessionService->fail($session, 'PSP verification returned failed');
+                $this->sessionService->failFromPsp($session, $transaction, 'PSP verification returned failed');
             }
             // If 'pending', leave as-is — confirm will re-verify later
         } catch (\Throwable $e) {
@@ -355,7 +340,7 @@ class CheckoutSessionController extends Controller
     #[OA\Response(response: 200, description: 'Order created')]
     #[OA\Response(response: 202, description: 'Payment verified; order creation in progress or queued for retry, or another confirm for the same session is finishing it (status "processing"). Call confirm again to get the order.')]
     #[OA\Response(response: 402, description: 'Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status "failed"), does not know the transaction, or the session has no payment to verify. Error "payment_expired": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying.')]
-    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. Once the session expires this becomes 402 "payment_expired". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired).')]
+    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. Once the session expires this becomes 402 "payment_expired". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error "order_with_store": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again.')]
     #[OA\Response(response: 502, description: 'Error "psp_error": the client\'s payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs.')]
     #[OA\Response(response: 503, description: 'Error "psp_unavailable": the payment provider could not be reached (timeout, connection error or provider 5xx). Not a refusal: the session stays open; call confirm again after Retry-After seconds (also in "retry_after").')]
     public function confirm(Request $request): JsonResponse
@@ -388,8 +373,8 @@ class CheckoutSessionController extends Controller
             'latest_transaction_psp_id' => $session->paymentTransactions()->latest()->first()?->psp_transaction_id,
         ]);
 
-        // Already confirmed — return existing order (idempotent)
-        if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
+        // Already confirmed — return existing order (idempotent), or paid and handed to staff
+        if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED) || $this->handedToStaff($session)) {
             return $this->currentStateResponse($session, $tenant);
         }
 
@@ -419,10 +404,9 @@ class CheckoutSessionController extends Controller
                 ]);
 
                 try {
-                    $pspStatus = $this->verifyWithPsp($session, $transaction);
+                    $pspStatus = $this->verifier->verify($session, $transaction);
                 } catch (\Throwable $e) {
-                    $transient = ! $e instanceof PspApiException || $e->isTransient();
-                    $declined = ! $transient && $e->getCode() === 404;
+                    $outcome = $this->verifier->outcome($e);
 
                     Log::error('confirm: PSP verification threw exception', [
                         'session_uuid' => $session->session_uuid,
@@ -430,17 +414,17 @@ class CheckoutSessionController extends Controller
                         'psp_type' => $session->psp_type,
                         'psp_transaction_id' => $transaction->psp_transaction_id,
                         'psp_http_status' => $e instanceof PspApiException ? $e->getCode() : null,
-                        'transient' => $transient,
+                        'outcome' => $outcome,
                         'exception' => $e::class,
                         'error' => $e->getMessage(),
                     ]);
 
-                    if ($transient) {
+                    if ($outcome === PaymentVerifier::UNAVAILABLE) {
                         // The shopper may have been charged: keep the session open so a later confirm can finish it.
                         return $this->retryLater('psp_unavailable', 'The payment provider could not be reached. Try again shortly.', 503);
                     }
 
-                    if ($declined) {
+                    if ($outcome === PaymentVerifier::DECLINED) {
                         return response()->json(['ok' => false, 'error' => 'Payment not authorized'], 402);
                     }
 
@@ -462,16 +446,12 @@ class CheckoutSessionController extends Controller
 
                 if (in_array($pspStatus, ['authorized', 'captured'], true)) {
                     try {
-                        if ($pspStatus === 'authorized') {
-                            $transaction->update(['status' => PaymentTransaction::STATUS_AUTHORIZED, 'authorized_at' => now()]);
-                            $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-                        } else {
-                            $transaction->update(['status' => PaymentTransaction::STATUS_CAPTURED, 'captured_at' => now()]);
-                            $this->sessionService->transition($session, CheckoutSession::STATUS_AUTHORIZED);
-                            $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
-                        }
+                        $this->sessionService->recordPaid($session, $transaction, $pspStatus, 'confirm');
                     } catch (InvalidStateTransitionException $e) {
-                        // A concurrent confirm moved the session on: answer with where it is now.
+                        // Closed meanwhile (e.g. expired by checkout:expire-sessions): paid anyway, so place the order.
+                        $this->sessionService->paidOnClosedSession($session, $transaction, 'confirm');
+
+                        // Or a concurrent confirm moved the session on: answer with where it is now.
                         return $this->currentStateResponse($session->refresh(), $tenant);
                     }
                     $session->refresh();
@@ -544,18 +524,16 @@ class CheckoutSessionController extends Controller
 
         // Create the store order
         try {
-            $transaction = $session->paymentTransactions()->latest()->first();
-
-            $mapping = $this->sessionService->placeOrder($session, $transaction);
-
-            $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
-            $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_ORDER_CREATED);
+            $mapping = $this->sessionService->finishOrder($session, $session->paidTransaction());
 
             return response()->json([
                 'ok' => true,
                 ...$this->orderFields($tenant->commercePlatform(), $mapping->shopify_order_id, $mapping->shopify_order_name),
                 'status' => 'order_created',
             ]);
+        } catch (InvalidStateTransitionException) {
+            // Handed to staff (or otherwise closed) while the cart was cleared: no store order from here.
+            return $this->currentStateResponse($session->refresh(), $tenant);
         } catch (OrderPlacementInProgressException) {
             // Another request or the retry job holds the order; it finishes the session.
             return response()->json([
@@ -613,11 +591,28 @@ class CheckoutSessionController extends Controller
             ], 202);
         }
 
+        if ($this->handedToStaff($session)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'order_with_store',
+                'message' => 'Your payment was received; the store is completing your order.',
+                'current_status' => $session->status,
+            ], 409);
+        }
+
         return response()->json([
             'ok' => false,
             'error' => 'Session is not in a valid state for confirmation',
             'current_status' => $session->status,
         ], 409);
+    }
+
+    /**
+     * Paid, but the store order could not be created and staff finish it by hand.
+     */
+    private function handedToStaff(CheckoutSession $session): bool
+    {
+        return $session->isInState(CheckoutSession::STATUS_FAILED) && $session->review_reason === CheckoutSession::REVIEW_ORDER_FAILED;
     }
 
     private function retryLater(string $error, string $message, int $status): JsonResponse
@@ -628,66 +623,5 @@ class CheckoutSessionController extends Controller
             'message' => $message,
             'retry_after' => self::PSP_RETRY_AFTER_SECONDS,
         ], $status, ['Retry-After' => self::PSP_RETRY_AFTER_SECONDS]);
-    }
-
-    private function verifyWithPsp(CheckoutSession $session, PaymentTransaction $transaction): string
-    {
-        // Map psp_type to gateway_type
-        $gatewayType = match ($session->psp_type) {
-            'aps' => 'amazon_payment_services',
-            default => $session->psp_type,
-        };
-
-        $gateway = $session->tenant->paymentGateways()
-            ->where('gateway_type', $gatewayType)
-            ->where('is_enabled', true)
-            ->first();
-
-        Log::info('verifyWithPsp: gateway lookup', [
-            'session_uuid' => $session->session_uuid,
-            'psp_type' => $session->psp_type,
-            'gateway_type' => $gatewayType,
-            'gateway_found' => (bool) $gateway,
-        ]);
-
-        if (! $gateway) {
-            Log::error('verifyWithPsp: no enabled gateway', [
-                'session_uuid' => $session->session_uuid,
-                'tenant_id' => $session->tenant_id,
-                'psp_type' => $session->psp_type,
-                'gateway_type' => $gatewayType,
-            ]);
-
-            throw new PspApiException($gatewayType, 'No enabled gateway');
-        }
-
-        $config = $gateway->getServerConfig();
-        $missing = array_values(array_filter(self::VERIFY_CONFIG_KEYS[$session->psp_type] ?? [], fn (string $key) => blank($config[$key] ?? null)));
-        if ($missing) {
-            Log::error('verifyWithPsp: gateway config incomplete', [
-                'session_uuid' => $session->session_uuid,
-                'tenant_id' => $session->tenant_id,
-                'psp_type' => $session->psp_type,
-                'missing_fields' => $missing,
-            ]);
-
-            throw new PspApiException($gatewayType, 'Gateway config incomplete');
-        }
-
-        Log::info('verifyWithPsp: calling PSP verify', [
-            'session_uuid' => $session->session_uuid,
-            'psp_type' => $session->psp_type,
-            'psp_transaction_id' => $transaction->psp_transaction_id,
-            'gateway_id' => $gateway->id,
-            'is_test_mode' => $gateway->is_test_mode,
-        ]);
-
-        return match ($session->psp_type) {
-            'tabby' => $this->tabbyService->verifyPayment($transaction->psp_transaction_id, $gateway),
-            'tamara' => $this->tamaraService->verifyPayment($transaction->psp_transaction_id, $gateway),
-            'tap' => $this->tapService->verifyPayment($transaction->psp_transaction_id, $gateway),
-            'aps' => $this->apsService->verifyPayment($transaction->psp_transaction_id, $gateway),
-            default => 'failed',
-        };
     }
 }

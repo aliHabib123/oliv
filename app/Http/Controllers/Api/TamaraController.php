@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
@@ -252,18 +251,13 @@ class TamaraController extends Controller
                 'status' => PaymentTransaction::STATUS_AUTHORIZED,
                 'authorized_at' => now(),
             ]);
-            try {
-                $this->sessionService->transition($session, CheckoutSession::STATUS_AWAITING_CONFIRMATION);
-                $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_AUTHORIZED);
-            } catch (InvalidStateTransitionException $e) {
-                Log::warning('Tamara webhook: state transition failed', ['error' => $e->getMessage()]);
-            }
+            $this->sessionService->authorizeFromPsp($session, $transaction, 'Tamara webhook');
         } elseif (in_array($eventType, ['declined', 'expired', 'canceled', 'order_declined'])) {
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_FAILED,
                 'failure_reason' => "Tamara event: {$eventType}",
             ]);
-            $this->sessionService->fail($session, "Tamara payment {$eventType}");
+            $this->sessionService->failFromPsp($session, $transaction, "Tamara payment {$eventType}");
         }
 
         return response()->json(['ok' => true]);
