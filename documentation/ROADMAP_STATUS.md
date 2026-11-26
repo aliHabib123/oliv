@@ -28,15 +28,17 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | M3.1 | Mobile | merged | card/M3.1-grocery-theme | yottocode-app | In app `release/sprint-2`. Open: Grocery heading/price/button weight 800 → 700 (cosmetic, backend theme data)? Guest email / Tamara URLs → 3.5 + M3.4. Follow-up: backend re-checks availability when creating the checkout session (422 item_unavailable). Details: card-notes/M3.1.md |
 | M3.2 | Mobile | merged | card/M3.2-shared-features | yottocode-app | In app `release/sprint-2`. Push link picker + Arabic push → B6. Details: card-notes/M3.2.md |
 | M3.4 | Mobile | merged | card/M3.4-links-brand | yottocode-app | Base `card/M2.1-accounts` (includes its final fix); merge after M2.1 and with/after backend 3.5 and 2.4. Server address, guest email, PSP return URLs, brand colours and Terms/FAQ/Contact links from the backend; no Oliv/celavogue in lib/; confirm failures never shown as success ("payment received" screen, tied to cart + owner); Apple/Google Pay hidden until B10. QA PASS (25 Nov) at 58726c3. 🔑 Until B4 changes the native files, builds need --dart-define=YOTTOCODE_APP_SCHEME=celavogue (Android) or shared links won't open the app. Device check list in card-notes. Details: card-notes/M3.4.md |
-| 3.6 | API | todo | | oliv | Payment reconciliation (was B11). Base `main`. 🔑 item 3 = sandbox check by Ali. |
-| 3.7 | API | todo | | oliv | Remove old-app compatibility, server side (was B5). Base `main`. App side M3.5. |
-| 3.8 | API | todo | | oliv | Webhook hardening (was B9). Base `main`. 🔑 item 3 = sandbox check by Ali. |
-| 3.9 | API | todo | | oliv + yottocode-app | Apple Pay / Google Pay server side (was B10). Contract first. App side M3.6. |
-| 3.10 | API | todo | | oliv + yottocode-app | Push to signed-in customers, server side (was B8). Contract first. App side M3.7. |
-| M3.3 | Mobile | todo | | yottocode-app | Split 26 Nov: Inter font, per-client build, crash monitoring (no store accounts needed). No bundle id / signing / Firebase changes. |
-| M3.5 | Mobile | todo | | yottocode-app | Remove old-app compatibility, app side. Pairs with 3.7 (can run in parallel). |
-| M3.6 | Mobile | todo | | yottocode-app | Apple Pay / Google Pay app side. Needs 3.9. |
-| M3.7 | Mobile | todo | | yottocode-app | Push to signed-in customers, app side. Needs 3.10. |
+| 3.6 | API | merged | card/3.6-payment-reconciliation | oliv | Merged locally (26 Nov, be28ea2) after a 3rd and 4th fix pass; QA PASS at b0cdc36 (1267 tests). Adds 409 `order_with_store` (the app doesn't handle it yet → B16). 🔑 Before deploy: sandbox-check APS codes 006/071/777–784/036 + CHECK_STATUS by merchant_reference; is the staff alert volume OK? Paid amount vs session → B15. Details: card-notes/3.6.md |
+| 3.7 | API | merged | card/3.7-remove-old-compat | oliv | Merged locally (26 Nov, 17259cf) with app M3.5. Deploy: migrate (drops home_tabs.layout_data). |
+| 3.8 | API | merged | card/3.8-webhook-hardening | oliv | Merged locally (26 Nov, 5c74566). 🔑 Tap sandbox: Charges in major units / string amounts. Shopify webhook URLs set by hand (→ B12). |
+| 3.9 | API | merged | card/3.9-wallet-payments | oliv + yottocode-app | Merged locally (26 Nov, cbd8c05) with app M3.6. 🔑 Apple Pay merchant id per client, Google Pay production id, sandbox wallet charges. |
+| 3.10 | API | merged | card/3.10-customer-push | oliv + yottocode-app | Merged locally (26 Nov, c59d0f8) with app M3.7. Deploy: migrate (2026_12_08_*). Hardening → B14. |
+| 3.11 | API | merged | card/3.11-tamara-server | oliv + yottocode-app | Merged locally (26 Nov, 93ecb83) with app M3.9. 🔑 Rotate every client's Tamara API token; ask APS for new access codes. |
+| M3.3 | Mobile | merged | card/M3.3-release-ready | yottocode-app | Merged locally (26 Nov, 858bdc2). Client flags are gone (home_v2, wallet_payments): a client config that still has them fails the build. 🔑 Real Xcode/Android build via scripts/build_client.sh. |
+| M3.5 | Mobile | merged | card/M3.5-remove-old-compat | yottocode-app | Merged locally (26 Nov, 5006019) with 3.7 and 3.6. |
+| M3.6 | Mobile | merged | card/M3.6-wallet-payments | yottocode-app | Merged locally (26 Nov, 8551264) after a 3rd fix pass; QA PASS at 5aee381. LOW follow-ups → B16. 🔑 Device tests: wallets, KWD on APS/Tap, sign-out with a kept wallet session. Details: card-notes/M3.6.md |
+| M3.7 | Mobile | merged | card/M3.7-customer-push | yottocode-app | Merged locally (26 Nov, 3712d7c) with 3.10. 🔑 Device test: push after sign-in/sign-out. |
+| M3.9 | Mobile | merged | card/M3.9-tamara-server | yottocode-app | Merged locally (26 Nov, 2b85b3e) with 3.11. 🔑 Device test: Tamara via the server (en/ar), APS card with the server's merchant reference. |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -49,8 +51,6 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 ## Log
 <!-- next-card appends one line per run: date · card · what changed · commit -->
 <!-- older lines: card-notes/LOG-archive.md -->
-2026-11-26 · all · Ali squashed every Week 2/3 card into local `main` (both repos, not pushed) → merged; new cards base on `main` · —
-2026-11-26 · plan · Ali: B11 → 3.6, B5 → 3.7 + M3.5, B9 → 3.8, B10 → 3.9 + M3.6, B8 → 3.10 + M3.7; M3.3 split, store part → M3.8 🔑 · —
 2026-11-25 · 3.3 · QA re-review PASS → review · 678f583
 2026-11-25 · M3.2 · welcome screens from the API, announcement bar schedule refresh, Arabic/RTL pass · 9970273, 78f2411
 2026-11-25 · M3.2 · push notifications and deep links open the right screen · d11fb20
@@ -109,3 +109,66 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-11-25 · 2.4 · re-QA PASS at 1523312; small mapping follow-up running · 1523312
 2026-11-25 · 2.4 · safer PSP mappings (charged-but-unclear cases → staff, not declined; 1072 tests) → review · ffd94cc
 2026-11-25 · all · every card is review or blocked 🔑 (M3.3 waits on store accounts); loop stopped · —
+2026-11-26 · all · Ali squashed every Week 2/3 card into local `main` (both repos, not pushed) → merged; new cards base on `main` · —
+2026-11-26 · plan · Ali: B11 → 3.6, B5 → 3.7 + M3.5, B9 → 3.8, B10 → 3.9 + M3.6, B8 → 3.10 + M3.7; M3.3 split, store part → M3.8 🔑 · —
+2026-11-26 · 3.6 · started from main; items 1–2 (reconcile before expiry, APS retryable codes, credential alert, STATUS_COMPLETED fix) running · —
+2026-11-26 · M3.3 · started from main; items 1–2 (Inter font, per-client build command) running · —
+2026-11-26 · M3.3 · item 1 Inter replaces SF Pro (OFL bundled); item 2 per-client build command + app key/name/scheme from config (969 tests); item 3 running · 94345b7, 9a8cd6e
+2026-11-26 · 3.6 · items 1–2: reconcile with PSP before expiry, APS system errors retryable, staff credential alerts, STATUS_COMPLETED fixed (1233 tests); QA running · c8d892c
+2026-11-26 · 3.6 · QA FAIL (expired-then-paid gets no order/alert; fail() not atomic; APS SDK flow has no transaction to reconcile; ORD- id sent as fort_id); fix pass running · c8d892c
+2026-11-26 · 3.6 · fix pass: pending at cap flagged not expired; paid-on-closed-session places order + alerts; failFromPsp; APS server merchant reference (yc_), 036 = unknown (1250 tests); re-QA running · d9b8117
+2026-11-26 · 3.6 · re-QA FAIL (flagged-then-paid gets no order; reopen after order-job failure can double an order; only latest APS attempt checked) → blocked 🔑 · d9b8117
+2026-11-26 · 3.7 · started from main (API track moves on while 3.6 waits) · —
+2026-11-26 · M3.3 · item 3 crash monitoring (Crashlytics, existing Firebase project); QA running · dce40a0
+2026-11-26 · 3.7 · removed default-variant, checkout/create, /v1/pay, webCheckout, dead Storefront methods, shopify_order_* fields, customer-token shim (1163 tests); legacy home/cart/order shapes kept until M3.5; item 3 running · c45ee82
+2026-11-26 · M3.3 · QA PASS → review (982 tests); follow-up for 3 non-blocking findings running · dce40a0
+2026-11-26 · M3.5 · started from main · —
+2026-11-26 · M3.3 · review follow-ups: app starts if Firebase init fails, permission prompts use the client name, stale Client.xcconfig cleaned · 67ebfa0
+2026-11-26 · 3.7 · item 3: portal pages + CategorySyncService on the commerce provider, ShopifyStorefrontService reduced to the adapter's HTTP client, checkout widgets on checkout sessions (1173 tests); item 1 rest waits on M3.5 · 0207c3a
+2026-11-26 · 3.8 · started from main (3.7 waits on M3.5) · —
+2026-11-26 · M3.5 · Home only /v1/home, cart + order status on current shapes, old Home code removed; APS uses the server merchant reference (957 tests) · e9b3ab8, b9420ce
+2026-11-26 · 3.7 · app is off the legacy shapes; finishing item 1 (old home endpoint, legacy cart/order resources, drop layout_data) · —
+2026-11-26 · M3.5 · no tokens or shopper details in payment logs + guard test (960 tests); QA running · 2cc5e2f
+2026-11-26 · plan · added 3.11 + M3.9: Tamara merchant token reaches the app and the app calls Tamara directly (found in M3.5) · —
+2026-11-26 · M3.5 · QA FAIL (Home blank when /v1/home has no visible sections; tab/content mismatch on failed switch; dead checkoutUrl; APS records fort id → orphan pending row); fix pass running · 2cc5e2f
+2026-11-26 · M3.5 · QA fix pass: "Nothing here yet" Home with retry, failed category switch restores the tab, dead checkoutUrl removed, APS records the server reference (970 tests); re-QA running · 96f1c8e
+2026-11-26 · M3.5 · re-QA PASS → review · 96f1c8e
+2026-11-26 · 3.8 · Shopify webhook HMAC (routes moved out of the app-key group), https-only older page links, 3-decimal amounts end to end (1221 tests); QA running · 89bfb86, cb904c3
+2026-11-26 · 3.7 · item 1 rest: /v1/home-layout, LegacyBlockWriter, layout_data (migration), legacy cart + order-status resources removed (1168 tests); QA running · 502409b
+2026-11-26 · M3.5 · follow-up: overtaken Home loads ignored on quick tab switches (973 tests) · 33d2ec8
+2026-11-26 · 3.8 · QA PASS → review (Tap amount paths all major units; contract sync to app pending) · cb904c3
+2026-11-26 · 3.9 · started from main · —
+2026-11-26 · 3.7 · QA PASS → review; follow-up: popular-products chart respects store-down flag · 502409b
+2026-11-26 · 3.7 · follow-up: popular-products chart asks a down store once, caches fallback labels 5 min · 70e2ad4
+2026-11-26 · 3.9 · wallet-pay endpoint (Tap Apple/Google Pay, APS Apple Pay), wallet contract, public wallet settings (1255 tests); timeout-handling fix then QA · 16594a4, c887539
+2026-11-26 · 3.9 · unclear charge outcomes stay pending, retries settle the earlier attempt first; APS web-only Apple Pay fields optional (1272 tests); QA running · fe21e52
+2026-11-26 · 3.9 · QA PASS → review; follow-ups running · fe21e52
+2026-11-26 · 3.10 · started from main · —
+2026-11-26 · M3.6 · started from main (server side in card/3.9-wallet-payments) · —
+2026-11-26 · 3.9 · follow-ups: Tap callback finds the right transaction, bounded+paged Tap lookup, 409 session_expiring, 3DS attempt re-checked on retry (1281 tests) · b7e53e5
+2026-11-26 · 3.10 · device ↔ customer linking, portal push to customers and segments, push_sends log, devices contract v1 (1206 tests); small fix then QA · 6c72e21
+2026-11-26 · 3.10 · legacy user_id removed from device registration (1209 tests); QA running · c9934e2
+2026-11-26 · 3.10 · QA PASS → review; follow-ups running · c9934e2
+2026-11-26 · 3.11 · started from main · —
+2026-11-26 · M3.6 · contracts synced (3.9 checkout v1, 3.8 app-config); wallets through /v1/checkout/wallet-pay, flag removed; currency decimals everywhere (APS KWD ×1000) (997 tests); QA running · 56fa1d8, 04127e5
+2026-11-26 · 3.10 · follow-ups: recipient counts in SQL, lazy token batches, cart customer cleared for guests, partial send status, migrations renumbered (1212 tests) · 75a048e
+2026-11-26 · M3.6 · QA FAIL (session reuse ignores items/address; switching method after an unclear wallet attempt can double charge; token reused on retry; 500 auto-retried; Google Pay 3 decimals); fix pass running · 04127e5
+2026-11-26 · 3.11 · server-side Tamara checkout (initialize hardened, record-payment only accepts the server's Tamara order), public-field audit (Tamara api_token, APS access_code now private), payments v1 contract (1231 tests) · b4f2c69
+2026-11-26 · M3.6 · QA fix pass (fingerprinted session reuse, settle old session first, fresh token per tap, 500 not retried, Google Pay 2 decimals) (1008 tests); re-QA running · 7d1b5b8
+2026-11-26 · M3.6 · re-QA FAIL (kept wallet session not tied to the shopper; lost on app kill) → blocked 🔑 · 7d1b5b8
+2026-11-26 · M3.7 · started from main (server side in card/3.10-customer-push) · —
+2026-11-26 · 3.11 · access_code removed from aps/sdk-token answer and error log (1232 tests); QA running · 3b8f38f
+2026-11-26 · 3.11 · QA PASS → review (no client-reachable secret left except aps/initialize → B13); follow-up running · 3b8f38f
+2026-11-26 · 3.11 · migration clears every client's cached payment-settings on deploy (1234 tests) · 4601eff
+2026-11-26 · M3.7 · device registration with the customer token on every sign-in/out/password/push-token change, user_id removed, devices v1 contract (974 tests); QA running · 23366de
+2026-11-26 · M3.7 · QA PASS → review · 23366de
+2026-11-26 · M3.9 · started from main (server side in card/3.11-tamara-server) · —
+2026-11-26 · M3.7 · follow-up: resume errors logged not fatal, device details read retried (978 tests) · 24506c4
+2026-11-26 · M3.9 · Tamara checkout through the server, keys and direct Tamara calls removed, APS access_code not read, payments v1 contract (985 tests); QA running · c8e0df4, 6c9b576
+2026-11-26 · M3.9 · QA PASS → review (no Tamara credential or direct PSP call left; contract matches 3.11) · 6c9b576
+2026-11-26 · M3.9 · follow-ups: checkout_url must be https on tamara.co, clearer retry message, inert instalment tile (988 tests) · caed3d5
+2026-11-26 · all · every card is review or blocked 🔑 (3.6, M3.6 need Ali's OK for a fix pass; M3.8 needs store accounts); loop stopped · —
+2026-11-26 · 3.6 · 3rd fix pass (A/B/C) → re-QA FAIL (wrong PSP for older attempts, handover race) → 4th pass → QA PASS · 782f96a, b0cdc36
+2026-11-26 · M3.6 · 3rd fix pass (wallet session tied to shopper, cleared on sign-out) → QA PASS · 5aee381
+2026-11-26 · all · Ali: merge everything into local main. Backend main: 3.7–3.11 + 3.6 squashed, plus merge fixups (1494 tests, 1 known fail) · d54d65e
+2026-11-26 · all · App main: M3.3, M3.5, M3.7, M3.9, M3.6 squashed, plus merge fixups (1167 tests, 0 analyzer errors). Nothing pushed · 53497da

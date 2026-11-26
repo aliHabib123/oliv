@@ -143,27 +143,31 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Staff Overview: client tiles, onboarding funnel, clients needing attention
 
 **3.6 Payment reconciliation `[API]`** — was B11 (Ali, 26 Nov)
-- [ ] Before `checkout:expire-sessions` expires a `payment_initiated` session, ask the PSP; if paid, place the order (no charged shopper without an order)
-- [ ] APS system-error response codes retryable, not declined; staff alert when a PSP rejects our credentials; fix `CheckoutSession::STATUS_COMPLETED` (undefined) in the Tap/APS controllers
+- [x] Before `checkout:expire-sessions` expires a `payment_initiated` session, ask the PSP; if paid, place the order (no charged shopper without an order)
+- [x] APS system-error response codes retryable, not declined; staff alert when a PSP rejects our credentials; fix `CheckoutSession::STATUS_COMPLETED` (undefined) in the Tap/APS controllers
 - [ ] 🔑 Verify the PSP status tables from 2.4 in each sandbox (Ali, needs sandbox access)
 
 **3.7 Remove old-app compatibility `[API]`** — was B5, server side (Ali, 26 Nov); app side is M3.5
-- [ ] Remove `/v1/home-layout` + LegacyBlockWriter + `layout_data` sync, legacy cart/order-status shapes, `X-Shopify-Customer-Token` / `shopify_order_*` fields
-- [ ] Delete unused `/v1/products/{id}/default-variant`, `/v1/checkout/create`, `/v1/pay` (stub); drop dead ShopifyStorefrontService methods
-- [ ] Move Filament StoreDetails / ManagesHomeTabs / PopularProductsChart and CategorySyncService onto the commerce provider
+- [x] Remove `/v1/home-layout` + LegacyBlockWriter + `layout_data` sync, legacy cart/order-status shapes, `X-Shopify-Customer-Token` / `shopify_order_*` fields
+- [x] Delete unused `/v1/products/{id}/default-variant`, `/v1/checkout/create`, `/v1/pay` (stub); drop dead ShopifyStorefrontService methods
+- [x] Move Filament StoreDetails / ManagesHomeTabs / PopularProductsChart and CategorySyncService onto the commerce provider
 
 **3.8 Webhook hardening `[API]`** — was B9 (Ali, 26 Nov)
-- [ ] Shopify webhook HMAC check; the five older static page links https-only
-- [ ] `checkout_sessions.amount` to 3 decimals for KWD/BHD/OMR (end to end: session, PSP calls, order)
+- [x] Shopify webhook HMAC check; the five older static page links https-only
+- [x] `checkout_sessions.amount` to 3 decimals for KWD/BHD/OMR (end to end: session, PSP calls, order)
 - [ ] 🔑 Check each PSP webhook against its real signing scheme in sandbox (Tamara JWT `tamaraToken`, Tabby auth header, Tap `hashstring`, APS) (Ali, needs sandbox access)
 
 **3.9 Apple Pay / Google Pay, server side `[API]`** — was B10 (Ali, 26 Nov); app side is M3.6
-- [ ] Charge path per PSP with the wallet token, through checkout session + record-payment + confirm like card payments
-- [ ] Contract for the wallet payment request synced to the app
+- [x] Charge path per PSP with the wallet token, through checkout session + record-payment + confirm like card payments
+- [x] Contract for the wallet payment request synced to the app
+
+**3.11 Tamara checkout through the server `[API]`** — security, found in M3.5 (26 Nov); app side is M3.9
+- [x] Server endpoint creates the Tamara checkout (the app sends the session; the server calls Tamara with the merchant token)
+- [x] Tamara `api_token` / `merchant_token` removed from `/v1/payment-settings` and every public config; audit the other PSPs' public fields the same way
 
 **3.10 Push to signed-in customers, server side `[API]`** — was B8 (Ali, 26 Nov); app side is M3.7
-- [ ] Device registration links the token to the customer via `X-Customer-Token`; unlinked on logout / account delete
-- [ ] Send push to one customer or a customer segment from the portal
+- [x] Device registration links the token to the customer via `X-Customer-Token`; unlinked on logout / account delete
+- [x] Send push to one customer or a customer segment from the portal
 
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
@@ -183,18 +187,24 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Client brand colours from the backend show on top of the theme
 
 **M3.3 Release-ready (no store accounts needed)** — split 26 Nov; the store part is M3.8
-- [ ] SF Pro Text replaced by Inter (Google Fonts, bundled) on both platforms (Apple's licence covers Apple platforms only)
-- [ ] Repeatable per-client build: one command takes a client config (app key, name, API URL, scheme) and builds iOS/Android; no changes to bundle ids, signing or Firebase (B4)
-- [ ] Crash monitoring on, using the existing Firebase project; if it needs Firebase config changes → 🔑
+- [x] SF Pro Text replaced by Inter (Google Fonts, bundled) on both platforms (Apple's licence covers Apple platforms only)
+- [x] Repeatable per-client build: one command takes a client config (app key, name, API URL, scheme) and builds iOS/Android; no changes to bundle ids, signing or Firebase (B4)
+- [x] Crash monitoring on, using the existing Firebase project; if it needs Firebase config changes → 🔑
 
 **M3.5 Remove old-app compatibility, app side** — was B5 (Ali, 26 Nov); pairs with 3.7
-- [ ] Remove `FeatureFlags.homeV2` (always on), the old home path and any use of legacy endpoints/shapes removed in 3.7
+- [x] Remove `FeatureFlags.homeV2` (always on), the old home path and any use of legacy endpoints/shapes removed in 3.7
+- [x] APS SDK payments use the merchant reference returned by the server at sdk-token time (from 3.6); drop the app's own `oliv_` reference
 
 **M3.6 Apple Pay / Google Pay for real, app side** — was B10; needs 3.9
-- [ ] Wallet payment through the new server path; turn `FeatureFlags.walletPayments` on
+- [x] Wallet payment through the new server path; turn `FeatureFlags.walletPayments` on (sync `contracts/checkout/v1` from 3.9 first)
+- [x] Every amount the app sends or shows uses the currency's decimals (KWD/BHD/OMR = 3): APS `payWithSdk` ×100, `toStringAsFixed(2)` in payment_view_model, Tap and Tamara services; matches 3.8; sync the 3.8 app-config contract (older page links https-or-null). Until this lands, APS SDK charges in KWD/BHD/OMR are 10× too small
 
 **M3.7 Push to signed-in customers, app side** — was B8; needs 3.10
-- [ ] Register the device with `X-Customer-Token` when signed in; re-register on login/logout
+- [x] Register the device with `X-Customer-Token` when signed in; re-register on login/logout and after a password change; sync `contracts/devices/v1` from 3.10; stop sending `user_id`
+
+**M3.9 Tamara checkout through the server** — needs 3.11
+- [x] App starts Tamara checkout via the YottoCode API only; no Tamara token or direct Tamara API call in the app (POST /v1/payments/tamara/initialize from 3.11; sync `contracts/payments/v1`)
+- [x] Stop reading APS `access_code` (removed from sdk-token in 3.11); remove the APS/Tap token and hash prints still in aps_payment_service.dart / payment_service.dart if M3.5 hasn't
 
 **M3.8 Store release 🔑** — needs store accounts
 - [ ] Signed builds per client; TestFlight + Play internal track pipeline
@@ -211,6 +221,11 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B3 More commerce platforms 🔑 order | API | WooCommerce, BigCommerce, Adobe Commerce, OpenCart adapters |
 | B6 Push link picker + Arabic push | Portal + API | Send push page builds `data.link = {type, value}` (product/collection/category/brand/url/order/screen) with a picker instead of free-form JSON; push-link schema in `contracts/`; Arabic headings/messages in OneSignalService. |
 | B5, B8, B9, B10, B11 | — | Moved into Week 3 (Ali, 26 Nov): B11 → 3.6, B5 → 3.7 + M3.5, B9 → 3.8, B10 → 3.9 + M3.6, B8 → 3.10 + M3.7 |
+| B13 Remove old wallet endpoints | API | After 3.6 + M3.6: delete `/v1/payments/tap/apple-pay`, `/v1/payments/aps/apple-pay`, `/aps/apple-pay/session` (no lock, no one-payment rule, Tap records the transaction after charging); replace 3.9 `UNCLEAR_MESSAGES` with 3.6 `isSystemError()`, use 3.6 `recordPaid()` in WalletPaymentService; a declined/abandoned Tap callback for a 3DS wallet attempt fails the attempt, not the session; `checkout:expire-sessions` settles `outcome_unknown` wallet attempts; an unexpected exception after the PSP call keeps the attempt pending, not failed; call Tamara `POST /orders/{id}/authorise` after an `approved` notification/confirm (today never called, so approved orders can lapse); retire `/v1/payments/aps/initialize` (hosted page, returns `access_code`; the app doesn't call it) or drop its top-level `access_code` |
+| B14 Push hardening | API + Portal | Search the store's whole customer list for one-customer push (CommerceProvider customer search; Shopify `read_customers`); stop re-registering a device without proof of ownership from unlinking it; `device_tokens.push_token` unique per client instead of global |
+| B15 Paid amount matches the checkout | API | `verifyPayment()` for Tabby, Tamara, Tap and APS returns amount + currency (APS minor units, others decimal; confirm APS CHECK_STATUS fields in sandbox); confirm, record-payment, webhooks and the reconciler compare it to the session total and flag + alert on a mismatch instead of placing the order. Today a session is paid on PSP status alone |
+| B16 App checkout follow-ups | Mobile | Handle 409 `order_with_store` from confirm ("payment received, the store is completing your order"; no retry, no new charge). M3.6 LOWs: same person with a new cart id (guest → customer sign-in, country switch) confirms the kept wallet session before the new charge, without resetting the new cart; an unclear 3DS-closed attempt isn't shown as "being confirmed"; `retryPending` clears `WalletRetryStore.current`. Server: clear the `mark_paid_failed` flag when the session reaches `order_created` |
+| B12 Shopify compliance + webhook setup | API | Mandatory Shopify compliance webhooks (customers/data_request, customers/redact, shop/redact); register webhook subscriptions in code on connect; per-client app secrets if clients use custom apps; `TapService::createRefund` hard-codes SAR |
 | B4 Infrastructure rename 🔑 | Ops | GitHub repos/org, `~/Herd/oliv` folder, `portal.oliv.tech` domain, demo bundle id `tech.olivdemo.app`, Firebase `oliv-mobile`, Apple Pay ids |
 
 ## What needs Ali (🔑)
