@@ -4,10 +4,12 @@ namespace App\Services\Checkout;
 
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\OrderPlacementInProgressException;
+use App\Exceptions\PaymentAmountMismatchException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Cart\CartService;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\StaffAlerts;
 use Illuminate\Support\Facades\Log;
 
@@ -45,6 +47,7 @@ class CheckoutReconciler
         CheckoutSession::REVIEW_MARK_PAID_FAILED => 'the store order was created but could not be marked paid',
         CheckoutSession::REVIEW_NO_PAYMENT_RECORD => 'the session is paid but has no payment record',
         CheckoutSession::REVIEW_RECONCILE_ERROR => 'reconciliation failed with an error',
+        CheckoutSession::REVIEW_AMOUNT_MISMATCH => 'the payment provider reports another paid amount or currency than the checkout total',
     ];
 
     public function __construct(
@@ -118,7 +121,8 @@ class CheckoutReconciler
 
         foreach ($open as $transaction) {
             try {
-                $pspStatus = $this->verifier->verify($session, $transaction);
+                $paid = $this->verifier->verify($session, $transaction);
+                $pspStatus = $paid->status;
             } catch (\Throwable $e) {
                 $outcome = $this->verifier->outcome($e);
 
@@ -137,8 +141,8 @@ class CheckoutReconciler
                 continue;
             }
 
-            if (in_array($pspStatus, ['authorized', 'captured'], true)) {
-                return $this->paid($session, $transaction, $pspStatus);
+            if ($paid->isPaid()) {
+                return $this->paid($session, $transaction, $paid);
             }
 
             if ($pspStatus === 'pending') {
@@ -170,10 +174,17 @@ class CheckoutReconciler
         return $this->expire($session, $expireReason);
     }
 
-    private function paid(CheckoutSession $session, PaymentTransaction $transaction, string $pspStatus): string
+    private function paid(CheckoutSession $session, PaymentTransaction $transaction, PspPaymentStatus $paid): string
     {
+        $pspStatus = $paid->status;
+
         try {
-            $session = $this->sessions->recordPaid($session->fresh(), $transaction, $pspStatus, 'checkout:expire-sessions');
+            $session = $this->sessions->recordPaid($session->fresh(), $transaction, $paid, 'checkout:expire-sessions');
+        } catch (PaymentAmountMismatchException) {
+            // Flagged and staff alerted by recordPaid().
+            $this->log('error', $session->refresh(), self::FLAGGED, ['psp_status' => $pspStatus, 'reason' => CheckoutSession::REVIEW_AMOUNT_MISMATCH]);
+
+            return self::FLAGGED;
         } catch (InvalidStateTransitionException) {
             $session->refresh();
 

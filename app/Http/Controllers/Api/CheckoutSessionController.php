@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
+use App\Exceptions\PaymentAmountMismatchException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Jobs\CreateShopifyOrderJob;
@@ -170,7 +171,7 @@ class CheckoutSessionController extends Controller
             ]
         )
     )]
-    #[OA\Response(response: 200, description: 'Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again.')]
+    #[OA\Response(response: 200, description: 'Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again. A paid amount or currency other than the session total leaves the transaction pending and flags the session; confirm then answers 409 payment_review.')]
     #[OA\Response(response: 404, description: 'Session not found')]
     #[OA\Response(response: 409, description: 'Session not in valid state, or a Tamara order the server did not create')]
     #[OA\Response(response: 422, description: 'Validation error')]
@@ -271,18 +272,23 @@ class CheckoutSessionController extends Controller
 
         // Verify payment status with PSP immediately
         try {
-            $pspStatus = $this->verifier->verify($session, $transaction);
+            $paid = $this->verifier->verify($session, $transaction);
+            $pspStatus = $paid->status;
 
             Log::info('record-payment: PSP verification result', [
                 'session_uuid' => $session->session_uuid,
                 'psp_type' => $validated['psp_type'],
                 'psp_transaction_id' => $validated['psp_transaction_id'],
                 'psp_status' => $pspStatus,
+                'psp_amount' => $paid->amount,
+                'psp_currency' => $paid->currency,
             ]);
 
-            if (in_array($pspStatus, ['authorized', 'captured'], true)) {
+            if ($paid->isPaid()) {
                 try {
-                    $this->sessionService->recordPaid($session, $transaction, $pspStatus, 'record-payment');
+                    $this->sessionService->recordPaid($session, $transaction, $paid, 'record-payment');
+                } catch (PaymentAmountMismatchException) {
+                    // Flagged for staff; confirm answers payment_review.
                 } catch (InvalidStateTransitionException) {
                     $this->sessionService->paidOnClosedSession($session, $transaction, 'record-payment');
                 }
@@ -340,7 +346,7 @@ class CheckoutSessionController extends Controller
     #[OA\Response(response: 200, description: 'Order created')]
     #[OA\Response(response: 202, description: 'Payment verified; order creation in progress or queued for retry, or another confirm for the same session is finishing it (status "processing"). Call confirm again to get the order.')]
     #[OA\Response(response: 402, description: 'Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status "failed"), does not know the transaction, or the session has no payment to verify. Error "payment_expired": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying.')]
-    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. Once the session expires this becomes 402 "payment_expired". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error "order_with_store": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again.')]
+    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. Once the session expires this becomes 402 "payment_expired". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error "order_with_store": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error "payment_review" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again.')]
     #[OA\Response(response: 502, description: 'Error "psp_error": the client\'s payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs.')]
     #[OA\Response(response: 503, description: 'Error "psp_unavailable": the payment provider could not be reached (timeout, connection error or provider 5xx). Not a refusal: the session stays open; call confirm again after Retry-After seconds (also in "retry_after").')]
     public function confirm(Request $request): JsonResponse
@@ -374,7 +380,7 @@ class CheckoutSessionController extends Controller
         ]);
 
         // Already confirmed — return existing order (idempotent), or paid and handed to staff
-        if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED) || $this->handedToStaff($session)) {
+        if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED) || $this->handedToStaff($session) || $session->hasAmountMismatch()) {
             return $this->currentStateResponse($session, $tenant);
         }
 
@@ -404,7 +410,8 @@ class CheckoutSessionController extends Controller
                 ]);
 
                 try {
-                    $pspStatus = $this->verifier->verify($session, $transaction);
+                    $paid = $this->verifier->verify($session, $transaction);
+                    $pspStatus = $paid->status;
                 } catch (\Throwable $e) {
                     $outcome = $this->verifier->outcome($e);
 
@@ -422,6 +429,11 @@ class CheckoutSessionController extends Controller
                     if ($outcome === PaymentVerifier::UNAVAILABLE) {
                         // The shopper may have been charged: keep the session open so a later confirm can finish it.
                         return $this->retryLater('psp_unavailable', 'The payment provider could not be reached. Try again shortly.', 503);
+                    }
+
+                    if ($outcome === PaymentVerifier::UNCLEAR) {
+                        // Reported paid without proof it is this payment (no amount): never an order on status alone.
+                        return $this->retryLater('payment_pending', 'The payment is still being confirmed. Try again shortly.', 409);
                     }
 
                     if ($outcome === PaymentVerifier::DECLINED) {
@@ -444,9 +456,11 @@ class CheckoutSessionController extends Controller
                 // Verification can take a while; a concurrent confirm may have moved the session meanwhile.
                 $session->refresh();
 
-                if (in_array($pspStatus, ['authorized', 'captured'], true)) {
+                if ($paid->isPaid()) {
                     try {
-                        $this->sessionService->recordPaid($session, $transaction, $pspStatus, 'confirm');
+                        $this->sessionService->recordPaid($session, $transaction, $paid, 'confirm');
+                    } catch (PaymentAmountMismatchException) {
+                        return $this->currentStateResponse($session->refresh(), $tenant);
                     } catch (InvalidStateTransitionException $e) {
                         // Closed meanwhile (e.g. expired by checkout:expire-sessions): paid anyway, so place the order.
                         $this->sessionService->paidOnClosedSession($session, $transaction, 'confirm');
@@ -573,6 +587,15 @@ class CheckoutSessionController extends Controller
 
     private function currentStateResponse(CheckoutSession $session, Tenant $tenant): JsonResponse
     {
+        if ($session->hasAmountMismatch() && ! $session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'payment_review',
+                'message' => 'Your payment is being checked by the store. The store will contact you about your order.',
+                'current_status' => $session->status,
+            ], 409);
+        }
+
         if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
             $mapping = $session->shopifyOrderMapping;
 

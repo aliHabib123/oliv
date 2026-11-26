@@ -263,7 +263,7 @@
                 "operationId": "ad090ec3dd430f215031eb8a705755eb",
                 "responses": {
                     "200": {
-                        "description": "Callback processed"
+                        "description": "Callback processed. A paid response with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order."
                     },
                     "401": {
                         "description": "Invalid signature, or no SHA response phrase configured for the client"
@@ -1564,7 +1564,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again."
+                        "description": "Payment recorded successfully. psp_status is null when the payment provider could not be reached; confirm verifies again. A paid amount or currency other than the session total leaves the transaction pending and flags the session; confirm then answers 409 payment_review."
                     },
                     "404": {
                         "description": "Session not found"
@@ -1628,7 +1628,7 @@
                         "description": "Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status \"failed\"), does not know the transaction, or the session has no payment to verify. Error \"payment_expired\": the payment was still pending when the session expired (30 minutes after creation). Final: stop retrying."
                     },
                     "409": {
-                        "description": "Error \"payment_pending\": the payment provider still reports the payment as pending. The session stays open; call confirm again after Retry-After seconds (also in \"retry_after\"), at most 10 times. Once the session expires this becomes 402 \"payment_expired\". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error \"order_with_store\": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again."
+                        "description": "Error \"payment_pending\": the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). The session stays open; call confirm again after Retry-After seconds (also in \"retry_after\"), at most 10 times. Once the session expires this becomes 402 \"payment_expired\". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error \"order_with_store\": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error \"payment_review\" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again."
                     },
                     "502": {
                         "description": "Error \"psp_error\": the client's payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs."
@@ -3368,6 +3368,9 @@
                     },
                     "401": {
                         "description": "Missing or invalid signature, or no notification secret configured for the client"
+                    },
+                    "503": {
+                        "description": "An approval whose order amount could not be read from Tamara: nothing changed, Tamara retries"
                     }
                 }
             }
@@ -3515,10 +3518,10 @@
                 "operationId": "32bf713015844ea6da6430c6bd7aee66",
                 "responses": {
                     "200": {
-                        "description": "Callback processed"
+                        "description": "Callback processed. A paid charge with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order."
                     },
                     "400": {
-                        "description": "Missing session, or the charge id, amount or currency does not match the session"
+                        "description": "Missing session, or the charge id does not match the session's payment (a charge linked by our wallet reference must also have the session's amount and currency)"
                     },
                     "401": {
                         "description": "Missing or invalid hashstring header, or no secret key configured for the client"
@@ -3539,6 +3542,9 @@
                     },
                     "404": {
                         "description": "Transaction not found"
+                    },
+                    "409": {
+                        "description": "Error \"payment_pending\" (retry_after): Tap reports the charge paid without an amount to check; try again later. Error \"payment_review\": Tap reports a paid amount or currency other than the session total; the session is flagged for staff and gets no order. Final: do not retry or charge again."
                     }
                 },
                 "security": [

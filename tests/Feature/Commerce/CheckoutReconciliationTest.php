@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 /**
@@ -138,7 +139,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_paid_at_expiry_places_the_order_once(string $psp, string $answer, string $transactionStatus): void
     {
         $session = $this->staleSession($psp);
-        Http::fake(fn () => Http::response(self::answer($psp, $answer)));
+        Http::fake(fn () => Http::response(PspAnswer::with(self::answer($psp, $answer))));
 
         $this->expireSessions();
         $this->expireSessions();
@@ -161,7 +162,7 @@ class CheckoutReconciliationTest extends TestCase
         $this->store->addCartLines($cart->id, [new CartLineInput('fake-product-1-v1', 1)]);
         $session = $this->staleSession();
         $session->update(['shopify_cart_id' => $cart->id]);
-        Http::fake(fn () => Http::response(['status' => 'AUTHORIZED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'AUTHORIZED'])));
 
         $this->expireSessions();
 
@@ -183,7 +184,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_declined_at_expiry_expires_the_session(string $psp, string $answer): void
     {
         $session = $this->staleSession($psp);
-        Http::fake(fn () => Http::response(self::answer($psp, $answer)));
+        Http::fake(fn () => Http::response(PspAnswer::with(self::answer($psp, $answer))));
 
         $this->expireSessions();
 
@@ -269,7 +270,7 @@ class CheckoutReconciliationTest extends TestCase
                 return Http::response([], 503);
             }
 
-            return Http::response(['status' => 'CLOSED']);
+            return Http::response(PspAnswer::with(['status' => 'CLOSED']));
         });
 
         $this->expireSessions();
@@ -286,7 +287,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_unclear_psp_answer_is_retried_then_flagged_not_expired(): void
     {
         $session = $this->staleSession('tap');
-        Http::fake(fn () => Http::response(['status' => 'UNKNOWN']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'UNKNOWN'])));
 
         for ($run = 0; $run < CheckoutReconciler::MAX_ATTEMPTS; $run++) {
             $this->expireSessions();
@@ -301,7 +302,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_pending_payment_is_asked_again_then_flagged_never_expired(): void
     {
         $session = $this->staleSession();
-        Http::fake(fn () => Http::response(['status' => 'CREATED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'CREATED'])));
 
         for ($run = 1; $run < CheckoutReconciler::MAX_ATTEMPTS; $run++) {
             $this->expireSessions();
@@ -325,7 +326,7 @@ class CheckoutReconciliationTest extends TestCase
         $session = $this->staleSession();
         $status = 'CREATED';
         Http::fake(function () use (&$status) {
-            return Http::response(['status' => $status]);
+            return Http::response(PspAnswer::with(['status' => $status]));
         });
 
         for ($run = 0; $run < CheckoutReconciler::MAX_ATTEMPTS; $run++) {
@@ -349,7 +350,7 @@ class CheckoutReconciliationTest extends TestCase
         $session = $this->staleSession();
         $status = 'CREATED';
         Http::fake(function () use (&$status) {
-            return Http::response(['status' => $status]);
+            return Http::response(PspAnswer::with(['status' => $status]));
         });
 
         $this->expireSessions();
@@ -362,7 +363,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_aps_system_error_is_retried_not_expired(): void
     {
         $session = $this->staleSession('aps');
-        Http::fake(fn () => Http::response(['response_code' => '12006', 'response_message' => 'Technical problem']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['response_code' => '12006', 'response_message' => 'Technical problem'])));
 
         $this->expireSessions();
 
@@ -404,7 +405,7 @@ class CheckoutReconciliationTest extends TestCase
         // Staff were told to create the order by hand: confirm tells the shopper, nothing places an order.
         $this->store->onCreateOrder = null;
         $session->paymentTransactions()->update(['status' => PaymentTransaction::STATUS_PENDING]);
-        Http::fake(fn () => Http::response(['status' => 'AUTHORIZED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'AUTHORIZED'])));
         $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'order_with_store']);
         $this->expireSessions();
 
@@ -427,7 +428,7 @@ class CheckoutReconciliationTest extends TestCase
                 $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
             }
 
-            return Http::response(['status' => 'AUTHORIZED']);
+            return Http::response(PspAnswer::with(['status' => 'AUTHORIZED']));
         });
 
         $this->assertSame(CheckoutReconciler::IN_PROGRESS, app(CheckoutReconciler::class)->reconcile($session));
@@ -447,7 +448,7 @@ class CheckoutReconciliationTest extends TestCase
                 $this->expireSessions();
             }
 
-            return Http::response(['status' => 'AUTHORIZED']);
+            return Http::response(PspAnswer::with(['status' => 'AUTHORIZED']));
         });
 
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created', 'order_id' => 'fake-order-2']);
@@ -481,7 +482,7 @@ class CheckoutReconciliationTest extends TestCase
             // Confirm saw the payment authorized just before the PSP voided it.
             CheckoutSession::whereKey($session->id)->update(['status' => CheckoutSession::STATUS_AUTHORIZED]);
 
-            return Http::response(['status' => 'REJECTED']);
+            return Http::response(PspAnswer::with(['status' => 'REJECTED']));
         });
 
         $this->assertSame(CheckoutReconciler::IN_PROGRESS, app(CheckoutReconciler::class)->reconcile($session));
@@ -494,7 +495,7 @@ class CheckoutReconciliationTest extends TestCase
         Http::fake(function () use ($session) {
             CheckoutSession::whereKey($session->id)->update(['status' => CheckoutSession::STATUS_EXPIRED]);
 
-            return Http::response(['status' => 'CLOSED']);
+            return Http::response(PspAnswer::with(['status' => 'CLOSED']));
         });
 
         $this->assertSame(CheckoutReconciler::ORDER_CREATED, app(CheckoutReconciler::class)->reconcile($session));
@@ -520,7 +521,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_confirm_on_an_expired_session_that_was_paid_places_the_order(): void
     {
         $session = $this->expiredSession();
-        Http::fake(fn () => Http::response(['status' => 'AUTHORIZED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'AUTHORIZED'])));
 
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created', 'order_id' => 'fake-order-2']);
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created', 'order_id' => 'fake-order-2']);
@@ -533,7 +534,7 @@ class CheckoutReconciliationTest extends TestCase
     public function test_paid_on_a_closed_session_whose_order_fails_is_retried_by_the_reconciler(): void
     {
         $session = $this->expiredSession();
-        Http::fake(fn () => Http::response(['status' => 'CLOSED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'CLOSED'])));
         $this->store->onCreateOrder = fn () => throw new \RuntimeException('Store down');
 
         $this->confirm($session)->assertStatus(202);
@@ -554,7 +555,7 @@ class CheckoutReconciliationTest extends TestCase
         Http::fake(function () use ($session) {
             CheckoutSession::whereKey($session->id)->update(['status' => CheckoutSession::STATUS_EXPIRED]);
 
-            return Http::response(['status' => 'AUTHORIZED']);
+            return Http::response(PspAnswer::with(['status' => 'AUTHORIZED']));
         });
 
         $this->postJson('/api/v1/checkout/record-payment', ['session_id' => $session->session_uuid, 'psp_type' => 'tabby', 'psp_transaction_id' => 'pay-late'], ['X-App-Key' => $this->tenant->app_key])
@@ -578,6 +579,8 @@ class CheckoutReconciliationTest extends TestCase
     {
         PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => $psp, 'is_enabled' => true, 'is_test_mode' => true, 'config' => $config]);
         $session = $this->expiredSession($psp);
+        // Tamara's notification has no amount: the webhook reads the order's (card 3.12).
+        Http::fake(['*/orders/psp-tx-1' => Http::response(['status' => 'approved', 'total_amount' => ['amount' => 298, 'currency' => 'AED']])]);
 
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
@@ -648,8 +651,8 @@ class CheckoutReconciliationTest extends TestCase
         $declined = $this->staleSession('tap');
         $down = $this->staleSession('tamara');
         Http::fake([
-            'api.tabby.ai/*' => Http::response(['status' => 'AUTHORIZED']),
-            'api.tap.company/*' => Http::response(['status' => 'DECLINED']),
+            'api.tabby.ai/*' => Http::response(PspAnswer::with(['status' => 'AUTHORIZED'])),
+            'api.tap.company/*' => Http::response(PspAnswer::with(['status' => 'DECLINED'])),
             '*' => Http::response([], 500),
         ]);
         Log::spy();
@@ -667,7 +670,7 @@ class CheckoutReconciliationTest extends TestCase
     {
         $this->staleSession();
         $this->staleSession(withTransaction: false);
-        Http::fake(fn () => Http::response(['status' => 'AUTHORIZED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'AUTHORIZED'])));
 
         Artisan::call('checkout:expire-sessions');
         $output = Artisan::output();
@@ -691,6 +694,7 @@ class CheckoutReconciliationTest extends TestCase
     {
         PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => $psp, 'is_enabled' => true, 'is_test_mode' => true, 'config' => $config]);
         $session = $this->flaggedSession($psp);
+        Http::fake(['*/orders/psp-tx-1' => Http::response(PspAnswer::with(['status' => 'approved']))]);
 
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
         $this->postJson($uri, $payload, [$header => hash_hmac('sha256', json_encode($payload), $secret)])->assertOk();
@@ -767,7 +771,7 @@ class CheckoutReconciliationTest extends TestCase
         $this->assertNotNull($session->needs_review_at);
         $this->assertSame(1, $this->staff->notifications()->count());
 
-        Http::fake(fn () => Http::response(['status' => 'CLOSED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'CLOSED'])));
         $payload = ['id' => 'psp-tx-1', 'status' => 'closed'];
         $this->postJson('/api/webhooks/tabby', $payload, ['X-Tabby-Signature' => hash_hmac('sha256', json_encode($payload), 'sk_test_secret')])->assertOk();
         $this->confirm($session)->assertStatus(409);
@@ -891,8 +895,8 @@ class CheckoutReconciliationTest extends TestCase
         $this->addTransaction($session, 'chg_new')->update(['psp_type' => 'tap']);
         $session->update(['psp_type' => 'tap']);
         Http::fake([
-            'api.tabby.ai/*' => Http::response(['status' => 'CLOSED']),
-            'api.tap.company/*' => Http::response(['status' => 'INITIATED']),
+            'api.tabby.ai/*' => Http::response(PspAnswer::with(['status' => 'CLOSED'])),
+            'api.tap.company/*' => Http::response(PspAnswer::with(['status' => 'INITIATED'])),
             '*' => Http::response([], 404),
         ]);
 
@@ -911,7 +915,7 @@ class CheckoutReconciliationTest extends TestCase
         Http::fake(function () use ($session) {
             CheckoutSession::whereKey($session->id)->update(['status' => CheckoutSession::STATUS_AUTHORIZED]);
 
-            return Http::response(['status' => 'CREATED']);
+            return Http::response(PspAnswer::with(['status' => 'CREATED']));
         });
 
         $this->assertSame(CheckoutReconciler::IN_PROGRESS, app(CheckoutReconciler::class)->reconcile($session));
@@ -937,7 +941,7 @@ class CheckoutReconciliationTest extends TestCase
         $charged->update(['psp_transaction_id' => 'yc_'.str_repeat('a', 32)]);
         $this->addTransaction($session, 'yc_'.str_repeat('b', 32));
         Http::fake(fn ($request) => Http::response($request['merchant_reference'] === $charged->psp_transaction_id
-            ? ['response_code' => '12000', 'transaction_status' => '14']
+            ? PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14'], apsReference: $charged->psp_transaction_id)
             : ['response_code' => '12036', 'response_message' => 'Invalid merchant reference']));
 
         $this->expireSessions();
@@ -952,7 +956,7 @@ class CheckoutReconciliationTest extends TestCase
     {
         $session = $this->staleSession();
         $this->addTransaction($session, 'pay-new');
-        Http::fake(fn ($request) => Http::response(['status' => str_ends_with($request->url(), 'psp-tx-1') ? 'CREATED' : 'REJECTED']));
+        Http::fake(fn ($request) => Http::response(PspAnswer::with(['status' => str_ends_with($request->url(), 'psp-tx-1') ? 'CREATED' : 'REJECTED'])));
 
         $this->expireSessions();
 
@@ -964,7 +968,7 @@ class CheckoutReconciliationTest extends TestCase
     {
         $session = $this->staleSession();
         $this->addTransaction($session, 'pay-new');
-        Http::fake(fn () => Http::response(['status' => 'REJECTED']));
+        Http::fake(fn () => Http::response(PspAnswer::with(['status' => 'REJECTED'])));
 
         $this->expireSessions();
 

@@ -8,6 +8,7 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Payment\AmazonPaymentService;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\StaffAlerts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -349,7 +350,7 @@ class AmazonPaymentController extends Controller
         tags: ['Payment'],
         summary: 'Amazon Payment Services payment callback/webhook'
     )]
-    #[OA\Response(response: 200, description: 'Callback processed')]
+    #[OA\Response(response: 200, description: 'Callback processed. A paid response with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order.')]
     #[OA\Response(response: 401, description: 'Invalid signature, or no SHA response phrase configured for the client')]
     public function callback(Request $request): JsonResponse
     {
@@ -422,6 +423,18 @@ class AmazonPaymentController extends Controller
             'psp_session_data' => array_merge($transaction->psp_session_data ?? [], $payload),
         ]);
 
+        $paidStatus = match (true) {
+            in_array($status, ['02', 'authorized']) => 'authorized',
+            in_array($status, ['04', '14', 'captured', 'purchase']) => 'captured',
+            default => null,
+        };
+
+        // APS signs amount (minor units) and currency in its response.
+        if ($responseCode === '14000' && $paidStatus
+            && ! $this->sessionService->paidAmountMatches($session, $transaction, PspPaymentStatus::fromMinor($paidStatus, $payload['amount'] ?? null, $payload['currency'] ?? null, $session->currency), 'APS callback')) {
+            return response()->json(['ok' => true]);
+        }
+
         if ($responseCode === '14000') { // Success
             if (in_array($status, ['02', 'authorized'])) {
                 $transaction->update([
@@ -488,11 +501,11 @@ class AmazonPaymentController extends Controller
         }
 
         try {
-            $status = $this->apsService->verifyPayment($fortId, $gateway);
+            $paid = $this->apsService->verifyPayment($fortId, $gateway, $transaction->checkoutSession);
 
             return response()->json([
                 'ok' => true,
-                'status' => $status,
+                'status' => $paid->status,
                 'fort_id' => $fortId,
             ]);
         } catch (PspApiException $e) {

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentGatewayType;
+use App\Exceptions\PaymentUnverifiedException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TapService;
 use App\Services\Payment\WebhookVerificationService;
 use App\Support\CurrencyExponent;
@@ -249,8 +251,8 @@ class TapController extends Controller
         tags: ['Payment'],
         summary: 'Tap payment callback/webhook'
     )]
-    #[OA\Response(response: 200, description: 'Callback processed')]
-    #[OA\Response(response: 400, description: 'Missing session, or the charge id, amount or currency does not match the session')]
+    #[OA\Response(response: 200, description: 'Callback processed. A paid charge with another amount or currency than the session total flags the session for staff (review_reason amount_mismatch) and places no order.')]
+    #[OA\Response(response: 400, description: 'Missing session, or the charge id does not match the session\'s payment (a charge linked by our wallet reference must also have the session\'s amount and currency)')]
     #[OA\Response(response: 401, description: 'Missing or invalid hashstring header, or no secret key configured for the client')]
     public function callback(Request $request): JsonResponse
     {
@@ -310,8 +312,9 @@ class TapController extends Controller
             return response()->json(['ok' => false, 'error' => 'Transaction not found'], 404);
         }
 
-        // A genuine charge, but it must be this session's: same charge id, amount and currency.
-        if (! $this->chargeMatches($payload, $transaction, $session)) {
+        // A genuine charge, but it must be this session's: same charge id. One linked by our reference
+        // (not in the hashstring) must also have the session's amount and currency.
+        if (! $this->chargeIdMatches($payload, $transaction) || ($transaction->isDirty('psp_transaction_id') && ! $this->chargeAmountMatches($payload, $session))) {
             Log::warning('Tap callback: charge does not match the session', ['session_uuid' => $sessionUuid, 'charge_id' => $payload['id']]);
 
             return response()->json(['ok' => false, 'error' => 'Charge does not match the session'], 400);
@@ -336,6 +339,12 @@ class TapController extends Controller
         ]);
 
         if (in_array($status, ['authorized', 'approved', 'captured', 'paid'])) {
+            $paid = PspPaymentStatus::fromDecimal(in_array($status, ['authorized', 'approved']) ? 'authorized' : 'captured', $payload['amount'] ?? null, $payload['currency'] ?? null);
+
+            if (! $this->sessionService->paidAmountMatches($session, $transaction, $paid, 'Tap callback')) {
+                return response()->json(['ok' => true]);
+            }
+
             if (in_array($status, ['authorized', 'approved'])) {
                 $transaction->update([
                     'status' => PaymentTransaction::STATUS_AUTHORIZED,
@@ -368,6 +377,7 @@ class TapController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Payment status verified')]
     #[OA\Response(response: 404, description: 'Transaction not found')]
+    #[OA\Response(response: 409, description: 'Error "payment_pending" (retry_after): Tap reports the charge paid without an amount to check; try again later. Error "payment_review": Tap reports a paid amount or currency other than the session total; the session is flagged for staff and gets no order. Final: do not retry or charge again.')]
     public function verify(Request $request, string $chargeId): JsonResponse
     {
         $tenant = $request->attributes->get('tenant');
@@ -394,7 +404,17 @@ class TapController extends Controller
         }
 
         try {
-            $status = $this->tapService->verifyPayment($chargeId, $gateway);
+            $paid = $this->tapService->verifyPayment($chargeId, $gateway);
+            $status = $paid->status;
+            $session = $transaction->checkoutSession;
+
+            if ($session && $paid->isPaid() && $transaction->status !== $status && ! $this->sessionService->paidAmountMatches($session, $transaction, $paid, 'Tap verify')) {
+                return response()->json([
+                    'ok' => false,
+                    'error' => 'payment_review',
+                    'message' => 'Your payment is being checked by the store. The store will contact you about your order.',
+                ], 409);
+            }
 
             // Update transaction status if changed
             if ($transaction->status !== $status) {
@@ -411,7 +431,6 @@ class TapController extends Controller
                 $transaction->update($updateData);
 
                 // Update session status if needed
-                $session = $transaction->checkoutSession;
                 if ($session) {
                     if ($status === PaymentTransaction::STATUS_AUTHORIZED) {
                         $this->sessionService->authorizeFromPsp($session, $transaction, 'Tap verify');
@@ -428,6 +447,15 @@ class TapController extends Controller
                 'status' => $status,
                 'charge_id' => $chargeId,
             ]);
+        } catch (PaymentUnverifiedException $e) {
+            Log::warning('Tap verification: paid without an amount to check', ['charge_id' => $chargeId, 'error' => $e->getMessage()]);
+
+            return response()->json([
+                'ok' => false,
+                'error' => 'payment_pending',
+                'message' => 'The payment is still being confirmed. Try again shortly.',
+                'retry_after' => 5,
+            ], 409, ['Retry-After' => 5]);
         } catch (PspApiException $e) {
             Log::error('Tap verification failed', [
                 'charge_id' => $chargeId,
@@ -597,14 +625,18 @@ class TapController extends Controller
         }
     }
 
-    private function chargeMatches(array $charge, PaymentTransaction $transaction, CheckoutSession $session): bool
+    private function chargeIdMatches(array $charge, PaymentTransaction $transaction): bool
     {
-        $currency = strtoupper((string) $charge['currency']);
+        return filled($transaction->psp_transaction_id)
+            && hash_equals((string) $transaction->psp_transaction_id, (string) ($charge['id'] ?? ''));
+    }
+
+    private function chargeAmountMatches(array $charge, CheckoutSession $session): bool
+    {
+        $currency = strtoupper((string) ($charge['currency'] ?? ''));
         $decimals = CurrencyExponent::for($currency);
 
-        return filled($transaction->psp_transaction_id)
-            && hash_equals((string) $transaction->psp_transaction_id, (string) $charge['id'])
-            && $currency === strtoupper((string) $session->currency)
-            && number_format((float) $charge['amount'], $decimals, '.', '') === number_format((float) $session->amount, $decimals, '.', '');
+        return $currency === strtoupper((string) $session->currency)
+            && number_format((float) ($charge['amount'] ?? 0), $decimals, '.', '') === number_format((float) $session->amount, $decimals, '.', '');
     }
 }

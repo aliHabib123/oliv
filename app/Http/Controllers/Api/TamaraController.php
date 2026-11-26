@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
+use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TamaraService;
 use App\Services\Payment\WebhookVerificationService;
 use Illuminate\Http\JsonResponse;
@@ -199,6 +201,7 @@ class TamaraController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Webhook processed')]
     #[OA\Response(response: 401, description: 'Missing or invalid signature, or no notification secret configured for the client')]
+    #[OA\Response(response: 503, description: 'An approval whose order amount could not be read from Tamara: nothing changed, Tamara retries')]
     public function webhook(Request $request): JsonResponse
     {
         $payload = $request->all();
@@ -247,6 +250,17 @@ class TamaraController extends Controller
         $session = $transaction->checkoutSession;
 
         if (in_array($eventType, ['approved', 'authorised', 'authorized', 'order_approved'])) {
+            $paid = $this->approvedAmount($orderId, $gateway);
+
+            if (! $paid) {
+                // Nothing changes until the amount is known: Tamara retries the notification.
+                return response()->json(['ok' => false, 'error' => 'Order amount unavailable, retry later'], 503);
+            }
+
+            if (! $this->sessionService->paidAmountMatches($session, $transaction, $paid, 'Tamara webhook')) {
+                return response()->json(['ok' => true]);
+            }
+
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_AUTHORIZED,
                 'authorized_at' => now(),
@@ -261,5 +275,28 @@ class TamaraController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Tamara's notification has no amount: the order's total_amount, from Tamara. Null when Tamara
+     * can't be asked or gives no amount.
+     */
+    private function approvedAmount(string $orderId, PaymentGateway $gateway): ?PspPaymentStatus
+    {
+        try {
+            $order = $this->tamaraService->verifyPayment($orderId, $gateway);
+        } catch (\Throwable $e) {
+            Log::warning('Tamara webhook: order amount not read, Tamara will retry', ['order_id' => $orderId, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        if ($order->amount === null) {
+            Log::warning('Tamara webhook: order has no amount, Tamara will retry', ['order_id' => $orderId]);
+
+            return null;
+        }
+
+        return new PspPaymentStatus('authorized', $order->amount, $order->currency);
     }
 }

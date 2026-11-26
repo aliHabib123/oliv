@@ -47,6 +47,9 @@ class CheckoutSession extends Model
     /** Flagged while waiting on the PSP, then reported paid: the order is placed automatically. */
     public const REVIEW_PAID_AFTER_FLAG = 'paid_after_flag';
 
+    /** The PSP reports another paid amount or currency than the session's: never ordered automatically (card 3.12). */
+    public const REVIEW_AMOUNT_MISMATCH = 'amount_mismatch';
+
     /** Flagged while the payment was still open: a later paid answer lifts the flag. */
     public const PAYMENT_REVIEW_REASONS = [
         self::REVIEW_PSP_UNREACHABLE,
@@ -136,6 +139,11 @@ class CheckoutSession extends Model
             ->latest('id')
             ->first()
             ?? $this->paymentTransactions()->latest('id')->first();
+    }
+
+    public function hasAmountMismatch(): bool
+    {
+        return $this->review_reason === self::REVIEW_AMOUNT_MISMATCH;
     }
 
     public function isInState(string $state): bool

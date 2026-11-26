@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 /**
@@ -503,9 +504,29 @@ class WalletPaymentTest extends TestCase
         $this->assertCount(1, $this->chargeRequests());
 
         Http::swap(new Factory);
-        Http::fake([self::TAP_URL.'/v2/charges/chg_wallet_1' => Http::response(['id' => 'chg_wallet_1', 'status' => 'CAPTURED'])]);
+        Http::fake([self::TAP_URL.'/v2/charges/chg_wallet_1' => Http::response(['id' => 'chg_wallet_1', 'status' => 'CAPTURED', 'amount' => 298, 'currency' => 'AED'])]);
 
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
+    }
+
+    public function test_a_wallet_charge_for_another_amount_is_flagged_not_paid(): void
+    {
+        $this->tapGateway();
+        $session = $this->checkoutSession();
+        $this->fakeTap('CAPTURED', ['amount' => 2.98, 'currency' => 'AED']);
+
+        $this->walletPay($session, 'tap', 'apple_pay')->assertOk()->assertJson(['status' => PaymentTransaction::STATUS_PENDING]);
+
+        $session->refresh();
+        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->status);
+        $this->assertSame(CheckoutSession::REVIEW_AMOUNT_MISMATCH, $session->review_reason);
+        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_review']);
+
+        // A repeat call asks Tap about the same charge and never charges again.
+        Http::fake([self::TAP_URL.'/v2/charges/chg_wallet_1' => Http::response(['id' => 'chg_wallet_1', 'status' => 'CAPTURED', 'amount' => 2.98, 'currency' => 'AED'])]);
+        $this->walletPay($session, 'tap', 'apple_pay')->assertOk()->assertJson(['status' => PaymentTransaction::STATUS_PENDING]);
+        $this->assertSame(1, PaymentTransaction::count());
+        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
     }
 
     public function test_another_methods_payment_in_flight_blocks_a_wallet_charge(): void
@@ -864,7 +885,7 @@ class WalletPaymentTest extends TestCase
     {
         return [
             'unknown status' => [fn () => Http::response(['id' => 'chg_1', 'status' => 'SOMETHING_NEW'])],
-            'no charge id' => [fn () => Http::response(['status' => 'CAPTURED'])],
+            'no charge id' => [fn () => Http::response(PspAnswer::with(['status' => 'CAPTURED']))],
             'not json' => [fn () => Http::response('<html>bad gateway</html>')],
             'gateway timeout' => [fn () => Http::response('', 504)],
         ];
@@ -908,7 +929,7 @@ class WalletPaymentTest extends TestCase
                 $this->assertSame($attempt->psp_session_data['wallet_reference'], $request['merchant_reference']);
                 $this->assertArrayNotHasKey('fort_id', $request->data());
 
-                return Http::response(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => '169996200005']);
+                return Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => '169996200005']));
             },
             'aps_purchase' => fn () => $this->fail('No second purchase'),
         ]);
@@ -926,14 +947,14 @@ class WalletPaymentTest extends TestCase
     {
         $this->apsGateway();
         $session = $this->checkoutSession();
-        $this->fakePsp(['aps_purchase' => fn () => Http::response(['response_code' => '13071', 'status' => '13', 'merchant_reference' => 'x'])]);
+        $this->fakePsp(['aps_purchase' => fn () => Http::response(PspAnswer::with(['response_code' => '13071', 'status' => '13', 'merchant_reference' => 'x']))]);
         $this->walletPay($session, 'aps', 'apple_pay')->assertStatus(503);
         $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::sole()->status);
 
         $this->travel(WalletPaymentService::UNKNOWN_OUTCOME_GRACE_SECONDS + 1)->seconds();
         $this->fakePsp([
-            'aps_lookup' => fn () => Http::response(['response_code' => '12036', 'response_message' => 'Order not found']),
-            'aps_purchase' => fn () => Http::response(['response_code' => '14000', 'status' => '14', 'fort_id' => '169996200009']),
+            'aps_lookup' => fn () => Http::response(PspAnswer::with(['response_code' => '12036', 'response_message' => 'Order not found'])),
+            'aps_purchase' => fn () => Http::response(PspAnswer::with(['response_code' => '14000', 'status' => '14', 'fort_id' => '169996200009'])),
         ]);
 
         $this->walletPay($session, 'aps', 'apple_pay', self::appleToken('apple-tx-2'))->assertOk()->assertJson(['status' => 'captured']);
@@ -961,7 +982,7 @@ class WalletPaymentTest extends TestCase
         $this->fakePsp(['tap_list' => fn () => Http::response(['charges' => [], 'has_more' => false])]);
         $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending']);
 
-        $this->fakePsp(['tap_list' => fn () => Http::response(['charges' => [['id' => 'chg_1', 'status' => 'CAPTURED', 'reference' => ['transaction' => $reference]]], 'has_more' => false])]);
+        $this->fakePsp(['tap_list' => fn () => Http::response(['charges' => [['id' => 'chg_1', 'status' => 'CAPTURED', 'amount' => 298, 'currency' => 'AED', 'reference' => ['transaction' => $reference]]], 'has_more' => false])]);
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
         $this->assertSame(0, $this->calls('tap_verify'));
     }
@@ -1011,11 +1032,11 @@ class WalletPaymentTest extends TestCase
     {
         $this->apsGateway();
         $session = $this->checkoutSession();
-        $this->fakePsp(['aps_purchase' => fn () => Http::response(['response_code' => '20064', 'status' => '20', 'fort_id' => '169996200011', '3ds_url' => 'https://sbcheckout.payfort.com/3ds/1'])]);
+        $this->fakePsp(['aps_purchase' => fn () => Http::response(PspAnswer::with(['response_code' => '20064', 'status' => '20', 'fort_id' => '169996200011', '3ds_url' => 'https://sbcheckout.payfort.com/3ds/1']))]);
         $this->walletPay($session, 'aps', 'apple_pay')->assertOk()->assertJson(['status' => 'pending', 'redirect_url' => 'https://sbcheckout.payfort.com/3ds/1']);
 
         $this->fakePsp([
-            'aps_lookup' => fn (HttpRequest $request) => Http::response(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => $request['fort_id']]),
+            'aps_lookup' => fn (HttpRequest $request) => Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => $request['fort_id']], apsReference: $this->attemptReference())),
             'aps_purchase' => fn () => $this->fail('No second purchase'),
         ]);
         $this->walletPay($session, 'aps', 'apple_pay', self::appleToken('apple-tx-2'))->assertOk()->assertJson(['status' => 'captured', 'redirect_url' => null]);

@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 /**
@@ -158,7 +159,7 @@ class PspCaptureStatusTest extends TestCase
     public function test_tap_verify_endpoint_with_a_captured_charge(): void
     {
         $session = $this->checkoutSession('tap', self::TAP_CONFIG);
-        Http::fake(['api.tap.company/*' => Http::response(['id' => self::TAP_CHARGE['id'], 'status' => 'CAPTURED'])]);
+        Http::fake(['api.tap.company/*' => Http::response(['id' => self::TAP_CHARGE['id'], 'status' => 'CAPTURED', 'amount' => 100, 'currency' => 'AED'])]);
 
         $this->postJson('/api/v1/payments/tap/verify/'.self::TAP_CHARGE['id'], [], ['X-App-Key' => $this->tenant->app_key])
             ->assertOk()
@@ -242,7 +243,7 @@ class PspCaptureStatusTest extends TestCase
     public function test_aps_apple_pay_captured_charge(): void
     {
         $session = $this->checkoutSession('amazon_payment_services', self::APS_CONFIG, CheckoutSession::STATUS_PENDING, null, applePay: true);
-        Http::fake(['sbcheckout.payfort.com/*' => Http::response(['response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-apple-1'])]);
+        Http::fake(['sbcheckout.payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-apple-1']))]);
 
         $this->postJson('/api/v1/payments/aps/apple-pay', [
             'session_id' => $session->session_uuid,

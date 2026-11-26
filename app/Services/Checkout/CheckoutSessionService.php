@@ -5,13 +5,16 @@ namespace App\Services\Checkout;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
+use App\Exceptions\PaymentAmountMismatchException;
 use App\Models\AppConfiguration;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Order;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\StaffAlerts;
 use App\Support\CurrencyExponent;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -36,7 +39,7 @@ class CheckoutSessionService
      * Create the store order for a paid session and mark it paid. The mapping is saved
      * as soon as the order exists, so a retry only repeats the mark-paid step. One
      * caller at a time per session; others get OrderPlacementInProgressException. The status is
-     * re-read under the lock: a session handed to staff meanwhile gets no store order.
+     * re-read under the lock: a session handed to staff or flagged amount_mismatch meanwhile gets no store order.
      *
      * @throws OrderPlacementInProgressException
      * @throws InvalidStateTransitionException when the session is no longer authorized or captured
@@ -55,11 +58,12 @@ class CheckoutSessionService
             $mapping = ShopifyOrderMapping::where('checkout_session_id', $session->id)->first();
 
             if (! $mapping) {
-                $status = CheckoutSession::whereKey($session->id)->value('status');
+                $current = CheckoutSession::whereKey($session->id)->first(['status', 'review_reason']);
+                $status = $current?->status;
 
-                if (! in_array($status, [CheckoutSession::STATUS_AUTHORIZED, CheckoutSession::STATUS_CAPTURED], true)) {
+                if (! in_array($status, [CheckoutSession::STATUS_AUTHORIZED, CheckoutSession::STATUS_CAPTURED], true) || $current->hasAmountMismatch()) {
                     throw new InvalidStateTransitionException(
-                        currentState: (string) $status,
+                        currentState: $current?->hasAmountMismatch() ? CheckoutSession::REVIEW_AMOUNT_MISMATCH : (string) $status,
                         targetState: CheckoutSession::STATUS_ORDER_CREATED,
                         sessionUuid: $session->session_uuid,
                     );
@@ -164,11 +168,16 @@ class CheckoutSessionService
     /**
      * Record a PSP "authorized" or "captured" answer on the transaction and the session.
      *
+     * @throws PaymentAmountMismatchException when the PSP's amount or currency is not the session's (flagged)
      * @throws InvalidStateTransitionException when the session was closed or moved on meanwhile
      */
-    public function recordPaid(CheckoutSession $session, PaymentTransaction $transaction, string $pspStatus, string $source): CheckoutSession
+    public function recordPaid(CheckoutSession $session, PaymentTransaction $transaction, PspPaymentStatus $paid, string $source): CheckoutSession
     {
-        if ($pspStatus === 'authorized') {
+        if (! $this->paidAmountMatches($session, $transaction, $paid, $source)) {
+            throw new PaymentAmountMismatchException($session->session_uuid);
+        }
+
+        if ($paid->status === 'authorized') {
             $transaction->update(['status' => PaymentTransaction::STATUS_AUTHORIZED, 'authorized_at' => now()]);
             $session = $this->transition($session, CheckoutSession::STATUS_AUTHORIZED);
         } else {
@@ -179,6 +188,84 @@ class CheckoutSessionService
         $this->releaseReviewFlag($session, $source);
 
         return $session;
+    }
+
+    /**
+     * Card 3.12: whether the PSP's paid amount and currency are the session's, at the currency's
+     * exponent. On a mismatch the session is flagged amount_mismatch (compare-and-set, once) and
+     * staff are alerted; a session already flagged stays so. No amount from the PSP: let through
+     * (as before 3.12) and logged. No currency: the amount is compared in the session currency.
+     */
+    public function paidAmountMatches(CheckoutSession $session, PaymentTransaction $transaction, PspPaymentStatus $paid, string $source): bool
+    {
+        if (CheckoutSession::whereKey($session->id)->value('review_reason') === CheckoutSession::REVIEW_AMOUNT_MISMATCH) {
+            Log::warning('Paid report on a session flagged amount_mismatch: ignored', ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'source' => $source]);
+
+            return false;
+        }
+
+        $context = [
+            'session_uuid' => $session->session_uuid,
+            'tenant_id' => $session->tenant_id,
+            'transaction_id' => $transaction->id,
+            'psp_type' => $transaction->psp_type,
+            'source' => $source,
+            'session_amount' => $session->amount,
+            'session_currency' => $session->currency,
+            'psp_amount' => $paid->amount,
+            'psp_currency' => $paid->currency,
+        ];
+
+        if ($paid->amount === null) {
+            Log::warning('Paid amount not checked: the payment provider reported no amount', $context);
+
+            return true;
+        }
+
+        $currencyMatches = $paid->currency === null || $paid->currency === strtoupper((string) $session->currency);
+
+        if ($currencyMatches && Money::fromDecimal($paid->amount, $session->currency)->amount === Money::fromDecimal($session->amount, $session->currency)->amount) {
+            return true;
+        }
+
+        $this->flagAmountMismatch($session, $paid, $source, $context);
+
+        return false;
+    }
+
+    private function flagAmountMismatch(CheckoutSession $session, PspPaymentStatus $paid, string $source, array $context): void
+    {
+        // Not over a finished order; any open or closed state is flagged, whatever moved it meanwhile.
+        $flagged = CheckoutSession::whereKey($session->id)
+            ->where('status', '!=', CheckoutSession::STATUS_ORDER_CREATED)
+            ->where(fn ($query) => $query->whereNull('review_reason')->orWhere('review_reason', '!=', CheckoutSession::REVIEW_AMOUNT_MISMATCH))
+            ->update([
+                'needs_review_at' => now(),
+                'review_reason' => CheckoutSession::REVIEW_AMOUNT_MISMATCH,
+                'updated_at' => now(),
+            ]);
+
+        $this->reload($session);
+        Log::error('Paid amount does not match the checkout: flagged for staff, no order', [...$context, 'flagged' => $flagged > 0, 'status' => $session->status]);
+
+        $this->alerts->send(
+            "amount-mismatch:{$session->tenant_id}:{$session->id}",
+            'Paid amount does not match the checkout',
+            sprintf(
+                '%s reports checkout %s (client "%s") paid %s %s, but the checkout total is %s %s. %s',
+                $source,
+                $session->session_uuid,
+                $session->tenant?->name ?? "#{$session->tenant_id}",
+                $paid->amount,
+                $paid->currency ?? '(currency not reported)',
+                $session->amount,
+                $session->currency,
+                ShopifyOrderMapping::where('checkout_session_id', $session->id)->exists()
+                    ? 'A store order already exists for it: check the payment and the order.'
+                    : 'YottoCode placed no store order: check the payment with the provider and whether a store order exists, then create the order by hand or refund.',
+            ),
+            ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'psp_amount' => $paid->amount, 'psp_currency' => $paid->currency],
+        );
     }
 
     /**
@@ -247,6 +334,7 @@ class CheckoutSessionService
 
             $moved = CheckoutSession::whereKey($session->id)
                 ->whereIn('status', [CheckoutSession::STATUS_AUTHORIZED, CheckoutSession::STATUS_CAPTURED])
+                ->where(fn ($query) => $query->whereNull('review_reason')->orWhere('review_reason', '!=', CheckoutSession::REVIEW_AMOUNT_MISMATCH))
                 ->update($mapping
                     ? [
                         'needs_review_at' => now(),
@@ -375,6 +463,7 @@ class CheckoutSessionService
 
         $reopened = CheckoutSession::whereKey($session->id)
             ->where('status', $closedAs)
+            ->where(fn ($query) => $query->whereNull('review_reason')->orWhere('review_reason', '!=', CheckoutSession::REVIEW_AMOUNT_MISMATCH))
             ->update([
                 'status' => $transaction->status === PaymentTransaction::STATUS_CAPTURED ? CheckoutSession::STATUS_CAPTURED : CheckoutSession::STATUS_AUTHORIZED,
                 'review_reason' => CheckoutSession::REVIEW_PAID_AFTER_CLOSE,
@@ -458,6 +547,12 @@ class CheckoutSessionService
             $this->transition($session, CheckoutSession::STATUS_CAPTURED);
             $this->transition($session->fresh(), CheckoutSession::STATUS_ORDER_CREATED);
         }
+
+        // Marked paid on a retry: nothing left for staff.
+        CheckoutSession::whereKey($session->id)
+            ->where('status', CheckoutSession::STATUS_ORDER_CREATED)
+            ->where('review_reason', CheckoutSession::REVIEW_MARK_PAID_FAILED)
+            ->update(['needs_review_at' => null, 'review_reason' => null, 'updated_at' => now()]);
 
         return $mapping;
     }

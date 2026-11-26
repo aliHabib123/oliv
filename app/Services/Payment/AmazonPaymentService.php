@@ -4,6 +4,7 @@ namespace App\Services\Payment;
 
 use App\Enums\PaymentGatewayType;
 use App\Exceptions\ChargeOutcomeUnknownException;
+use App\Exceptions\PaymentUnverifiedException;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
@@ -26,6 +27,19 @@ class AmazonPaymentService
 
     /** Order not found: APS has no payment for the reference, so nothing was charged. */
     public const NOT_FOUND_MESSAGES = ['036'];
+
+    /**
+     * CHECK_STATUS fields with the paid amount in minor units, per status; the first positive one
+     * is used (card 3.12). Assumed from the APS docs (authorized_amount, captured_amount), not yet
+     * confirmed in sandbox: adjust here.
+     */
+    public const CHECK_STATUS_AMOUNT_FIELDS = [
+        'authorized' => ['authorized_amount', 'amount'],
+        'captured' => ['captured_amount', 'authorized_amount', 'amount'],
+    ];
+
+    /** The APS docs list no currency in CHECK_STATUS; read when present, else the session currency gives the exponent. */
+    public const CHECK_STATUS_CURRENCY_FIELD = 'currency';
 
     /**
      * Our reference for an app (SDK) payment, sent to APS as merchant_reference. Unique per
@@ -153,11 +167,14 @@ class AmazonPaymentService
 
     /**
      * Verify an APS payment status, by fort id or, before APS gave us one, by merchant reference.
+     * The answer must be for one of the session's merchant references (and the fort id asked for);
+     * the session currency gives the exponent of the minor-unit amount when APS reports no currency.
      *
-     * @return string normalized status: authorized|captured|failed|pending
+     * @throws PaymentUnverifiedException when the answer is for another payment, or paid without an amount
      */
-    public function verifyPayment(string $fortId, PaymentGateway $gateway): string
+    public function verifyPayment(string $fortId, PaymentGateway $gateway, CheckoutSession $session): PspPaymentStatus
     {
+        $currency = $session->currency;
         $idField = self::isFortId($fortId) ? 'fort_id' : 'merchant_reference';
 
         $config = $gateway->getServerConfig();
@@ -203,7 +220,7 @@ class AmazonPaymentService
 
         // Response codes: 12000 = CHECK_STATUS success, 14000 = transaction success
         if (in_array($responseCode, ['12000', '14000'])) {
-            return match ($transactionStatus) {
+            $status = match ($transactionStatus) {
                 '02', 'authorized' => 'authorized',
                 '04', '14', 'captured', 'purchase' => 'captured',
                 // Authorization/capture/purchase failed, refunded, voided, incomplete, check-status failed, tokenization failed
@@ -213,6 +230,10 @@ class AmazonPaymentService
                 // Anything else, including 07 refund failed and 09 void failed, needs staff to look
                 default => throw $this->unknownStatus($fortId, $transactionStatus),
             };
+
+            $this->ensureSessionPayment($data, $idField === 'fort_id' ? $fortId : null, $session);
+
+            return self::checkStatusResult($status, $data, $currency)->verified('amazon_payment_services');
         }
 
         if (strlen((string) $responseCode) === 5 && in_array(substr((string) $responseCode, 2), self::NOT_FOUND_MESSAGES, true)) {
@@ -231,6 +252,66 @@ class AmazonPaymentService
         Log::error('APS CHECK_STATUS request rejected', ['fort_id' => $fortId, 'response_code' => $responseCode]);
 
         throw new PspApiException('amazon_payment_services', 'Check status rejected', reason: self::errorReason((string) $responseCode));
+    }
+
+    /**
+     * The merchant references we gave APS for the session's payments (SDK, hosted page, wallet).
+     *
+     * @return list<string>
+     */
+    public static function sessionReferences(CheckoutSession $session): array
+    {
+        return $session->paymentTransactions()
+            ->whereIn('psp_type', ['amazon_payment_services', 'aps'])
+            ->get(['psp_transaction_id', 'psp_session_data'])
+            ->flatMap(fn ($transaction) => [
+                $transaction->psp_transaction_id,
+                $transaction->psp_session_data['merchant_reference'] ?? null,
+                $transaction->psp_session_data['wallet_reference'] ?? null,
+            ])
+            ->filter(fn ($reference) => is_string($reference) && $reference !== '' && ! self::isFortId($reference))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @throws PaymentUnverifiedException
+     */
+    private function ensureSessionPayment(array $data, ?string $fortId, CheckoutSession $session): void
+    {
+        $reference = $data['merchant_reference'] ?? null;
+        $answeredFortId = $data['fort_id'] ?? null;
+
+        $ours = is_string($reference) && in_array($reference, self::sessionReferences($session), true)
+            && ($fortId === null || blank($answeredFortId) || (string) $answeredFortId === $fortId);
+
+        if (! $ours) {
+            Log::error('APS CHECK_STATUS answer is not for this session\'s payment', [
+                'session_uuid' => $session->session_uuid,
+                'fort_id' => $fortId,
+                'answered_fort_id' => $answeredFortId,
+                'merchant_reference' => is_string($reference) ? $reference : null,
+            ]);
+
+            throw new PaymentUnverifiedException('amazon_payment_services', 'Check status answer for another payment');
+        }
+    }
+
+    private static function checkStatusResult(string $status, array $data, ?string $currency): PspPaymentStatus
+    {
+        $minor = null;
+
+        foreach (self::CHECK_STATUS_AMOUNT_FIELDS[$status] ?? [] as $field) {
+            $value = $data[$field] ?? null;
+
+            if ((is_int($value) || (is_string($value) && ctype_digit($value))) && (int) $value > 0) {
+                $minor = $value;
+                break;
+            }
+        }
+
+        return PspPaymentStatus::fromMinor($status, $minor, $data[self::CHECK_STATUS_CURRENCY_FIELD] ?? null, $currency);
     }
 
     private function unknownStatus(string $fortId, string $status): PspApiException
@@ -315,7 +396,7 @@ class AmazonPaymentService
      * our merchant reference, unique per attempt.
      *
      * @param  array  $token  {paymentData: {data, signature, header, version}, paymentMethod?}
-     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string, paid: PspPaymentStatus}
      *
      * @throws PspApiException
      */
@@ -415,6 +496,7 @@ class AmazonPaymentService
             'status' => $status,
             'psp_status' => $responseCode,
             'redirect_url' => $status === 'pending' ? ($data['3ds_url'] ?? null) : null,
+            'paid' => PspPaymentStatus::fromMinor($status, $data['amount'] ?? null, $data['currency'] ?? null, $session->currency),
         ];
     }
 
@@ -422,11 +504,11 @@ class AmazonPaymentService
      * Look a wallet attempt up by our merchant reference when its purchase answer never came
      * (CHECK_STATUS by merchant_reference). Null when APS has no such order.
      *
-     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}|null
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string, paid: PspPaymentStatus}|null
      *
      * @throws PspApiException when APS can't be asked or its answer is not conclusive
      */
-    public function findWalletCharge(string $reference, PaymentGateway $gateway): ?array
+    public function findWalletCharge(string $reference, PaymentGateway $gateway, ?string $currency = null): ?array
     {
         [$config, $accessCode, $shaRequestPhrase] = $this->applePayCredentials($gateway);
 
@@ -486,6 +568,7 @@ class AmazonPaymentService
             'status' => $status,
             'psp_status' => $transactionStatus,
             'redirect_url' => null,
+            'paid' => self::checkStatusResult($status, $data, $currency),
         ];
     }
 

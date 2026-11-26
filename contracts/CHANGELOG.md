@@ -4,6 +4,23 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-26 — checkout confirm: `409 payment_review` (card 3.12)
+
+Additive; no schema change (confirm responses have no schema in `contracts/` yet).
+
+- `POST /v1/checkout/confirm` can answer `409` with `error: "payment_review"`, `message` and `current_status`: the
+  payment provider reports a paid amount or currency other than the session total (compared at the currency's
+  decimals), so no order is placed and the store checks the payment. Final: show the message ("Your payment is being
+  checked by the store. The store will contact you about your order."), don't retry confirm or charge again.
+- `POST /v1/checkout/record-payment` still answers 200 in that case, with `status: "pending"` and the provider's
+  `psp_status`; the following confirm answers `payment_review`. `POST /v1/payments/tap/verify/{charge_id}` answers the
+  same `409 payment_review`.
+- Confirm answers `409 payment_pending` (with `retry_after` / Retry-After) when the provider reports the payment paid
+  but gives no amount to check (or, for APS, an answer for another payment): handle it like a pending payment. Nothing
+  is recorded as paid; staff are alerted if it stays so. `POST /v1/payments/tap/verify/{charge_id}` answers the same.
+- `POST /webhooks/tamara` answers `503` (nothing changed, Tamara retries) when the approved order's amount can't be read
+  from Tamara.
+
 ## 2026-11-26 — checkout v1: Apple Pay / Google Pay (card 3.9)
 
 New contract `checkout/v1` (additive; nothing the app reads today changes).

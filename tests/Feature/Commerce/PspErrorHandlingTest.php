@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 /**
@@ -133,7 +134,7 @@ class PspErrorHandlingTest extends TestCase
     public function test_aps_check_status_system_error_is_retryable_on_confirm(string $code): void
     {
         $session = $this->checkoutSession('aps', self::APS_CONFIG);
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => $code, 'response_message' => 'Technical problem'])]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => $code, 'response_message' => 'Technical problem']))]);
 
         $this->confirm($session)
             ->assertStatus(503)
@@ -166,7 +167,7 @@ class PspErrorHandlingTest extends TestCase
         $this->assertSame('fort-1', $transaction->psp_transaction_id, 'No fort_id in the callback keeps the one we have.');
 
         // A later CHECK_STATUS settles it.
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => '12000', 'transaction_status' => '14'])]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14'], amount: '100.00', apsReference: 'fort-1'))]);
         $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
     }
 
@@ -184,7 +185,7 @@ class PspErrorHandlingTest extends TestCase
     {
         $session = $this->checkoutSession('aps', self::APS_CONFIG);
         $session->paymentTransactions()->update(['psp_transaction_id' => 'ORD-'.$session->session_uuid]);
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => '14777', 'fort_id' => 'fort-777', 'response_message' => 'No confirmation'])]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '14777', 'fort_id' => 'fort-777', 'response_message' => 'No confirmation']))]);
 
         $this->postJson('/api/v1/payments/aps/charge', ['session_id' => $session->session_uuid, 'token_name' => 'tok'], ['X-App-Key' => $this->tenant->app_key])
             ->assertStatus(503)
@@ -198,7 +199,7 @@ class PspErrorHandlingTest extends TestCase
     public function test_aps_charge_decline_is_still_502(): void
     {
         $session = $this->checkoutSession('aps', self::APS_CONFIG);
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => '14016', 'response_message' => 'Invalid card number'])]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '14016', 'response_message' => 'Invalid card number']))]);
 
         $this->postJson('/api/v1/payments/aps/charge', ['session_id' => $session->session_uuid, 'token_name' => 'tok'], ['X-App-Key' => $this->tenant->app_key])
             ->assertStatus(502);
@@ -213,8 +214,8 @@ class PspErrorHandlingTest extends TestCase
             'tabby 401' => ['tabby', ['secret_key' => 'sk_wrong'], fn () => Http::response(['error' => 'unauthorized'], 401)],
             'tamara 401' => ['tamara', ['api_token' => 'wrong'], fn () => Http::response(['message' => 'Unauthorized'], 401)],
             'tap 403' => ['tap', ['secret_key' => 'sk_wrong'], fn () => Http::response(['errors' => []], 403)],
-            'aps signature mismatch' => ['aps', self::APS_CONFIG, fn () => Http::response(['response_code' => '12008', 'response_message' => 'Signature mismatch'])],
-            'aps invalid access code' => ['aps', self::APS_CONFIG, fn () => Http::response(['response_code' => '12010', 'response_message' => 'Invalid access code'])],
+            'aps signature mismatch' => ['aps', self::APS_CONFIG, fn () => Http::response(PspAnswer::with(['response_code' => '12008', 'response_message' => 'Signature mismatch']))],
+            'aps invalid access code' => ['aps', self::APS_CONFIG, fn () => Http::response(PspAnswer::with(['response_code' => '12010', 'response_message' => 'Invalid access code']))],
         ];
     }
 
@@ -303,7 +304,7 @@ class PspErrorHandlingTest extends TestCase
     public function test_sdk_token_records_a_server_merchant_reference(): void
     {
         $session = $this->apsPendingSession();
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => '22000', 'sdk_token' => 'tok'])]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '22000', 'sdk_token' => 'tok']))]);
 
         $first = $this->sdkToken($session)->assertOk()->json('merchant_reference');
         $second = $this->sdkToken($session)->assertOk()->json('merchant_reference');
@@ -317,7 +318,7 @@ class PspErrorHandlingTest extends TestCase
     public function test_sdk_token_still_accepts_the_apps_own_reference(): void
     {
         $session = $this->apsPendingSession();
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => '22000', 'sdk_token' => 'tok'])]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '22000', 'sdk_token' => 'tok']))]);
 
         $this->sdkToken($session, ['merchant_reference' => 'app_1764000000_42'])->assertOk()->assertJson(['merchant_reference' => 'app_1764000000_42']);
         $this->sdkToken($session, ['merchant_reference' => 'bad reference!'])->assertStatus(422);
@@ -330,8 +331,8 @@ class PspErrorHandlingTest extends TestCase
         $session = $this->apsPendingSession();
         Http::fake(function ($request) {
             return str_contains($request->body(), 'SDK_TOKEN')
-                ? Http::response(['response_code' => '22000', 'sdk_token' => 'tok'])
-                : Http::response(['response_code' => '12000', 'transaction_status' => '14']);
+                ? Http::response(PspAnswer::with(['response_code' => '22000', 'sdk_token' => 'tok']))
+                : Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14'], amount: '100.00', apsReference: $request['merchant_reference']));
         });
         $reference = $this->sdkToken($session)->json('merchant_reference');
         $session->update(['expires_at' => now()->subMinute()]);
@@ -348,7 +349,7 @@ class PspErrorHandlingTest extends TestCase
     {
         $session = $this->checkoutSession('aps', self::APS_CONFIG, pspId: 'ORD-abandoned');
         $session->update(['expires_at' => now()->subMinute()]);
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => '12036', 'response_message' => 'Order not found'])]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '12036', 'response_message' => 'Order not found']))]);
 
         Artisan::call('checkout:expire-sessions');
 
@@ -360,7 +361,8 @@ class PspErrorHandlingTest extends TestCase
     public function test_numeric_fort_id_is_queried_by_fort_id(): void
     {
         $session = $this->checkoutSession('aps', self::APS_CONFIG, pspId: '169996200000158270');
-        Http::fake(['*payfort.com/*' => Http::response(['response_code' => '12000', 'transaction_status' => '14'])]);
+        $session->paymentTransactions()->sole()->update(['psp_session_data' => ['merchant_reference' => 'yc_sdk_ref']]);
+        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14', 'fort_id' => '169996200000158270'], amount: '100.00', apsReference: 'yc_sdk_ref'))]);
 
         $this->confirm($session)->assertOk();
 

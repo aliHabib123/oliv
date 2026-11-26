@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\Commerce\PspAnswer;
 use Tests\TestCase;
 
 class CheckoutPspVerificationTest extends TestCase
@@ -118,7 +119,7 @@ class CheckoutPspVerificationTest extends TestCase
                 throw new ConnectionException('cURL error 28: Operation timed out');
             }
 
-            return Http::response(['status' => 'AUTHORIZED']);
+            return Http::response(PspAnswer::with(['status' => 'AUTHORIZED']));
         });
 
         $response = $this->confirm($session)
@@ -185,7 +186,7 @@ class CheckoutPspVerificationTest extends TestCase
         $this->gateway('tabby', ['public_key' => 'pk_test', 'secret_key' => 'sk_test_secret']);
         $session = $this->checkoutSession();
 
-        Http::fake(['*' => Http::response(['status' => 'REJECTED'])]);
+        Http::fake(['*' => Http::response(PspAnswer::with(['status' => 'REJECTED']))]);
 
         $this->confirm($session)
             ->assertStatus(402)
@@ -231,7 +232,7 @@ class CheckoutPspVerificationTest extends TestCase
 
         $status = 'CREATED';
         Http::fake(function () use (&$status) {
-            return Http::response(['status' => $status]);
+            return Http::response(PspAnswer::with(['status' => $status]));
         });
 
         $this->confirm($session)
@@ -283,7 +284,7 @@ class CheckoutPspVerificationTest extends TestCase
     public function test_terminal_psp_status_returns_402(string $psp, string $status): void
     {
         $session = $this->pspSession($psp);
-        Http::fake(['*' => Http::response($this->pspAnswers($psp, $status))]);
+        Http::fake(['*' => Http::response(PspAnswer::with($this->pspAnswers($psp, $status)))]);
 
         $this->confirm($session)
             ->assertStatus(402)
@@ -310,7 +311,7 @@ class CheckoutPspVerificationTest extends TestCase
     public function test_unknown_psp_status_is_not_treated_as_pending(string $psp, string $status): void
     {
         $session = $this->pspSession($psp);
-        Http::fake(['*' => Http::response($this->pspAnswers($psp, $status))]);
+        Http::fake(['*' => Http::response(PspAnswer::with($this->pspAnswers($psp, $status)))]);
 
         $this->confirm($session)
             ->assertStatus(502)
@@ -323,7 +324,7 @@ class CheckoutPspVerificationTest extends TestCase
     {
         $session = $this->pspSession('aps');
         $session->paymentTransactions()->delete();
-        Http::fake(['*' => Http::response(['response_code' => '00008', 'response_message' => 'Signature mismatch'])]);
+        Http::fake(['*' => Http::response(PspAnswer::with(['response_code' => '00008', 'response_message' => 'Signature mismatch']))]);
 
         $this->postJson('/api/v1/checkout/record-payment', [
             'session_id' => $session->session_uuid,
@@ -349,7 +350,7 @@ class CheckoutPspVerificationTest extends TestCase
     public function test_tamara_in_progress_status_is_pending_until_the_session_expires(string $status): void
     {
         $session = $this->pspSession('tamara');
-        Http::fake(['*' => Http::response(['status' => $status])]);
+        Http::fake(['*' => Http::response(PspAnswer::with(['status' => $status]))]);
 
         $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending']);
 
@@ -361,7 +362,7 @@ class CheckoutPspVerificationTest extends TestCase
     public function test_aps_purchase_success_creates_the_order(): void
     {
         $session = $this->pspSession('aps');
-        Http::fake(['*' => Http::response($this->pspAnswers('aps', '14'))]);
+        Http::fake(['*' => Http::response(PspAnswer::with($this->pspAnswers('aps', '14')))]);
 
         $this->confirm($session)
             ->assertOk()
@@ -374,7 +375,7 @@ class CheckoutPspVerificationTest extends TestCase
     public function test_pending_payment_past_session_expiry_is_final(): void
     {
         $session = $this->pspSession('tap');
-        Http::fake(['*' => Http::response(['status' => 'INITIATED'])]);
+        Http::fake(['*' => Http::response(PspAnswer::with(['status' => 'INITIATED']))]);
 
         $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending']);
 
@@ -428,7 +429,7 @@ class CheckoutPspVerificationTest extends TestCase
             // The other confirm captured the payment while this one waited on the PSP.
             CheckoutSession::whereKey($session->id)->update(['status' => CheckoutSession::STATUS_CAPTURED]);
 
-            return Http::response(['status' => 'AUTHORIZED']);
+            return Http::response(PspAnswer::with(['status' => 'AUTHORIZED']));
         });
 
         $this->confirm($session)
@@ -451,7 +452,7 @@ class CheckoutPspVerificationTest extends TestCase
             ]);
             CheckoutSession::whereKey($session->id)->update(['status' => CheckoutSession::STATUS_ORDER_CREATED]);
 
-            return Http::response(['status' => 'CLOSED']);
+            return Http::response(PspAnswer::with(['status' => 'CLOSED']));
         });
 
         $this->confirm($session)
@@ -472,7 +473,7 @@ class CheckoutPspVerificationTest extends TestCase
                 throw new ConnectionException('Connection refused');
             }
 
-            return Http::response(['status' => 'CLOSED']);
+            return Http::response(PspAnswer::with(['status' => 'CLOSED']));
         });
 
         $this->postJson('/api/v1/checkout/record-payment', [

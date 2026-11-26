@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TabbyService;
 use App\Services\Payment\WebhookVerificationService;
 use Illuminate\Http\JsonResponse;
@@ -171,6 +172,13 @@ class TabbyController extends Controller
         $session = $transaction->checkoutSession;
 
         if (in_array($status, ['authorized', 'approved', 'closed'])) {
+            // The webhook body is the payment: amount and currency as decimals.
+            $paid = PspPaymentStatus::fromDecimal('authorized', $payload['amount'] ?? $payload['payment']['amount'] ?? null, $payload['currency'] ?? $payload['payment']['currency'] ?? null);
+
+            if (! $this->sessionService->paidAmountMatches($session, $transaction, $paid, 'Tabby webhook')) {
+                return response()->json(['ok' => true]);
+            }
+
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_AUTHORIZED,
                 'authorized_at' => now(),

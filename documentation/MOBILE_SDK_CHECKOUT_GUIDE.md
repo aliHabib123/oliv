@@ -291,7 +291,8 @@ request.addHeader("Idempotency-Key", idempotencyKey)
 | 422 | Validation error | Fix request parameters |
 | 402 | Payment not authorized (or `payment_expired`) | Payment failed, show error. Final for this session |
 | 409 | `order_with_store` on confirm: payment received, the store order could not be created and the store completes it by hand | Show the `message` as a success-with-delay notice. Final: don't retry or charge again |
-| 409 | `payment_pending` on confirm: payment still pending at the provider | Not a refusal. Wait `Retry-After` seconds and call confirm again with the same session, at most 10 times; then show "payment still processing". Becomes `402 payment_expired` once the session expires |
+| 409 | `payment_review` on confirm: the provider reports a paid amount or currency other than the checkout total; no order is placed and the store checks the payment | Show the `message`. Final: don't retry confirm or charge again |
+| 409 | `payment_pending` on confirm: payment still pending at the provider, or reported paid without an amount the server can check | Not a refusal. Wait `Retry-After` seconds and call confirm again with the same session, at most 10 times; then show "payment still processing". Becomes `402 payment_expired` once the session expires |
 | 502 | `psp_error` on confirm: the store's payment setup is broken or the provider returned an unknown status | Show a contact-the-store message; don't retry automatically |
 | 503 | `psp_unavailable` on confirm: payment provider unreachable | Not a refusal. Wait `Retry-After` seconds and call confirm again with the same session, at most 10 times; then show "payment still processing" |
 

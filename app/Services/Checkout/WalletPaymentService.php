@@ -5,6 +5,7 @@ namespace App\Services\Checkout;
 use App\Enums\PaymentGatewayType;
 use App\Exceptions\ChargeOutcomeUnknownException;
 use App\Exceptions\InvalidStateTransitionException;
+use App\Exceptions\PaymentUnverifiedException;
 use App\Exceptions\PspApiException;
 use App\Exceptions\WalletPaymentException;
 use App\Models\CheckoutSession;
@@ -143,7 +144,7 @@ class WalletPaymentService
         try {
             $found = match ($gatewayType) {
                 PaymentGatewayType::TAP => $this->tapService->findWalletCharge($reference, $gateway, $attempt->created_at),
-                PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->findWalletCharge($reference, $gateway),
+                PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->findWalletCharge($reference, $gateway, $session->currency),
                 default => throw new PspApiException((string) $attempt->psp_type, 'No wallet lookup for this PSP'),
             };
         } catch (PspApiException $e) {
@@ -188,7 +189,9 @@ class WalletPaymentService
             return null;
         }
 
-        $this->recordPaid($session, $attempt, $found['status']);
+        if ($this->sessionService->paidAmountMatches($session, $attempt, $found['paid'], 'wallet-pay')) {
+            $this->recordPaid($session, $attempt, $found['status']);
+        }
 
         return $attempt->fresh();
     }
@@ -204,9 +207,9 @@ class WalletPaymentService
         [$gatewayType, $gateway] = $this->attemptGateway($session, $attempt);
 
         try {
-            $status = match ($gatewayType) {
+            $paid = match ($gatewayType) {
                 PaymentGatewayType::TAP => $this->tapService->verifyPayment($attempt->psp_transaction_id, $gateway),
-                PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->verifyPayment($attempt->psp_transaction_id, $gateway),
+                PaymentGatewayType::AMAZON_PAYMENT_SERVICES => $this->apsService->verifyPayment($attempt->psp_transaction_id, $gateway, $session),
                 default => throw new PspApiException((string) $attempt->psp_type, 'No wallet lookup for this PSP'),
             };
         } catch (PspApiException $e) {
@@ -218,8 +221,11 @@ class WalletPaymentService
                 'error' => $e->getMessage(),
             ]);
 
-            throw $e->isTransient() ? WalletPaymentException::unavailable() : WalletPaymentException::pspError();
+            // Paid without an amount to check: asked again, never charged again.
+            throw $e->isTransient() || $e instanceof PaymentUnverifiedException ? WalletPaymentException::unavailable() : WalletPaymentException::pspError();
         }
+
+        $status = $paid->status;
 
         if ($status === 'pending') {
             return $attempt;
@@ -233,7 +239,10 @@ class WalletPaymentService
             return null;
         }
 
-        $this->recordPaid($session, $attempt, $status);
+        // Another amount than the session's: flagged for staff; confirm answers payment_review.
+        if ($this->sessionService->paidAmountMatches($session, $attempt, $paid, 'wallet-pay')) {
+            $this->recordPaid($session, $attempt, $status);
+        }
 
         return $attempt->fresh();
     }
@@ -352,7 +361,10 @@ class WalletPaymentService
             throw WalletPaymentException::declined();
         }
 
-        $this->recordPaid($session, $transaction, $result['status']);
+        // Another amount than the session's: flagged for staff; confirm answers payment_review.
+        if ($this->sessionService->paidAmountMatches($session, $transaction, $result['paid'], 'wallet-pay')) {
+            $this->recordPaid($session, $transaction, $result['status']);
+        }
 
         return ['transaction' => $transaction->fresh(), 'redirect_url' => $result['redirect_url']];
     }

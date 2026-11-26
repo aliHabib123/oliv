@@ -84,11 +84,9 @@ class TamaraService
     }
 
     /**
-     * Verify a Tamara payment/order status.
-     *
-     * @return string normalized status: authorized|captured|failed|pending
+     * Verify a Tamara payment/order status. Tamara reports total_amount {amount, currency} as decimals.
      */
-    public function verifyPayment(string $orderId, PaymentGateway $gateway): string
+    public function verifyPayment(string $orderId, PaymentGateway $gateway): PspPaymentStatus
     {
         $config = $gateway->getServerConfig();
         $apiToken = $config['api_token'] ?? null;
@@ -124,13 +122,15 @@ class TamaraService
             'normalized_status' => $status,
         ]);
 
-        return match ($status) {
+        $status = match ($status) {
             'approved', 'authorised', 'authorized' => 'authorized',
             'fully_captured', 'partially_captured', 'captured' => 'captured',
             'declined', 'expired', 'canceled', 'cancelled', 'fully_refunded' => 'failed',
             'new', 'on_hold', 'authorise_pending', 'updated' => 'pending',
             default => throw $this->unknownStatus($orderId, $data['status'] ?? null),
         };
+
+        return PspPaymentStatus::fromDecimal($status, $data['total_amount']['amount'] ?? null, $data['total_amount']['currency'] ?? null)->verified('tamara');
     }
 
     private function unknownStatus(string $orderId, mixed $status): PspApiException

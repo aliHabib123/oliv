@@ -2,10 +2,12 @@
 
 namespace App\Services\Checkout;
 
+use App\Exceptions\PaymentUnverifiedException;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\AmazonPaymentService;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TabbyService;
 use App\Services\Payment\TamaraService;
 use App\Services\Payment\TapService;
@@ -23,6 +25,9 @@ class PaymentVerifier
 
     /** The PSP does not know the payment: not paid. */
     public const DECLINED = 'declined';
+
+    /** Reported paid, but not provably this session's payment (no amount, another APS reference): ask again. */
+    public const UNCLEAR = 'unclear';
 
     /** Our setup is broken or the PSP's answer needs staff: not a shopper decline. */
     public const PSP_ERROR = 'psp_error';
@@ -44,11 +49,11 @@ class PaymentVerifier
     ) {}
 
     /**
-     * @return string authorized|captured|failed|pending
+     * @return PspPaymentStatus status authorized|captured|failed|pending, with the amount the PSP reports
      *
      * @throws \Throwable classify it with outcome()
      */
-    public function verify(CheckoutSession $session, PaymentTransaction $transaction): string
+    public function verify(CheckoutSession $session, PaymentTransaction $transaction): PspPaymentStatus
     {
         // The transaction's own PSP: record-payment can add another PSP and overwrite the session's.
         // The APS endpoints store the gateway type, record-payment the short name.
@@ -105,8 +110,8 @@ class PaymentVerifier
                 'tabby' => $this->tabbyService->verifyPayment($transaction->psp_transaction_id, $gateway),
                 'tamara' => $this->tamaraService->verifyPayment($transaction->psp_transaction_id, $gateway),
                 'tap' => $this->tapService->verifyPayment($transaction->psp_transaction_id, $gateway),
-                'aps' => $this->apsService->verifyPayment($transaction->psp_transaction_id, $gateway),
-                default => 'failed',
+                'aps' => $this->apsService->verifyPayment($transaction->psp_transaction_id, $gateway, $session),
+                default => new PspPaymentStatus('failed'),
             };
         } catch (PspApiException $e) {
             if ($e->credentialsRejected()) {
@@ -118,10 +123,14 @@ class PaymentVerifier
     }
 
     /**
-     * What a verify() exception means for the payment: UNAVAILABLE, DECLINED or PSP_ERROR.
+     * What a verify() exception means for the payment: UNAVAILABLE, UNCLEAR, DECLINED or PSP_ERROR.
      */
     public function outcome(\Throwable $e): string
     {
+        if ($e instanceof PaymentUnverifiedException) {
+            return self::UNCLEAR;
+        }
+
         if (! $e instanceof PspApiException || $e->isTransient()) {
             return self::UNAVAILABLE;
         }

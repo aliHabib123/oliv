@@ -73,11 +73,9 @@ class TabbyService
     }
 
     /**
-     * Verify a Tabby payment status.
-     *
-     * @return string normalized status: authorized|captured|failed|pending
+     * Verify a Tabby payment status. Tabby reports amount and currency as decimals.
      */
-    public function verifyPayment(string $paymentId, PaymentGateway $gateway): string
+    public function verifyPayment(string $paymentId, PaymentGateway $gateway): PspPaymentStatus
     {
         $config = $gateway->getServerConfig();
         $secretKey = $config['secret_key'] ?? null;
@@ -113,13 +111,15 @@ class TabbyService
             'normalized_status' => $status,
         ]);
 
-        return match ($status) {
+        $status = match ($status) {
             'authorized', 'approved' => 'authorized',
             'closed', 'captured' => 'captured',
             'rejected', 'expired', 'error', 'canceled', 'cancelled' => 'failed',
             'created', 'new' => 'pending',
             default => throw $this->unknownStatus($paymentId, $data['status'] ?? null),
         };
+
+        return PspPaymentStatus::fromDecimal($status, $data['amount'] ?? null, $data['currency'] ?? null)->verified('tabby');
     }
 
     private function unknownStatus(string $paymentId, mixed $status): PspApiException

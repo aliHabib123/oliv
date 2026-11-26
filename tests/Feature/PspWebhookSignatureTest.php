@@ -123,6 +123,7 @@ class PspWebhookSignatureTest extends TestCase
     public function test_valid_signature_is_accepted(string $psp, string $uri, string $header, array $payload, string $secretField): void
     {
         $transaction = $this->transaction($psp, self::SECRETS[$psp]);
+        Http::fake(['*/orders/psp-123' => Http::response(['status' => 'approved', 'total_amount' => ['amount' => 100, 'currency' => 'AED']])]);
 
         $this->postJson($uri, $payload, [$header => self::hmac($payload, self::SECRETS[$psp][$secretField])])->assertOk()->assertJson(['ok' => true]);
         $this->assertAuthorized($transaction);
@@ -225,8 +226,7 @@ class PspWebhookSignatureTest extends TestCase
         return [
             // A charge id the session doesn't hold has no transaction to update (card 3.9).
             'another charge' => [['id' => 'chg_TS01OTHER'], 404, 'Transaction not found'],
-            'lower amount' => [['amount' => 1], 400, 'Charge does not match the session'],
-            'other currency' => [['currency' => 'SAR'], 400, 'Charge does not match the session'],
+            // The session's own charge with another amount or currency is flagged instead (card 3.12, PaidAmountCheckTest).
         ];
     }
 

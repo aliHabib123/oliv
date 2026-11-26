@@ -79,11 +79,9 @@ class TapService
     }
 
     /**
-     * Verify a Tap payment status.
-     *
-     * @return string normalized status: authorized|captured|failed|pending
+     * Verify a Tap payment status. Tap reports amount and currency as decimals.
      */
-    public function verifyPayment(string $chargeId, PaymentGateway $gateway): string
+    public function verifyPayment(string $chargeId, PaymentGateway $gateway): PspPaymentStatus
     {
         // A wallet attempt whose charge answer never came is held under our reference (yc_...).
         if (str_starts_with($chargeId, self::WALLET_REFERENCE_PREFIX)) {
@@ -91,8 +89,12 @@ class TapService
                 ?->paymentTransactions()->where('psp_transaction_id', $chargeId)->first()?->created_at ?? now();
             $found = $this->findWalletCharge($chargeId, $gateway, $attemptAt);
 
+            if ($found) {
+                return $found['paid']->verified('tap');
+            }
+
             // Not at Tap once the charge request can no longer be in flight: it never went through.
-            return $found['status'] ?? ($attemptAt->diffInSeconds(now(), true) < ChargeOutcomeUnknownException::IN_FLIGHT_SECONDS ? 'pending' : 'failed');
+            return new PspPaymentStatus($attemptAt->diffInSeconds(now(), true) < ChargeOutcomeUnknownException::IN_FLIGHT_SECONDS ? 'pending' : 'failed');
         }
 
         $config = $gateway->getServerConfig();
@@ -128,7 +130,7 @@ class TapService
 
         $data = $response->json();
 
-        return $this->normalizeStatus($chargeId, $data['status'] ?? null);
+        return PspPaymentStatus::fromDecimal($this->normalizeStatus($chargeId, $data['status'] ?? null), $data['amount'] ?? null, $data['currency'] ?? null)->verified('tap');
     }
 
     /**
@@ -157,7 +159,7 @@ class TapService
      * into a card token, then charges it. $reference is ours, unique per attempt.
      *
      * @param  array  $token  Apple Pay's PKPaymentToken {paymentData, ...}, or the decoded Google Pay token
-     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string, paid: PspPaymentStatus}
      *
      * @throws PspApiException
      */
@@ -195,7 +197,7 @@ class TapService
     }
 
     /**
-     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string, paid: PspPaymentStatus}
      */
     private function createWalletCharge(CheckoutSession $session, array $config, string $secretKey, string $baseUrl, string $wallet, string $tokenId, string $reference): array
     {
@@ -260,7 +262,7 @@ class TapService
      * never came: Tap lists the charges created around the attempt, page by page. Null when Tap
      * has no such charge.
      *
-     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string}|null
+     * @return array{psp_transaction_id: string, status: string, psp_status: string, redirect_url: ?string, paid: PspPaymentStatus}|null
      *
      * @throws PspApiException when Tap can't be asked or its answer is not conclusive
      */
@@ -336,6 +338,7 @@ class TapService
             'status' => $status,
             'psp_status' => strtolower((string) ($charge['status'] ?? '')),
             'redirect_url' => $status === 'pending' ? ($charge['transaction']['url'] ?? null) : null,
+            'paid' => PspPaymentStatus::fromDecimal($status, $charge['amount'] ?? null, $charge['currency'] ?? null),
         ];
     }
 
