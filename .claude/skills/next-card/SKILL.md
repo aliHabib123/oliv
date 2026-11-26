@@ -26,7 +26,7 @@ If the card has no branch yet:
 - Base: the branch of an unmerged card it depends on in the same repo; otherwise the repo's `release/sprint-2` if it exists and isn't merged into `main` yet (it holds every Week 2 card); otherwise `main` for the backend. For mobile, use `main` if `git merge-base --is-ancestor ms-branch-new main` succeeds, else `ms-branch-new`, and note that in the status Notes.
 - If it depends on two unmerged branches in the same repo, create from one and `git merge --no-edit` the other into the **card branch** (never into `main`).
 - `git -C <repo> worktree add <worktree-path> -b <branch> <base>`
-- Backend worktree: `composer install -q --no-interaction`, `cp ~/Herd/oliv/.env .env` if missing. Mobile: `flutter pub get`.
+- Backend worktree: `composer install -q --no-interaction`, `cp ~/Herd/oliv/.env .env` if missing, then give it its own database so nothing touches Ali's local MySQL: set `DB_CONNECTION=sqlite` and `DB_DATABASE=<worktree-path>/database/card.sqlite` in that `.env`, `touch database/card.sqlite`, `php artisan migrate -q`. Never run `migrate` or seeders against Ali's database. Mobile: `flutter pub get`.
 
 Record the branch, repo and `in-progress` in the status file.
 

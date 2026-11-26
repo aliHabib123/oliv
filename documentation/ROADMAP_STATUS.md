@@ -39,6 +39,11 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | M3.6 | Mobile | merged | card/M3.6-wallet-payments | yottocode-app | Merged locally (26 Nov, 8551264) after a 3rd fix pass; QA PASS at 5aee381. LOW follow-ups → B16. 🔑 Device tests: wallets, KWD on APS/Tap, sign-out with a kept wallet session. Details: card-notes/M3.6.md |
 | M3.7 | Mobile | merged | card/M3.7-customer-push | yottocode-app | Merged locally (26 Nov, 3712d7c) with 3.10. 🔑 Device test: push after sign-in/sign-out. |
 | M3.9 | Mobile | merged | card/M3.9-tamara-server | yottocode-app | Merged locally (26 Nov, 2b85b3e) with 3.11. 🔑 Device test: Tamara via the server (en/ar), APS card with the server's merchant reference. |
+| 3.12 | API | todo | | oliv | Was B15. Paid amount/currency checked against the session. |
+| 3.13 | API | todo | | oliv | Was B13. Needs 3.12 merged or as base (same payment files). |
+| 3.14 | API | todo | | oliv | Was B12. |
+| 3.15 | API | todo | | oliv | Was B14. |
+| M3.10 | Mobile | todo | | yottocode-app | Was B16 (app part). Base app main (has 3.6's 409 `order_with_store`). |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -172,3 +177,4 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-11-26 · M3.6 · 3rd fix pass (wallet session tied to shopper, cleared on sign-out) → QA PASS · 5aee381
 2026-11-26 · all · Ali: merge everything into local main. Backend main: 3.7–3.11 + 3.6 squashed, plus merge fixups (1494 tests, 1 known fail) · d54d65e
 2026-11-26 · all · App main: M3.3, M3.5, M3.7, M3.9, M3.6 squashed, plus merge fixups (1167 tests, 0 analyzer errors). Nothing pushed · 53497da
+2026-11-26 · plan · Ali: backlog B15, B13, B12, B14 → Week 3 API cards 3.12–3.15 (in that order); B16 → M3.10 (+ server part in 3.12) · —
