@@ -87,6 +87,7 @@ class ShopifyFixtures
             'orderCreate' => 'admin_order_create',
             'orderMarkAsPaid' => 'admin_mark_paid',
             'getOrder' => ($variables['id'] ?? null) === self::ORDER_ID ? 'admin_order' : 'admin_order_not_found',
+            'searchCustomers' => 'admin_search_customers',
             'findOrder' => ($variables['query'] ?? null) === 'name:"#1142"' ? 'admin_find_order' : 'admin_find_order_empty',
             'CustomerAccessTokenCreate' => ($variables['input']['password'] ?? null) === 'secret-pass' ? 'customer_access_token_create' : 'customer_access_token_invalid',
             'CustomerAccessTokenDelete' => 'customer_access_token_delete',

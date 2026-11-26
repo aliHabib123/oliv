@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class DeviceToken extends Model
 {
@@ -53,6 +54,11 @@ class DeviceToken extends Model
                 ->whereColumn('customer_tokens.customer_id', 'device_tokens.customer_id'));
     }
 
+    /**
+     * Register or refresh a device of one client. Only a valid customer token links (or
+     * relinks) it; without one an existing link is kept, since anyone holding the push token
+     * could send that request (card 3.15). Ending the session unlinks it (CustomerSessions).
+     */
     public static function registerToken(
         int $tenantId,
         string $pushToken,
@@ -64,22 +70,37 @@ class DeviceToken extends Model
         ?array $metadata = null,
         ?CustomerToken $customerToken = null
     ): self {
-        return static::updateOrCreate(
-            [
-                'tenant_id' => $tenantId,
-                'push_token' => $pushToken,
-            ],
-            [
-                'user_id' => $userId,
-                'customer_id' => $customerToken?->customer_id,
-                'customer_token_id' => $customerToken?->id,
-                'provider' => $provider,
-                'device_type' => $deviceType,
-                'platform' => $platform,
-                'app_version' => $appVersion,
-                'metadata' => $metadata,
-                'last_active_at' => now(),
-            ]
-        );
+        $attributes = [
+            'user_id' => $userId,
+            'provider' => $provider,
+            'device_type' => $deviceType,
+            'platform' => $platform,
+            'app_version' => $appVersion,
+            'metadata' => $metadata,
+            'last_active_at' => now(),
+        ];
+
+        if ($customerToken) {
+            $attributes += ['customer_id' => $customerToken->customer_id, 'customer_token_id' => $customerToken->id];
+        }
+
+        $key = ['tenant_id' => $tenantId, 'push_token' => $pushToken];
+
+        try {
+            return static::updateOrCreate($key, $attributes);
+        } catch (UniqueConstraintViolationException) {
+            // A concurrent first registration of the same device created it first.
+            return static::updateOrCreate($key, $attributes);
+        }
+    }
+
+    /**
+     * Whether the device is linked to a shopper whose session is still active, i.e. one
+     * that only that shopper's token may unlink.
+     */
+    public function isLinkedToActiveSession(): bool
+    {
+        return $this->customer_id !== null
+            && static::whereKey($this->getKey())->signedIn()->exists();
     }
 }

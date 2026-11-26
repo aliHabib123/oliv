@@ -2833,13 +2833,13 @@
                     "Device Tokens"
                 ],
                 "summary": "Register device push token",
-                "description": "Send X-Customer-Token when the shopper is signed in: the device then gets pushes sent to that shopper. Without it, or with a token that is no longer valid, the device is registered as a guest (unlinked); registration never fails on the token. Re-register after sign-in and sign-out. See contracts/devices/v1.",
+                "description": "Send X-Customer-Token when the shopper is signed in: the device is then linked to that shopper and gets pushes sent to them. Without it, or with a token that is no longer valid, registration still succeeds but never changes an existing link: only the linked shopper's own sign-out, password change or account deletion unlinks a device, and another shopper's valid token relinks it. A new device is registered as a guest. Re-register after sign-in and sign-out. See contracts/devices/v1.",
                 "operationId": "7f684530b24cee91176acd5c9e820aa4",
                 "parameters": [
                     {
                         "name": "X-Customer-Token",
                         "in": "header",
-                        "description": "The signed-in shopper's token; links the device to them. Missing or invalid: registered unlinked.",
+                        "description": "The signed-in shopper's token; links the device to them. Missing or invalid: the device's link is left as it is (a new device is a guest).",
                         "required": false,
                         "schema": {
                             "type": "string"
@@ -2894,7 +2894,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Device token registered; data.customer_linked tells whether it is linked to the signed-in shopper"
+                        "description": "Device token registered; data.customer_linked is true when this request's X-Customer-Token linked it to that shopper"
                     },
                     "400": {
                         "description": "Tenant not found"
@@ -2916,7 +2916,19 @@
                     "Device Tokens"
                 ],
                 "summary": "Unregister device push token",
+                "description": "A device linked to a signed-in shopper (an active session) can only be unregistered with that shopper's X-Customer-Token.",
                 "operationId": "0d1286cf38115be82f527ef55d11fc1b",
+                "parameters": [
+                    {
+                        "name": "X-Customer-Token",
+                        "in": "header",
+                        "description": "Needed when the device is linked to a signed-in shopper: that shopper's token.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -2941,6 +2953,9 @@
                     },
                     "400": {
                         "description": "Tenant not found"
+                    },
+                    "403": {
+                        "description": "The device is linked to a signed-in shopper and the request has no X-Customer-Token of theirs"
                     },
                     "422": {
                         "description": "Validation failed"

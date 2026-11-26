@@ -406,6 +406,33 @@ class ShopifyAdminService
     }
 
     /**
+     * Customer nodes matching a Shopify customer search string, most recently updated first.
+     * Needs the `read_customers` scope.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function searchCustomers(Tenant $tenant, string $query, int $first = 20): array
+    {
+        $graphql = <<<'GRAPHQL'
+            query searchCustomers($query: String!, $first: Int!) {
+                customers(first: $first, query: $query, sortKey: UPDATED_AT, reverse: true) {
+                    nodes {
+                        id
+                        firstName
+                        lastName
+                        defaultEmailAddress { emailAddress }
+                        defaultPhoneNumber { phoneNumber }
+                    }
+                }
+            }
+        GRAPHQL;
+
+        $data = $this->adminGraphql($tenant, $graphql, ['query' => $query, 'first' => $first]);
+
+        return array_values(array_filter($data['customers']['nodes'] ?? [], 'is_array'));
+    }
+
+    /**
      * Make the app's subscriptions match `$uris` (topic => callback URL), idempotently: one already
      * at the URL is kept, one for the topic at another URL is moved to it, otherwise one is created.
      * Lists only this app's subscriptions, so other apps on the shop are untouched.

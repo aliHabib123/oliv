@@ -13,6 +13,7 @@ use App\Services\Commerce\Data\CartLineUpdate;
 use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\CategoryType;
 use App\Services\Commerce\Data\Collection;
+use App\Services\Commerce\Data\Customer;
 use App\Services\Commerce\Data\CustomerAccess;
 use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\Money;
@@ -280,6 +281,20 @@ abstract class AdapterTestKit extends TestCase
         }
 
         $provider->logOut($access->token);
+    }
+
+    public function test_customer_search_finds_store_accounts(): void
+    {
+        $email = mb_strtolower($this->known('customer_email'));
+
+        $found = $this->provider()->searchCustomers(strstr($email, '@', true), 10);
+
+        $this->assertContainsOnlyInstancesOf(Customer::class, $found);
+        $this->assertContains($email, array_map(fn (Customer $customer) => mb_strtolower($customer->email), $found));
+        foreach ($found as $customer) {
+            $this->assertNotSame('', $customer->id);
+        }
+        $this->assertSame([], $this->provider()->searchCustomers('  '));
     }
 
     public function test_store_settings_and_branding(): void

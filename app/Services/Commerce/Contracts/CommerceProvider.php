@@ -211,6 +211,16 @@ interface CommerceProvider
     public function customer(string $customerToken): ?Customer;
 
     /**
+     * The store's customer accounts whose email or name matches `$term`, for the client's
+     * portal (picking a shopper to push to), never for shoppers. Not only shoppers who used
+     * the app. Items carry at least id and email; defaultAddress may be null. An empty term
+     * returns no one. Never cached.
+     *
+     * @return list<Customer>
+     */
+    public function searchCustomers(string $term, int $limit = 20): array;
+
+    /**
      * @throws InvalidInputException
      * @throws InvalidCustomerTokenException
      */

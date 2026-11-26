@@ -16,10 +16,10 @@ class DeviceTokenController extends Controller
         path: '/v1/device-tokens/register',
         tags: ['Device Tokens'],
         summary: 'Register device push token',
-        description: 'Send X-Customer-Token when the shopper is signed in: the device then gets pushes sent to that shopper. Without it, or with a token that is no longer valid, the device is registered as a guest (unlinked); registration never fails on the token. Re-register after sign-in and sign-out. See contracts/devices/v1.',
+        description: 'Send X-Customer-Token when the shopper is signed in: the device is then linked to that shopper and gets pushes sent to them. Without it, or with a token that is no longer valid, registration still succeeds but never changes an existing link: only the linked shopper\'s own sign-out, password change or account deletion unlinks a device, and another shopper\'s valid token relinks it. A new device is registered as a guest. Re-register after sign-in and sign-out. See contracts/devices/v1.',
         security: [['XAppKey' => []]]
     )]
-    #[OA\Parameter(name: 'X-Customer-Token', in: 'header', required: false, description: 'The signed-in shopper\'s token; links the device to them. Missing or invalid: registered unlinked.', schema: new OA\Schema(type: 'string'))]
+    #[OA\Parameter(name: 'X-Customer-Token', in: 'header', required: false, description: 'The signed-in shopper\'s token; links the device to them. Missing or invalid: the device\'s link is left as it is (a new device is a guest).', schema: new OA\Schema(type: 'string'))]
     #[OA\RequestBody(
         required: true,
         content: new OA\JsonContent(
@@ -34,7 +34,7 @@ class DeviceTokenController extends Controller
             ]
         )
     )]
-    #[OA\Response(response: 201, description: 'Device token registered; data.customer_linked tells whether it is linked to the signed-in shopper')]
+    #[OA\Response(response: 201, description: 'Device token registered; data.customer_linked is true when this request\'s X-Customer-Token linked it to that shopper')]
     #[OA\Response(response: 400, description: 'Tenant not found')]
     #[OA\Response(response: 422, description: 'Validation failed')]
     public function register(Request $request): JsonResponse
@@ -66,6 +66,8 @@ class DeviceTokenController extends Controller
                 ], 400);
             }
 
+            $customerToken = $request->attributes->get(ResolveCustomerToken::ATTRIBUTE);
+
             $deviceToken = DeviceToken::registerToken(
                 tenantId: $tenant->id,
                 pushToken: $request->push_token,
@@ -74,7 +76,7 @@ class DeviceTokenController extends Controller
                 platform: $request->platform,
                 appVersion: $request->app_version,
                 metadata: $request->metadata,
-                customerToken: $request->attributes->get(ResolveCustomerToken::ATTRIBUTE)
+                customerToken: $customerToken
             );
 
             return response()->json([
@@ -84,7 +86,7 @@ class DeviceTokenController extends Controller
                     'id' => $deviceToken->id,
                     'push_token' => $deviceToken->push_token,
                     'provider' => $deviceToken->provider,
-                    'customer_linked' => $deviceToken->customer_id !== null,
+                    'customer_linked' => $customerToken !== null && $deviceToken->customer_id === $customerToken->customer_id,
                     'registered_at' => $deviceToken->created_at,
                 ],
             ], 201);
@@ -101,8 +103,10 @@ class DeviceTokenController extends Controller
         path: '/v1/device-tokens/unregister',
         tags: ['Device Tokens'],
         summary: 'Unregister device push token',
+        description: 'A device linked to a signed-in shopper (an active session) can only be unregistered with that shopper\'s X-Customer-Token.',
         security: [['XAppKey' => []]]
     )]
+    #[OA\Parameter(name: 'X-Customer-Token', in: 'header', required: false, description: 'Needed when the device is linked to a signed-in shopper: that shopper\'s token.', schema: new OA\Schema(type: 'string'))]
     #[OA\RequestBody(
         required: true,
         content: new OA\JsonContent(
@@ -114,6 +118,7 @@ class DeviceTokenController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Device token unregistered')]
     #[OA\Response(response: 400, description: 'Tenant not found')]
+    #[OA\Response(response: 403, description: 'The device is linked to a signed-in shopper and the request has no X-Customer-Token of theirs')]
     #[OA\Response(response: 422, description: 'Validation failed')]
     public function unregister(Request $request): JsonResponse
     {
@@ -139,13 +144,23 @@ class DeviceTokenController extends Controller
                 ], 400);
             }
 
-            $deleted = DeviceToken::where('tenant_id', $tenant->id)
+            $device = DeviceToken::where('tenant_id', $tenant->id)
                 ->where('push_token', $request->push_token)
-                ->delete();
+                ->first();
+
+            if ($device?->isLinkedToActiveSession()
+                && $request->attributes->get(ResolveCustomerToken::ATTRIBUTE)?->customer_id !== $device->customer_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This device is signed in to a customer account; send that customer\'s X-Customer-Token to unregister it',
+                ], 403);
+            }
+
+            $device?->delete();
 
             return response()->json([
                 'success' => true,
-                'message' => $deleted ? 'Device token unregistered successfully' : 'Device token not found',
+                'message' => $device ? 'Device token unregistered successfully' : 'Device token not found',
             ], 200);
         } catch (\Exception $e) {
             return response()->json([

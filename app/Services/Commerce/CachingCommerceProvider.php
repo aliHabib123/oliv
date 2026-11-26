@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Cache;
  * `commerce:{tenant_id}:v{version}:{method}:{sha1(platform, context, normalised args)}`,
  * so each language and country is cached separately; bumping the
  * client's version (forget()) drops all of them without touching other clients.
- * Store settings are cached like the catalog. Cart, order, customer account and
+ * Store settings are cached like the catalog. Cart, order, customer account, customer search and
  * onboarding calls are never cached.
  */
 class CachingCommerceProvider implements CommerceProvider
@@ -223,6 +223,11 @@ class CachingCommerceProvider implements CommerceProvider
     public function customer(string $customerToken): ?Customer
     {
         return $this->inner->customer($customerToken);
+    }
+
+    public function searchCustomers(string $term, int $limit = 20): array
+    {
+        return $this->inner->searchCustomers($term, $limit);
     }
 
     public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult

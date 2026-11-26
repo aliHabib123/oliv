@@ -5,7 +5,7 @@ namespace App\Services\Commerce\Data;
 use Illuminate\Contracts\Support\Arrayable;
 
 /**
- * A signed-in shopper's account. `id` is opaque; `phone` is E.164 or null.
+ * A shopper's account. `id` is opaque; `phone` is E.164 or null.
  */
 final readonly class Customer implements Arrayable
 {

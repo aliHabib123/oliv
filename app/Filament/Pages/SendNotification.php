@@ -8,6 +8,9 @@ use App\Models\KnownCustomer;
 use App\Models\PushSend;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Data\Customer;
+use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Push\PushAudience;
 use App\Services\Push\PushSender;
 use BackedEnum;
@@ -24,6 +27,8 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Log;
+use Livewire\Attributes\Locked;
 
 class SendNotification extends Page implements HasForms
 {
@@ -48,6 +53,15 @@ class SendNotification extends Page implements HasForms
     public ?array $data = [];
 
     public ?Tenant $tenant = null;
+
+    /**
+     * Customers the picker's searches found in this client's store, id => label. Only the
+     * server sets it, so a picked id must have come from this client's own search.
+     *
+     * @var array<string, string>
+     */
+    #[Locked]
+    public array $customerLabels = [];
 
     public function mount(): void
     {
@@ -121,7 +135,7 @@ class SendNotification extends Page implements HasForms
         $target = $data['target'] ?? PushAudience::ALL_DEVICES;
         $options = ['customer_id' => $data['customer_id'] ?? null, 'days' => $data['days'] ?? null];
 
-        if ($target === PushAudience::CUSTOMER && ! $this->knownCustomer($options['customer_id'])) {
+        if ($target === PushAudience::CUSTOMER && ! $this->customerLabel($options['customer_id'])) {
             Notification::make()
                 ->title('Pick a customer')
                 ->danger()
@@ -165,6 +179,12 @@ class SendNotification extends Page implements HasForms
                     'message' => '',
                     'custom_data' => '',
                 ]);
+            } elseif ($send->status === PushSend::STATUS_NO_DEVICES && $target === PushAudience::CUSTOMER) {
+                Notification::make()
+                    ->title('Nothing sent')
+                    ->body('This customer isn\'t signed in to the app on any device.')
+                    ->warning()
+                    ->send();
             } else {
                 Notification::make()
                     ->title('Failed to send notification')
@@ -181,13 +201,14 @@ class SendNotification extends Page implements HasForms
         }
     }
 
-    private function knownCustomer(?string $customerId): ?KnownCustomer
+    private function customerLabel(?string $customerId): ?string
     {
         if (! $this->tenant || blank($customerId)) {
             return null;
         }
 
-        return KnownCustomer::where('tenant_id', $this->tenant->id)->where('customer_id', $customerId)->first();
+        return $this->customerLabels[$customerId]
+            ?? KnownCustomer::where('tenant_id', $this->tenant->id)->where('customer_id', $customerId)->first()?->label();
     }
 
     public function form(Schema $schema): Schema
@@ -209,7 +230,7 @@ class SendNotification extends Page implements HasForms
                     ->placeholder('Search by email or name')
                     ->searchable()
                     ->getSearchResultsUsing(fn (string $search): array => $this->searchCustomers($search))
-                    ->getOptionLabelUsing(fn (?string $value): ?string => $this->knownCustomer($value)?->label())
+                    ->getOptionLabelUsing(fn (?string $value): ?string => $this->customerLabel($value))
                     ->visible(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
                     ->required(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
                     ->live()
@@ -256,15 +277,52 @@ class SendNotification extends Page implements HasForms
     }
 
     /**
+     * The client's store customers (all of them, not only app users), marked when none of
+     * their devices is signed in to the app. Falls back to customers seen in the app when
+     * the store can't be searched.
+     *
      * @return array<string, string> customer id => "Name <email>", this client's customers only
      */
     private function searchCustomers(string $search): array
     {
-        if (! $this->tenant) {
+        if (! $this->tenant || trim($search) === '') {
             return [];
         }
 
-        return KnownCustomer::search($this->tenant, $search);
+        try {
+            $labels = collect(app(CommerceManager::class)->forTenant($this->tenant)->searchCustomers($search))
+                ->mapWithKeys(fn (Customer $customer) => [$customer->id => self::label($customer)])
+                ->all();
+        } catch (CommerceException $e) {
+            Log::warning('SendNotification: store customer search failed, using customers seen in the app', [
+                'tenant_id' => $this->tenant->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            $labels = KnownCustomer::search($this->tenant, $search);
+        }
+
+        $reachable = app(PushAudience::class)->customersWithDevices($this->tenant, array_map('strval', array_keys($labels)));
+
+        foreach ($labels as $id => $label) {
+            $labels[$id] = in_array((string) $id, $reachable, true) ? $label : "{$label} (no device)";
+        }
+
+        $this->customerLabels = array_slice(array_replace($this->customerLabels, $labels), -200, null, true);
+
+        return $labels;
+    }
+
+    private static function label(Customer $customer): string
+    {
+        $name = trim("{$customer->firstName} {$customer->lastName}");
+        $contact = $customer->email !== '' ? $customer->email : $customer->phone;
+
+        return match (true) {
+            $name !== '' && $contact !== null => "{$name} <{$contact}>",
+            $name !== '' => $name,
+            default => $contact ?? $customer->id,
+        };
     }
 
     private function audienceSummary(?string $target, ?string $customerId, mixed $days): string
@@ -275,7 +333,7 @@ class SendNotification extends Page implements HasForms
 
         $target ??= PushAudience::ALL_DEVICES;
 
-        if ($target === PushAudience::CUSTOMER && ! $this->knownCustomer($customerId)) {
+        if ($target === PushAudience::CUSTOMER && ! $this->customerLabel($customerId)) {
             return 'Pick a customer';
         }
 
@@ -287,6 +345,10 @@ class SendNotification extends Page implements HasForms
 
         if ($target === PushAudience::ALL_DEVICES) {
             return $audience['devices'].' device(s) will receive this notification';
+        }
+
+        if ($target === PushAudience::CUSTOMER && $audience['devices'] === 0) {
+            return 'This customer isn\'t signed in to the app on any device, so nothing will be sent';
         }
 
         return "{$audience['customers']} customer(s) on {$audience['devices']} device(s) will receive this notification";

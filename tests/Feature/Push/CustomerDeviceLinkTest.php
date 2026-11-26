@@ -13,6 +13,7 @@ use Tests\Feature\Customer\CustomerApiTestCase;
 /**
  * Card 3.10: a device registered with a valid X-Customer-Token is linked to that shopper,
  * and ending the session (sign out, password change, account deletion, expiry) unlinks it.
+ * Card 3.15: registering without a valid token leaves the link alone.
  */
 class CustomerDeviceLinkTest extends CustomerApiTestCase
 {
@@ -68,27 +69,29 @@ class CustomerDeviceLinkTest extends CustomerApiTestCase
         $this->assertSame(['player-1'], $this->signedInDevices());
     }
 
-    public function test_registering_without_a_token_unlinks_the_device(): void
+    public function test_registering_without_a_token_keeps_the_link(): void
     {
-        [$token] = $this->signIn();
+        [$token, $customerId] = $this->signIn();
         $this->register(token: $token)->assertCreated();
 
+        // Card 3.15: anyone holding the push token can send this, so it can't unlink.
         $this->register()->assertCreated()->assertJsonPath('data.customer_linked', false);
 
-        $this->assertNull($this->device()->customer_id);
-        $this->assertNull($this->device()->customer_token_id);
+        $this->assertSame($customerId, $this->device()->customer_id);
+        $this->assertSame(['player-1'], $this->signedInDevices());
         $this->assertSame(1, DeviceToken::count());
     }
 
-    public function test_an_invalid_token_never_fails_registration_and_unlinks(): void
+    public function test_an_invalid_token_never_fails_registration_and_keeps_the_link(): void
     {
-        [$token] = $this->signIn();
+        [$token, $customerId] = $this->signIn();
         $this->register(token: $token)->assertCreated();
 
         $this->register(token: 'not-a-real-token-but-long-enough-0123456789')->assertCreated()->assertJsonPath('data.customer_linked', false);
-        $this->assertNull($this->device()->customer_id);
+        $this->assertSame($customerId, $this->device()->customer_id);
 
         $this->register(token: 'x')->assertCreated()->assertJsonPath('data.customer_linked', false);
+        $this->assertSame(['player-1'], $this->signedInDevices());
     }
 
     public function test_a_revoked_or_expired_token_registers_unlinked(): void

@@ -378,6 +378,32 @@ class ShopifyCustomerProviderTest extends TestCase
         $this->provider()->requestCustomerErasure(self::SESSION);
     }
 
+    public function test_customer_search_uses_the_admin_api_with_a_term_that_cannot_add_filters(): void
+    {
+        $this->answers['searchCustomers'] = ShopifyFixtures::load('admin_search_customers');
+
+        $found = $this->provider()->searchCustomers('  Sara  state:disabled OR (tag:vip) "x" -', 500);
+
+        $call = $this->calls('searchCustomers')[0];
+        $this->assertTrue($call['admin']);
+        $this->assertSame(['query' => 'Sara* statedisabled* tagvip* x*', 'first' => 50], $call['variables']);
+        $this->assertSame(
+            [['gid://shopify/Customer/7712345678901', 'sara.ali@example.com', 'Sara', 'Ali', '+971501234567'], ['gid://shopify/Customer/7712345678902', '', null, null, '+971509876543']],
+            array_map(fn ($customer) => [$customer->id, $customer->email, $customer->firstName, $customer->lastName, $customer->phone], $found),
+        );
+
+        $this->assertSame([], $this->provider()->searchCustomers(' OR () '));
+        $this->assertCount(1, $this->calls('searchCustomers'));
+    }
+
+    public function test_customer_search_without_the_read_customers_scope_is_a_commerce_error(): void
+    {
+        $this->answers['searchCustomers'] = ['errors' => [['message' => 'Access denied for customers field. Required access: `read_customers` access scope.', 'extensions' => ['code' => 'ACCESS_DENIED']]]];
+
+        $this->expectException(CommerceException::class);
+        $this->provider()->searchCustomers('sara');
+    }
+
     public function test_api_answers_through_shopify_match_the_contract(): void
     {
         $this->answers['Customer'] = ShopifyFixtures::load('customer');

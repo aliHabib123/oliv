@@ -80,6 +80,25 @@ class PushAudience
     }
 
     /**
+     * Which of these customers a one-customer push would reach.
+     *
+     * @param  list<string>  $customerIds
+     * @return list<string>
+     */
+    public function customersWithDevices(Tenant $tenant, array $customerIds): array
+    {
+        if ($customerIds === []) {
+            return [];
+        }
+
+        return $this->devices($tenant, self::SIGNED_IN)
+            ->whereIn('device_tokens.customer_id', $customerIds)
+            ->distinct()
+            ->pluck('device_tokens.customer_id')
+            ->all();
+    }
+
+    /**
      * The target's push tokens, read $chunk rows at a time.
      *
      * @return LazyCollection<int, string>

@@ -535,6 +535,29 @@ class ShopifyProvider implements CommerceProvider
     }
 
     /**
+     * Admin API `customers(query:)` (needs `read_customers`). Each word becomes a prefix
+     * term; search syntax characters are dropped so the term can't add filters.
+     */
+    public function searchCustomers(string $term, int $limit = 20): array
+    {
+        $words = collect(preg_split('/\s+/u', mb_substr(trim($term), 0, 100)) ?: [])
+            ->map(fn (string $word) => ltrim((string) preg_replace('/[^\p{L}\p{N}@._+-]/u', '', $word), '-'))
+            ->reject(fn (string $word) => $word === '' || in_array(strtoupper($word), ['AND', 'OR', 'NOT'], true))
+            ->map(fn (string $word) => $word.'*');
+
+        if ($words->isEmpty()) {
+            return [];
+        }
+
+        $nodes = $this->admin(fn () => $this->admin->searchCustomers($this->tenant, $words->implode(' '), max(1, min($limit, 50))));
+
+        return array_values(array_map(
+            fn (array $node) => $this->mapper->searchedCustomer($node),
+            array_filter($nodes, fn (array $node) => ! empty($node['id'])),
+        ));
+    }
+
+    /**
      * A password change makes Shopify drop every earlier token and return a new one.
      */
     public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult

@@ -98,6 +98,9 @@ class FakeCommerceProvider implements CommerceProvider
     /** @var list<string> customer ids passed to requestCustomerErasure() */
     public array $erasureRequests = [];
 
+    /** @var list<string> terms passed to searchCustomers() */
+    public array $customerSearches = [];
+
     /** Set to make every customer account call throw UnavailableException. */
     public bool $customersDown = false;
 
@@ -473,6 +476,29 @@ class FakeCommerceProvider implements CommerceProvider
         $id = $this->sessions[$customerToken] ?? null;
 
         return $id ? $this->customerDto($id) : null;
+    }
+
+    /**
+     * Case-insensitive match on email, first or last name; newest account first.
+     */
+    public function searchCustomers(string $term, int $limit = 20): array
+    {
+        $this->assertUp();
+        $this->customerSearches[] = $term;
+        $term = mb_strtolower(trim($term));
+
+        if ($term === '') {
+            return [];
+        }
+
+        return collect(array_reverse($this->accounts, true))
+            ->filter(fn (array $account) => collect([$account['email'], $account['first_name'], $account['last_name']])
+                ->contains(fn (?string $value) => $value !== null && str_contains(mb_strtolower($value), $term)))
+            ->keys()
+            ->take($limit)
+            ->map(fn (string $id) => $this->customerDto($id))
+            ->values()
+            ->all();
     }
 
     public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult

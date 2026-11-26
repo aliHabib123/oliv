@@ -1,0 +1,22 @@
+{
+  "data": {
+    "customers": {
+      "nodes": [
+        {
+          "id": "gid://shopify/Customer/7712345678901",
+          "firstName": "Sara",
+          "lastName": "Ali",
+          "defaultEmailAddress": { "emailAddress": "sara.ali@example.com" },
+          "defaultPhoneNumber": { "phoneNumber": "+971501234567" }
+        },
+        {
+          "id": "gid://shopify/Customer/7712345678902",
+          "firstName": null,
+          "lastName": null,
+          "defaultEmailAddress": null,
+          "defaultPhoneNumber": { "phoneNumber": "+971509876543" }
+        }
+      ]
+    }
+  }
+}

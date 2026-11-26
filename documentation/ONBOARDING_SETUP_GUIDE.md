@@ -100,6 +100,7 @@ the app is allowed to request them:
 |---|---|
 | `read_products` | Read catalog / collections (for categories step) |
 | `read_orders`, `write_orders` | Create & read orders during checkout |
+| `read_customers` | Search the store's customers when sending a push to one customer (portal) |
 | `write_online_store_navigation` | Create the `flutter-menu` (categories step, later) |
 | `unauthenticated_read_product_listings` | Storefront product access for the app |
 | `unauthenticated_read_product_inventory` | Storefront inventory |
@@ -109,7 +110,7 @@ the app is allowed to request them:
 > If you change scopes later, update `SHOPIFY_APP_SCOPES` in `.env` to match, and
 > re-connecting stores will re-prompt for the new permissions.
 
-> ⚠️ **`read_orders` / `write_orders` trigger Protected Customer Data (PCD).** Orders
+> ⚠️ **`read_orders` / `write_orders` / `read_customers` trigger Protected Customer Data (PCD).** Orders
 > contain customer PII, so these scopes gate installation until the app is configured for
 > PCD — see §5b. For local testing of Steps 1–2 you don't need them; use the minimal
 > scope set in §5b.
@@ -166,7 +167,7 @@ This means local and production `.env` files hold **different**
 SHOPIFY_APP_CLIENT_ID=your_client_id
 SHOPIFY_APP_CLIENT_SECRET=your_client_secret
 SHOPIFY_API_VERSION=2025-10
-SHOPIFY_APP_SCOPES="read_products,read_orders,write_orders,write_online_store_navigation,unauthenticated_read_product_listings,unauthenticated_read_product_inventory,unauthenticated_read_content,unauthenticated_write_checkouts"
+SHOPIFY_APP_SCOPES="read_products,read_orders,write_orders,read_customers,write_online_store_navigation,unauthenticated_read_product_listings,unauthenticated_read_product_inventory,unauthenticated_read_content,unauthenticated_write_checkouts"
 ```
 
 After editing `.env` in production, run `php artisan config:clear` (and `config:cache` if

@@ -4,6 +4,21 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-27 — devices v1: registering without a token keeps the device's link (card 3.15)
+
+Same version: no shape changes, and the app's sign-out still unlinks (it calls `POST /v1/customer/logout` with the
+session's token before registering again without it).
+
+- `POST /v1/device-tokens/register` without `X-Customer-Token`, or with an unknown, expired or revoked one, no longer
+  unlinks a device that is linked to a shopper; anyone holding the push token could send that request. Its details
+  (platform, version, ...) are still refreshed. A new device is still registered unlinked. Only the linked shopper's
+  sign-out, password change or account deletion unlinks it, and another shopper's valid token relinks it.
+- `data.customer_linked` keeps its meaning: true only when this request's token linked the device, so it is `false` on a
+  token-less registration even if the device stays linked to someone.
+- `POST /v1/device-tokens/unregister` (no contract) on a device linked to an active session answers 403 unless it carries
+  that shopper's `X-Customer-Token`.
+- Push tokens are unique per client instead of across all clients.
+
 ## 2026-11-26 — Tap refund endpoint removed (card 3.14)
 
 No schema changes; it was never part of the contract and the app never called it.

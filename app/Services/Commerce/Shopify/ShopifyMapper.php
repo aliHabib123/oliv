@@ -338,6 +338,22 @@ final class ShopifyMapper
     }
 
     /**
+     * A customer node from the Admin API's customer search.
+     */
+    public function searchedCustomer(array $node): Customer
+    {
+        $phone = $node['defaultPhoneNumber']['phoneNumber'] ?? null;
+
+        return new Customer(
+            id: $node['id'],
+            email: (string) ($node['defaultEmailAddress']['emailAddress'] ?? ''),
+            firstName: ($node['firstName'] ?? '') ?: null,
+            lastName: ($node['lastName'] ?? '') ?: null,
+            phone: is_string($phone) && preg_match('/^\+[1-9][0-9]{6,14}$/', $phone) ? $phone : null,
+        );
+    }
+
+    /**
      * The free-text area is kept in Shopify's `company` field, the only free field a
      * Shopify address has; `province` there is the region (e.g. Dubai) and comes back
      * as provinceCode.
