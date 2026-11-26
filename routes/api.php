@@ -33,7 +33,9 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings']);
 
     // Device token endpoints
-    Route::post('v1/device-tokens/register', [DeviceTokenController::class, 'register']);
+    // A valid X-Customer-Token links the device to that shopper; a missing or invalid one unlinks it.
+    Route::post('v1/device-tokens/register', [DeviceTokenController::class, 'register'])
+        ->middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::IGNORE_INVALID);
     Route::post('v1/device-tokens/unregister', [DeviceTokenController::class, 'unregister']);
 
     // Addon endpoints

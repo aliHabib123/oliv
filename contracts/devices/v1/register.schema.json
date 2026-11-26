@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/devices/v1/register.schema.json",
+  "title": "Device registration v1",
+  "description": "Response (201) of POST /v1/device-tokens/register (X-App-Key; body requests/register.schema.json). Send the shopper's X-Customer-Token when signed in: the device is then linked to that shopper and gets the pushes the client sends to them (one customer, or segments such as recent buyers or abandoned carts). Without the header, or with a token that is unknown, expired or revoked, the device is registered unlinked (a guest device) and the call still succeeds; it never answers 401 for the token. customer_linked tells which happened. Register again after sign-in, sign-out, a password change and account deletion. Signing out, a password change and account deletion also unlink on the server (a password change unlinks every device of the shopper, so register again with the new token); renewing a token keeps the device linked. Devices of every kind still get pushes sent to all devices.",
+  "type": "object",
+  "required": ["success", "message", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "success": { "const": true },
+    "message": { "type": "string", "minLength": 1 },
+    "data": {
+      "type": "object",
+      "required": ["id", "push_token", "provider", "customer_linked", "registered_at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "push_token": { "type": "string", "minLength": 1 },
+        "provider": { "enum": ["onesignal", "firebase"] },
+        "customer_linked": { "type": "boolean", "description": "True when the request had a valid X-Customer-Token and the device is now linked to that shopper." },
+        "registered_at": { "type": "string", "format": "date-time", "description": "When this device was first registered (UTC)." }
+      }
+    }
+  }
+}

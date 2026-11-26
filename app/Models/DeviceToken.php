@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -10,6 +11,8 @@ class DeviceToken extends Model
     protected $fillable = [
         'tenant_id',
         'user_id',
+        'customer_id',
+        'customer_token_id',
         'push_token',
         'provider',
         'device_type',
@@ -34,6 +37,22 @@ class DeviceToken extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function customerToken(): BelongsTo
+    {
+        return $this->belongsTo(CustomerToken::class);
+    }
+
+    /**
+     * Devices of signed-in shoppers whose session is still active (card 3.10).
+     */
+    public function scopeSignedIn(Builder $query): Builder
+    {
+        return $query->whereNotNull('customer_id')
+            ->whereHas('customerToken', fn (Builder $token) => $token->active()
+                ->whereColumn('customer_tokens.tenant_id', 'device_tokens.tenant_id')
+                ->whereColumn('customer_tokens.customer_id', 'device_tokens.customer_id'));
+    }
+
     public static function registerToken(
         int $tenantId,
         string $pushToken,
@@ -42,7 +61,8 @@ class DeviceToken extends Model
         ?string $deviceType = null,
         ?string $platform = null,
         ?string $appVersion = null,
-        ?array $metadata = null
+        ?array $metadata = null,
+        ?CustomerToken $customerToken = null
     ): self {
         return static::updateOrCreate(
             [
@@ -51,6 +71,8 @@ class DeviceToken extends Model
             ],
             [
                 'user_id' => $userId,
+                'customer_id' => $customerToken?->customer_id,
+                'customer_token_id' => $customerToken?->id,
                 'provider' => $provider,
                 'device_type' => $deviceType,
                 'platform' => $platform,

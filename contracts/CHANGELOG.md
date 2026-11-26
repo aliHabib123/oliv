@@ -57,6 +57,27 @@ No new keys; app-config stays v1. The server only narrows what it sends.
   unchanged for 2-decimal currencies). An amount with more decimals than the currency has is a 422, never rounded. The
   app must send KWD/BHD/OMR totals with 3 decimals (it formats every amount with 2 today).
 
+`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php` and `DevicesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-11-26 — devices v1: device registration linked to the signed-in shopper (card 3.10)
+
+New contract `devices/v1` for `POST /v1/device-tokens/register`, which had none. The response gains one key and
+the request drops the unused `user_id` (ignored if sent), so the current app keeps working.
+
+- Request (`devices/v1/requests/register.schema.json`): the body as before minus `user_id` (`push_token` required; `provider`,
+  `device_type`, `platform`, `app_version`, `metadata` optional). New: send the optional `X-Customer-Token` header when
+  the shopper is signed in. A valid token links the device to that shopper; no token, or an unknown, expired or revoked
+  one, registers the device unlinked. Registration never fails because of the token (no 401).
+- `user_id` is removed from the request (it was a portal user id and its `exists` check let anyone probe for portal
+  users). The app hasn't sent it since M2.1; the server now ignores it and the request schema forbids it.
+- Response (`devices/v1/register.schema.json`, 201): `data.customer_linked` (boolean) is new; `id`, `push_token`,
+  `provider` and `registered_at` are as before.
+- Server side, a device stops getting a shopper's pushes when that session signs out, on a password change (every device
+  of the shopper; the app registers again with the new token), on account deletion, and when the session expires. A
+  token renewal keeps the device linked. App side (card M3.7): register with the header after sign-in, without it after
+  sign-out, and again after a password change.
+- Fixtures: `fixtures/devices-v1/register.customer.json`, `register.guest.json`, `requests/register.json`.
+
 ## 2026-11-25 — app-config v1: per-client guest email, more page links (card 3.5 follow-up)
 
 Additive; app-config stays v1 and every key the app reads today is unchanged.

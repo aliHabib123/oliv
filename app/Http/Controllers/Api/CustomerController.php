@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolveCustomerToken;
 use App\Http\Resources\Commerce\CustomerPayload;
 use App\Http\Responses\CustomerError;
+use App\Models\Cart;
 use App\Models\CustomerToken;
+use App\Models\KnownCustomer;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Services\Commerce\Contracts\CommerceProvider;
@@ -135,10 +137,7 @@ class CustomerController extends Controller
         $access = $this->provider()->renewCustomerAccess($token->platform_token)
             ?? throw new InvalidCustomerTokenException('The store no longer accepts this session.');
 
-        $response = $this->session($tenant, $access);
-        $this->sessions->revoke($token);
-
-        return $response;
+        return $this->session($tenant, $access, replaces: $token);
     }
 
     #[OA\Post(path: '/v1/customer/logout', tags: ['Customer'], summary: 'Sign out (revokes the token)', description: 'An already invalid token still answers 200.', security: [['XAppKey' => []]])]
@@ -186,7 +185,10 @@ class CustomerController extends Controller
     {
         $tenant = $this->tenant($request);
 
-        return response()->json(['ok' => true, 'customer' => $this->payload($tenant)->customer($this->customer($request))]);
+        $customer = $this->customer($request);
+        KnownCustomer::remember($tenant, $customer);
+
+        return response()->json(['ok' => true, 'customer' => $this->payload($tenant)->customer($customer)]);
     }
 
     #[OA\Post(path: '/v1/customer/profile/update', tags: ['Customer'], summary: 'Change profile fields (partial)', description: 'Only the keys sent change; phone null removes the phone. A password change needs current_password, revokes every earlier token and returns a new one.', security: [['XAppKey' => []]])]
@@ -239,6 +241,7 @@ class CustomerController extends Controller
         ));
 
         $body = ['ok' => true, 'customer' => $this->payload($tenant)->customer($result->customer)];
+        KnownCustomer::remember($tenant, $result->customer);
 
         if ($password !== null) {
             // The store dropped every earlier session; so do we.
@@ -473,6 +476,8 @@ class CustomerController extends Controller
 
         $this->wishlist->clear($tenant, $token->customer_id);
         $this->sessions->revokeAll($tenant, $token->customer_id);
+        KnownCustomer::where('tenant_id', $tenant->id)->where('customer_id', $token->customer_id)->delete();
+        Cart::where('tenant_id', $tenant->id)->where('customer_id', $token->customer_id)->update(['customer_id' => null]);
 
         return $this->ack($request, 'deleted');
     }
@@ -510,10 +515,15 @@ class CustomerController extends Controller
     /**
      * Issue our token for a fresh platform session and answer with the session payload.
      */
-    private function session(Tenant $tenant, CustomerAccess $access, int $status = 200): JsonResponse
+    private function session(Tenant $tenant, CustomerAccess $access, int $status = 200, ?CustomerToken $replaces = null): JsonResponse
     {
         $customer = $this->provider()->customer($access->token) ?? throw new CommerceException('The store did not return the signed-in customer.');
         [$token, $record] = $this->sessions->issue($tenant, $customer->id, $access);
+        KnownCustomer::remember($tenant, $customer);
+
+        if ($replaces) {
+            $this->sessions->replace($replaces, $record);
+        }
 
         return response()->json([
             'ok' => true,

@@ -4,9 +4,12 @@ namespace App\Filament\Pages;
 
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
-use App\Models\DeviceToken;
+use App\Models\KnownCustomer;
+use App\Models\PushSend;
 use App\Models\Tenant;
-use App\Services\OneSignal\OneSignalService;
+use App\Models\User;
+use App\Services\Push\PushAudience;
+use App\Services\Push\PushSender;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -18,6 +21,7 @@ use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
 
@@ -114,24 +118,49 @@ class SendNotification extends Page implements HasForms
             return;
         }
 
-        try {
-            $oneSignal = new OneSignalService;
+        $target = $data['target'] ?? PushAudience::ALL_DEVICES;
+        $options = ['customer_id' => $data['customer_id'] ?? null, 'days' => $data['days'] ?? null];
 
-            $result = $oneSignal->sendToAllTenantDevices(
+        if ($target === PushAudience::CUSTOMER && ! $this->knownCustomer($options['customer_id'])) {
+            Notification::make()
+                ->title('Pick a customer')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        try {
+            /** @var User $user */
+            $user = auth()->user();
+
+            $send = app(PushSender::class)->send(
                 tenant: $this->tenant,
+                sender: $user,
+                target: $target,
+                options: $options,
                 title: $data['title'],
                 message: $data['message'],
                 data: $data['custom_data'] ? json_decode($data['custom_data'], true) : null
             );
 
-            if ($result['success']) {
-                Notification::make()
-                    ->title('Notification sent successfully')
-                    ->body("Sent to {$result['recipients']} device(s)")
-                    ->success()
-                    ->send();
+            if (in_array($send->status, [PushSend::STATUS_SENT, PushSend::STATUS_PARTIAL], true)) {
+                $send->status === PushSend::STATUS_SENT
+                    ? Notification::make()
+                        ->title('Notification sent successfully')
+                        ->body("Sent to {$send->recipients} device(s)")
+                        ->success()
+                        ->send()
+                    : Notification::make()
+                        ->title('Notification partly sent')
+                        ->body("Sent to {$send->recipients} device(s). {$send->failed_count} of {$send->device_count} device(s) failed: ".($send->error ?? 'Unknown error'))
+                        ->warning()
+                        ->send();
 
                 $this->form->fill([
+                    'target' => $target,
+                    'customer_id' => $data['customer_id'] ?? null,
+                    'days' => $data['days'] ?? 30,
                     'title' => '',
                     'message' => '',
                     'custom_data' => '',
@@ -139,7 +168,7 @@ class SendNotification extends Page implements HasForms
             } else {
                 Notification::make()
                     ->title('Failed to send notification')
-                    ->body($result['error'] ?? 'Unknown error')
+                    ->body($send->status === PushSend::STATUS_NO_DEVICES ? 'No registered devices found' : ($send->error ?? 'Unknown error'))
                     ->danger()
                     ->send();
             }
@@ -152,11 +181,51 @@ class SendNotification extends Page implements HasForms
         }
     }
 
+    private function knownCustomer(?string $customerId): ?KnownCustomer
+    {
+        if (! $this->tenant || blank($customerId)) {
+            return null;
+        }
+
+        return KnownCustomer::where('tenant_id', $this->tenant->id)->where('customer_id', $customerId)->first();
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema
             ->statePath('data')
             ->schema([
+                Forms\Components\Select::make('target')
+                    ->label('Send to')
+                    ->options(PushAudience::TARGETS)
+                    ->default(PushAudience::ALL_DEVICES)
+                    ->required()
+                    ->live()
+                    ->helperText('Customer targets reach the devices of shoppers who are signed in to the app.')
+                    ->columnSpanFull(),
+
+                Forms\Components\Select::make('customer_id')
+                    ->label('Customer')
+                    ->placeholder('Search by email or name')
+                    ->searchable()
+                    ->getSearchResultsUsing(fn (string $search): array => $this->searchCustomers($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => $this->knownCustomer($value)?->label())
+                    ->visible(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
+                    ->required(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
+                    ->live()
+                    ->columnSpanFull(),
+
+                Forms\Components\TextInput::make('days')
+                    ->label('Ordered in the last (days)')
+                    ->integer()
+                    ->minValue(1)
+                    ->maxValue(PushAudience::MAX_DAYS)
+                    ->default(30)
+                    ->visible(fn (Get $get): bool => $get('target') === PushAudience::ORDERED_RECENTLY)
+                    ->required(fn (Get $get): bool => $get('target') === PushAudience::ORDERED_RECENTLY)
+                    ->live(debounce: 500)
+                    ->columnSpanFull(),
+
                 Forms\Components\TextInput::make('title')
                     ->label('Notification Title')
                     ->required()
@@ -180,20 +249,47 @@ class SendNotification extends Page implements HasForms
                     ->columnSpanFull(),
 
                 Forms\Components\Placeholder::make('device_count')
-                    ->label('Registered Devices')
-                    ->content(function () {
-                        if (! $this->tenant) {
-                            return '0 devices';
-                        }
-
-                        $count = DeviceToken::where('tenant_id', $this->tenant->id)
-                            ->where('provider', 'onesignal')
-                            ->count();
-
-                        return $count.' device(s) will receive this notification';
-                    })
+                    ->label('Recipients')
+                    ->content(fn (Get $get): string => $this->audienceSummary($get('target'), $get('customer_id'), $get('days')))
                     ->columnSpanFull(),
             ]);
+    }
+
+    /**
+     * @return array<string, string> customer id => "Name <email>", this client's customers only
+     */
+    private function searchCustomers(string $search): array
+    {
+        if (! $this->tenant) {
+            return [];
+        }
+
+        return KnownCustomer::search($this->tenant, $search);
+    }
+
+    private function audienceSummary(?string $target, ?string $customerId, mixed $days): string
+    {
+        if (! $this->tenant) {
+            return '0 devices';
+        }
+
+        $target ??= PushAudience::ALL_DEVICES;
+
+        if ($target === PushAudience::CUSTOMER && ! $this->knownCustomer($customerId)) {
+            return 'Pick a customer';
+        }
+
+        try {
+            $audience = app(PushAudience::class)->count($this->tenant, $target, ['customer_id' => $customerId, 'days' => $days]);
+        } catch (\InvalidArgumentException $e) {
+            return $e->getMessage();
+        }
+
+        if ($target === PushAudience::ALL_DEVICES) {
+            return $audience['devices'].' device(s) will receive this notification';
+        }
+
+        return "{$audience['customers']} customer(s) on {$audience['devices']} device(s) will receive this notification";
     }
 
     public function content(Schema $schema): Schema

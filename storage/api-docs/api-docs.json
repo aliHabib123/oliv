@@ -2999,7 +2999,19 @@
                     "Device Tokens"
                 ],
                 "summary": "Register device push token",
+                "description": "Send X-Customer-Token when the shopper is signed in: the device then gets pushes sent to that shopper. Without it, or with a token that is no longer valid, the device is registered as a guest (unlinked); registration never fails on the token. Re-register after sign-in and sign-out. See contracts/devices/v1.",
                 "operationId": "7f684530b24cee91176acd5c9e820aa4",
+                "parameters": [
+                    {
+                        "name": "X-Customer-Token",
+                        "in": "header",
+                        "description": "The signed-in shopper's token; links the device to them. Missing or invalid: registered unlinked.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -3011,10 +3023,6 @@
                                 "properties": {
                                     "push_token": {
                                         "type": "string"
-                                    },
-                                    "user_id": {
-                                        "type": "integer",
-                                        "nullable": true
                                     },
                                     "provider": {
                                         "type": "string",
@@ -3052,7 +3060,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Device token registered"
+                        "description": "Device token registered; data.customer_linked tells whether it is linked to the signed-in shopper"
                     },
                     "400": {
                         "description": "Tenant not found"

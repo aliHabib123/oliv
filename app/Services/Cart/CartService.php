@@ -203,9 +203,12 @@ class CartService
 
     private function saveCart(Tenant $tenant, array $customerInfo, StoreCart $storeCart, ?Cart $cart): Cart
     {
+        // The shopper using the cart now (null for a guest), so a shared device's cart
+        // isn't left tied to whoever signed in last.
         $attributes = [
             'shopify_cart_id' => $storeCart->id,
             'cart_data' => $storeCart->toArray(),
+            'customer_id' => $customerInfo['customer_id'] ?? null,
             'last_activity_at' => now(),
         ];
 

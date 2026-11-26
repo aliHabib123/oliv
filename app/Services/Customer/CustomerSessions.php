@@ -3,10 +3,12 @@
 namespace App\Services\Customer;
 
 use App\Models\CustomerToken;
+use App\Models\DeviceToken;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\CustomerAccess;
 use App\Services\Commerce\Exceptions\CommerceException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -87,13 +89,30 @@ class CustomerSessions
         return $record;
     }
 
+    /**
+     * End one session; devices registered with it stop getting the shopper's pushes.
+     */
     public function revoke(CustomerToken $token): void
     {
         $token->forceFill(['revoked_at' => now()])->save();
+
+        self::unlinkDevices(DeviceToken::where('customer_token_id', $token->id));
     }
 
     /**
-     * Every session of one shopper of one client.
+     * Swap a session for its renewal: devices registered with the old one stay linked.
+     */
+    public function replace(CustomerToken $old, CustomerToken $new): void
+    {
+        DeviceToken::where('customer_token_id', $old->id)
+            ->where('customer_id', $new->customer_id)
+            ->update(['customer_token_id' => $new->id]);
+
+        $this->revoke($old);
+    }
+
+    /**
+     * Every session of one shopper of one client, and every device linked to them.
      */
     public function revokeAll(Tenant $tenant, string $customerId): void
     {
@@ -102,6 +121,13 @@ class CustomerSessions
             ->where('customer_id', $customerId)
             ->whereNull('revoked_at')
             ->update(['revoked_at' => now()]);
+
+        self::unlinkDevices(DeviceToken::where('tenant_id', $tenant->id)->where('customer_id', $customerId));
+    }
+
+    private static function unlinkDevices(Builder $devices): void
+    {
+        $devices->update(['customer_id' => null, 'customer_token_id' => null]);
     }
 
     private static function hash(string $token): string

@@ -767,13 +767,13 @@ Register a device token for push notifications. Supports OneSignal and Firebase.
 **Headers:**
 ```
 X-App-Key: required
+X-Customer-Token: optional, the signed-in shopper's token (links the device to them)
 ```
 
 **Request Body:**
 ```json
 {
   "push_token": "abc123def456...",
-  "user_id": 1,
   "provider": "onesignal",
   "platform": "ios",
   "device_type": "iPhone 13 Pro",
@@ -787,12 +787,14 @@ X-App-Key: required
 
 **Parameters:**
 - `push_token` (required): Device token from OneSignal or Firebase
-- `user_id` (optional): User ID if logged in
 - `provider` (optional): `onesignal` or `firebase` (defaults to `onesignal`)
 - `platform` (optional): `ios` or `android`
 - `device_type` (optional): Device model name
 - `app_version` (optional): App version number
 - `metadata` (optional): Additional device information
+
+A valid `X-Customer-Token` links the device to that shopper; without it, or with an invalid one, the device is
+registered unlinked (never an error). `user_id` is no longer accepted and is ignored if sent. Contract: `contracts/devices/v1`.
 
 **Response:**
 ```json
@@ -803,6 +805,7 @@ X-App-Key: required
     "id": 123,
     "push_token": "abc123def456...",
     "provider": "onesignal",
+    "customer_linked": false,
     "registered_at": "2026-01-24T12:23:45.000000Z"
   }
 }
