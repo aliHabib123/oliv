@@ -395,14 +395,28 @@ class SettingsPagesTest extends TestCase
     {
         $this->actingAs($this->makeClient($this->tenant));
 
+        // Card 3.8: the five older links too.
+        $fields = array_map(fn (string $field) => "data.{$field}", [...self::PAGE_LINK_FIELDS, ...array_filter(
+            array_keys(self::INPUT),
+            fn (string $field) => str_starts_with($field, 'static_pages.'),
+        )]);
+        $this->assertCount(8, $fields);
+
         foreach (['http://acme.test/terms', 'acme.test/terms', 'javascript:alert(1)', 'ftp://acme.test/terms', 'https://'.str_repeat('a', 250).'.test'] as $bad) {
-            Livewire::test(StoreDetails::class)
-                ->set('data.static_pages.terms_and_conditions', $bad)
-                ->set('data.static_pages.faq', $bad)
-                ->set('data.static_pages.contact_us', $bad)
-                ->call('save')
-                ->assertHasErrors(['data.static_pages.terms_and_conditions', 'data.static_pages.faq', 'data.static_pages.contact_us']);
+            $component = Livewire::test(StoreDetails::class);
+
+            foreach ($fields as $field) {
+                $component->set($field, $bad);
+            }
+
+            $component->call('save')->assertHasErrors($fields);
         }
+
+        Livewire::test(StoreDetails::class)
+            ->set('data.static_pages.privacy_policy', 'http://acme.test/privacy')
+            ->call('save')
+            ->assertHasErrors(['data.static_pages.privacy_policy'])
+            ->assertSee('Use a secure link that starts with https://.');
 
         Livewire::test(StoreDetails::class)
             ->set('data.static_pages.terms_and_conditions', 'http://acme.test/terms')
@@ -410,6 +424,37 @@ class SettingsPagesTest extends TestCase
             ->assertSee('Use a secure link that starts with https://.');
 
         $this->assertArrayNotHasKey('terms_and_conditions', AppConfiguration::where('tenant_id', $this->tenant->id)->first()?->config['static_pages'] ?? []);
+    }
+
+    public function test_app_config_never_serves_a_page_link_that_is_not_https(): void
+    {
+        AppConfiguration::create([
+            'tenant_id' => $this->tenant->id,
+            'config' => ['static_pages' => [
+                'privacy_policy' => 'http://acme.test/privacy',
+                'return_policy' => 'https://acme.test/returns',
+                'shipping_policy' => 'acme.test/shipping',
+                'payment_policy' => null,
+                'about_us' => 'javascript:alert(1)',
+                'terms_and_conditions' => 'http://acme.test/terms',
+                'faq' => 'https://acme.test/faq',
+                'contact_us' => ['en' => 'https://acme.test/contact'],
+            ]],
+        ]);
+
+        $this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])
+            ->assertOk()
+            ->assertJsonPath('config.static_pages', [
+                'privacy_policy' => null,
+                'return_policy' => 'https://acme.test/returns',
+                'shipping_policy' => null,
+                'payment_policy' => null,
+                'about_us' => null,
+                'faq' => 'https://acme.test/faq',
+            ]);
+
+        // Stored values are left alone; the client sees and fixes them in Store details.
+        $this->assertSame('http://acme.test/privacy', AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config['static_pages']['privacy_policy']);
     }
 
     public function test_app_name_is_required(): void

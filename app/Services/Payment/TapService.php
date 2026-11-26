@@ -6,6 +6,7 @@ use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Support\CurrencyExponent;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -187,14 +188,14 @@ class TapService
         $lineItems = collect($session->line_items)->map(fn (array $item) => [
             'name' => $item['title'] ?? $item['variant_id'] ?? 'Item',
             'description' => $item['description'] ?? '',
-            'amount' => (int) (($item['price'] ?? 0) * 100), // Tap expects amount in cents/fils
+            'amount' => CurrencyExponent::format($item['price'] ?? 0, $session->currency), // Tap takes major units in the currency's decimals
             'currency' => $session->currency,
             'quantity' => $item['quantity'] ?? 1,
             'images' => $item['images'] ?? [],
         ])->all();
 
         return [
-            'amount' => (int) ($session->amount * 100), // Convert to minor units
+            'amount' => $session->amount,
             'currency' => $session->currency,
             'threeDSecure' => true,
             'save_card' => false,
@@ -312,7 +313,7 @@ class TapService
     /**
      * Generate HMAC-SHA256 hash for Tap SDK authentication.
      *
-     * @param  string  $amount  Formatted to 2 decimal places (e.g. "118.00")
+     * @param  string  $amount  Formatted to the currency's decimals (e.g. "118.00" AED, "11.800" KWD)
      * @param  string  $currency  ISO currency code uppercase (e.g. "AED")
      * @param  string  $transactionReference  Unique ref from the app (e.g. "yottocode_1776077904637")
      * @param  string  $postUrl  Webhook URL or empty string
@@ -337,7 +338,7 @@ class TapService
         // Build the hash string in the format Tap expects
         // Format: x_publickey<public_key>x_amount<amount>x_currency<currency>x_transaction<transaction_ref>x_post<post_url>
         $hashString = 'x_publickey'.$publicKey
-            .'x_amount'.number_format((float) $amount, 2, '.', '')
+            .'x_amount'.number_format((float) $amount, CurrencyExponent::for($currency), '.', '')
             .'x_currency'.strtoupper($currency)
             .'x_transaction'.$transactionReference
             .'x_post'.$postUrl;

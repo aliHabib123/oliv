@@ -6,6 +6,7 @@ use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Support\CurrencyExponent;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -267,7 +268,7 @@ class AmazonPaymentService
     private function buildTokenizationPayload(CheckoutSession $session, array $config, bool $isTestMode): array
     {
         $merchantReference = 'ORD-'.$session->session_uuid;
-        $amount = (int) ($session->amount * 100); // APS expects amount in minor units
+        $amount = CurrencyExponent::toMinor($session->amount, $session->currency); // APS expects amount in minor units
 
         $payload = [
             'service_command' => 'TOKENIZATION',
@@ -286,7 +287,7 @@ class AmazonPaymentService
     private function buildPurchasePayload(CheckoutSession $session, array $config, string $tokenName): array
     {
         $merchantReference = 'ORD-'.$session->session_uuid;
-        $amount = (int) ($session->amount * 100);
+        $amount = CurrencyExponent::toMinor($session->amount, $session->currency);
 
         $payload = [
             'command' => 'PURCHASE',
@@ -441,7 +442,7 @@ class AmazonPaymentService
     private function buildApplePayPayload(CheckoutSession $session, array $config, array $walletConfig, array $applePayData): array
     {
         $merchantReference = 'ORD-'.$session->session_uuid;
-        $amount = (int) ($session->amount * 100);
+        $amount = CurrencyExponent::toMinor($session->amount, $session->currency);
 
         $payload = [
             'command' => 'PURCHASE',

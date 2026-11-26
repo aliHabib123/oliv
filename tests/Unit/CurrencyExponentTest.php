@@ -42,4 +42,22 @@ class CurrencyExponentTest extends TestCase
         $this->assertSame(1, CurrencyExponent::compare('10.506', 10505, 'KWD'));
         $this->assertSame(0, CurrencyExponent::compare('6e1', 6000, 'AED'));
     }
+
+    public function test_format_and_fits(): void
+    {
+        $this->assertSame(['10.505', '10.500', '10.50', '10.50', '1500', '19.99'], [
+            CurrencyExponent::format('10.505', 'KWD'),
+            CurrencyExponent::format('10.5', 'kwd'),
+            CurrencyExponent::format('10.5', 'AED'),
+            CurrencyExponent::format('10.500', 'AED'),
+            CurrencyExponent::format(1500, 'JPY'),
+            CurrencyExponent::format(19.99, 'AED'),
+        ]);
+
+        $this->assertTrue(CurrencyExponent::fits('10.505', 'BHD'));
+        $this->assertTrue(CurrencyExponent::fits('10.500', 'AED'));
+        $this->assertFalse(CurrencyExponent::fits('10.505', 'AED'));
+        $this->assertFalse(CurrencyExponent::fits('10.5051', 'OMR'));
+        $this->assertFalse(CurrencyExponent::fits('1e1', 'AED'));
+    }
 }

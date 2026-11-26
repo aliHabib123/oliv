@@ -139,6 +139,12 @@ class AppConfigV1ContractTest extends TestCase
             'faq page relative' => ['branded-grocery', function (stdClass $c) {
                 $c->config->static_pages->faq = '/faq';
             }, 'does not match'],
+            'privacy page over http' => ['branded-grocery', function (stdClass $c) {
+                $c->config->static_pages->privacy_policy = 'http://freshmarket.example/privacy';
+            }, 'privacy_policy'],
+            'about us page relative' => ['branded-grocery', function (stdClass $c) {
+                $c->config->static_pages->about_us = '/about';
+            }, 'about_us'],
             'contact us page null' => ['branded-grocery', function (stdClass $c) {
                 $c->config->static_pages->contact_us = null;
             }, 'expected string'],

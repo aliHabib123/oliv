@@ -40,6 +40,26 @@ final class CurrencyExponent
         return (int) ($m[1].str_pad($fraction, $exponent, '0'));
     }
 
+    /** "10.5" KWD -> "10.500", AED -> "10.50": the amount with exactly the currency's decimals. */
+    public static function format(string|int|float $amount, string $currency): string
+    {
+        $amount = is_float($amount) ? number_format($amount, 6, '.', '') : trim((string) $amount);
+
+        return Money::fromDecimal($amount, $currency)->toDecimal();
+    }
+
+    /** Whether a plain amount has no more decimals than the currency ("10.500" AED fits, "10.505" doesn't). */
+    public static function fits(string|int $amount, string $currency): bool
+    {
+        try {
+            self::toMinor($amount, $currency);
+
+            return true;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
     /** 10500 KWD -> "10.5"; 6000 AED -> "60" (trailing zeros dropped, for form inputs). */
     public static function fromMinor(int $minor, string $currency): string
     {

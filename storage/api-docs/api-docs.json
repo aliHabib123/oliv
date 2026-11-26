@@ -1463,6 +1463,7 @@
                                         "type": "object"
                                     },
                                     "amount": {
+                                        "description": "Plain decimal with at most the currency's ISO 4217 decimals (AED 2: \"60.50\", KWD 3: \"10.505\"). The session answers with exactly that many decimals.",
                                         "type": "string"
                                     },
                                     "subtotal": {
@@ -1492,7 +1493,7 @@
                         "description": "Duplicate idempotency key"
                     },
                     "422": {
-                        "description": "Validation error, or error \"minimum_order_not_met\" with minimum_order_amount, subtotal_amount (minor units) and currency"
+                        "description": "Validation error (including an amount with more decimals than the currency has), or error \"minimum_order_not_met\" with minimum_order_amount, subtotal_amount (minor units) and currency"
                     }
                 },
                 "security": [
@@ -1918,7 +1919,7 @@
                                             "type": "boolean"
                                         },
                                         "config": {
-                                            "description": "Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client's contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client's theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors).",
+                                            "description": "Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). static_pages links are always https: the older five are an https URL or null, the newer three are left out when not https. Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client's contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client's theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors).",
                                             "type": "object"
                                         }
                                     },

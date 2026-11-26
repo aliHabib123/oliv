@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\CurrencyAmount;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,7 +71,7 @@ class CheckoutSession extends Model
     protected $casts = [
         'shipping_address' => 'array',
         'line_items' => 'array',
-        'amount' => 'decimal:2',
+        'amount' => CurrencyAmount::class,
         'customer_email_is_guest_fallback' => 'boolean',
         'expires_at' => 'datetime',
     ];

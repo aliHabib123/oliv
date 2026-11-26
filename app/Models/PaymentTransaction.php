@@ -2,15 +2,20 @@
 
 namespace App\Models;
 
+use App\Casts\CurrencyAmount;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PaymentTransaction extends Model
 {
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_AUTHORIZED = 'authorized';
+
     public const STATUS_CAPTURED = 'captured';
+
     public const STATUS_FAILED = 'failed';
+
     public const STATUS_CANCELLED = 'cancelled';
 
     public const TERMINAL_STATUSES = [
@@ -36,7 +41,7 @@ class PaymentTransaction extends Model
 
     protected $casts = [
         'psp_session_data' => 'array',
-        'amount' => 'decimal:2',
+        'amount' => CurrencyAmount::class,
         'authorized_at' => 'datetime',
         'captured_at' => 'datetime',
     ];

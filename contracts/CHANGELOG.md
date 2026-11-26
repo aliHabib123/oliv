@@ -18,6 +18,19 @@ No schema changes; these were never part of the contract. The app reads only the
 - `POST /v1/checkout/confirm` answers `order_id` and `order_number`; `shopify_order_id` / `shopify_order_name` are gone.
 - Removed endpoints: `/v1/products/{id}/default-variant`, `/v1/checkout/create`, `/v1/pay`.
 
+## 2026-11-26 — app-config v1: all page links https-only; checkout amounts keep 3 decimals (card 3.8)
+
+No new keys; app-config stays v1. The server only narrows what it sends.
+
+- `config.static_pages.privacy_policy`, `return_policy`, `shipping_policy`, `payment_policy` and `about_us` are now an
+  `https://` URL (max 255 characters) or null, like the three card 3.5 links. The portal and onboarding accept only https;
+  a non-https link stored earlier is sent as null (the three newer links are left out instead). Fixtures are unchanged
+  (they already used https or null).
+- Not part of a schema here, for the app: `POST /v1/checkout/session` takes `amount` with up to the currency's ISO 4217
+  decimals (KWD, BHD, OMR: 3; most others: 2) and answers `amount` with exactly that many (`"10.505"` KWD, `"10.50"` AED,
+  unchanged for 2-decimal currencies). An amount with more decimals than the currency has is a 422, never rounded. The
+  app must send KWD/BHD/OMR totals with 3 decimals (it formats every amount with 2 today).
+
 ## 2026-11-25 — app-config v1: per-client guest email, more page links (card 3.5 follow-up)
 
 Additive; app-config stays v1 and every key the app reads today is unchanged.

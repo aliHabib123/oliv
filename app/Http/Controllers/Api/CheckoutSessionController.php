@@ -11,6 +11,7 @@ use App\Jobs\CreateShopifyOrderJob;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
+use App\Rules\AmountFitsCurrency;
 use App\Services\Cart\CartService;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Commerce\CommerceManager;
@@ -65,7 +66,7 @@ class CheckoutSessionController extends Controller
                 new OA\Property(property: 'line_items', type: 'array', items: new OA\Items(type: 'object'), nullable: true, description: 'Line items (optional if cart_id provided)'),
                 new OA\Property(property: 'customer', type: 'object', description: '{email, phone}. phone is required; email may be left out or null for a guest, and the order then uses the guest email (/v1/app-config checkout.guest_email).'),
                 new OA\Property(property: 'shipping_address', type: 'object', description: 'first_name, last_name, address1, address2?, city, province? (free-text area), province_code?, country_code, zip?, phone?: the same keys as a saved address from /v1/customer/addresses'),
-                new OA\Property(property: 'amount', type: 'string'),
+                new OA\Property(property: 'amount', type: 'string', description: 'Plain decimal with at most the currency\'s ISO 4217 decimals (AED 2: "60.50", KWD 3: "10.505"). The session answers with exactly that many decimals.'),
                 new OA\Property(property: 'subtotal', type: 'string', nullable: true, description: 'Basket subtotal after discounts, before delivery, in the session currency. Checked against the client\'s minimum order; amount is used when absent.'),
                 new OA\Property(property: 'currency', type: 'string'),
                 new OA\Property(property: 'cart_id', type: 'string', nullable: true, description: 'Cart id from /v1/cart - if provided without line_items, items are fetched from cart. Cart is cleared after successful payment.'),
@@ -76,7 +77,7 @@ class CheckoutSessionController extends Controller
     #[OA\Response(response: 409, description: 'Duplicate idempotency key')]
     #[OA\Response(
         response: 422,
-        description: 'Validation error, or error "minimum_order_not_met" with minimum_order_amount, subtotal_amount (minor units) and currency',
+        description: 'Validation error (including an amount with more decimals than the currency has), or error "minimum_order_not_met" with minimum_order_amount, subtotal_amount (minor units) and currency',
     )]
     public function create(Request $request): JsonResponse
     {
@@ -102,7 +103,7 @@ class CheckoutSessionController extends Controller
             'shipping_address.zip' => 'nullable|string',
             'shipping_address.phone' => 'nullable|string',
             // Plain decimals only: "1e1" is numeric but not an amount the bc math accepts.
-            'amount' => ['required', 'numeric', 'regex:/^\d+(\.\d+)?$/', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'regex:/^\d+(\.\d+)?$/', 'min:0.01', new AmountFitsCurrency($request->input('currency'))],
             'subtotal' => ['nullable', 'numeric', 'regex:/^\d+(\.\d+)?$/', 'min:0'],
             'currency' => 'required|string|size:3',
             'cart_id' => 'nullable|string',

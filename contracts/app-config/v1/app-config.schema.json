@@ -30,17 +30,23 @@
     },
     "static_pages": {
       "type": "object",
-      "description": "Web pages the app opens from its menu (portal: Store details > Policies and pages). privacy_policy, return_policy, shipping_policy, payment_policy and about_us are present (a URL or null) once the client saved Store details. terms_and_conditions, faq and contact_us (card 3.5) are present only when set, always https. Hide a link that is absent or null.",
+      "description": "Web pages the app opens from its menu (portal: Store details > Policies and pages). privacy_policy, return_policy, shipping_policy, payment_policy and about_us are present (an https URL or null) once the client saved Store details. terms_and_conditions, faq and contact_us (card 3.5) are present only when set. Every link is https (card 3.8): the server sends any other stored link as null, or leaves out an optional one. Hide a link that is absent or null.",
       "properties": {
-        "privacy_policy": { "type": ["string", "null"] },
-        "return_policy": { "type": ["string", "null"] },
-        "shipping_policy": { "type": ["string", "null"] },
-        "payment_policy": { "type": ["string", "null"] },
-        "about_us": { "type": ["string", "null"] },
+        "privacy_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "return_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "shipping_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "payment_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "about_us": { "$ref": "#/$defs/https_url_or_null" },
         "terms_and_conditions": { "$ref": "#/$defs/https_url" },
         "faq": { "$ref": "#/$defs/https_url" },
         "contact_us": { "$ref": "#/$defs/https_url" }
       }
+    },
+    "https_url_or_null": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/https_url" }
+      ]
     },
     "https_url": {
       "type": "string",

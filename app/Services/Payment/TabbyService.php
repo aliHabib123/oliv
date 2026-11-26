@@ -6,6 +6,7 @@ use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Support\CurrencyExponent;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -133,7 +134,7 @@ class TabbyService
         $lineItems = collect($session->line_items)->map(fn (array $item) => [
             'title' => $item['title'] ?? $item['variant_id'] ?? 'Item',
             'quantity' => $item['quantity'],
-            'unit_price' => number_format(($item['price'] ?? 0), 2, '.', ''),
+            'unit_price' => CurrencyExponent::format($item['price'] ?? 0, $session->currency),
             'category' => $item['category'] ?? 'general',
         ])->all();
 

@@ -50,10 +50,12 @@ class StoreInfoController extends Controller
             'social_media.instagram' => ['nullable', 'url', 'max:255'],
             'social_media.twitter' => ['nullable', 'url', 'max:255'],
             'social_media.tiktok' => ['nullable', 'url', 'max:255'],
-            'static_pages.privacy_policy' => ['nullable', 'url', 'max:255'],
-            'static_pages.return_policy' => ['nullable', 'url', 'max:255'],
-            'static_pages.shipping_policy' => ['nullable', 'url', 'max:255'],
-            'static_pages.about_us' => ['nullable', 'url', 'max:255'],
+            'static_pages.privacy_policy' => ['nullable', 'url:https', 'max:255'],
+            'static_pages.return_policy' => ['nullable', 'url:https', 'max:255'],
+            'static_pages.shipping_policy' => ['nullable', 'url:https', 'max:255'],
+            'static_pages.about_us' => ['nullable', 'url:https', 'max:255'],
+        ], [
+            'static_pages.*.url' => 'Use a secure link that starts with https://.',
         ]);
 
         $config = AppConfiguration::firstOrCreate(['tenant_id' => $tenant->id], ['config' => []]);

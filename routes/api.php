@@ -18,6 +18,7 @@ use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Middleware\ResolveCustomerToken;
 use App\Http\Middleware\ResolveTenantFromAppKey;
 use App\Http\Middleware\UseShopperLanguage;
+use App\Http\Middleware\VerifyShopifyWebhook;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
@@ -126,11 +127,13 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
         Route::get('v1/orders/{order_id}/status', [OrderController::class, 'status'])->middleware('throttle:commerce-order-status');
         Route::post('v1/orders/{order_id}/tracking-status', [OrderController::class, 'overrideTrackingStatus']);
     });
+});
 
-    // Shopify Webhooks
-    Route::post('webhooks/shopify/checkouts/create', [ShopifyWebhookController::class, 'checkoutCreate']);
-    Route::post('webhooks/shopify/checkouts/update', [ShopifyWebhookController::class, 'checkoutUpdate']);
-    Route::post('webhooks/shopify/orders/create', [ShopifyWebhookController::class, 'orderCreate']);
+// Shopify webhooks: no app key; signed with the Shopify app secret, client from the shop domain
+Route::middleware(VerifyShopifyWebhook::class)->prefix('webhooks/shopify')->group(function () {
+    Route::post('checkouts/create', [ShopifyWebhookController::class, 'checkoutCreate']);
+    Route::post('checkouts/update', [ShopifyWebhookController::class, 'checkoutUpdate']);
+    Route::post('orders/create', [ShopifyWebhookController::class, 'orderCreate']);
 });
 
 // PSP Webhook endpoints (no tenant middleware — resolved from payload)

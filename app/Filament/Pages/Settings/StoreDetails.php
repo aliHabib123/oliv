@@ -215,36 +215,11 @@ class StoreDetails extends AppConfigurationPage
                     ->description('Web pages the app opens when shoppers tap these links.')
                     ->columns(2)
                     ->schema([
-                        TextInput::make('static_pages.privacy_policy')
-                            ->label('Privacy policy')
-                            ->url()
-                            ->maxLength(255)
-                            ->placeholder('https://yoursite.com/privacy-policy'),
-
-                        TextInput::make('static_pages.return_policy')
-                            ->label('Return policy')
-                            ->url()
-                            ->maxLength(255)
-                            ->placeholder('https://yoursite.com/return-policy'),
-
-                        TextInput::make('static_pages.shipping_policy')
-                            ->label('Shipping policy')
-                            ->url()
-                            ->maxLength(255)
-                            ->placeholder('https://yoursite.com/shipping-policy'),
-
-                        TextInput::make('static_pages.payment_policy')
-                            ->label('Payment policy')
-                            ->url()
-                            ->maxLength(255)
-                            ->placeholder('https://yoursite.com/payment-policy'),
-
-                        TextInput::make('static_pages.about_us')
-                            ->label('About us')
-                            ->url()
-                            ->maxLength(255)
-                            ->placeholder('https://yoursite.com/about-us'),
-
+                        self::pageLink('static_pages.privacy_policy', 'Privacy policy', 'privacy-policy'),
+                        self::pageLink('static_pages.return_policy', 'Return policy', 'return-policy'),
+                        self::pageLink('static_pages.shipping_policy', 'Shipping policy', 'shipping-policy'),
+                        self::pageLink('static_pages.payment_policy', 'Payment policy', 'payment-policy'),
+                        self::pageLink('static_pages.about_us', 'About us', 'about-us'),
                         self::pageLink('static_pages.terms_and_conditions', 'Terms and conditions', 'terms'),
                         self::pageLink('static_pages.faq', 'FAQ', 'faq'),
                         self::pageLink('static_pages.contact_us', 'Contact us', 'contact'),

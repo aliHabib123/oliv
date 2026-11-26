@@ -81,6 +81,21 @@ class StoreInfoOnboardingTest extends TestCase
             ->assertSessionHasErrors(['contact.email', 'social_media.facebook']);
     }
 
+    public function test_save_rejects_page_links_that_are_not_https(): void
+    {
+        $this->from(StoreInfoController::signedShowUrl($this->tenant))
+            ->post(StoreInfoController::signedSaveUrl($this->tenant), [
+                'static_pages' => ['privacy_policy' => 'http://shop.com/privacy', 'about_us' => 'ftp://shop.com/about', 'return_policy' => 'https://shop.com/returns'],
+            ])
+            ->assertSessionHasErrors([
+                'static_pages.privacy_policy' => 'Use a secure link that starts with https://.',
+                'static_pages.about_us' => 'Use a secure link that starts with https://.',
+            ])
+            ->assertSessionDoesntHaveErrors(['static_pages.return_policy']);
+
+        $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first());
+    }
+
     public function test_finish_requires_signed_url(): void
     {
         $this->get(route('onboarding.finish.show', $this->tenant))->assertForbidden();

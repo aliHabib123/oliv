@@ -6,6 +6,7 @@ use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Support\CurrencyExponent;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -132,11 +133,11 @@ class TamaraService
             'name' => $item['title'] ?? $item['variant_id'] ?? 'Item',
             'quantity' => $item['quantity'],
             'unit_price' => [
-                'amount' => number_format(($item['price'] ?? 0), 2, '.', ''),
+                'amount' => CurrencyExponent::format($item['price'] ?? 0, $session->currency),
                 'currency' => $session->currency,
             ],
             'total_amount' => [
-                'amount' => number_format(($item['price'] ?? 0) * ($item['quantity'] ?? 1), 2, '.', ''),
+                'amount' => CurrencyExponent::format(bcmul((string) ($item['price'] ?? 0), (string) ($item['quantity'] ?? 1), 6), $session->currency),
                 'currency' => $session->currency,
             ],
             'reference_id' => $item['variant_id'] ?? '',
