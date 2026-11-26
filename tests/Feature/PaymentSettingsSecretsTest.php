@@ -119,9 +119,11 @@ class PaymentSettingsSecretsTest extends TestCase
             ->push(['response_code' => '00016', 'response_message' => 'Signature mismatch', ...$echo]);
         $request = fn () => $this->postJson('/api/v1/payments/aps/sdk-token', ['session_id' => $session->session_uuid, 'device_id' => 'device-1'], ['X-App-Key' => $this->tenant->app_key]);
 
-        $request()
-            ->assertOk()
-            ->assertExactJson(['ok' => true, 'sdk_token' => 'sdk-token-1', 'merchant_identifier' => 'amazon_payment_services.merchant_identifier']);
+        $answer = $request()->assertOk()->json();
+        // Card 3.6 adds the server-chosen merchant reference; nothing else, and never the access code.
+        $this->assertMatchesRegularExpression('/^yc_[0-9a-f]{32}$/', $answer['merchant_reference'] ?? '');
+        unset($answer['merchant_reference']);
+        $this->assertSame(['merchant_identifier' => 'amazon_payment_services.merchant_identifier', 'ok' => true, 'sdk_token' => 'sdk-token-1'], collect($answer)->sortKeys()->all());
 
         $failed = $request()->assertStatus(502)->getContent();
         $this->assertStringNotContainsString('amazon_payment_services.access_code', $failed);
