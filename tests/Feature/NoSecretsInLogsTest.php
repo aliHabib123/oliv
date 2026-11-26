@@ -118,13 +118,13 @@ class NoSecretsInLogsTest extends TestCase
         Http::fake(['*' => Http::response(['response_code' => '00016', 'response_message' => 'Invalid card number', 'access_code' => 'accesscode0123456789', 'signature' => 'signature0123456789abcdef', 'sdk_token' => 'sdktoken0123456789'])]);
 
         try {
-            app(AmazonPaymentService::class)->createCharge($this->checkoutSession($tenant), $gateway, 'tokenname0123456789');
+            app(AmazonPaymentService::class)->generateSdkToken($this->checkoutSession($tenant), $gateway, 'device-1');
             $this->fail('Expected a PSP error.');
         } catch (PspApiException) {
         }
 
         $this->assertStringContainsString('Invalid card number', implode("\n", $this->logged));
-        $this->assertNotLogged('accesscode0123456789', 'signature0123456789abcdef', 'sdktoken0123456789', 'tokenname0123456789', 'reqphrase012345');
+        $this->assertNotLogged('accesscode0123456789', 'signature0123456789abcdef', 'sdktoken0123456789', 'reqphrase012345');
     }
 
     /**
