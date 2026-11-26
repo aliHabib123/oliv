@@ -21,7 +21,8 @@
                     "merchant_code": "tabby.merchant_code"
                 },
                 "supports_apple_pay": false,
-                "supports_google_pay": false
+                "supports_google_pay": false,
+                "wallets": []
             },
             {
                 "type": "tamara",
@@ -31,7 +32,8 @@
                     "merchant_url": "tamara.merchant_url"
                 },
                 "supports_apple_pay": false,
-                "supports_google_pay": false
+                "supports_google_pay": false,
+                "wallets": []
             },
             {
                 "type": "stripe",
@@ -42,6 +44,7 @@
                 },
                 "supports_apple_pay": true,
                 "supports_google_pay": true,
+                "wallets": [],
                 "apple_pay_config": {
                     "merchant_id": null,
                     "supported_networks": [
@@ -68,7 +71,8 @@
                     "client_id": "paypal.client_id"
                 },
                 "supports_apple_pay": false,
-                "supports_google_pay": false
+                "supports_google_pay": false,
+                "wallets": []
             },
             {
                 "type": "telr",
@@ -78,7 +82,8 @@
                     "store_id": "telr.store_id"
                 },
                 "supports_apple_pay": false,
-                "supports_google_pay": false
+                "supports_google_pay": false,
+                "wallets": []
             },
             {
                 "type": "amazon_payment_services",
@@ -89,6 +94,22 @@
                 },
                 "supports_apple_pay": true,
                 "supports_google_pay": true,
+                "wallets": {
+                    "apple_pay": {
+                        "psp_type": "aps",
+                        "merchant_id": "amazon_payment_services.apple_pay_merchant_id",
+                        "country_code": "AE",
+                        "supported_networks": [
+                            "visa",
+                            "masterCard",
+                            "amex",
+                            "mada"
+                        ],
+                        "merchant_capabilities": [
+                            "supports3DS"
+                        ]
+                    }
+                },
                 "apple_pay_config": {
                     "merchant_id": "amazon_payment_services.apple_pay_merchant_id",
                     "supported_networks": [
@@ -117,6 +138,39 @@
                 },
                 "supports_apple_pay": true,
                 "supports_google_pay": true,
+                "wallets": {
+                    "apple_pay": {
+                        "psp_type": "tap",
+                        "merchant_id": "tap.apple_pay_merchant_id",
+                        "country_code": "AE",
+                        "supported_networks": [
+                            "visa",
+                            "masterCard",
+                            "amex",
+                            "mada"
+                        ],
+                        "merchant_capabilities": [
+                            "supports3DS"
+                        ]
+                    },
+                    "google_pay": {
+                        "psp_type": "tap",
+                        "environment": "TEST",
+                        "gateway": "tappayments",
+                        "gateway_merchant_id": "tap.merchant_id",
+                        "merchant_id": "tap.google_pay_merchant_id",
+                        "merchant_name": null,
+                        "allowed_card_networks": [
+                            "VISA",
+                            "MASTERCARD",
+                            "AMEX"
+                        ],
+                        "allowed_auth_methods": [
+                            "PAN_ONLY",
+                            "CRYPTOGRAM_3DS"
+                        ]
+                    }
+                },
                 "apple_pay_config": {
                     "merchant_id": "tap.apple_pay_merchant_id",
                     "supported_networks": [

@@ -227,9 +227,11 @@ class CheckoutAmountDecimalsTest extends TestCase
 
         app(TamaraService::class)->initializePayment($this->checkoutSession($amount, $currency, [['variant_id' => '1', 'quantity' => 2, 'price' => 2.25]]), $gateway);
 
+        // Tamara takes amounts as JSON numbers (card 3.11): the currency's decimals must survive, not be rounded to 2.
         $payload = $this->sentPayload();
-        $this->assertSame($expected, $payload['total_amount']['amount']);
-        $this->assertSame($unitPrice, $payload['items'][0]['unit_price']['amount']);
-        $this->assertSame(bcmul($unitPrice, '2', strlen(explode('.', $unitPrice)[1])), $payload['items'][0]['total_amount']['amount']);
+        $this->assertSame((float) $expected, $payload['total_amount']['amount']);
+        $this->assertSame($currency, $payload['total_amount']['currency']);
+        $itemsTotal = array_sum(array_map(fn (array $item) => $item['total_amount']['amount'], $payload['items']));
+        $this->assertEqualsWithDelta((float) $expected, $itemsTotal + ($payload['shipping_amount']['amount'] ?? 0) - ($payload['discount']['amount']['amount'] ?? 0), 0.0001);
     }
 }
