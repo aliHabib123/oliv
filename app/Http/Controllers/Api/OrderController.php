@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Commerce\CommercePayload;
-use App\Http\Resources\Commerce\LegacyOrderStatusResource;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Services\Checkout\GuestEmail;
@@ -48,14 +47,6 @@ class OrderController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'order_id', type: 'string'),
-                new OA\Property(property: 'order_name', type: 'string'),
-                new OA\Property(property: 'financial_status', type: 'string', enum: ['pending', 'authorized', 'paid', 'partially_paid', 'partially_refunded', 'refunded', 'voided', 'expired', 'unknown']),
-                new OA\Property(property: 'fulfillment_status', type: 'string', enum: ['unfulfilled', 'scheduled', 'on_hold', 'in_progress', 'partially_fulfilled', 'fulfilled', 'restocked', 'unknown']),
-                new OA\Property(property: 'tracking_status', type: 'string', enum: ['order_placed', 'out_for_delivery', 'delivered']),
-                new OA\Property(property: 'total', type: 'object', description: 'Decimal strings: subtotal, shipping, tax, total, plus currency'),
-                new OA\Property(property: 'line_items', type: 'array', items: new OA\Items(type: 'object')),
-                new OA\Property(property: 'fulfillments', type: 'array', items: new OA\Items(type: 'object')),
                 new OA\Property(property: 'data', ref: '#/components/schemas/CommerceOrder'),
             ]
         )
@@ -99,18 +90,14 @@ class OrderController extends Controller
             return response()->json(['ok' => false, 'error' => 'Order not found'], 404);
         }
 
-        $status = LegacyOrderStatusResource::make($order, fn (string $id) => $this->ids->encode($provider->platform(), $id));
+        $data = (new CommercePayload($this->ids, $provider->platform()))->make($order);
 
         // Tracking status override (for testing)
         if ($override = Cache::get($this->overrideKey($tenant, $order->id))) {
-            $status['tracking_status'] = $override;
+            $data['tracking_status'] = $override;
         }
 
-        return response()->json([
-            'ok' => true,
-            ...$status,
-            'data' => (new CommercePayload($this->ids, $provider->platform()))->make($order),
-        ]);
+        return response()->json(['ok' => true, 'data' => $data]);
     }
 
     /**

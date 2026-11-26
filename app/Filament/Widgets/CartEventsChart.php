@@ -3,9 +3,10 @@
 namespace App\Filament\Widgets;
 
 use App\Models\CartEvent;
-use App\Models\CheckoutEvent;
+use App\Models\CheckoutSession;
+use App\Models\ShopifyOrderMapping;
+use App\Models\User;
 use Filament\Widgets\ChartWidget;
-use Illuminate\Support\Facades\DB;
 
 class CartEventsChart extends ChartWidget
 {
@@ -13,11 +14,11 @@ class CartEventsChart extends ChartWidget
 
     protected static ?int $sort = 3;
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     protected function getData(): array
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
 
         if (! $user || ! method_exists($user, 'tenant')) {
@@ -49,18 +50,16 @@ class CartEventsChart extends ChartWidget
                 ->count();
         })->toArray();
 
-        // Checkouts per day
+        // Native checkouts started per day
         $checkouts = $days->map(function ($date) use ($tenant) {
-            return CheckoutEvent::where('tenant_id', $tenant->id)
-                ->where('event_type', 'checkout_created')
+            return CheckoutSession::where('tenant_id', $tenant->id)
                 ->whereDate('created_at', $date->format('Y-m-d'))
                 ->count();
         })->toArray();
 
-        // Orders per day
+        // App orders placed per day (as on the Overview)
         $orders = $days->map(function ($date) use ($tenant) {
-            return CheckoutEvent::where('tenant_id', $tenant->id)
-                ->where('event_type', 'order_completed')
+            return ShopifyOrderMapping::where('tenant_id', $tenant->id)
                 ->whereDate('created_at', $date->format('Y-m-d'))
                 ->count();
         })->toArray();

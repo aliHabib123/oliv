@@ -12,11 +12,8 @@ use App\Services\Commerce\Data\CategoryType;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Exceptions\UnavailableException;
 use App\Services\Home\CatalogLookup;
-use App\Services\Home\LegacyBlockConverter;
-use App\Services\Home\LegacyBlockWriter;
 use App\Services\Home\SectionValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
 
@@ -148,40 +145,5 @@ class HomeEditorServicesTest extends TestCase
         $this->assertSame('Pick one of the options.', $find(4, ['props', 'items', 0, 'link', 'type']));
         $this->assertSame('This can’t be empty.', $find(4, ['props', 'items', 0, 'title', 'en']));
         $this->assertSame('Your theme doesn’t include this kind of section. Remove it to save.', $find(5, ['type']));
-    }
-
-    // ---------- Legacy writer ----------
-
-    public function test_legacy_writer_round_trips_through_the_legacy_converter(): void
-    {
-        $sections = [
-            ['id' => 'a', 'type' => 'hero', 'version' => 1, 'visible' => true, 'props' => ['slides' => [
-                ['image' => ['url' => 'https://cdn.example.com/1.jpg', 'ratio' => 'hero'], 'badge' => ['en' => 'New', 'ar' => 'جديد'], 'cta_label' => ['en' => 'Shop', 'ar' => null], 'link' => ['type' => 'product', 'value' => 'p1']],
-                ['image' => ['url' => 'https://cdn.example.com/2.jpg', 'ratio' => 'hero'], 'link' => ['type' => 'url', 'value' => 'https://acme.example.com']],
-            ]]],
-            ['id' => 'b', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => ['title' => ['en' => 'Shop', 'ar' => null], 'items' => [
-                ['link' => ['type' => 'category', 'value' => 'collection-1'], 'title' => ['en' => 'Women', 'ar' => null], 'image' => ['url' => 'https://cdn.example.com/w.jpg', 'ratio' => 'tile']],
-            ]]],
-            ['id' => 'c', 'type' => 'product_rail', 'version' => 1, 'visible' => true, 'props' => ['source' => ['type' => 'newest'], 'limit' => 6]],
-            ['id' => 'd', 'type' => 'product_rail', 'version' => 1, 'visible' => true, 'props' => ['source' => ['type' => 'brand', 'value' => 'Nour'], 'limit' => 6]],
-            ['id' => 'e', 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'props' => ['image' => ['url' => 'https://cdn.example.com/p.jpg', 'ratio' => 'banner'], 'link' => ['type' => 'url', 'value' => 'https://acme.example.com/sale']]],
-            ['id' => 'f', 'type' => 'promo_banner', 'version' => 1, 'visible' => false, 'props' => ['image' => ['url' => 'https://cdn.example.com/hidden.jpg', 'ratio' => 'banner']]],
-            ['id' => 'g', 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'schedule' => ['starts_at' => null, 'ends_at' => '2026-01-01T00:00:00Z'], 'props' => ['image' => ['url' => 'https://cdn.example.com/old.jpg', 'ratio' => 'banner']]],
-            ['id' => 'h', 'type' => 'announcement_bar', 'version' => 1, 'visible' => true, 'props' => ['messages' => [['text' => ['en' => 'Hi', 'ar' => null]]]]],
-        ];
-
-        $blocks = app(LegacyBlockWriter::class)->write($sections, fn (string $id) => $id, Carbon::parse('2026-11-30T00:00:00Z'));
-
-        $this->assertSame(['banner', 'banner', 'category_grid', 'new_releases', 'mini_banner'], array_column($blocks, 'type'));
-        $this->assertSame(['title' => 'New', 'image_url' => 'https://cdn.example.com/1.jpg', 'cta_label' => 'Shop', 'cta_target_type' => 'product', 'cta_target_id' => 'p1'], $blocks[0]['data']);
-        $this->assertSame('collection-1', $blocks[2]['data']['categories'][0]['category_id']);
-        $this->assertSame(['image_url' => 'https://cdn.example.com/p.jpg', 'url' => 'https://acme.example.com/sale'], $blocks[4]['data']);
-
-        // Converting back gives the same content, minus what legacy blocks can't hold (Arabic).
-        $back = app(LegacyBlockConverter::class)->convert($blocks);
-        $this->assertSame(['hero', 'shop_by_category', 'product_rail', 'promo_banner'], array_column($back, 'type'));
-        $this->assertCount(2, $back[0]['props']['slides']);
-        $this->assertSame(['type' => 'url', 'value' => 'https://acme.example.com'], $back[0]['props']['slides'][1]['link']);
-        $this->assertSame(['type' => 'url', 'value' => 'https://acme.example.com/sale'], $back[3]['props']['link']);
     }
 }

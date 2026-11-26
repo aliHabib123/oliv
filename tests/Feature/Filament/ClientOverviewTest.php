@@ -345,7 +345,6 @@ class ClientOverviewTest extends TestCase
             'category_title' => $category ? ucfirst($category) : null,
             'name' => $category ?? 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => $sections,
             'draft_sections' => $draft,
             'sections_source' => HomeTab::SOURCE_V2,
@@ -459,7 +458,7 @@ class ClientOverviewTest extends TestCase
     public function test_home_screen_link_opens_the_tab(): void
     {
         Http::fake(['*/graphql.json' => Http::response(['data' => ['menu' => ['items' => [
-            ['title' => 'Women', 'url' => 'https://shop.example.com/collections/women', 'resourceId' => 'gid://shopify/Collection/1'],
+            ['id' => 'gid://shopify/MenuItem/1', 'title' => 'Women', 'type' => 'COLLECTION', 'url' => 'https://shop.example.com/collections/women', 'resource' => ['id' => 'gid://shopify/Collection/1', 'handle' => 'women', 'title' => 'Women']],
         ]]]])]);
         $this->tenant->forceFill(['shopify_shop_domain' => 'acme.myshopify.com', 'shopify_storefront_token' => 'token'])->save();
         $this->tab([], 'women');

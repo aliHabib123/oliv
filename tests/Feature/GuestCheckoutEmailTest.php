@@ -113,7 +113,7 @@ class GuestCheckoutEmailTest extends TestCase
 
         $this->getJson('/api/v1/orders/fake-guest-order/status?phone=0501234567', ['X-App-Key' => $this->tenant->app_key])
             ->assertOk()
-            ->assertJsonPath('order_id', 'fake-guest-order');
+            ->assertJsonPath('data.id', 'fake-guest-order');
     }
 
     private function setContactEmail(Tenant $tenant, mixed $email): void
@@ -214,7 +214,7 @@ class GuestCheckoutEmailTest extends TestCase
 
         $this->getJson('/api/v1/orders/fake-shopper/status?email=sara@example.com', ['X-App-Key' => $this->tenant->app_key])
             ->assertOk()
-            ->assertJsonPath('order_id', 'fake-shopper');
+            ->assertJsonPath('data.id', 'fake-shopper');
     }
 
     /** An app order in the fake store for the last checkout session, linked as checkout does. */
@@ -265,8 +265,8 @@ class GuestCheckoutEmailTest extends TestCase
         $status('fake-old-contact', ['email' => ' OLD@my-shop.test'])->assertNotFound();
         $status('fake-old-global', ['email' => 'info@yottocode.com'])->assertNotFound();
 
-        $status('fake-old-contact', ['phone' => '0501234567'])->assertOk()->assertJsonPath('order_id', 'fake-old-contact');
+        $status('fake-old-contact', ['phone' => '0501234567'])->assertOk()->assertJsonPath('data.id', 'fake-old-contact');
         $status('fake-old-global', ['phone' => '+971501234567'])->assertOk();
-        $status('fake-shopper', ['email' => 'Sara@Example.com'])->assertOk()->assertJsonPath('order_id', 'fake-shopper');
+        $status('fake-shopper', ['email' => 'Sara@Example.com'])->assertOk()->assertJsonPath('data.id', 'fake-shopper');
     }
 }

@@ -85,9 +85,9 @@ class CheckoutOrderTest extends TestCase
                 'status' => 'order_created',
                 'order_id' => 'fake-order-2',
                 'order_number' => '#1002',
-                'shopify_order_id' => 'fake-order-2',
-                'shopify_order_name' => '#1002',
-            ]);
+            ])
+            ->assertJsonMissingPath('shopify_order_id')
+            ->assertJsonMissingPath('shopify_order_name');
 
         $this->assertSame(['fake-order-2'], $this->store->paidOrderIds);
         $this->assertSame([], $this->store->cart($cart->id)->lines);
@@ -98,7 +98,8 @@ class CheckoutOrderTest extends TestCase
         $this->assertSame(['amount' => 29800, 'currency' => 'AED'], $mapping->shopify_order_data['total']);
 
         $this->postJson('/api/v1/checkout/confirm', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
-            ->assertJson(['ok' => true, 'order_id' => 'fake-order-2', 'shopify_order_name' => '#1002']);
+            ->assertJson(['ok' => true, 'order_id' => 'fake-order-2', 'order_number' => '#1002'])
+            ->assertJsonMissingPath('shopify_order_name');
         $this->assertCount(2, $this->store->orders);
     }
 

@@ -9,12 +9,13 @@ use App\Filament\Resources\PaymentGatewayResource\Pages\ListPaymentGateways;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Filament\Widgets\RecentCheckoutsTable;
 use App\Models\CardBrand;
-use App\Models\CheckoutEvent;
+use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
@@ -229,15 +230,20 @@ class ClientScopingTest extends TestCase
 
     // ---------- Recent checkouts widget ----------
 
-    private function checkout(Tenant $tenant, string $id): CheckoutEvent
+    private function checkout(Tenant $tenant, string $id): CheckoutSession
     {
-        return CheckoutEvent::create([
+        return CheckoutSession::create([
             'tenant_id' => $tenant->id,
-            'checkout_id' => $id,
-            'device_id' => 'device-'.$id,
-            'checkout_url' => 'https://shop.test/checkouts/'.$id,
-            'event_type' => 'checkout_created',
-            'total_price' => 10,
+            'session_uuid' => (string) Str::uuid(),
+            'idempotency_key' => $id,
+            'status' => CheckoutSession::STATUS_PENDING,
+            'amount' => 10,
+            'currency' => 'AED',
+            'customer_email' => $id.'@example.com',
+            'customer_phone' => '+971500000000',
+            'shipping_address' => ['first_name' => 'Sara', 'address1' => '1 Market St', 'city' => 'Dubai', 'country_code' => 'AE'],
+            'line_items' => [['variant_id' => '1', 'quantity' => 1, 'price' => 10]],
+            'expires_at' => now()->addMinutes(30),
         ]);
     }
 

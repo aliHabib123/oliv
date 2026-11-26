@@ -129,8 +129,8 @@ The system supports a **SDK-based checkout flow** where the mobile app handles p
 ```json
 {
   "ok": true,
-  "shopify_order_id": "gid://shopify/Order/123",
-  "shopify_order_name": "#1001",
+  "order_id": "gid://shopify/Order/123",
+  "order_number": "#1001",
   "status": "order_created"
 }
 ```

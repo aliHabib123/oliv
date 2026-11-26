@@ -45,7 +45,7 @@ class HomeScreenDraftPublishTest extends TestCase
         parent::setUp();
 
         Http::fake(['*/graphql.json' => Http::response(['data' => ['menu' => ['items' => [
-            ['title' => 'Women', 'url' => 'https://shop.example.com/collections/women', 'resourceId' => 'gid://shopify/Collection/1'],
+            ['id' => 'gid://shopify/MenuItem/1', 'title' => 'Women', 'type' => 'COLLECTION', 'url' => 'https://shop.example.com/collections/women', 'resource' => ['id' => 'gid://shopify/Collection/1', 'handle' => 'women', 'title' => 'Women']],
         ]]]])]);
         $this->setUpPortal();
 
@@ -78,7 +78,6 @@ class HomeScreenDraftPublishTest extends TestCase
             'category_handle' => $category,
             'name' => $category ?? 'Default tab',
             'status' => 'active',
-            'layout_data' => [['type' => 'new_releases', 'data' => ['title' => 'Published', 'limit' => 10]]],
             'sections' => $sections,
             'sections_source' => HomeTab::SOURCE_V2,
         ]);
@@ -270,8 +269,6 @@ class HomeScreenDraftPublishTest extends TestCase
         // Published content only, and the cache is left alone.
         $this->assertSame($generation, $this->generation());
         $this->assertSame('Published picks', $this->home()[0]['props']['title']['en']);
-        $this->getJson('/api/v1/home-layout', ['X-App-Key' => $this->tenant->app_key])
-            ->assertJsonPath('layout.0.data.title', 'Published');
         Cache::flush();
         $this->assertSame('Published picks', $this->home()[0]['props']['title']['en']);
 
@@ -280,7 +277,7 @@ class HomeScreenDraftPublishTest extends TestCase
         Livewire::test(HomeScreen::class)->assertSet('data.sections', fn (array $items) => array_values($items)[0]['data']['props']['title']['en'] === 'Draft picks');
     }
 
-    public function test_publishing_makes_the_draft_live_writes_the_legacy_copy_and_bumps_the_cache(): void
+    public function test_publishing_makes_the_draft_live_and_bumps_the_cache(): void
     {
         $this->retitle(Livewire::test(HomeScreen::class), 'Draft picks')->call('save');
         $this->home();
@@ -300,8 +297,6 @@ class HomeScreenDraftPublishTest extends TestCase
         $this->assertNotSame($generation, $this->generation());
 
         $this->assertSame('Draft picks', $this->home()[0]['props']['title']['en']);
-        $this->getJson('/api/v1/home-layout', ['X-App-Key' => $this->tenant->app_key])
-            ->assertJsonPath('layout.0', ['type' => 'new_releases', 'data' => ['title' => 'Draft picks', 'limit' => 10]]);
     }
 
     public function test_publish_saves_unsaved_edits_first(): void
@@ -427,7 +422,7 @@ class HomeScreenDraftPublishTest extends TestCase
 
         DB::table('home_tabs')->insert([
             'tenant_id' => $this->tenant->id, 'category_handle' => 'old', 'name' => 'Old', 'status' => 'active',
-            'is_default' => false, 'layout_data' => '[]', 'created_at' => now(), 'updated_at' => '2026-01-02 03:04:05',
+            'is_default' => false, 'created_at' => now(), 'updated_at' => '2026-01-02 03:04:05',
         ]);
 
         $migration->up();

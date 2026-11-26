@@ -61,7 +61,6 @@ class HomeScreenHardeningTest extends TestCase
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => [
                 ['id' => 'sec_promo', 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'props' => [
                     'image' => ['url' => 'https://cdn.example.com/promo.jpg', 'ratio' => 'banner'],

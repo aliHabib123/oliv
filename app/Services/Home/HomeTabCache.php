@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * Cache keys for a client's home screen tabs (/v1/home-layout and /v1/home). Keys carry a
+ * Cache keys for a client's home screen tabs (/v1/home). Keys carry a
  * per-tenant generation, so forgetTenant() drops every tab key of that tenant only,
  * on any cache driver (no tags needed).
  *

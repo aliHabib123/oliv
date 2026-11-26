@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Contract;
 
-use App\Http\Resources\Commerce\LegacyOrderStatusResource;
 use App\Models\CheckoutSession;
 use App\Models\Tenant;
 use App\Services\Commerce\Data\FulfillmentStatus;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\PaymentStatus;
+use App\Services\Commerce\Data\TrackingStatus;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -165,7 +165,7 @@ class CustomerV1ContractTest extends TestCase
         $this->assertSame(array_map(fn ($c) => $c->value, PaymentStatus::cases()), $common->payment_status->enum);
         $this->assertSame(array_map(fn ($c) => $c->value, FulfillmentStatus::cases()), $common->fulfillment_status->enum);
         $this->assertSame(
-            [LegacyOrderStatusResource::ORDER_PLACED, LegacyOrderStatusResource::OUT_FOR_DELIVERY, LegacyOrderStatusResource::DELIVERED],
+            array_map(fn ($c) => $c->value, TrackingStatus::cases()),
             $common->tracking_status->enum,
         );
     }

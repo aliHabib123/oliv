@@ -8,6 +8,7 @@ use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Home\LegacyBlockConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -38,8 +39,8 @@ class HomeScreenTabsTest extends TestCase
         $this->withoutVite();
         Http::preventStrayRequests();
         Http::fake(['*/graphql.json' => Http::response(['data' => ['menu' => ['items' => [
-            ['title' => 'Women', 'url' => 'https://shop.example.com/collections/women', 'resourceId' => 'gid://shopify/Collection/1'],
-            ['title' => 'Men', 'url' => 'https://shop.example.com/collections/men', 'resourceId' => 'gid://shopify/Collection/2'],
+            ['id' => 'gid://shopify/MenuItem/1', 'title' => 'Women', 'type' => 'COLLECTION', 'url' => 'https://shop.example.com/collections/women', 'resource' => ['id' => 'gid://shopify/Collection/1', 'handle' => 'women', 'title' => 'Women']],
+            ['id' => 'gid://shopify/MenuItem/2', 'title' => 'Men', 'type' => 'COLLECTION', 'url' => 'https://shop.example.com/collections/men', 'resource' => ['id' => 'gid://shopify/Collection/2', 'handle' => 'men', 'title' => 'Men']],
         ]]]])]);
 
         Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
@@ -50,7 +51,7 @@ class HomeScreenTabsTest extends TestCase
         $this->defaultTab = HomeTab::create([
             'tenant_id' => $this->tenant->id,
             'is_default' => true,
-            'layout_data' => self::DEFAULT_BLOCKS,
+            'sections' => (new LegacyBlockConverter)->convert(self::DEFAULT_BLOCKS),
             'name' => 'Default tab',
             'status' => 'active',
         ]);
@@ -112,15 +113,15 @@ class HomeScreenTabsTest extends TestCase
         $this->assertNotNull($tab->draft_updated_at);
         // Nothing reaches shoppers before the first publish: hidden, nothing published.
         $this->assertSame([], $tab->sections);
-        $this->assertSame([], $tab->layout_data);
         $this->assertNull($tab->published_at);
         $this->assertSame('inactive', $tab->status);
         $this->assertSame('Women', $tab->category_title);
         $this->assertSame('gid://shopify/Collection/1', $tab->category_gid);
         $page->assertSet('selectedTabId', $tab->id)->assertSet('data.sections', [])->assertSee('Not published');
 
-        $this->getJson('/api/v1/home-layout?id=women', ['X-App-Key' => $this->tenant->app_key])
-            ->assertJsonPath('layout', self::DEFAULT_BLOCKS);
+        // Shoppers still get the default tab for the category.
+        $this->getJson('/api/v1/home?category=women', ['X-App-Key' => $this->tenant->app_key])
+            ->assertJsonPath('sections.0.type', 'product_rail');
     }
 
     public function test_presets_of_another_theme_cannot_be_applied(): void
@@ -148,11 +149,11 @@ class HomeScreenTabsTest extends TestCase
         $page->call('toggleShown')->assertNotified('Couldn’t do that');
         $this->assertSame('inactive', $tab->fresh()->status);
 
-        // The first publish shows it, with the legacy copy for old app builds.
+        // The first publish shows it.
         $page->call('publish')->assertHasNoErrors()->assertNotified('Home screen published');
         $tab->refresh();
         $this->assertSame('active', $tab->status);
-        $this->assertSame(self::DEFAULT_BLOCKS, $tab->layout_data);
+        $this->assertSame($this->defaultTab->fresh()->sections, $tab->sections);
 
         $page->call('toggleShown')->assertNotified('Tab hidden');
         $this->assertSame('inactive', $tab->fresh()->status);
@@ -167,7 +168,7 @@ class HomeScreenTabsTest extends TestCase
             'tenant_id' => $this->tenant->id,
             'category_handle' => 'women',
             'category_title' => 'Women',
-            'layout_data' => self::DEFAULT_BLOCKS,
+            'sections' => (new LegacyBlockConverter)->convert(self::DEFAULT_BLOCKS),
             'name' => 'Women',
             'status' => 'active',
         ]);
@@ -189,8 +190,6 @@ class HomeScreenTabsTest extends TestCase
         $this->assertSame(HomeTab::SOURCE_V2, $tab->sections_source);
         $this->assertSame(['en' => 'Women new in', 'ar' => null], $tab->sections[0]['props']['title']);
         $this->assertSame(4, $tab->sections[0]['props']['limit']);
-        $this->assertSame([['type' => 'new_releases', 'data' => ['title' => 'Women new in', 'limit' => 4]]], $tab->layout_data);
-        $this->assertSame(self::DEFAULT_BLOCKS, $this->defaultTab->fresh()->layout_data);
         $this->assertSame($defaultSections, $this->defaultTab->fresh()->sections);
         $this->assertNull($this->tenant->fresh()->home_layout);
     }

@@ -9,17 +9,14 @@ use Illuminate\Support\Facades\DB;
 /**
  * Draft → publish for home tabs.
  *
- * The editor saves to `draft_sections`; shoppers (/v1/home and /v1/home-layout) keep
- * reading the published `sections` and `layout_data` until publish() copies the draft
- * over. Only publish writes the legacy `layout_data` and bumps the home cache (the model's
- * saved hook ignores draft-only saves).
+ * The editor saves to `draft_sections`; shoppers (/v1/home) keep reading the published
+ * `sections` until publish() copies the draft over. Only publish bumps the home cache (the
+ * model's saved hook ignores draft-only saves).
  */
 class HomeTabPublisher
 {
     public function __construct(
         private SectionValidator $validator,
-        private GridSourceResolver $grids,
-        private LegacyBlockWriter $legacy,
     ) {}
 
     /**
@@ -59,18 +56,9 @@ class HomeTabPublisher
 
         $this->validate($sections, $theme);
 
-        $tenant = $tab->tenant;
-        $lookup = CatalogLookup::for($tenant);
-
         $attributes = [
             'sections' => $sections,
             'sections_source' => HomeTab::SOURCE_V2,
-            // Best-effort copy for app builds that still read /v1/home-layout. Grids filled from
-            // the store are resolved now, so old builds see the items as of this publish.
-            'layout_data' => $this->legacy->write(
-                $this->grids->resolve($sections, $tenant),
-                fn (string $id): string => $lookup->decode($id),
-            ),
             'draft_sections' => null,
             'draft_updated_at' => null,
             'published_at' => now(),

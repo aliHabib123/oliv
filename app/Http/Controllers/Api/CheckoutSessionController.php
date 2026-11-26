@@ -571,16 +571,11 @@ class CheckoutSessionController extends Controller
         }
     }
 
-    /**
-     * `order_id`/`order_number` are the neutral fields; the `shopify_*` keys stay for current app builds.
-     */
     private function orderFields(string $platform, ?string $orderId, ?string $orderNumber): array
     {
         return [
             'order_id' => $orderId ? $this->ids->encode($platform, $orderId) : null,
             'order_number' => $orderNumber,
-            'shopify_order_id' => $orderId,
-            'shopify_order_name' => $orderNumber,
         ];
     }
 

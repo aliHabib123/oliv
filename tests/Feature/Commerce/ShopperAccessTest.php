@@ -90,8 +90,8 @@ class ShopperAccessTest extends TestCase
     {
         $this->orderStatus('#2001', $contact)
             ->assertOk()
-            ->assertJsonPath('order_id', 'fake-order-ksa')
-            ->assertJsonPath('phone', '+966 55 123 4567');
+            ->assertJsonPath('data.id', 'fake-order-ksa')
+            ->assertJsonPath('data.phone', '+966 55 123 4567');
     }
 
     public static function wrongContacts(): array
@@ -159,7 +159,7 @@ class ShopperAccessTest extends TestCase
         $this->override()->assertNotFound();
         $this->override(['X-Staff-Secret' => ''])->assertNotFound();
 
-        $this->orderStatus('#2001', ['email' => 'layla.ahmed@example.com'])->assertJsonPath('tracking_status', 'order_placed');
+        $this->orderStatus('#2001', ['email' => 'layla.ahmed@example.com'])->assertJsonPath('data.tracking_status', 'order_placed');
     }
 
     public function test_tracking_override_needs_the_staff_secret(): void
@@ -168,10 +168,10 @@ class ShopperAccessTest extends TestCase
 
         $this->override()->assertForbidden();
         $this->override(['X-Staff-Secret' => 'guess'])->assertForbidden();
-        $this->orderStatus('#2001', ['email' => 'layla.ahmed@example.com'])->assertJsonPath('tracking_status', 'order_placed');
+        $this->orderStatus('#2001', ['email' => 'layla.ahmed@example.com'])->assertJsonPath('data.tracking_status', 'order_placed');
 
         $this->override(['X-Staff-Secret' => 'staff-secret'])->assertOk()->assertJsonPath('tracking_status', 'delivered');
-        $this->orderStatus('#2001', ['email' => 'layla.ahmed@example.com'])->assertJsonPath('tracking_status', 'delivered');
+        $this->orderStatus('#2001', ['email' => 'layla.ahmed@example.com'])->assertJsonPath('data.tracking_status', 'delivered');
     }
 
     // ---------- Device id on cart and checkout ----------
@@ -184,7 +184,6 @@ class ShopperAccessTest extends TestCase
             'cart remove' => ['post', '/api/v1/cart/remove'],
             'cart update' => ['post', '/api/v1/cart/update'],
             'cart clear' => ['post', '/api/v1/cart/clear'],
-            'checkout create' => ['post', '/api/v1/checkout/create'],
             'checkout session' => ['post', '/api/v1/checkout/session'],
             'record payment' => ['post', '/api/v1/checkout/record-payment'],
             'confirm' => ['post', '/api/v1/checkout/confirm'],
@@ -225,9 +224,9 @@ class ShopperAccessTest extends TestCase
 
         $this->getJson('/api/v1/cart', ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => '3f2b8c1e-0000-4000-8000-000000000002'])
             ->assertOk()
-            ->assertJsonPath('cart', null);
+            ->assertJsonPath('data', null);
         $this->getJson('/api/v1/cart', ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => '3f2b8c1e-0000-4000-8000-000000000001'])
             ->assertOk()
-            ->assertJsonPath('cart.totalQuantity', 2);
+            ->assertJsonPath('data.total_quantity', 2);
     }
 }

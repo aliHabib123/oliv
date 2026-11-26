@@ -83,7 +83,6 @@ class HomeSchedulingTest extends TestCase
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => $sections,
             'sections_source' => HomeTab::SOURCE_V2,
             'published_at' => now(),
@@ -341,7 +340,7 @@ class HomeSchedulingTest extends TestCase
         ]);
         HomeTab::create([
             'tenant_id' => $this->tenant->id, 'is_default' => false, 'category_handle' => 'women', 'category_title' => 'Women',
-            'name' => 'women', 'status' => 'active', 'layout_data' => [], 'sections_source' => HomeTab::SOURCE_V2, 'published_at' => now(),
+            'name' => 'women', 'status' => 'active', 'sections_source' => HomeTab::SOURCE_V2, 'published_at' => now(),
             'sections' => [self::promo('sec_women', 'Women week', '2026-12-20T00:00:00Z', '2026-12-27T00:00:00Z')],
         ]);
 

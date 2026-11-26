@@ -11,6 +11,7 @@ use App\Services\Commerce\Data\Cart;
 use App\Services\Commerce\Data\CartLineInput;
 use App\Services\Commerce\Data\CartLineUpdate;
 use App\Services\Commerce\Data\Category;
+use App\Services\Commerce\Data\CategoryType;
 use App\Services\Commerce\Data\Collection;
 use App\Services\Commerce\Data\CustomerAccess;
 use App\Services\Commerce\Data\CustomerAddress;
@@ -22,7 +23,6 @@ use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreLanguage;
 use App\Services\Commerce\Data\Variant;
-use App\Services\Commerce\Data\WebCheckout;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -155,6 +155,9 @@ abstract class AdapterTestKit extends TestCase
 
         $category = collect($categories)->first(fn (Category $category) => $category->collectionId !== null);
         $this->assertNotNull($category);
+        // Portal Home screen tabs are keyed by a top-level collection category's slug.
+        $this->assertSame(CategoryType::Collection, $category->type);
+        $this->assertNotEmpty($category->slug);
         $this->assertInstanceOf(ProductPage::class, $this->provider()->products(new ProductQuery(collectionId: $category->collectionId)));
     }
 
@@ -293,19 +296,6 @@ abstract class AdapterTestKit extends TestCase
         $this->assertSame(count($settings->languages), count(array_unique(array_map(fn (StoreLanguage $language) => $language->code, $settings->languages))));
 
         $this->assertInstanceOf(StoreBranding::class, $this->provider()->storeBranding());
-    }
-
-    public function test_web_checkout(): void
-    {
-        $checkout = $this->provider()->webCheckout([new CartLineInput($this->known('variant'), 2)]);
-
-        $this->assertInstanceOf(WebCheckout::class, $checkout);
-        $this->assertNotSame('', $checkout->id);
-        $this->assertStringStartsWith('https://', $checkout->url);
-        $this->assertValidMoney($checkout->total);
-
-        $this->expectException(NotFoundException::class);
-        $this->provider()->webCheckout([new CartLineInput('not-a-variant', 1)]);
     }
 
     public function test_all_collections_are_sorted_by_title(): void

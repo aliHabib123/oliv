@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Commerce\CommercePayload;
-use App\Http\Resources\Commerce\LegacyCartResource;
 use App\Services\Cart\CartService;
 use App\Services\Commerce\Data\Cart;
 use App\Services\Commerce\IdCodec;
@@ -51,7 +50,6 @@ class CartController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'cart', type: 'object', nullable: true, description: 'Legacy cart shape (lines.edges[].node), kept for current app builds'),
                 new OA\Property(property: 'data', ref: '#/components/schemas/CommerceCart', nullable: true),
             ]
         )
@@ -117,7 +115,6 @@ class CartController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'cart', type: 'object', nullable: true, description: 'Legacy cart shape (lines.edges[].node), kept for current app builds'),
                 new OA\Property(property: 'data', ref: '#/components/schemas/CommerceCart', nullable: true),
             ]
         )
@@ -178,7 +175,6 @@ class CartController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'cart', type: 'object', nullable: true, description: 'Legacy cart shape (lines.edges[].node), kept for current app builds'),
                 new OA\Property(property: 'data', ref: '#/components/schemas/CommerceCart', nullable: true),
             ]
         )
@@ -231,7 +227,6 @@ class CartController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'cart', type: 'object', nullable: true, description: 'Legacy cart shape (lines.edges[].node), kept for current app builds'),
                 new OA\Property(property: 'data', ref: '#/components/schemas/CommerceCart', nullable: true),
             ]
         )
@@ -277,7 +272,6 @@ class CartController extends Controller
         content: new OA\JsonContent(
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'cart', type: 'object', nullable: true, description: 'Legacy cart shape (lines.edges[].node), kept for current app builds'),
                 new OA\Property(property: 'data', ref: '#/components/schemas/CommerceCart', nullable: true),
             ]
         )
@@ -306,7 +300,6 @@ class CartController extends Controller
     {
         return response()->json([
             'ok' => true,
-            'cart' => LegacyCartResource::make($cart),
             'data' => (new CommercePayload($this->ids, $platform))->make($cart),
         ]);
     }

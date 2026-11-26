@@ -58,7 +58,6 @@ class HomeGridSourcesTest extends TestCase
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => [],
             'sections_source' => HomeTab::SOURCE_V2,
         ]);
@@ -257,12 +256,6 @@ class HomeGridSourcesTest extends TestCase
         $saved = $this->tab->fresh()->sections;
         $this->assertSame([[], ['type' => 'menu', 'parent' => 'c-women']], [$saved[0]['props']['items'], $saved[0]['props']['source']]);
         $this->assertSame([[], ['type' => 'brands', 'limit' => 1]], [$saved[1]['props']['items'], $saved[1]['props']['source']]);
-
-        // Old builds get the resolved items as a category grid (brand grids have no legacy block).
-        $this->assertSame(
-            [['type' => 'category_grid', 'data' => ['title' => 'Shop', 'categories' => [['title' => 'Dresses', 'category_id' => 'c-dresses']]]]],
-            $this->tab->fresh()->layout_data,
-        );
     }
 
     public function test_editor_mixed_source_needs_a_limit_and_keeps_picked_items(): void

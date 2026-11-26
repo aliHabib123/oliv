@@ -48,7 +48,6 @@ class ThemeSwitchTest extends TestCase
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => [
                 $this->section('cats-1', 'shop_by_category', 'Women'),
                 $this->section('rail-1', 'product_rail', 'New in'),

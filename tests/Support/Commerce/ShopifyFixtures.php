@@ -96,7 +96,6 @@ class ShopifyFixtures
             'orderDeliveries' => 'admin_order_deliveries',
             'StoreSettings' => 'store_settings',
             'StoreBranding' => 'store_branding',
-            'WebCheckoutCreate' => 'web_checkout_create',
             'GetCollections' => 'admin_collections',
             'GetMenus' => 'admin_menus',
             'menuUpdate' => 'admin_menu_update',

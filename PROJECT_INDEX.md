@@ -86,12 +86,11 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 
 | Controller | Endpoints | Description |
 |------------|-----------|-------------|
-| **ContentController** | `/v1/home-layout`, `/v1/introduction`, `/v1/app-config`, `/v1/payment-settings` | Static content and configuration |
-| **ProductController** | `/v1/products/{id}/default-variant` | Product data helpers |
+| **ContentController** | `/v1/home`, `/v1/welcome`, `/v1/introduction`, `/v1/app-config`, `/v1/payment-settings` | Static content and configuration |
 | **DeviceTokenController** | `/v1/device-tokens/*` | Push notification management |
 | **AddonController** | `/v1/addons` | Available addons list |
 | **CartController** | `/v1/cart/*` | Shopping cart operations |
-| **CheckoutController** | `/v1/checkout/create` | Checkout processing |
+| **CheckoutSessionController** | `/v1/checkout/session`, `/v1/checkout/record-payment`, `/v1/checkout/confirm` | Native checkout |
 | **ShopifyWebhookController** | `/webhooks/shopify/*` | Shopify webhook handlers |
 
 ### Web Controllers
@@ -105,13 +104,10 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 
 ### Content & Configuration
 - `GET /v1/ping` - Health check
-- `GET /v1/home-layout` - Home page layout
+- `GET /v1/home` - Home screen (theme + sections, contracts/home/v2)
 - `GET /v1/introduction` - Onboarding content
 - `GET /v1/app-config` - App configuration
 - `GET /v1/payment-settings` - Shopify payment settings
-
-### Products
-- `GET /v1/products/{id}/default-variant` - Default product variant
 
 ### Device Management
 - `POST /v1/device-tokens/register` - Register device for notifications
@@ -127,7 +123,9 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 - `GET /v1/cart` - Get cart contents
 
 ### Checkout
-- `POST /v1/checkout/create` - Create checkout
+- `POST /v1/checkout/session` - Start a native checkout
+- `POST /v1/checkout/record-payment` - Record the PSP payment
+- `POST /v1/checkout/confirm` - Verify payment and create the order
 
 ### Webhooks
 - `POST /webhooks/shopify/checkouts/create` - Shopify checkout created
@@ -140,7 +138,7 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 
 | Service | Description |
 |---------|-------------|
-| **CategorySyncService** | Sync categories from Shopify |
+| **CategorySyncService** | Sync home screen tab categories from the store's category menu (via CommerceProvider) |
 | **Cart/** | Cart-related services |
 | **OneSignal/** | Push notification services |
 | **Shopify/** | Shopify integration services |

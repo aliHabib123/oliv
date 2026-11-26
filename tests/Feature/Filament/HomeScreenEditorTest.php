@@ -41,7 +41,7 @@ class HomeScreenEditorTest extends TestCase
 
         // The Shopify category menu (tabs per top category) has one item: Women.
         Http::fake(['*/graphql.json' => Http::response(['data' => ['menu' => ['items' => [
-            ['title' => 'Women', 'url' => 'https://shop.example.com/collections/women', 'resourceId' => 'gid://shopify/Collection/1'],
+            ['id' => 'gid://shopify/MenuItem/1', 'title' => 'Women', 'type' => 'COLLECTION', 'url' => 'https://shop.example.com/collections/women', 'resource' => ['id' => 'gid://shopify/Collection/1', 'handle' => 'women', 'title' => 'Women']],
         ]]]])]);
         $this->setUpPortal();
 
@@ -54,7 +54,6 @@ class HomeScreenEditorTest extends TestCase
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => self::sections(),
             'sections_source' => HomeTab::SOURCE_V2,
         ]);
@@ -306,51 +305,7 @@ class HomeScreenEditorTest extends TestCase
         $this->assertSame(self::sections(), $this->defaultTab->fresh()->sections);
     }
 
-    // ---------- v2 flag and legacy compatibility ----------
-
-    public function test_a_legacy_save_after_a_v2_save_does_not_overwrite_sections(): void
-    {
-        $legacyTab = HomeTab::create([
-            'tenant_id' => $this->tenant->id,
-            'category_handle' => 'women',
-            'category_title' => 'Women',
-            'name' => 'Women',
-            'status' => 'active',
-            'layout_data' => [['type' => 'new_releases', 'data' => ['title' => 'New in', 'limit' => 8]]],
-        ]);
-        $this->assertNull($legacyTab->sections_source);
-
-        $page = Livewire::test(HomeScreen::class)->call('selectTab', 'women');
-        $rail = array_key_first($page->get('data.sections'));
-        $page->set("data.sections.{$rail}.data.props.title.ar", 'وصل حديثاً')->call('publish')->assertHasNoErrors();
-
-        $legacyTab->refresh();
-        $saved = $legacyTab->sections;
-        $this->assertSame(HomeTab::SOURCE_V2, $legacyTab->sections_source);
-        $this->assertSame(['en' => 'New in', 'ar' => 'وصل حديثاً'], $saved[0]['props']['title']);
-
-        // An old-style save of layout_data (legacy editor, category sync, scripts) no longer rebuilds sections.
-        $legacyTab->update(['layout_data' => [['type' => 'new_releases', 'data' => ['title' => 'Overwritten', 'limit' => 3]]]]);
-
-        $this->assertSame($saved, $legacyTab->fresh()->sections);
-        $this->getJson('/api/v1/home?category=women', ['X-App-Key' => $this->tenant->app_key])
-            ->assertJsonPath('sections.0.props.title', ['en' => 'New in', 'ar' => 'وصل حديثاً']);
-    }
-
-    public function test_a_tab_not_yet_saved_in_the_editor_still_follows_legacy_saves(): void
-    {
-        $tab = HomeTab::create([
-            'tenant_id' => $this->tenant->id,
-            'category_handle' => 'women',
-            'name' => 'Women',
-            'status' => 'active',
-            'layout_data' => [['type' => 'new_releases', 'data' => ['title' => 'New in', 'limit' => 8]]],
-        ]);
-
-        $tab->update(['layout_data' => [['type' => 'new_releases', 'data' => ['title' => 'Fresh', 'limit' => 3]]]]);
-
-        $this->assertSame(['en' => 'Fresh', 'ar' => null], $tab->fresh()->sections[0]['props']['title']);
-    }
+    // ---------- /v1/home ----------
 
     public function test_v1_home_returns_the_edited_sections(): void
     {
@@ -367,31 +322,6 @@ class HomeScreenEditorTest extends TestCase
                 'title' => ['en' => 'Our picks', 'ar' => 'اختياراتنا'],
                 'source' => ['type' => 'manual', 'product_ids' => ['fake-product-1', 'fake-product-2']],
                 'limit' => 2,
-            ]);
-    }
-
-    public function test_v1_home_layout_gets_a_best_effort_copy_for_old_app_builds(): void
-    {
-        $page = Livewire::test(HomeScreen::class);
-        $page->set('data.sections.'.$this->key($page, 'sec_promo').'.data.visible', false)
-            ->call('publish')
-            ->assertHasNoErrors();
-
-        // Announcement bars have no legacy block and hidden sections are left out; Arabic text falls back to English.
-        $this->getJson('/api/v1/home-layout', ['X-App-Key' => $this->tenant->app_key])
-            ->assertOk()
-            ->assertJsonPath('layout', [
-                ['type' => 'banner', 'data' => [
-                    'title' => 'New',
-                    'image_url' => 'https://cdn.example.com/hero.jpg',
-                    'cta_label' => 'Shop now',
-                    'cta_target_type' => 'category',
-                    'cta_target_id' => 'fake-collection-women',
-                ]],
-                ['type' => 'product_list', 'data' => [
-                    'title' => 'Picks',
-                    'products' => [['product_id' => 'fake-product-1'], ['product_id' => 'fake-product-2']],
-                ]],
             ]);
     }
 
@@ -488,7 +418,6 @@ class HomeScreenEditorTest extends TestCase
             'category_handle' => 'women',
             'name' => 'Women',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => $otherSections,
             'sections_source' => HomeTab::SOURCE_V2,
         ]);

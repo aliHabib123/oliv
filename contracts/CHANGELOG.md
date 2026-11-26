@@ -4,6 +4,20 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php` and `AppConfigV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-26 — old app shapes removed (card 3.7; app side M3.5)
+
+No schema changes; these were never part of the contract. The app reads only the contract shapes below.
+
+- `GET /v1/home-layout` is removed (404). Home is `GET /v1/home` (home v2). Home tabs keep only v2 sections
+  (`home_tabs.layout_data` is dropped; tabs that still had only legacy blocks were converted first).
+- Cart routes (`/v1/cart`, `/v1/cart/{add,remove,update,clear}`) answer `{ok, data}` only: the legacy `cart` key
+  (`lines.edges[].node`, `priceV2`) is gone.
+- `GET /v1/orders/{id}/status` answers `{ok, data}` only (`data` is the commerce order, as in `customer/v1` order). The
+  legacy top-level keys (`order_name`, `financial_status`, `tracking_status`, `line_items`, `fulfillments`, …) are gone;
+  the staff tracking override now shows in `data.tracking_status`.
+- `POST /v1/checkout/confirm` answers `order_id` and `order_number`; `shopify_order_id` / `shopify_order_name` are gone.
+- Removed endpoints: `/v1/products/{id}/default-variant`, `/v1/checkout/create`, `/v1/pay`.
+
 ## 2026-11-25 — app-config v1: per-client guest email, more page links (card 3.5 follow-up)
 
 Additive; app-config stays v1 and every key the app reads today is unchanged.

@@ -180,17 +180,4 @@ class CommerceContextApiTest extends TestCase
         $this->assertSame(['store-session-1', null], $this->cartTokens);
         $this->assertSame(['fake-customer-1', null], CheckoutSession::orderBy('id')->pluck('customer_id')->all());
     }
-
-    public function test_web_checkout_passes_the_shoppers_store_session(): void
-    {
-        [$token] = app(CustomerSessions::class)->issue($this->tenant, 'fake-customer-1', new CustomerAccess('store-session-1'));
-
-        $this->postJson('/api/v1/checkout/create', ['line_items' => [['variant_id' => 'fake-product-1-v1', 'quantity' => 1]]], [
-            'X-App-Key' => $this->tenant->app_key,
-            'X-Device-ID' => 'device-1',
-            'X-Customer-Token' => $token,
-        ])->assertOk()->assertJsonPath('is_authenticated', true)->assertJsonPath('checkout_url', 'https://fake.store/checkout/1');
-
-        $this->assertSame(['store-session-1'], $this->store->webCheckoutTokens);
-    }
 }

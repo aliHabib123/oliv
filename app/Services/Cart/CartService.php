@@ -153,11 +153,6 @@ class CartService
             ]));
     }
 
-    public function findCartModel(Tenant $tenant, array $customerInfo): ?Cart
-    {
-        return $this->findCart($tenant, $customerInfo);
-    }
-
     /**
      * Customer context from the request. A signed-in shopper's X-Customer-Token was resolved
      * by ResolveCustomerToken to our session record: `shopify_token` is the store platform's
@@ -168,22 +163,13 @@ class CartService
     {
         $session = $request->attributes->get(ResolveCustomerToken::ATTRIBUTE);
 
-        return $this->extractCustomerInfo([
-            'x-shopify-customer-token' => $session?->platform_token,
-            'x-device-id' => $request->header('X-Device-ID'),
-        ]) + [
-            'customer_id' => $session?->customer_id,
-            'context' => $request->attributes->get(ResolveCommerceContext::ATTRIBUTE),
-        ];
-    }
-
-    public function extractCustomerInfo(array $headers): array
-    {
         return [
             'shopify_customer_id' => null,
             'customer_email' => null,
-            'device_id' => $headers['x-device-id'] ?? null,
-            'shopify_token' => $headers['x-shopify-customer-token'] ?? null,
+            'device_id' => $request->header('X-Device-ID'),
+            'shopify_token' => $session?->platform_token,
+            'customer_id' => $session?->customer_id,
+            'context' => $request->attributes->get(ResolveCommerceContext::ATTRIBUTE),
         ];
     }
 

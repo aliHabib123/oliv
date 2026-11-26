@@ -40,7 +40,7 @@ An adapter instance is already bound to one client (built by `CommerceManager`),
 | `order(id)` | Full `Order` (totals, statuses, address, lines, `shipments` with `tracking` and `items`) or `null`. Should also accept whatever `findOrderId()` returns. |
 | `findOrderId(number)` | The order id for a number shoppers see (`"1142"`, with or without `#`), or `null`. The controller only passes `^[A-Za-z0-9-]{1,20}$`, but escape or parameterise the value anyway; never splice it into a search string. |
 
-`OrderController` derives `tracking_status` from `shipments`: `delivered` once any shipment has `deliveredAt`, `out_for_delivery` once any shipment exists, otherwise `order_placed`. Map the platform's shipments faithfully and the endpoint works unchanged.
+`Order` derives `tracking_status` from `shipments` (unless the adapter sets it): `delivered` once any shipment has `deliveredAt`, `out_for_delivery` once any shipment exists, otherwise `order_placed`. Map the platform's shipments faithfully and the endpoint works unchanged.
 
 ## Shopper context
 

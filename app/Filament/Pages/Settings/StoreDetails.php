@@ -5,7 +5,6 @@ namespace App\Filament\Pages\Settings;
 use App\Filament\Pages\HomeScreen;
 use App\Models\Tenant;
 use App\Services\CategorySyncService;
-use App\Services\Shopify\ShopifyStorefrontService;
 use App\Support\ClientTime;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -308,32 +307,18 @@ class StoreDetails extends AppConfigurationPage
     {
         $tenant = $this->tenant();
 
-        $shopifyService = new ShopifyStorefrontService;
-
         try {
-            $menu = $shopifyService->getMenuByHandle($tenant, 'flutter-menu');
+            $result = app(CategorySyncService::class)->syncCategories($tenant);
 
-            if (! $menu) {
+            if ($result['empty'] ?? false) {
                 Notification::make()
-                    ->title('Menu not found')
-                    ->body('Your Shopify store has no menu called "flutter-menu". Create it in Shopify Admin > Navigation, then sync again.')
-                    ->danger()
-                    ->send();
-
-                return;
-            }
-
-            if (empty($menu['items'])) {
-                Notification::make()
-                    ->title('Menu is empty')
-                    ->body('The "flutter-menu" menu has no items. Add your main collections to it in Shopify, then sync again.')
+                    ->title('No categories found')
+                    ->body('Your store\'s "flutter-menu" menu is missing or has no collections. In Shopify Admin > Navigation, add your main collections to it, then sync again.')
                     ->warning()
                     ->send();
 
                 return;
             }
-
-            $result = (new CategorySyncService($shopifyService))->syncCategories($tenant);
 
             if ($result['success']) {
                 Notification::make()

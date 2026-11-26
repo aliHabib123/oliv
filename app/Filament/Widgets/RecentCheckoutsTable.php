@@ -3,7 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Concerns\ScopesToClient;
-use App\Models\CheckoutEvent;
+use App\Models\CheckoutSession;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -19,34 +19,43 @@ class RecentCheckoutsTable extends BaseWidget
         return $table
             ->heading('Recent Checkouts')
             ->query(
-                // Own client's checkouts only; staff see all, unlinked accounts none.
-                ScopesToClient::apply(CheckoutEvent::query())
+                // Native checkout sessions. Own client's only; staff see all, unlinked accounts none.
+                ScopesToClient::apply(CheckoutSession::query())
+                    ->with('shopifyOrderMapping')
                     ->latest()
                     ->limit(10)
             )
             ->columns([
-                Tables\Columns\TextColumn::make('checkout_id')
+                Tables\Columns\TextColumn::make('session_uuid')
                     ->label('Checkout ID')
                     ->limit(20)
                     ->searchable(),
 
                 Tables\Columns\TextColumn::make('customer_email')
                     ->label('Customer')
+                    ->formatStateUsing(fn (?string $state, CheckoutSession $record): string => $record->customer_email_is_guest_fallback || ! $state ? 'Guest' : $state)
                     ->default('Guest')
                     ->searchable(),
 
-                Tables\Columns\TextColumn::make('event_type')
+                Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        CheckoutSession::STATUS_ORDER_CREATED => 'Order created',
+                        CheckoutSession::STATUS_FAILED => 'Failed',
+                        CheckoutSession::STATUS_EXPIRED => 'Expired',
+                        default => 'In progress',
+                    })
                     ->color(fn (string $state): string => match ($state) {
-                        'checkout_created' => 'warning',
-                        'order_completed' => 'success',
-                        default => 'gray',
+                        CheckoutSession::STATUS_ORDER_CREATED => 'success',
+                        CheckoutSession::STATUS_FAILED => 'danger',
+                        CheckoutSession::STATUS_EXPIRED => 'gray',
+                        default => 'warning',
                     }),
 
-                Tables\Columns\TextColumn::make('total_price')
+                Tables\Columns\TextColumn::make('amount')
                     ->label('Total')
-                    ->money('USD')
+                    ->money(fn (CheckoutSession $record): string => $record->currency ?: 'USD')
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('created_at')
@@ -54,11 +63,10 @@ class RecentCheckoutsTable extends BaseWidget
                     ->dateTime()
                     ->sortable(),
 
-                Tables\Columns\TextColumn::make('completed_at')
+                Tables\Columns\TextColumn::make('shopifyOrderMapping.created_at')
                     ->label('Completed')
                     ->dateTime()
-                    ->placeholder('Pending')
-                    ->sortable(),
+                    ->placeholder('Not yet'),
             ]);
     }
 }

@@ -137,7 +137,6 @@ class AnnouncementBarTest extends TestCase
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => [
                 ['id' => 'sec_bar', 'type' => 'announcement_bar', 'version' => 1, 'visible' => true,
                     'schedule' => ['starts_at' => now()->addDay()->toIso8601ZuluString(), 'ends_at' => null],

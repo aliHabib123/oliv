@@ -4,14 +4,11 @@ use App\Http\Controllers\Api\AddonController;
 use App\Http\Controllers\Api\AmazonPaymentController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CatalogController;
-use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\CheckoutSessionController;
 use App\Http\Controllers\Api\ContentController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\OrderController;
-use App\Http\Controllers\Api\PaymentController;
-use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ShopifyWebhookController;
 use App\Http\Controllers\Api\TabbyController;
 use App\Http\Controllers\Api\TamaraController;
@@ -26,16 +23,12 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     // Content endpoints
     Route::get('v1/ping', [ContentController::class, 'ping']);
-    Route::get('v1/home-layout', [ContentController::class, 'homeLayout']);
     // Grids filled from the store use the shopper's language and country, like /v1/catalog
     Route::get('v1/home', [ContentController::class, 'home'])->middleware(ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT);
     Route::get('v1/introduction', [ContentController::class, 'introduction']);
     Route::get('v1/welcome', [ContentController::class, 'welcome']);
     Route::get('v1/app-config', [ContentController::class, 'appConfig']);
     Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings']);
-
-    // Product helper endpoints
-    Route::get('v1/products/{productId}/default-variant', [ProductController::class, 'getDefaultVariant']);
 
     // Device token endpoints
     Route::post('v1/device-tokens/register', [DeviceTokenController::class, 'register']);
@@ -70,7 +63,6 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
                 Route::post('v1/cart/clear', [CartController::class, 'clear']);
                 Route::get('v1/cart', [CartController::class, 'get']);
 
-                Route::post('v1/checkout/create', [CheckoutController::class, 'create']);
                 Route::post('v1/checkout/session', [CheckoutSessionController::class, 'create']);
             });
 
@@ -107,7 +99,6 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     });
 
     // Payment endpoints
-    Route::post('v1/pay', [PaymentController::class, 'pay']);
     Route::post('v1/payments/tabby/initialize', [TabbyController::class, 'initialize']);
     Route::post('v1/payments/tamara/initialize', [TamaraController::class, 'initialize']);
 

@@ -72,10 +72,7 @@ class HomeScreenService
     private function storedSections(Tenant $tenant, ?HomeTab $layout): array
     {
         if ($layout) {
-            return $layout->sections ?? $this->converter->convert($layout->layout_data ?? [], [
-                'tenant_id' => $tenant->id,
-                'home_tab_id' => $layout->id,
-            ]);
+            return $layout->sections ?? [];
         }
 
         return $this->converter->convert($tenant->home_layout ?? [], ['tenant_id' => $tenant->id]);

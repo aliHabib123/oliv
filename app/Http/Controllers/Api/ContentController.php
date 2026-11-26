@@ -6,16 +6,13 @@ use App\Enums\PaymentGatewayType;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Resources\AppConfigResource;
-use App\Http\Resources\HomeTabResource;
 use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
-use App\Models\HomeTab;
 use App\Services\Checkout\GuestEmail;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Home\HomeScreenService;
-use App\Services\Home\HomeTabCache;
 use App\Services\Home\ThemeBranding;
 use App\Services\Payment\PaymentReturnUrls;
 use App\Services\Welcome\WelcomeScreens;
@@ -59,83 +56,10 @@ class ContentController extends Controller
     }
 
     #[OA\Get(
-        path: '/v1/home-layout',
-        tags: ['Content'],
-        summary: 'Get home layout for a category',
-        security: [['XAppKey' => []]]
-    )]
-    #[OA\Parameter(
-        name: 'id',
-        in: 'query',
-        required: false,
-        description: 'Category handle',
-        schema: new OA\Schema(type: 'string')
-    )]
-    #[OA\Response(
-        response: 200,
-        description: 'Layout data',
-        content: new OA\JsonContent(
-            properties: [
-                new OA\Property(property: 'ok', type: 'boolean'),
-                new OA\Property(property: 'layout', type: 'object'),
-            ]
-        )
-    )]
-    #[OA\Response(response: 404, description: 'Tenant not resolved')]
-    public function homeLayout(Request $request): JsonResponse
-    {
-        $tenant = $request->attributes->get('tenant');
-
-        if (! $tenant) {
-            return response()->json([
-                'ok' => false,
-                'error' => 'Tenant not resolved.',
-            ], 404);
-        }
-
-        $categoryHandle = $request->query('id');
-        $layoutId = HomeTabCache::categoryTabId($tenant->id, is_string($categoryHandle) ? $categoryHandle : null);
-
-        // Keyed on the matched layout, so unknown handles share the default entry
-        $cacheKey = HomeTabCache::key($tenant->id, 'v1', $layoutId);
-
-        // Try to get from cache (5 minutes TTL)
-        $layoutData = Cache::remember($cacheKey, HomeTabCache::TTL, function () use ($tenant, $layoutId) {
-            if ($layoutId) {
-                $tab = HomeTab::where('tenant_id', $tenant->id)
-                    ->where('status', 'active')
-                    ->find($layoutId);
-
-                if ($tab) {
-                    return $tab->layout_data;
-                }
-            }
-
-            // Fallback to default layout if no category-specific layout found
-            $defaultTab = HomeTab::where('tenant_id', $tenant->id)
-                ->where('is_default', true)
-                ->where('status', 'active')
-                ->first();
-
-            if ($defaultTab) {
-                return $defaultTab->layout_data;
-            }
-
-            // Final fallback to tenant.home_layout for backward compatibility
-            return $tenant->home_layout ?? [];
-        });
-
-        return response()->json([
-            'ok' => true,
-            'layout' => new HomeTabResource($layoutData),
-        ]);
-    }
-
-    #[OA\Get(
         path: '/v1/home',
         tags: ['Content'],
         summary: 'Get the home screen (v2): theme and sections',
-        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. The legacy block layout stays at /v1/home-layout. Theme colours carry the client\'s brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme\'s accent is its secondary), each with a black or white on-colour by contrast.',
+        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. Theme colours carry the client\'s brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme\'s accent is its secondary), each with a black or white on-colour by contrast.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(

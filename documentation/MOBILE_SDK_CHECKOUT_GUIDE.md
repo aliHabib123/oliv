@@ -4,26 +4,10 @@ This guide explains how to integrate the native SDK checkout flow for mobile app
 
 ---
 
-## Checkout Flow Options
+## Checkout
 
-| Endpoint | Purpose | Payment Handling |
-|----------|---------|------------------|
-| `/v1/checkout/create` | **Shopify Native Checkout** | Redirects to Shopify's checkout page (`webUrl`) |
-| `/v1/checkout/session` | **Native SDK Checkout** | Mobile SDK handles payment (Tap, APS, Tabby, Tamara) |
-
-### When to use which:
-
-**`/v1/checkout/create` (Legacy/WebView)**
-- User is redirected to Shopify's web checkout
-- Payment handled by Shopify
-- Returns `checkout_url` → open in WebView
-- Less control, but simpler
-
-**`/v1/checkout/session` (Native SDK Flow)**
-- Payment handled inside the app via PSP SDK
-- Full control over UX
-- Better for native mobile experience
-- Supports: Tap SDK, APS SDK, Apple Pay, Tabby, Tamara
+Checkout is native: `/v1/checkout/session` starts it and the mobile SDK handles payment inside the app
+(Tap, APS, Tabby, Tamara). The store's hosted web checkout (`/v1/checkout/create`) was removed.
 
 ---
 
@@ -241,8 +225,8 @@ Content-Type: application/json
 ```json
 {
   "ok": true,
-  "shopify_order_id": "gid://shopify/Order/123456",
-  "shopify_order_name": "#1001",
+  "order_id": "gid://shopify/Order/123456",
+  "order_number": "#1001",
   "status": "order_created"
 }
 ```

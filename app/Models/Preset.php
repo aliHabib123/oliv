@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Ready-made home screen tab content a client can start from. Tied to one theme;
  * clients only see presets of their own theme. layout_json holds legacy blocks
- * ({type, data}), the same shape as home_tabs.layout_data.
+ * ({type, data}), converted to sections when a tab starts from one.
  */
 class Preset extends Model
 {

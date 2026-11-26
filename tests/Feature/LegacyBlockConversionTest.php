@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Services\Home\LegacyBlockConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\JsonSchemaValidator;
@@ -19,7 +19,7 @@ class LegacyBlockConversionTest extends TestCase
 
     private const BASE_URI = 'https://contracts.yottocode.com/';
 
-    private const MIGRATION = 'database/migrations/2026_11_24_110100_convert_home_layouts_to_sections.php';
+    private const MIGRATION = 'database/migrations/2026_12_07_100000_drop_layout_data_from_home_tabs_table.php';
 
     protected function setUp(): void
     {
@@ -270,54 +270,39 @@ class LegacyBlockConversionTest extends TestCase
         $this->assertValidSections($sections);
     }
 
-    public function test_migration_converts_existing_layouts_idempotently_and_keeps_layout_data(): void
+    public function test_dropping_layout_data_converts_tabs_without_sections_first(): void
     {
+        $migration = require base_path(self::MIGRATION);
+        $migration->down();
+        $this->assertTrue(Schema::hasColumn('home_tabs', 'layout_data'));
+
         $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
         $blocks = [
             ['type' => 'new_releases', 'data' => ['title' => 'New', 'limit' => 8]],
             ['type' => 'unsupported', 'data' => []],
         ];
-
-        $id = DB::table('home_tabs')->insertGetId([
+        $row = fn (array $extra) => DB::table('home_tabs')->insertGetId([
             'tenant_id' => $tenant->id,
-            'is_default' => true,
             'layout_data' => json_encode($blocks),
-            'name' => 'Default Layout',
+            'name' => 'Tab',
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
+            ...$extra,
         ]);
+        $legacy = $row(['is_default' => true]);
+        $edited = [['id' => 'sec_x', 'type' => 'product_rail', 'version' => 1, 'visible' => false, 'props' => ['source' => ['type' => 'newest'], 'limit' => 2]]];
+        $v2 = $row(['is_default' => false, 'category_handle' => 'women', 'sections' => json_encode($edited)]);
 
-        $migration = require base_path(self::MIGRATION);
         $migration->up();
 
-        $row = DB::table('home_tabs')->find($id);
-        $this->assertSame($blocks, json_decode($row->layout_data, true));
-        $sections = json_decode($row->sections, true);
+        $this->assertFalse(Schema::hasColumn('home_tabs', 'layout_data'));
+        $sections = json_decode(DB::table('home_tabs')->find($legacy)->sections, true);
         $this->assertSame(['product_rail'], array_column($sections, 'type'));
-
-        $edited = [[...$sections[0], 'visible' => false]];
-        DB::table('home_tabs')->where('id', $id)->update(['sections' => json_encode($edited)]);
+        $this->assertSame(8, $sections[0]['props']['limit']);
+        $this->assertSame($edited, json_decode(DB::table('home_tabs')->find($v2)->sections, true));
 
         $migration->up();
-
-        $this->assertSame($edited, json_decode(DB::table('home_tabs')->find($id)->sections, true));
-    }
-
-    public function test_saving_legacy_blocks_refreshes_sections(): void
-    {
-        $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
-        $layout = HomeTab::create([
-            'tenant_id' => $tenant->id,
-            'is_default' => true,
-            'name' => 'Default Layout',
-            'layout_data' => [['type' => 'new_releases', 'data' => ['limit' => 4]]],
-        ]);
-
-        $this->assertSame(4, $layout->fresh()->sections[0]['props']['limit']);
-
-        $layout->update(['layout_data' => [['type' => 'new_releases', 'data' => ['limit' => 9]]]]);
-
-        $this->assertSame(9, $layout->fresh()->sections[0]['props']['limit']);
+        $this->assertFalse(Schema::hasColumn('home_tabs', 'layout_data'));
     }
 }

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * Maps legacy /v1/home-layout blocks ({type, data}) to sections v1
+ * Maps legacy home blocks ({type, data}; presets and tenants.home_layout) to sections v1
  * (contracts/sections/v1). Blocks that cannot be mapped are skipped and logged.
  * Every theme allows one hero, so consecutive banners become slides of one hero and
  * any other banner becomes a promo_banner.

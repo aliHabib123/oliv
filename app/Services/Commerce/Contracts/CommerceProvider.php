@@ -25,11 +25,9 @@ use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
-use App\Services\Commerce\Data\WebCheckout;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
-use App\Services\Commerce\Exceptions\UnsupportedFeatureException;
 
 /**
  * One client's store, whatever platform it runs on. An instance is already bound
@@ -164,16 +162,6 @@ interface CommerceProvider
      * @throws NotFoundException when the cart doesn't exist
      */
     public function removeCartLines(string $cartId, array $lineIds, ?string $customerToken = null): Cart;
-
-    /**
-     * A checkout hosted by the store, for apps that hand payment to the store's web page.
-     *
-     * @param  list<CartLineInput>  $lines
-     *
-     * @throws NotFoundException for an unknown variant
-     * @throws UnsupportedFeatureException when the platform has no hosted checkout
-     */
-    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout;
 
     /**
      * Create the store order for a paid native checkout session. The returned

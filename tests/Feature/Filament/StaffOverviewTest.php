@@ -86,7 +86,7 @@ class StaffOverviewTest extends TestCase
         }
 
         if ($done >= 5 && $publishedHome) {
-            HomeTab::create(['tenant_id' => $tenant->id, 'is_default' => true, 'name' => 'Default tab', 'status' => 'active', 'layout_data' => [], 'sections' => []]);
+            HomeTab::create(['tenant_id' => $tenant->id, 'is_default' => true, 'name' => 'Default tab', 'status' => 'active', 'sections' => []]);
         }
 
         return $tenant->fresh();
@@ -283,7 +283,7 @@ class StaffOverviewTest extends TestCase
     {
         $this->client('No home', 5, publishedHome: false);
         $draftOnly = $this->client('Draft home', 5, publishedHome: false);
-        HomeTab::create(['tenant_id' => $draftOnly->id, 'is_default' => true, 'name' => 'Default tab', 'status' => 'active', 'layout_data' => [], 'published_at' => null]);
+        HomeTab::create(['tenant_id' => $draftOnly->id, 'is_default' => true, 'name' => 'Default tab', 'status' => 'active', 'published_at' => null]);
 
         $this->assertSame(['Draft home' => ['home'], 'No home' => ['home']], $this->attention());
         Livewire::test(StaffClientsNeedingAttention::class)->assertSee('No published Home screen');

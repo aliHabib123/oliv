@@ -16,7 +16,6 @@ use App\Services\Commerce\Exceptions\RateLimitedException;
 use App\Services\Commerce\Exceptions\UnauthorizedException;
 use App\Services\Commerce\Exceptions\UnavailableException;
 use App\Services\Shopify\ShopifyAdminService;
-use App\Services\Shopify\ShopifyStorefrontService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
@@ -70,16 +69,6 @@ class ShopifyProviderErrorsTest extends TestCase
         $this->provider()->product(ShopifyFixtures::PRODUCT_ID);
     }
 
-    public function test_web_checkout_user_errors_are_commerce_exceptions(): void
-    {
-        ShopifyFixtures::fake(['WebCheckoutCreate' => 'web_checkout_create_error']);
-
-        $this->expectException(CommerceException::class);
-        $this->expectExceptionMessage('Checkout creation failed: The merchandise with id');
-
-        $this->provider()->webCheckout([new CartLineInput(ShopifyFixtures::VARIANT_ID)]);
-    }
-
     public function test_store_settings_and_branding_surface_store_failures(): void
     {
         Http::fake(['*' => Http::response('', 503)]);
@@ -113,13 +102,6 @@ class ShopifyProviderErrorsTest extends TestCase
         $this->expectException(UnauthorizedException::class);
 
         $this->provider()->categories();
-    }
-
-    public function test_legacy_storefront_calls_still_return_empty_on_failure(): void
-    {
-        Http::fake(['*' => Http::response('', 500)]);
-
-        $this->assertSame([], app(ShopifyStorefrontService::class)->searchProducts($this->tenant, 'shirt'));
     }
 
     public function test_cart_user_errors_throw(): void

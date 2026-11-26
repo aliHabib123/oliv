@@ -504,6 +504,7 @@ class ShopifyProviderTest extends AdapterTestKit
         $this->assertSame(7, $cart->lines[0]->variant->quantityAvailable);
         $this->assertStringContainsString('quantityAvailable', StorefrontQueries::CART_FRAGMENT);
         $this->assertSame('Linen Shirt front', $cart->lines[0]->productImage->alt);
+        Http::assertSent(fn ($request) => $request->hasHeader('X-Shopify-Customer-Access-Token', 'customer-token'));
     }
 
     public function test_order_maps_admin_payload(): void
@@ -577,21 +578,6 @@ class ShopifyProviderTest extends AdapterTestKit
             'primary_color' => '#112233',
             'secondary_color' => null,
         ], $this->provider()->storeBranding()->toArray());
-    }
-
-    public function test_web_checkout_maps_the_hosted_checkout(): void
-    {
-        $checkout = $this->provider()->withContext(new CommerceContext(country: 'AE'))->webCheckout([new CartLineInput('2001', 2)], 'customer-token');
-
-        $this->assertSame(ShopifyFixtures::CART_ID, $checkout->id);
-        $this->assertSame('https://acme.myshopify.com/cart/c/Z2NwLXVzLWVhc3QxOjAxSjk?key=abc123', $checkout->url);
-        $this->assertSame(29800, $checkout->subtotal->amount);
-        $this->assertSame(31290, $checkout->total->amount);
-        $this->assertSame(
-            ['lines' => [['merchandiseId' => ShopifyFixtures::VARIANT_ID, 'quantity' => 2]], 'buyerIdentity' => ['countryCode' => 'AE']],
-            ShopifyFixtures::variablesFor('WebCheckoutCreate')[0]['input'],
-        );
-        Http::assertSent(fn ($request) => $request->hasHeader('X-Shopify-Customer-Access-Token', 'customer-token'));
     }
 
     public function test_all_collections_come_from_the_admin_api(): void

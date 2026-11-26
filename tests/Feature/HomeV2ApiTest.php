@@ -6,6 +6,7 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\HomeTabCache;
+use App\Services\Home\LegacyBlockConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -104,7 +105,7 @@ class HomeV2ApiTest extends TestCase
     public function test_migrated_legacy_layout_response_validates_against_home_schema(): void
     {
         $tenant = $this->tenant();
-        $this->layout($tenant, ['layout_data' => self::LEGACY_BLOCKS]);
+        $this->layout($tenant, ['sections' => (new LegacyBlockConverter)->convert(self::LEGACY_BLOCKS)]);
 
         $response = $this->home($tenant)->assertOk();
 
@@ -124,7 +125,7 @@ class HomeV2ApiTest extends TestCase
             $this->travelTo($now);
             $fixture = self::fixture("{$theme}-default");
             $tenant = $this->tenant($theme);
-            $this->layout($tenant, ['layout_data' => [], 'sections' => $fixture['sections']]);
+            $this->layout($tenant, ['sections' => $fixture['sections']]);
 
             $response = $this->home($tenant)->assertOk();
 
@@ -139,7 +140,7 @@ class HomeV2ApiTest extends TestCase
         $now = now();
         $iso = fn ($date) => $date->utc()->format('Y-m-d\TH:i:s\Z');
 
-        $this->layout($tenant, ['layout_data' => [], 'sections' => [
+        $this->layout($tenant, ['sections' => [
             $this->section('shown'),
             $this->section('hidden', overrides: ['visible' => false]),
             $this->section('future', overrides: ['schedule' => ['starts_at' => $iso($now->copy()->addDay()), 'ends_at' => null]]),
@@ -160,11 +161,11 @@ class HomeV2ApiTest extends TestCase
     {
         $tenant = $this->tenant();
         $banner = fn (string $name) => ['type' => 'banner', 'data' => ['image_url' => "home-layout/{$name}.jpg"]];
-        $this->layout($tenant, ['layout_data' => [
+        $this->layout($tenant, ['sections' => (new LegacyBlockConverter)->convert([
             $banner('a'), $banner('b'), $banner('c'),
             ['type' => 'new_releases', 'data' => []],
             $banner('d'),
-        ]]);
+        ])]);
 
         $response = $this->home($tenant)->assertOk();
 
@@ -180,7 +181,7 @@ class HomeV2ApiTest extends TestCase
         $category = fn (string $id) => $this->section($id, 'shop_by_category', ['props' => ['items' => [
             ['link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/1'], 'title' => ['en' => 'Fruit', 'ar' => null]],
         ]]]);
-        $layout = $this->layout($tenant, ['layout_data' => [], 'sections' => [$category('cats_1'), $category('cats_2'), $category('cats_3')]]);
+        $layout = $this->layout($tenant, ['sections' => [$category('cats_1'), $category('cats_2'), $category('cats_3')]]);
 
         $this->assertSame(['cats_1', 'cats_2'], array_column($this->home($tenant)->json('sections'), 'id'));
         $this->home($tenant);
@@ -208,7 +209,7 @@ class HomeV2ApiTest extends TestCase
             ...collect($grocery['sections'])->whereIn('id', ['sec_hero_offers', 'sec_rail_deals', 'sec_categories'])->values()->all(),
         ];
         $tenant = $this->tenant('grocery');
-        $this->layout($tenant, ['layout_data' => [], 'sections' => $sections]);
+        $this->layout($tenant, ['sections' => $sections]);
 
         $response = $this->home($tenant)->assertOk();
 
@@ -235,9 +236,9 @@ class HomeV2ApiTest extends TestCase
         $sections = [...$copies($tiles, 'tiles', 4), ...$copies($grid, 'grid', 5), $this->section('rail')];
 
         $groceryTenant = $this->tenant('grocery');
-        $this->layout($groceryTenant, ['layout_data' => [], 'sections' => $sections]);
+        $this->layout($groceryTenant, ['sections' => $sections]);
         $fashionTenant = $this->tenant('fashion');
-        $this->layout($fashionTenant, ['layout_data' => [], 'sections' => $sections]);
+        $this->layout($fashionTenant, ['sections' => $sections]);
 
         $this->assertSame(
             ['tiles_1', 'tiles_2', 'tiles_3', 'grid_1', 'grid_2', 'grid_3', 'grid_4', 'rail'],
@@ -250,12 +251,11 @@ class HomeV2ApiTest extends TestCase
     public function test_unknown_category_handles_share_the_default_cache_entry(): void
     {
         $tenant = $this->tenant();
-        $this->layout($tenant, ['layout_data' => [], 'sections' => [$this->section('default_rail')]]);
+        $this->layout($tenant, ['sections' => [$this->section('default_rail')]]);
         $women = $this->layout($tenant, [
             'is_default' => false,
             'category_handle' => 'women',
             'name' => 'Women',
-            'layout_data' => [],
             'sections' => [$this->section('women_rail')],
         ]);
 
@@ -271,7 +271,7 @@ class HomeV2ApiTest extends TestCase
     public function test_cache_is_invalidated_only_after_the_transaction_commits(): void
     {
         $tenant = $this->tenant();
-        $layout = $this->layout($tenant, ['layout_data' => [], 'sections' => [$this->section('before')]]);
+        $layout = $this->layout($tenant, ['sections' => [$this->section('before')]]);
         $key = HomeTabCache::key($tenant->id, 'v2');
 
         DB::transaction(function () use ($layout, $key): void {
@@ -293,12 +293,11 @@ class HomeV2ApiTest extends TestCase
     public function test_category_layout_is_used_and_unknown_category_falls_back_to_default(): void
     {
         $tenant = $this->tenant();
-        $this->layout($tenant, ['layout_data' => [], 'sections' => [$this->section('default_rail')]]);
+        $this->layout($tenant, ['sections' => [$this->section('default_rail')]]);
         $this->layout($tenant, [
             'is_default' => false,
             'category_handle' => 'women',
             'name' => 'Women',
-            'layout_data' => [],
             'sections' => [$this->section('women_rail')],
         ]);
 
@@ -327,19 +326,16 @@ class HomeV2ApiTest extends TestCase
     {
         $edited = $this->tenant();
         $other = $this->tenant();
-        $editedLayout = $this->layout($edited, ['layout_data' => [], 'sections' => [$this->section('before')]]);
-        $this->layout($other, ['layout_data' => [], 'sections' => [$this->section('other')]]);
+        $editedLayout = $this->layout($edited, ['sections' => [$this->section('before')]]);
+        $this->layout($other, ['sections' => [$this->section('other')]]);
 
         Cache::put('unrelated:key', 'kept', 600);
         $this->home($edited);
         $this->home($other);
-        $this->getJson('/api/v1/home-layout', ['X-App-Key' => $other->app_key]);
 
         $otherV2Key = HomeTabCache::key($other->id, 'v2');
-        $otherV1Key = HomeTabCache::key($other->id, 'v1');
         $editedKey = HomeTabCache::key($edited->id, 'v2');
         $this->assertTrue(Cache::has($otherV2Key));
-        $this->assertTrue(Cache::has($otherV1Key));
 
         $editedLayout->update(['sections' => [$this->section('after')]]);
 
@@ -347,7 +343,6 @@ class HomeV2ApiTest extends TestCase
         $this->assertSame('after', $this->home($edited)->json('sections.0.id'));
         $this->assertSame($otherV2Key, HomeTabCache::key($other->id, 'v2'));
         $this->assertTrue(Cache::has($otherV2Key));
-        $this->assertTrue(Cache::has($otherV1Key));
         $this->assertSame('kept', Cache::get('unrelated:key'));
     }
 
@@ -361,26 +356,11 @@ class HomeV2ApiTest extends TestCase
         $this->assertSame('grocery', $this->home($tenant)->json('theme.key'));
     }
 
-    public function test_legacy_home_layout_endpoint_keeps_its_shape(): void
+    public function test_the_old_home_layout_endpoint_is_gone(): void
     {
         $tenant = $this->tenant();
-        $layout = $this->layout($tenant, ['layout_data' => self::LEGACY_BLOCKS]);
-        $this->layout($tenant, [
-            'is_default' => false,
-            'category_handle' => 'women',
-            'name' => 'Women',
-            'layout_data' => [['type' => 'new_releases', 'data' => ['title' => 'Women new', 'limit' => 3]]],
-        ]);
+        $this->layout($tenant, ['sections' => [$this->section('rail')]]);
 
-        $response = $this->getJson('/api/v1/home-layout', ['X-App-Key' => $tenant->app_key])->assertOk();
-
-        $this->assertSame(['ok', 'layout'], array_keys($response->json()));
-        $this->assertTrue($response->json('ok'));
-        $this->assertSame($layout->fresh()->layout_data, $response->json('layout'));
-        $this->assertSame('Women new', $this->getJson('/api/v1/home-layout?id=women', ['X-App-Key' => $tenant->app_key])->json('layout.0.data.title'));
-
-        $layout->update(['layout_data' => [['type' => 'new_releases', 'data' => ['title' => 'Edited', 'limit' => 3]]]]);
-
-        $this->assertSame('Edited', $this->getJson('/api/v1/home-layout', ['X-App-Key' => $tenant->app_key])->json('layout.0.data.title'));
+        $this->getJson('/api/v1/home-layout', ['X-App-Key' => $tenant->app_key])->assertNotFound();
     }
 }

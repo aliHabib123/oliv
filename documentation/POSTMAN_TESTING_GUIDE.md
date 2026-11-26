@@ -293,8 +293,8 @@ Content-Type: application/json
 ```json
 {
   "ok": true,
-  "shopify_order_id": "gid://shopify/Order/123456789",
-  "shopify_order_name": "#1001",
+  "order_id": "gid://shopify/Order/123456789",
+  "order_number": "#1001",
   "status": "order_created"
 }
 ```

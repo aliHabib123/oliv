@@ -81,40 +81,14 @@ class OrderStatusApiTest extends TestCase
         $this->getJson('/api/v1/orders/fake-order-1/status')->assertNotFound()->assertJson(['ok' => false, 'error' => 'Tenant not found']);
     }
 
-    public function test_returns_the_legacy_status_shape(): void
+    public function test_returns_the_commerce_order_only(): void
     {
         $response = $this->orderStatus('fake-order-shipped')->assertOk();
 
-        $this->assertSame([
-            'ok' => true,
-            'order_id' => 'fake-order-shipped',
-            'order_name' => '#1142',
-            'created_at' => '2026-11-20T10:15:00Z',
-            'financial_status' => 'paid',
-            'fulfillment_status' => 'partially_fulfilled',
-            'tracking_status' => 'out_for_delivery',
-            'cancelled_at' => null,
-            'cancel_reason' => null,
-            'total' => ['subtotal' => '298.00', 'shipping' => '15.00', 'tax' => '10.50', 'total' => '323.50', 'currency' => 'AED'],
-            'email' => 'sara@example.com',
-            'phone' => null,
-            'shipping_address' => [
-                'firstName' => 'Sara', 'lastName' => 'Haddad', 'address1' => 'Marina Walk 12', 'address2' => null,
-                'city' => 'Dubai', 'province' => 'Dubai', 'country' => 'United Arab Emirates', 'zip' => '00000', 'phone' => '+971500000000',
-            ],
-            'line_items' => [['title' => 'Linen Shirt', 'variant_title' => 'S', 'sku' => 'LS-S', 'quantity' => 2, 'total' => '298.00']],
-            'fulfillments' => [[
-                'id' => 'fake-shipment-1',
-                'status' => 'success',
-                'created_at' => '2026-11-21T08:00:00Z',
-                'updated_at' => '2026-11-21T08:00:00Z',
-                'delivered_at' => null,
-                'estimated_delivery_at' => '2026-11-23T18:00:00Z',
-                'tracking' => [['company' => 'Aramex', 'number' => 'AX123', 'url' => 'https://aramex.example/track/AX123']],
-                'items' => [['title' => 'Linen Shirt', 'quantity' => 1]],
-            ]],
-        ], collect($response->json())->except('data')->all());
-
+        $this->assertSame(['ok', 'data'], array_keys($response->json()));
+        $response->assertJsonPath('data.number', '#1142')
+            ->assertJsonPath('data.tracking_status', 'out_for_delivery')
+            ->assertJsonPath('data.payment_status', 'paid');
         $response->assertJsonPath('data.id', 'fake-order-shipped')
             ->assertJsonPath('data.total', ['amount' => 32350, 'currency' => 'AED'])
             ->assertJsonPath('data.shipments.0.tracking.0.number', 'AX123');
@@ -122,8 +96,8 @@ class OrderStatusApiTest extends TestCase
 
     public function test_finds_an_order_by_number(): void
     {
-        $this->orderStatus('#1142')->assertOk()->assertJsonPath('order_id', 'fake-order-shipped');
-        $this->orderStatus('1142')->assertOk()->assertJsonPath('order_id', 'fake-order-shipped');
+        $this->orderStatus('#1142')->assertOk()->assertJsonPath('data.id', 'fake-order-shipped');
+        $this->orderStatus('1142')->assertOk()->assertJsonPath('data.id', 'fake-order-shipped');
         $this->orderStatus('#9999')->assertNotFound()->assertJson(['ok' => false, 'error' => 'Order not found']);
     }
 
@@ -131,14 +105,14 @@ class OrderStatusApiTest extends TestCase
     {
         $store = $this->stores[$this->tenant->id];
 
-        $this->orderStatus('fake-order-1')->assertOk()->assertJsonPath('tracking_status', 'order_placed');
+        $this->orderStatus('fake-order-1')->assertOk()->assertJsonPath('data.tracking_status', 'order_placed');
 
         $store->orders['fake-order-shipped'] = $this->shippedOrder([
             new Shipment('fake-shipment-1', 'success'),
             new Shipment('fake-shipment-2', 'success', deliveredAt: '2026-11-23T12:00:00Z'),
         ]);
 
-        $this->orderStatus('fake-order-shipped')->assertOk()->assertJsonPath('tracking_status', 'delivered');
+        $this->orderStatus('fake-order-shipped')->assertOk()->assertJsonPath('data.tracking_status', 'delivered');
     }
 
     public function test_unknown_order_is_not_found(): void
@@ -172,8 +146,8 @@ class OrderStatusApiTest extends TestCase
             ->assertOk()
             ->assertJson(['ok' => true, 'order_id' => 'fake-order-1', 'tracking_status' => 'delivered']);
 
-        $this->orderStatus('fake-order-1')->assertJsonPath('tracking_status', 'delivered');
-        $this->orderStatus('fake-order-1', $this->otherTenant)->assertJsonPath('tracking_status', 'order_placed');
+        $this->orderStatus('fake-order-1')->assertJsonPath('data.tracking_status', 'delivered');
+        $this->orderStatus('fake-order-1', $this->otherTenant)->assertJsonPath('data.tracking_status', 'order_placed');
     }
 
     public function test_tracking_override_needs_a_known_order(): void

@@ -28,7 +28,6 @@ use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
-use App\Services\Commerce\Data\WebCheckout;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
@@ -405,30 +404,6 @@ class ShopifyProvider implements CommerceProvider
      * Line items may hold bare numeric variant ids from older app builds; they're
      * sent as GIDs without changing the stored session.
      */
-    /**
-     * A Storefront cart: Shopify's hosted checkout starts from its checkoutUrl.
-     */
-    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout
-    {
-        $input = array_filter([
-            'lines' => $this->cartLines($lines),
-            'buyerIdentity' => $this->context->country ? ['countryCode' => $this->context->country] : null,
-        ]);
-        $payload = $this->storefront(StorefrontQueries::WEB_CHECKOUT_CREATE, ['input' => $input], $customerToken)['cartCreate'] ?? [];
-        $cart = $payload['cart'] ?? null;
-
-        if (! empty($payload['userErrors']) || empty($cart['id']) || empty($cart['checkoutUrl'])) {
-            throw new CommerceException('Checkout creation failed: '.(implode(', ', Arr::pluck($payload['userErrors'] ?? [], 'message')) ?: 'no cart returned.'));
-        }
-
-        return new WebCheckout(
-            id: $cart['id'],
-            url: $cart['checkoutUrl'],
-            subtotal: $this->mapper->money(Arr::get($cart, 'cost.subtotalAmount')),
-            total: $this->mapper->money(Arr::get($cart, 'cost.totalAmount')),
-        );
-    }
-
     public function createOrder(CheckoutSession $session): Order
     {
         $order = clone $session;

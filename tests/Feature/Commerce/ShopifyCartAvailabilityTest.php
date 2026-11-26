@@ -22,7 +22,7 @@ class ShopifyCartAvailabilityTest extends TestCase
         }
     }
 
-    public function test_line_availability_is_sent_in_both_cart_shapes(): void
+    public function test_line_availability_is_sent(): void
     {
         ShopifyFixtures::fake(['Cart' => 'cart_availability']);
 
@@ -37,8 +37,6 @@ class ShopifyCartAvailabilityTest extends TestCase
 
         $response = $this->getJson('/api/v1/cart', ['X-App-Key' => $tenant->app_key, 'X-Device-ID' => 'device-1'])->assertOk();
 
-        $this->assertSame([true, false, true], $response->json('cart.lines.edges.*.node.merchandise.availableForSale'));
-        $this->assertSame([7, 0, null], $response->json('cart.lines.edges.*.node.merchandise.quantityAvailable'));
         $this->assertSame([true, false, true], $response->json('data.lines.*.variant.available'));
         $this->assertSame([7, 0, null], $response->json('data.lines.*.variant.quantity_available'));
         $this->assertStringContainsString('availableForSale', ShopifyFixtures::documentsFor('Cart')[0]);

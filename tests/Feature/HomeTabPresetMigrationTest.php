@@ -44,7 +44,7 @@ class HomeTabPresetMigrationTest extends TestCase
         $tenantId = DB::table('tenants')->insertGetId(['name' => 'Acme', 'status' => 'active', 'app_key' => 'key-1', 'created_at' => now(), 'updated_at' => now()]);
         $tabId = DB::table('home_layouts')->insertGetId([
             'tenant_id' => $tenantId, 'category_handle' => 'women', 'is_default' => false,
-            'layout_data' => '[{"type":"new_releases","data":{"limit":4}}]', 'sections' => '[]',
+            'layout_data' => '[{"type":"new_releases","data":{"limit":4}}]', 'sections' => null,
             'name' => 'Women', 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -55,7 +55,9 @@ class HomeTabPresetMigrationTest extends TestCase
         $this->assertTrue(Schema::hasIndex('home_tabs', 'home_tabs_tenant_id_category_handle_unique'));
         $this->assertTrue(Schema::hasIndex('home_tabs', 'home_tabs_tenant_id_is_default_index'));
         $this->assertTrue(Schema::hasIndex('home_tabs', 'idx_tenant_category_status'));
-        $this->assertSame('[{"type":"new_releases","data":{"limit":4}}]', DB::table('home_tabs')->find($tabId)->layout_data);
+        // Card 3.7 dropped layout_data after turning a tab without sections into sections.
+        $this->assertFalse(Schema::hasColumn('home_tabs', 'layout_data'));
+        $this->assertSame(4, json_decode(DB::table('home_tabs')->find($tabId)->sections, true)[0]['props']['limit']);
 
         // Deleting the client still cascades to its tabs after the rename.
         DB::table('tenants')->where('id', $tenantId)->delete();

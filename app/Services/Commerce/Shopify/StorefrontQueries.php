@@ -212,22 +212,6 @@ final class StorefrontQueries
         }
     GRAPHQL;
 
-    public const WEB_CHECKOUT_CREATE = <<<'GRAPHQL'
-        mutation WebCheckoutCreate($input: CartInput, $language: LanguageCode, $country: CountryCode) @inContext(language: $language, country: $country) {
-            cartCreate(input: $input) {
-                cart {
-                    id
-                    checkoutUrl
-                    cost {
-                        subtotalAmount { amount currencyCode }
-                        totalAmount { amount currencyCode }
-                    }
-                }
-                userErrors { field message }
-            }
-        }
-    GRAPHQL;
-
     public const CART_FRAGMENT = <<<'GRAPHQL'
         fragment CartFields on Cart {
             id

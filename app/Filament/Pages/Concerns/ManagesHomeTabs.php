@@ -5,14 +5,15 @@ namespace App\Filament\Pages\Concerns;
 use App\Models\HomeTab;
 use App\Models\Preset;
 use App\Models\Tenant;
+use App\Services\CategorySyncService;
+use App\Services\Home\HomeStoreHealth;
 use App\Services\Home\LegacyBlockConverter;
-use App\Services\Shopify\ShopifyStorefrontService;
 use Filament\Notifications\Notification;
 use Livewire\Attributes\Locked;
 
 /**
  * Tabs of the Home screen page: the default tab plus one per top category
- * (from the Shopify "flutter-menu"). A category without a tab is set up from a
+ * (the store's category menu, "flutter-menu" on Shopify). A category without a tab is set up from a
  * preset of the client's theme, by copying another tab, or empty.
  *
  * Setting a tab up (preset, copy, empty) fills its draft: a new tab stays hidden from
@@ -49,21 +50,22 @@ trait ManagesHomeTabs
     {
         $categories = [];
 
-        try {
-            $menu = (new ShopifyStorefrontService)->getMenuByHandle($tenant, 'flutter-menu');
-        } catch (\Throwable) {
-            $menu = null;
+        $menu = [];
+        $reachable = ! HomeStoreHealth::isDown($tenant->id);
+
+        if ($reachable) {
+            try {
+                $menu = HomeStoreHealth::read(fn () => app(CategorySyncService::class)->menuCategories($tenant));
+            } catch (\Throwable $exception) {
+                $reachable = ! HomeStoreHealth::failed($tenant->id, $exception, ['while' => 'loading home screen tabs']);
+            }
         }
 
-        $this->categoryMenuReady = is_array($menu) && ! empty($menu['items']);
+        // The "set up your category menu" hint only when the store answered with no categories.
+        $this->categoryMenuReady = $menu !== [] || ! $reachable;
 
-        foreach (($menu['items'] ?? []) as $item) {
-            if (! isset($item['resourceId'], $item['title'], $item['url'])) {
-                continue;
-            }
-
-            $handle = basename((string) parse_url($item['url'], PHP_URL_PATH));
-            $categories[$handle] = ['handle' => $handle, 'title' => $item['title'], 'gid' => $item['resourceId']];
+        foreach ($menu as $category) {
+            $categories[$category['handle']] = $category;
         }
 
         // Tabs already set up stay reachable even if the menu changed or Shopify is down.
@@ -167,7 +169,7 @@ trait ManagesHomeTabs
             'presets' => Preset::query()->availableFor($tenant)->orderBy('name')->get(['id', 'name', 'preview_image']),
             'copySources' => $tabs
                 ->reject(fn (HomeTab $tab) => ($tab->category_handle ?? null) === $this->activeTab)
-                ->filter(fn (HomeTab $tab) => ! empty($tab->editorSections()) || ! empty($tab->layout_data))
+                ->filter(fn (HomeTab $tab) => ! empty($tab->editorSections()))
                 ->map(fn (HomeTab $tab) => ['id' => $tab->id, 'title' => $tab->is_default ? 'Default tab' : ($tab->category_title ?: $tab->category_handle)])
                 ->values()
                 ->all(),
@@ -214,14 +216,14 @@ trait ManagesHomeTabs
     {
         $source = HomeTab::where('tenant_id', $this->resolveTenant()->id)->find($tabId);
 
-        if (! $source || (empty($source->editorSections()) && empty($source->layout_data))) {
+        if (! $source || empty($source->editorSections())) {
             $this->notifyFailure('That tab has nothing to copy.');
 
             return;
         }
 
         // What the other tab's editor shows (its draft, else its published sections).
-        $this->fillActiveTab($source->editorSections() ?? $this->fromLegacyBlocks($source->layout_data ?? []));
+        $this->fillActiveTab($source->editorSections());
 
         Notification::make()
             ->title('Tab copied')
@@ -286,7 +288,7 @@ trait ManagesHomeTabs
 
         $this->openPreview(
             $tab ? $this->tabTitle($tab) : '',
-            $tab ? ($tab->editorSections() ?? $this->fromLegacyBlocks($tab->layout_data ?? [])) : null,
+            $tab?->editorSections(),
         );
     }
 
@@ -329,7 +331,6 @@ trait ManagesHomeTabs
             'draft_updated_at' => now(),
         ];
         $unpublished = [
-            'layout_data' => [],
             'sections' => [],
             'sections_source' => HomeTab::SOURCE_V2,
             'status' => 'inactive',

@@ -35,7 +35,6 @@ use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreLanguage;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\Variant;
-use App\Services\Commerce\Data\WebCheckout;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
@@ -100,12 +99,6 @@ class FakeCommerceProvider implements CommerceProvider
     public ?StoreSettings $settings;
 
     public StoreBranding $branding;
-
-    /** @var list<WebCheckout> */
-    public array $webCheckouts = [];
-
-    /** @var list<string|null> customer tokens passed to webCheckout() */
-    public array $webCheckoutTokens = [];
 
     private int $sequence = 0;
 
@@ -337,15 +330,6 @@ class FakeCommerceProvider implements CommerceProvider
             $this->findCart($cartId)->lines,
             fn (CartLine $line) => ! in_array($line->id, $lineIds, true),
         )));
-    }
-
-    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout
-    {
-        $total = new Money(array_sum(array_map(fn ($line) => $this->findVariant($line->variantId)[1]->price->amount * $line->quantity, $lines)), 'AED');
-        $number = count($this->webCheckouts) + 1;
-        $this->webCheckoutTokens[] = $customerToken;
-
-        return $this->webCheckouts[] = new WebCheckout("fake-checkout-{$number}", "https://fake.store/checkout/{$number}", $total, $total);
     }
 
     public function createOrder(CheckoutSession $session): Order

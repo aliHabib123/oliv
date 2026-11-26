@@ -4,13 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\Home\LegacyBlockConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * /v1/home-layout and /v1/home must answer byte-for-byte the same across the
+ * /v1/home must answer byte-for-byte the same across the
  * card 2.3 code renames (HomeLayout -> HomeTab, home_layouts -> home_tabs).
  * The JSON under tests/Fixtures/home-api-snapshot was recorded on the code
  * before the rename. Rows are written with the query builder so the test does
@@ -20,6 +21,7 @@ use Tests\TestCase;
  * Re-recorded on card M3.1: only the theme block of v2-legacy-tenant.json changed (the grocery
  * theme moved to the Figma values); every other file and all sections are as recorded before.
  * Re-recorded on card 3.2: only the theme image_ratios gained `welcome` (3:4) in all four v2 files.
+ * Card 3.7 removed /v1/home-layout (its v1-* files) and home_tabs.layout_data; the v2 files are unchanged.
  */
 class HomeApiSnapshotTest extends TestCase
 {
@@ -96,19 +98,23 @@ class HomeApiSnapshotTest extends TestCase
             ['women', 'Women', false, self::WOMEN_BLOCKS, 'active'],
             ['men', 'Men', false, self::MEN_BLOCKS, 'inactive'],
         ] as [$handle, $title, $isDefault, $blocks, $status]) {
-            DB::table($table)->insert([
+            $id = DB::table($table)->insertGetId([
                 'tenant_id' => $fashion->id,
                 'category_handle' => $handle,
                 'category_gid' => $handle ? "gid://shopify/Collection/{$handle}" : null,
                 'category_title' => $title,
                 'is_default' => $isDefault,
-                'layout_data' => json_encode($blocks),
                 'sections' => null,
                 'name' => ($title ?? 'Default').' tab',
                 'status' => $status,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+
+            // Card 3.7: tabs keep only sections; these are what the legacy blocks converted to at serve time.
+            DB::table($table)->where('id', $id)->update(['sections' => json_encode(
+                (new LegacyBlockConverter)->convert($blocks, ['tenant_id' => $fashion->id, 'home_tab_id' => $id]),
+            )]);
         }
 
         return [$fashion, $grocery];
@@ -125,11 +131,6 @@ class HomeApiSnapshotTest extends TestCase
     private function requests(Tenant $fashion, Tenant $grocery): array
     {
         return [
-            'v1-default' => "{$fashion->app_key}|/api/v1/home-layout",
-            'v1-women' => "{$fashion->app_key}|/api/v1/home-layout?id=women",
-            'v1-men-hidden' => "{$fashion->app_key}|/api/v1/home-layout?id=men",
-            'v1-unknown' => "{$fashion->app_key}|/api/v1/home-layout?id=nope",
-            'v1-legacy-tenant' => "{$grocery->app_key}|/api/v1/home-layout",
             'v2-default' => "{$fashion->app_key}|/api/v1/home",
             'v2-women' => "{$fashion->app_key}|/api/v1/home?category=women",
             'v2-men-hidden' => "{$fashion->app_key}|/api/v1/home?category=men",

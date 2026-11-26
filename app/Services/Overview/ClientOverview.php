@@ -7,7 +7,6 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Commerce\Data\Money;
-use App\Services\Home\LegacyBlockConverter;
 use App\Services\Home\SectionValidator;
 use App\Services\Welcome\WelcomeScreens;
 use App\Support\CurrencyExponent;
@@ -36,8 +35,6 @@ class ClientOverview
 
     /** "Coming up" lists scheduled content that starts within this many days. */
     public const COMING_UP_DAYS = 14;
-
-    public function __construct(private LegacyBlockConverter $converter) {}
 
     public static function salesKey(int $tenantId, int $days): string
     {
@@ -366,12 +363,12 @@ class ClientOverview
             ->whereNotNull('published_at')
             ->orderByDesc('is_default')
             ->orderBy('category_title')
-            ->get(['id', 'tenant_id', 'is_default', 'category_handle', 'category_title', 'sections', 'layout_data']);
+            ->get(['id', 'tenant_id', 'is_default', 'category_handle', 'category_title', 'sections']);
 
         $result = [];
 
         foreach ($tabs as $tab) {
-            $sections = $tab->sections ?? $this->converter->convert($tab->layout_data ?? [], ['tenant_id' => $tenant->id, 'home_tab_id' => $tab->id]);
+            $sections = $tab->sections ?? [];
             $result[] = [
                 $tab->is_default ? 'Default tab' : ($tab->category_title ?: $tab->category_handle),
                 $tab->is_default ? null : $tab->category_handle,

@@ -181,10 +181,7 @@ class HomeScreen extends Page
         $tenant = $this->resolveTenant();
 
         if ($homeTab) {
-            return $homeTab->editorSections() ?? array_values(app(LegacyBlockConverter::class)->convert($homeTab->layout_data ?? [], [
-                'tenant_id' => $tenant->id,
-                'home_tab_id' => $homeTab->id,
-            ]));
+            return $homeTab->editorSections() ?? [];
         }
 
         // The default tab falls back to the pre-tabs tenants.home_layout; a category tab that
@@ -370,7 +367,6 @@ class HomeScreen extends Page
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'inactive',
-            'layout_data' => [],
             'sections' => [],
             'sections_source' => HomeTab::SOURCE_V2,
             'published_at' => null,

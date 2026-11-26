@@ -46,7 +46,6 @@ class HomeGroceryEditorTest extends TestCase
             'is_default' => true,
             'name' => 'Default tab',
             'status' => 'active',
-            'layout_data' => [],
             'sections' => [],
             'sections_source' => HomeTab::SOURCE_V2,
         ]);

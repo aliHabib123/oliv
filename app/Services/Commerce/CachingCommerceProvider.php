@@ -22,7 +22,6 @@ use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
-use App\Services\Commerce\Data\WebCheckout;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 
@@ -174,11 +173,6 @@ class CachingCommerceProvider implements CommerceProvider
     public function removeCartLines(string $cartId, array $lineIds, ?string $customerToken = null): Cart
     {
         return $this->inner->removeCartLines($cartId, $lineIds, $customerToken);
-    }
-
-    public function webCheckout(array $lines, ?string $customerToken = null): WebCheckout
-    {
-        return $this->inner->webCheckout($lines, $customerToken);
     }
 
     public function createOrder(CheckoutSession $session): Order

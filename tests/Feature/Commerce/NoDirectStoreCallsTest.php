@@ -43,6 +43,29 @@ class NoDirectStoreCallsTest extends TestCase
         $this->assertSame([], $found, 'Go through CommerceProvider (CommerceManager) instead of calling Shopify from app/Http.');
     }
 
+    /**
+     * The Storefront client is the Shopify adapter's transport (card 3.7): catalog, menu and
+     * product reads everywhere else (portal pages, widgets, services) go through CommerceProvider.
+     */
+    public function test_only_the_commerce_layer_uses_the_storefront_client(): void
+    {
+        $found = [];
+
+        foreach (File::allFiles(app_path()) as $file) {
+            $relative = str_replace('\\', '/', $file->getRelativePathname());
+
+            if (str_starts_with($relative, 'Services/Commerce/') || $relative === 'Services/Shopify/ShopifyStorefrontService.php') {
+                continue;
+            }
+
+            if (str_contains($file->getContents(), 'ShopifyStorefrontService')) {
+                $found[] = $relative;
+            }
+        }
+
+        $this->assertSame([], $found, 'Read the store through CommerceProvider (CommerceManager::forTenant()) instead.');
+    }
+
     public function test_the_allowlist_has_no_stale_entries(): void
     {
         foreach (self::ALLOWED as $relative => $uses) {
