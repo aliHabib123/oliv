@@ -44,8 +44,8 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | 3.14 | API | merged | card/3.14-shopify-compliance | oliv | Merged locally (27 Nov, 783dfdd). QA PASS (27 Nov) at 7cc427e (1541 tests). Deploy: migrate; `php artisan commerce:register-webhooks`; check no two active clients share a shop domain. 🔑 Partner dashboard compliance URLs; scope for customer data erasure; shop/redact keeps the client + emptied financial records: OK? Encrypt `shopify_client_secret`? Export retention? A client with a leftover custom secret loses platform webhooks → B17. |
 | 3.15 | API | merged | card/3.15-push-hardening | oliv | Merged locally (27 Nov, 1766e0b). QA PASS (27 Nov) at 273ae74 (1514 tests). Deploy: migrate (push_token unique per client). 🔑 Add `read_customers` to the Shopify app + production SHOPIFY_APP_SCOPES (stores re-approve; Protected Customer Data). Known limit: anyone with an account can relink a device whose push token they know (needs device attestation to close). Failed app logout → B17. |
 | M3.10 | Mobile | merged | card/M3.10-checkout-followups | yottocode-app | Merged locally (27 Nov, 5d86167). QA PASS (26 Nov) at b6390d8 (1221 tests). Merge with/after backend 3.12 (`payment_review`). Ali: a guest who signs in is treated as the same shopper; after `payment_review` the bag is kept. Device checks in card-notes/M3.10.md |
-| 3.16 | API | todo | | oliv | Was B17 (API part). |
-| M3.11 | Mobile | todo | | yottocode-app | Was B17 (app part). |
+| 3.16 | API | review | card/3.16-payment-shopify-followups | oliv | QA PASS (27 Nov) at c73a28b (1655 tests). APS callback removed (404). 🔑 Tamara: an approval after the checkout expired/failed is not taken (no charge, staff alerted) instead of placing the order: OK? 🔑 Check the APS back-office for a Transaction Feedback URL pointing at the old callback and clear it. LOWs → B18. Details: card-notes/3.16.md |
+| M3.11 | Mobile | review | card/M3.11-app-followups | yottocode-app | QA PASS (27 Nov) at abb4d83 (1251 tests). Sign-out is now immediate; the server logout runs in the background and is retried on start/resume. One narrow LOW left (renewal finishing mid sign-out write). Device checks in card-notes/M3.11.md |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -199,3 +199,14 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-11-27 · 3.12–3.15 · merged into local backend main (squash per card, one test fix: APS log test uses sdk-token; 1654 tests, 1 known fail) · cfd73d7
 2026-11-27 · M3.10 · merged into local app main with the contract copy synced from backend main (1221 tests, 0 analyzer errors) · b105c3d
 2026-11-27 · plan · Ali: B17 → 3.16 (API) + M3.11 (Mobile) · —
+2026-11-27 · 3.16 · started (items 1–2) · —
+2026-11-27 · M3.11 · started (items 1–2) · —
+2026-11-27 · M3.11 · items 1–2: payment_already_used handled, failed server sign-out retried on start/resume (1245 tests); QA running · 7185dbf
+2026-11-27 · 3.16 · items 1–2: Tamara authorise only on a payable session (else not taken, flagged payment_not_taken, staff alert), Tap callback field whitelist (1664 tests) · bcfe4ef
+2026-11-27 · 3.16 · started (items 3–4) · —
+2026-11-27 · M3.11 · QA PASS with 1 MED (sign-out during a token renewal leaves the device linked) + 2 LOW; fix pass running · 7185dbf
+2026-11-27 · M3.11 · fix pass: sign-out waits for a renewal in flight, late renewal token revoked, kept-token queue, local sign-out immediate (1251 tests); re-QA running · abb4d83
+2026-11-27 · M3.11 · re-QA PASS → review (1 narrow LOW noted) · abb4d83
+2026-11-27 · 3.16 · items 3–4: APS callback removed (nothing sends to it), Tap charge data trimmed, OAuth connect clears custom-app secret, custom-app clients get shopify_connected_at (1655 tests); QA running · c73a28b
+2026-11-27 · 3.16 · QA PASS → review (LOWs → backlog B18) · c73a28b
+2026-11-27 · all · every card is review, merged or blocked 🔑 (M3.8 store accounts); loop stopped · —

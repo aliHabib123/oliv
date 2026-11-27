@@ -190,10 +190,10 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Re-registering a device without proof of ownership can't unlink it; `device_tokens.push_token` unique per client instead of global
 
 **3.16 Payment and Shopify follow-ups `[API]`** — was B17 (Ali, 27 Nov)
-- [ ] Tamara authorise only while the session is still payable; a payment that lands on a session that already has an order alerts staff instead of being authorised
-- [ ] Tap callback stores only a whitelist of payload fields in `psp_session_data`
-- [ ] APS callback: check whether APS still calls `/v1/payments/aps/callback` for SDK payments; remove it if nothing does, keep it otherwise (if it can't be told without the sandbox → 🔑)
-- [ ] Shopify OAuth connect clears a leftover custom-app `shopify_client_secret` (else platform-signed webhooks for that client are rejected); custom-app clients get `shopify_connected_at` too
+- [x] Tamara authorise only while the session is still payable; a payment that lands on a session that already has an order alerts staff instead of being authorised
+- [x] Tap callback stores only a whitelist of payload fields in `psp_session_data`
+- [x] APS callback: check whether APS still calls `/v1/payments/aps/callback` for SDK payments; remove it if nothing does, keep it otherwise (if it can't be told without the sandbox → 🔑)
+- [x] Shopify OAuth connect clears a leftover custom-app `shopify_client_secret` (else platform-signed webhooks for that client are rejected); custom-app clients get `shopify_connected_at` too
 
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
@@ -237,8 +237,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Wallet edge cases from M3.6 QA: same person with a new cart id (guest → customer sign-in, country switch) confirms the kept wallet session before a new charge, without resetting the new cart; an unclear 3DS-closed attempt isn't shown as "being confirmed"; `retryPending` clears `WalletRetryStore.current`
 
 **M3.11 App follow-ups** — was B17 (Ali, 27 Nov)
-- [ ] Handle 409 `payment_already_used` from record-payment: final, no retry with that id, en/ar message
-- [ ] A failed server sign-out (`POST /v1/customer/logout`) is retried on the next start/resume, so the device doesn't stay linked to the shopper (since 3.15 a guest re-register no longer unlinks)
+- [x] Handle 409 `payment_already_used` from record-payment: final, no retry with that id, en/ar message
+- [x] A failed server sign-out (`POST /v1/customer/logout`) is retried on the next start/resume, so the device doesn't stay linked to the shopper (since 3.15 a guest re-register no longer unlinks)
 
 **M3.8 Store release 🔑** — needs store accounts
 - [ ] Signed builds per client; TestFlight + Play internal track pipeline
@@ -261,6 +261,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B16 → M3.10 (+ 3.12) App checkout follow-ups | Mobile | Handle 409 `order_with_store` from confirm ("payment received, the store is completing your order"; no retry, no new charge). M3.6 LOWs: same person with a new cart id (guest → customer sign-in, country switch) confirms the kept wallet session before the new charge, without resetting the new cart; an unclear 3DS-closed attempt isn't shown as "being confirmed"; `retryPending` clears `WalletRetryStore.current`. Server: clear the `mark_paid_failed` flag when the session reaches `order_created` |
 | B12 → 3.14 Shopify compliance + webhook setup | API | Mandatory Shopify compliance webhooks (customers/data_request, customers/redact, shop/redact); register webhook subscriptions in code on connect; per-client app secrets if clients use custom apps; `TapService::createRefund` hard-codes SAR |
 | B17 → 3.16 + M3.11 Payment and push follow-ups | API + Mobile | Moved into Week 3 (Ali, 27 Nov). The `contracts/devices/v1` sync was done when 3.15 was merged |
+| B18 Payment and sign-out follow-ups (from 3.16 + M3.11 QA) | API + Mobile | Alert staff when a second provider's payment is recorded paid on an already-paid session (run the paid-elsewhere check on every `recordPaid`, not only after Tamara authorise); log/alert when a Tamara approval is dropped on an `amount_mismatch` session; confirm 402 OpenAPI text: "the server still places the order" except Tamara; make APS `sha_response_phrase` optional (unused since the callback was removed); app: re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts` |
 | B4 Infrastructure rename 🔑 | Ops | GitHub repos/org, `~/Herd/oliv` folder, `portal.oliv.tech` domain, demo bundle id `tech.olivdemo.app`, Firebase `oliv-mobile`, Apple Pay ids |
 
 ## What needs Ali (🔑)
