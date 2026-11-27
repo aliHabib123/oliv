@@ -337,7 +337,7 @@ class TapController extends Controller
 
         // Update transaction with callback data
         $transaction->update([
-            'psp_session_data' => array_merge($transaction->psp_session_data ?? [], $payload),
+            'psp_session_data' => array_replace_recursive($transaction->psp_session_data ?? [], TapService::chargeData($payload)),
         ]);
 
         if (in_array($status, ['authorized', 'approved', 'captured', 'paid'])) {

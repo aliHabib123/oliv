@@ -308,6 +308,108 @@ class CheckoutSessionService
     }
 
     /**
+     * Card 3.16: a payment the PSP only takes once we accept it (Tamara authorise) is accepted only
+     * while the session is open and unpaid, as read now. Otherwise it is left untaken: its pending
+     * transaction fails, a closed session is flagged payment_not_taken (unless flagged already) and
+     * staff are alerted. A session waiting for its order is never flagged, so the order still gets
+     * placed; one flagged amount_mismatch was reported to staff already. A payment of the session
+     * already recorded taken is accepted again (the PSP's authorise is idempotent).
+     */
+    public function acceptsPayment(CheckoutSession $session, string $pspType, string $pspTransactionId, string $source): bool
+    {
+        $current = $session->fresh();
+        $transaction = PaymentTransaction::where('checkout_session_id', $session->id)
+            ->where('psp_type', $pspType)
+            ->where('psp_transaction_id', $pspTransactionId);
+
+        // Taken already (asked again before the PSP reports it so): authorising again is a no-op.
+        if ($current->acceptsPayment() || (clone $transaction)->whereIn('status', [PaymentTransaction::STATUS_AUTHORIZED, PaymentTransaction::STATUS_CAPTURED])->exists()) {
+            return true;
+        }
+
+        $transaction->where('status', PaymentTransaction::STATUS_PENDING)
+            ->update([
+                'status' => PaymentTransaction::STATUS_FAILED,
+                'failure_reason' => "Not taken: the checkout was {$current->status} when {$source} approved it",
+                'updated_at' => now(),
+            ]);
+
+        $context = ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'psp_type' => $pspType, 'source' => $source, 'status' => $current->status, 'review_reason' => $current->review_reason];
+        Log::warning('Payment approved on a checkout no longer payable: not taken', $context);
+
+        if ($current->hasAmountMismatch()) {
+            return false;
+        }
+
+        CheckoutSession::whereKey($session->id)
+            ->whereIn('status', [CheckoutSession::STATUS_ORDER_CREATED, CheckoutSession::STATUS_EXPIRED, CheckoutSession::STATUS_FAILED])
+            ->whereNull('review_reason')
+            ->update([
+                'needs_review_at' => now(),
+                'review_reason' => CheckoutSession::REVIEW_PAYMENT_NOT_TAKEN,
+                'updated_at' => now(),
+            ]);
+
+        $order = ShopifyOrderMapping::where('checkout_session_id', $session->id)->value('shopify_order_name');
+
+        $this->alerts->send(
+            "payment-not-taken:{$session->tenant_id}:{$session->id}:{$pspType}:{$pspTransactionId}",
+            'Payment approved on a closed checkout was not taken',
+            sprintf(
+                '%s approved payment %s for checkout %s (client "%s", %s %s) after the checkout was %s. YottoCode did not take it, so the shopper is not charged for it and the approval lapses. %s',
+                $source,
+                $pspTransactionId,
+                $session->session_uuid,
+                $current->tenant?->name ?? "#{$session->tenant_id}",
+                $current->amount,
+                $current->currency,
+                $current->status,
+                match (true) {
+                    $order !== null => "The checkout already has store order {$order}, paid another way: nothing to do unless the shopper asks.",
+                    in_array($current->status, [CheckoutSession::STATUS_AUTHORIZED, CheckoutSession::STATUS_CAPTURED], true) => 'It was already paid another way; its order is placed automatically.',
+                    default => 'No store order was placed for this payment: tell the shopper to check out again if they still want the items.',
+                },
+            ),
+            ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'psp_type' => $pspType, 'status' => $current->status],
+        );
+
+        return false;
+    }
+
+    /**
+     * After a payment was taken (Tamara authorise): another payment of the session recorded paid
+     * meanwhile means the shopper paid twice, so staff are alerted to release one.
+     */
+    public function checkTakenPayment(CheckoutSession $session, string $pspType, string $pspTransactionId, string $source): void
+    {
+        $paidElsewhere = PaymentTransaction::where('checkout_session_id', $session->id)
+            ->whereIn('status', [PaymentTransaction::STATUS_AUTHORIZED, PaymentTransaction::STATUS_CAPTURED])
+            ->where(fn ($query) => $query->where('psp_type', '!=', $pspType)->orWhere('psp_transaction_id', '!=', $pspTransactionId))
+            ->exists();
+
+        if (! $paidElsewhere) {
+            return;
+        }
+
+        Log::error('Payment taken while another payment of the checkout was recorded paid', ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'psp_type' => $pspType, 'source' => $source]);
+
+        $this->alerts->send(
+            "paid-twice:{$session->tenant_id}:{$session->id}:{$pspType}:{$pspTransactionId}",
+            'Checkout paid twice',
+            sprintf(
+                '%s took payment %s for checkout %s (client "%s", %s %s) while another payment for it was recorded paid. YottoCode places one store order: check which payment it is marked paid with, then cancel or refund the other with its provider.',
+                $source,
+                $pspTransactionId,
+                $session->session_uuid,
+                $session->tenant?->name ?? "#{$session->tenant_id}",
+                $session->amount,
+                $session->currency,
+            ),
+            ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'psp_type' => $pspType],
+        );
+    }
+
+    /**
      * Order placement gave up after retries: hand the session to staff. No store order yet → the
      * session fails as order_failed, so nothing places one automatically once staff step in. An order
      * that exists but could not be marked paid → flagged mark_paid_failed, status unchanged (a retry

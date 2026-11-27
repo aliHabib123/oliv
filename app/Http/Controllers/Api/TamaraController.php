@@ -199,7 +199,7 @@ class TamaraController extends Controller
         tags: ['Webhooks'],
         summary: 'Tamara payment webhook'
     )]
-    #[OA\Response(response: 200, description: 'Webhook processed')]
+    #[OA\Response(response: 200, description: 'Webhook processed. An approval for a checkout that already has an order, is paid another way or has closed is not authorised: the payment is not taken, staff are alerted (card 3.16).')]
     #[OA\Response(response: 401, description: 'Missing or invalid signature, or no notification secret configured for the client')]
     #[OA\Response(response: 503, description: 'An approval the server could not authorise with Tamara (POST /orders/{id}/authorise), or whose order amount could not be read: nothing changed, Tamara retries')]
     public function webhook(Request $request): JsonResponse
@@ -257,6 +257,16 @@ class TamaraController extends Controller
                 return response()->json(['ok' => false, 'error' => 'Order amount unavailable, retry later'], 503);
             }
 
+            if ($paid->status === 'failed') {
+                // Not taken on a closed or already paid checkout (card 3.16; transaction failed, staff alerted), or no longer approved.
+                if ($transaction->fresh()->status !== PaymentTransaction::STATUS_FAILED) {
+                    $transaction->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'Tamara order no longer approved']);
+                    $this->sessionService->failFromPsp($session, $transaction, 'Tamara payment not approved');
+                }
+
+                return response()->json(['ok' => true]);
+            }
+
             if (! $this->sessionService->paidAmountMatches($session, $transaction, $paid, 'Tamara webhook')) {
                 return response()->json(['ok' => true]);
             }
@@ -281,7 +291,8 @@ class TamaraController extends Controller
 
     /**
      * Tamara's notification has no amount: the order's total_amount, from Tamara, once the order is
-     * authorised (card 3.13). Null when Tamara can't be asked, won't authorise it or gives no amount.
+     * authorised (card 3.13). Failed when it is declined, expired or not taken (card 3.16). Null when
+     * Tamara can't be asked, won't authorise it or gives no amount.
      */
     private function approvedAmount(string $orderId, PaymentGateway $gateway, CheckoutSession $session): ?PspPaymentStatus
     {
@@ -294,6 +305,10 @@ class TamaraController extends Controller
         }
 
         // Authorised by verifyPayment() when Tamara reports it approved; never recorded on "approved" alone.
+        if ($order->status === 'failed') {
+            return $order;
+        }
+
         if (! $order->isPaid()) {
             Log::warning('Tamara webhook: order not authorised yet, Tamara will retry', ['order_id' => $orderId, 'psp_status' => $order->status]);
 

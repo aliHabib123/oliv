@@ -14,7 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
@@ -183,51 +182,6 @@ class PspCaptureStatusTest extends TestCase
     }
 
     /* ---- Amazon Payment Services ---- */
-
-    private static function apsSignature(array $params, string $phrase): string
-    {
-        ksort($params);
-        $string = $phrase;
-        foreach ($params as $key => $value) {
-            $string .= "{$key}={$value}";
-        }
-
-        return hash('sha256', $string.$phrase);
-    }
-
-    public static function apsCapturedStatuses(): array
-    {
-        return ['04 captured' => ['04'], '14 purchase success' => ['14']];
-    }
-
-    #[DataProvider('apsCapturedStatuses')]
-    public function test_aps_captured_callback_moves_the_session_to_captured(string $status): void
-    {
-        $session = $this->checkoutSession('amazon_payment_services', self::APS_CONFIG, pspId: 'ORD-ref');
-        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => $status, 'fort_id' => 'fort-1'];
-
-        $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])
-            ->assertOk();
-
-        $this->assertCaptured($session);
-        $this->assertSame('fort-1', $session->paymentTransactions()->sole()->psp_transaction_id);
-    }
-
-    public function test_aps_authorized_callback_on_an_expired_session_places_the_order(): void
-    {
-        Role::create(['name' => 'super_admin']);
-        $staff = User::create(['name' => 'Staff', 'email' => 'staff@yottocode.com', 'password' => 'secret-pass']);
-        $staff->assignRole('super_admin');
-        $session = $this->checkoutSession('amazon_payment_services', self::APS_CONFIG, CheckoutSession::STATUS_EXPIRED, pspId: 'ORD-ref');
-        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => '1700000000002'];
-
-        $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])
-            ->assertOk();
-
-        $this->assertSame(CheckoutSession::STATUS_ORDER_CREATED, $session->fresh()->status);
-        $this->assertSame(1, ShopifyOrderMapping::count());
-        $this->assertSame(1, $staff->notifications()->count());
-    }
 
     public function test_captured_session_nobody_confirmed_gets_its_order_from_the_reconciler(): void
     {

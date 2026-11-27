@@ -67,6 +67,14 @@ class Tenant extends Model
             }
         });
 
+        // Card 3.16: staff entering a custom app's credentials connect the store, as the OAuth callback does.
+        static::saving(function (Tenant $tenant): void {
+            if (filled($tenant->shopify_client_secret) && filled($tenant->shopify_shop_domain)
+                && $tenant->isDirty(['shopify_client_secret', 'shopify_shop_domain']) && ! $tenant->isDirty('shopify_connected_at')) {
+                $tenant->shopify_connected_at = now();
+            }
+        });
+
         static::updated(function (Tenant $tenant): void {
             if ($tenant->wasChanged(['theme_id', 'home_layout'])) {
                 DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));

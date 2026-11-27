@@ -7,6 +7,7 @@ use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Services\Checkout\CheckoutReconciler;
 use App\Services\Commerce\CommerceManager;
 use Closure;
@@ -18,12 +19,14 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
 
 /**
  * Card 3.13: an approved Tamara order is authorised (POST /orders/{id}/authorise) before it counts
  * as paid, once per order. Not authorised: no order; asked again, then flagged for staff.
+ * Card 3.16: only while the session still takes payments; otherwise it is not taken and staff are alerted.
  */
 class TamaraAuthoriseTest extends TestCase
 {
@@ -34,6 +37,8 @@ class TamaraAuthoriseTest extends TestCase
     private Tenant $tenant;
 
     private FakeCommerceProvider $store;
+
+    private User $staff;
 
     /** @var list<string> */
     private array $calls = [];
@@ -48,6 +53,10 @@ class TamaraAuthoriseTest extends TestCase
         $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'commerce_platform' => 'fake']);
         $this->store = FakeCommerceProvider::withSampleCatalog();
         app(CommerceManager::class)->extend('fake', fn () => $this->store);
+
+        Role::create(['name' => 'super_admin']);
+        $this->staff = User::create(['name' => 'Staff', 'email' => 'staff@yottocode.com', 'password' => 'secret-pass']);
+        $this->staff->assignRole('super_admin');
 
         PaymentGateway::create([
             'tenant_id' => $this->tenant->id,
@@ -267,5 +276,161 @@ class TamaraAuthoriseTest extends TestCase
         $this->assertSame(['get'], $this->calls);
         $this->assertSame(CheckoutSession::REVIEW_AMOUNT_MISMATCH, $session->fresh()->review_reason);
         $this->assertSame(0, ShopifyOrderMapping::count());
+    }
+
+    /* ---- Card 3.16: authorise only while the session is payable ---- */
+
+    private function paidByTap(CheckoutSession $session, string $status = PaymentTransaction::STATUS_CAPTURED): PaymentTransaction
+    {
+        return PaymentTransaction::create([
+            'tenant_id' => $this->tenant->id,
+            'checkout_session_id' => $session->id,
+            'psp_type' => 'tap',
+            'psp_transaction_id' => 'chg_paid_by_card',
+            'status' => $status,
+            'amount' => '298.00',
+            'currency' => 'SAR',
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+    }
+
+    private function tamaraPayment(CheckoutSession $session): PaymentTransaction
+    {
+        return $session->paymentTransactions()->where('psp_type', 'tamara')->sole();
+    }
+
+    private function alerts(): string
+    {
+        return $this->staff->notifications()->get()->map(fn ($notification) => $notification->data['title'].': '.$notification->data['body'])->implode("\n");
+    }
+
+    public function test_an_approval_on_a_session_that_has_an_order_is_not_authorised_and_alerts_staff(): void
+    {
+        $session = $this->tamaraSession();
+        $tap = $this->paidByTap($session);
+        $session->update(['status' => CheckoutSession::STATUS_ORDER_CREATED, 'psp_type' => 'tap']);
+        ShopifyOrderMapping::create(['tenant_id' => $this->tenant->id, 'checkout_session_id' => $session->id, 'payment_transaction_id' => $tap->id, 'shopify_order_id' => 'gid://shopify/Order/1', 'shopify_order_name' => '#1001', 'marked_paid_at' => now()]);
+        $this->fakeTamara(authorise: fn () => $this->fail('Never authorise a second payment for a checkout with an order'));
+
+        $this->webhook()->assertOk();
+        $this->webhook()->assertOk();
+
+        $this->assertSame(['get'], $this->calls, 'The payment is failed, so a repeated notification is not looked up again.');
+        $tamara = $this->tamaraPayment($session);
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, $tamara->status);
+        $this->assertStringContainsString('order_created', $tamara->failure_reason);
+
+        $session->refresh();
+        $this->assertSame(CheckoutSession::STATUS_ORDER_CREATED, $session->status);
+        $this->assertSame(CheckoutSession::REVIEW_PAYMENT_NOT_TAKEN, $session->review_reason);
+        $this->assertNotNull($session->needs_review_at);
+        $this->assertSame(1, ShopifyOrderMapping::count());
+
+        $this->assertSame(1, $this->staff->notifications()->count());
+        $this->assertStringContainsString('was not taken', $this->alerts());
+        $this->assertStringContainsString('#1001', $this->alerts());
+        $this->assertStringContainsString($session->session_uuid, $this->alerts());
+    }
+
+    public function test_an_approval_on_a_session_paid_another_way_is_not_authorised_and_its_order_is_still_placed(): void
+    {
+        $session = $this->tamaraSession();
+        $this->paidByTap($session, PaymentTransaction::STATUS_AUTHORIZED);
+        $session->update(['status' => CheckoutSession::STATUS_AUTHORIZED, 'psp_type' => 'tap']);
+        $this->fakeTamara(authorise: fn () => $this->fail('Never authorise a second payment'));
+
+        $this->webhook()->assertOk();
+
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, $this->tamaraPayment($session)->status);
+        $session->refresh();
+        $this->assertSame(CheckoutSession::STATUS_AUTHORIZED, $session->status);
+        // Not flagged: a flag would keep checkout:expire-sessions from placing its order.
+        $this->assertNull($session->needs_review_at);
+        $this->assertNull($session->review_reason);
+        $this->assertStringContainsString('already paid another way', $this->alerts());
+
+        $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
+        $this->assertSame('chg_paid_by_card', ShopifyOrderMapping::sole()->paymentTransaction->psp_transaction_id);
+    }
+
+    public static function closedSessions(): array
+    {
+        return [
+            'expired' => [CheckoutSession::STATUS_EXPIRED, null],
+            'failed' => [CheckoutSession::STATUS_FAILED, null],
+            'handed to staff' => [CheckoutSession::STATUS_FAILED, CheckoutSession::REVIEW_ORDER_FAILED],
+        ];
+    }
+
+    #[DataProvider('closedSessions')]
+    public function test_an_approval_on_a_closed_session_is_not_authorised_and_places_no_order(string $status, ?string $reason): void
+    {
+        $session = $this->tamaraSession();
+        $session->update(['status' => $status, 'review_reason' => $reason, 'needs_review_at' => $reason ? now() : null]);
+        $this->fakeTamara(authorise: fn () => $this->fail('Never authorise on a closed checkout'));
+
+        if ($reason) {
+            // Handed to staff: confirm answers that without asking Tamara.
+            $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'order_with_store']);
+        } else {
+            $this->confirm($session)->assertStatus(402)->assertJson(['psp_status' => 'failed']);
+        }
+        $this->webhook()->assertOk();
+
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, $this->tamaraPayment($session)->status);
+        $session->refresh();
+        $this->assertSame($status, $session->status);
+        $this->assertSame($reason ?? CheckoutSession::REVIEW_PAYMENT_NOT_TAKEN, $session->review_reason, 'An existing flag is kept.');
+        $this->assertSame(0, ShopifyOrderMapping::count());
+        $this->assertSame(1, $this->staff->notifications()->count());
+        $this->assertStringContainsString('No store order was placed', $this->alerts());
+    }
+
+    public function test_a_session_flagged_amount_mismatch_is_not_authorised_or_alerted_again(): void
+    {
+        $session = $this->tamaraSession();
+        $session->update(['needs_review_at' => now(), 'review_reason' => CheckoutSession::REVIEW_AMOUNT_MISMATCH]);
+        $this->fakeTamara(authorise: fn () => $this->fail('Never authorise on a flagged checkout'));
+
+        $this->webhook()->assertOk();
+
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, $this->tamaraPayment($session)->status);
+        $this->assertSame(CheckoutSession::REVIEW_AMOUNT_MISMATCH, $session->fresh()->review_reason);
+        $this->assertSame(0, $this->staff->notifications()->count());
+    }
+
+    public function test_a_payment_recorded_paid_while_tamara_authorises_alerts_staff(): void
+    {
+        $session = $this->tamaraSession();
+        $this->fakeTamara(authorise: function () use ($session) {
+            // A card payment for the same checkout lands while Tamara authorises.
+            $this->paidByTap($session, PaymentTransaction::STATUS_AUTHORIZED);
+            CheckoutSession::whereKey($session->id)->update(['status' => CheckoutSession::STATUS_AUTHORIZED]);
+
+            return Http::response(['order_id' => 'tam-order-1', 'status' => 'authorised', 'authorized_amount' => ['amount' => 298, 'currency' => 'SAR']]);
+        });
+
+        $this->webhook()->assertOk();
+
+        $this->assertSame(['get', 'authorise'], $this->calls);
+        $this->assertStringContainsString('Checkout paid twice', $this->alerts());
+        $this->assertStringContainsString('tam-order-1', $this->alerts());
+    }
+
+    public function test_a_payment_already_taken_is_not_failed_when_tamara_still_reads_approved(): void
+    {
+        $session = $this->tamaraSession();
+        $this->fakeTamara();
+        $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
+
+        // Tamara's order read lags behind the authorise: still "approved".
+        $this->fakeTamara();
+        $this->webhook()->assertOk();
+
+        $this->assertSame(['get', 'authorise'], $this->calls, 'Authorise is idempotent at Tamara.');
+        $this->assertSame(PaymentTransaction::STATUS_AUTHORIZED, $this->tamaraPayment($session)->status);
+        $this->assertNull($session->fresh()->review_reason);
+        $this->assertSame(1, ShopifyOrderMapping::count());
+        $this->assertSame(0, $this->staff->notifications()->count());
     }
 }

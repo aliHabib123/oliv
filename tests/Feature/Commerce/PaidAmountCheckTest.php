@@ -272,48 +272,6 @@ class PaidAmountCheckTest extends TestCase
         $this->assertFlaggedWithoutOrder($session, $ordersBefore);
     }
 
-    private static function apsSignature(array $params, string $phrase): string
-    {
-        ksort($params);
-        $string = $phrase;
-        foreach ($params as $key => $value) {
-            $string .= "{$key}={$value}";
-        }
-
-        return hash('sha256', $string.$phrase);
-    }
-
-    public static function apsCallbackAmounts(): array
-    {
-        return [
-            'lower amount' => [['amount' => '2980', 'currency' => 'AED']],
-            'another currency' => [['amount' => '29800', 'currency' => 'SAR']],
-        ];
-    }
-
-    #[DataProvider('apsCallbackAmounts')]
-    public function test_aps_callback_with_another_amount_flags_the_session(array $amount): void
-    {
-        $session = $this->checkoutSession('aps', pspId: 'fort-1');
-        $ordersBefore = count($this->store->orders);
-        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', ...$amount];
-
-        $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])->assertOk();
-
-        $this->assertFlaggedWithoutOrder($session, $ordersBefore);
-    }
-
-    public function test_aps_callback_with_the_session_amount_is_paid(): void
-    {
-        $session = $this->checkoutSession('aps', '10.505', 'KWD', pspId: 'fort-1');
-        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', 'amount' => '10505', 'currency' => 'KWD'];
-
-        $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])->assertOk();
-
-        $this->assertSame(CheckoutSession::STATUS_CAPTURED, $session->fresh()->status);
-        $this->assertNull($session->fresh()->review_reason);
-    }
-
     /* ---- Currency exponent ---- */
 
     #[DataProvider('psps')]

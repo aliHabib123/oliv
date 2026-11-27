@@ -272,57 +272,15 @@ class PspWebhookSignatureTest extends TestCase
         $this->assertUnchanged($noGateway);
     }
 
-    /* ---- Amazon Payment Services: signature needs the SHA response phrase ---- */
+    /* ---- Amazon Payment Services: no callback (card 3.16) ---- */
 
-    private static function apsSignature(array $params, string $phrase): string
-    {
-        ksort($params);
-        $string = $phrase;
-        foreach ($params as $key => $value) {
-            $string .= "{$key}={$value}";
-        }
-
-        return hash('sha256', $string.$phrase);
-    }
-
-    public function test_aps_callback_without_a_response_phrase_is_rejected(): void
-    {
-        $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req']);
-        $uuid = $transaction->checkoutSession->session_uuid;
-        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
-
-        $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => self::apsSignature($payload, '')])
-            ->assertUnauthorized()
-            ->assertJson(['ok' => false, 'error' => 'Webhook not configured']);
-        $this->assertUnchanged($transaction);
-    }
-
-    public function test_aps_callback_with_a_valid_signature_is_accepted(): void
+    public function test_the_aps_callback_is_removed_and_changes_nothing(): void
     {
         $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp']);
         $uuid = $transaction->checkoutSession->session_uuid;
-        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
 
-        $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'wrong')])->assertUnauthorized();
-        $this->assertUnchanged($transaction);
-
-        // APS signs its own fields only, not the session we put on the return URL.
-        $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => self::apsSignature([...$payload, 'session' => $uuid], 'resp')])->assertUnauthorized();
-        $this->assertUnchanged($transaction);
-
-        $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])->assertOk();
-        $this->assertSame(PaymentTransaction::STATUS_AUTHORIZED, $transaction->fresh()->status);
-    }
-
-    public function test_aps_nested_fields_are_rejected_without_an_error(): void
-    {
-        $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp']);
-        $uuid = $transaction->checkoutSession->session_uuid;
-        $payload = ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '02', 'fort_id' => 'fort-1'];
-
-        $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'fort_id' => ['fort-1'], 'signature' => self::apsSignature($payload, 'resp')])->assertUnauthorized();
-        $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", [...$payload, 'signature' => [self::apsSignature($payload, 'resp')]])->assertUnauthorized();
-        $this->postJson('/api/v1/payments/aps/callback?session[]=x', [...$payload, 'signature' => self::apsSignature($payload, 'resp')])->assertStatus(400);
+        $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', 'signature' => 'x'])
+            ->assertNotFound();
         $this->assertUnchanged($transaction);
     }
 

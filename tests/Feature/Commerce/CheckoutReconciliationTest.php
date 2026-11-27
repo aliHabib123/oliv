@@ -578,7 +578,13 @@ class CheckoutReconciliationTest extends TestCase
         ];
     }
 
-    #[DataProvider('lateWebhooks')]
+    public static function lateTabbyWebhook(): array
+    {
+        return ['tabby authorized' => self::lateWebhooks()['tabby authorized']];
+    }
+
+    /** Tamara only takes the payment once authorised: on an expired session it isn't (card 3.16, TamaraAuthoriseTest). */
+    #[DataProvider('lateTabbyWebhook')]
     public function test_authorized_webhook_on_an_expired_session_places_the_order(string $psp, array $config, string $uri, array $payload, string $header, string $secret): void
     {
         PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => $psp, 'is_enabled' => true, 'is_test_mode' => true, 'config' => $config]);

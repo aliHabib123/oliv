@@ -93,24 +93,6 @@ class PspErrorHandlingTest extends TestCase
         return $this->postJson('/api/v1/checkout/confirm', ['session_id' => $session->session_uuid], ['X-App-Key' => ($tenant ?? $this->tenant)->app_key]);
     }
 
-    private static function apsSignature(array $params, string $phrase): string
-    {
-        ksort($params);
-        $string = $phrase;
-        foreach ($params as $key => $value) {
-            $string .= "{$key}={$value}";
-        }
-
-        return hash('sha256', $string.$phrase);
-    }
-
-    private function apsCallback(CheckoutSession $session, array $payload)
-    {
-        $payload = ['merchant_reference' => 'psp-tx-1', ...$payload];
-
-        return $this->postJson("/api/v1/payments/aps/callback?session={$session->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')]);
-    }
-
     /* ---- APS system errors ---- */
 
     public function test_aps_response_code_classification(): void
@@ -148,41 +130,6 @@ class PspErrorHandlingTest extends TestCase
         $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
         $this->assertSame(PaymentTransaction::STATUS_PENDING, $session->paymentTransactions()->sole()->status);
         $this->assertSame(0, $this->staff->notifications()->count());
-    }
-
-    public static function apsCallbackSystemErrors(): array
-    {
-        return [
-            'technical problem' => ['14006'],
-            'processed but no confirmation' => ['14777'],
-        ];
-    }
-
-    #[DataProvider('apsCallbackSystemErrors')]
-    public function test_aps_callback_system_error_leaves_the_payment_open(string $code): void
-    {
-        $session = $this->checkoutSession('aps', self::APS_CONFIG, pspId: 'fort-1');
-
-        $this->apsCallback($session, ['response_code' => $code, 'status' => '00', 'response_message' => 'Technical problem'])->assertOk();
-
-        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
-        $transaction = $session->paymentTransactions()->sole();
-        $this->assertSame(PaymentTransaction::STATUS_PENDING, $transaction->status);
-        $this->assertSame('fort-1', $transaction->psp_transaction_id, 'No fort_id in the callback keeps the one we have.');
-
-        // A later CHECK_STATUS settles it.
-        Http::fake(['*payfort.com/*' => Http::response(PspAnswer::with(['response_code' => '12000', 'transaction_status' => '14'], amount: '100.00'))]);
-        $this->confirm($session)->assertOk()->assertJson(['status' => 'order_created']);
-    }
-
-    public function test_aps_callback_decline_still_fails_the_payment(): void
-    {
-        $session = $this->checkoutSession('aps', self::APS_CONFIG);
-
-        $this->apsCallback($session, ['response_code' => '14016', 'status' => '13', 'fort_id' => 'fort-1', 'response_message' => 'Invalid card number'])->assertOk();
-
-        $this->assertSame(CheckoutSession::STATUS_FAILED, $session->fresh()->status);
-        $this->assertSame(PaymentTransaction::STATUS_FAILED, $session->paymentTransactions()->sole()->status);
     }
 
     /* ---- Credentials rejected: staff alert ---- */
@@ -348,23 +295,5 @@ class PspErrorHandlingTest extends TestCase
         $this->confirm($session)->assertOk();
 
         Http::assertSent(fn ($request) => $request['fort_id'] === '169996200000158270' && ! isset($request['merchant_reference']));
-    }
-
-    public function test_aps_callback_updates_the_attempt_it_reports_on(): void
-    {
-        $session = $this->checkoutSession('aps', self::APS_CONFIG, pspId: 'yc_first');
-        $session->paymentTransactions()->sole()->update(['psp_session_data' => [AmazonPaymentService::SERVER_REFERENCE => 'yc_first']]);
-        PaymentTransaction::create([
-            'tenant_id' => $this->tenant->id, 'checkout_session_id' => $session->id, 'psp_type' => 'amazon_payment_services',
-            'psp_session_data' => [AmazonPaymentService::SERVER_REFERENCE => 'yc_second'],
-            'psp_transaction_id' => 'yc_second', 'status' => PaymentTransaction::STATUS_PENDING, 'amount' => '100.00', 'currency' => 'AED', 'idempotency_key' => (string) Str::uuid(),
-        ]);
-        $payload = ['response_code' => '14000', 'status' => '02', 'fort_id' => '1700000000001', 'merchant_reference' => 'yc_first'];
-
-        $this->apsCallback($session, $payload)->assertOk();
-
-        $first = PaymentTransaction::where('checkout_session_id', $session->id)->orderBy('id')->first();
-        $this->assertSame('1700000000001', $first->psp_transaction_id);
-        $this->assertSame(PaymentTransaction::STATUS_AUTHORIZED, $first->status);
     }
 }

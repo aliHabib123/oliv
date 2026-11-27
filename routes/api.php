@@ -112,7 +112,6 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
 
     // Amazon Payment Services (PayFort) endpoints
     Route::post('v1/payments/aps/sdk-token', [AmazonPaymentController::class, 'sdkToken']);
-    Route::post('v1/payments/aps/callback', [AmazonPaymentController::class, 'callback']);
     Route::post('v1/payments/aps/verify/{fort_id}', [AmazonPaymentController::class, 'verify']);
 
     // Tap Payments endpoints

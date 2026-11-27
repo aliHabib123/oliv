@@ -4,6 +4,24 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-27 — APS callback removed (card 3.16)
+
+No schema changes; it was never part of the contract and the app never called it.
+
+- `POST /v1/payments/aps/callback` is removed (404). Only the flows removed in card 3.13 (hosted page, `aps/initialize`,
+  old Apple Pay) gave APS a return URL pointing at it. The APS SDK flow sends none, so an SDK payment reaches the server
+  through `record-payment`, `confirm` or `checkout:expire-sessions` (CHECK_STATUS by fort id or the server's
+  merchant reference), as before.
+
+## 2026-11-27 — checkout v1: a Tamara approval on a closed checkout is not taken (card 3.16)
+
+Same version: no shape changes.
+
+- `POST /v1/checkout/confirm` on an `expired` or `failed` session whose Tamara order is approved now answers
+  `402 {error: "Payment not authorized", psp_status: "failed"}` (already in the contract) instead of reopening the
+  session and placing the order. The server no longer authorises a Tamara order on a session that has an order, is paid
+  another way or has closed, so the shopper is not charged; staff are alerted. The app already treats 402 as final.
+
 ## 2026-11-27 — devices v1: registering without a token keeps the device's link (card 3.15)
 
 Same version: no shape changes, and the app's sign-out still unlinks (it calls `POST /v1/customer/logout` with the

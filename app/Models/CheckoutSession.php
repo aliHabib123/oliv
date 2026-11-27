@@ -50,11 +50,21 @@ class CheckoutSession extends Model
     /** The PSP reports another paid amount or currency than the session's: never ordered automatically (card 3.12). */
     public const REVIEW_AMOUNT_MISMATCH = 'amount_mismatch';
 
+    /** A payment approved at the PSP after the session stopped taking payments: left untaken (card 3.16). */
+    public const REVIEW_PAYMENT_NOT_TAKEN = 'payment_not_taken';
+
     /** Flagged while the payment was still open: a later paid answer lifts the flag. */
     public const PAYMENT_REVIEW_REASONS = [
         self::REVIEW_PSP_UNREACHABLE,
         self::REVIEW_PSP_UNCLEAR,
         self::REVIEW_PSP_STILL_PENDING,
+    ];
+
+    /** Open and unpaid: a payment may still be taken for the session (card 3.16). */
+    public const PAYABLE_STATUSES = [
+        self::STATUS_PENDING,
+        self::STATUS_PAYMENT_INITIATED,
+        self::STATUS_AWAITING_CONFIRMATION,
     ];
 
     public const ALL_STATUSES = [
@@ -144,6 +154,11 @@ class CheckoutSession extends Model
     public function hasAmountMismatch(): bool
     {
         return $this->review_reason === self::REVIEW_AMOUNT_MISMATCH;
+    }
+
+    public function acceptsPayment(): bool
+    {
+        return in_array($this->status, self::PAYABLE_STATUSES, true) && ! $this->hasAmountMismatch();
     }
 
     public function isInState(string $state): bool

@@ -7,6 +7,7 @@ use App\Exceptions\PaymentUnverifiedException;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Services\Checkout\CheckoutSessionService;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\CartLineInput;
 use App\Services\Commerce\Data\CommerceContext;
@@ -22,6 +23,7 @@ class TamaraService
 
     public function __construct(
         private CommerceManager $commerce,
+        private CheckoutSessionService $sessions,
     ) {}
 
     /**
@@ -88,6 +90,8 @@ class TamaraService
      * Verify a Tamara payment/order status. Tamara reports total_amount {amount, currency} as decimals.
      * An approved order is authorised here (card 3.13), but only when its total is $session's: one
      * for another amount is answered unauthorised with its amount, so the caller flags it for staff.
+     * Only while $session still takes payments (card 3.16): otherwise it is answered failed, its
+     * transaction failed and staff alerted, so a closed or already paid checkout is never paid twice.
      */
     public function verifyPayment(string $orderId, PaymentGateway $gateway, ?CheckoutSession $session = null): PspPaymentStatus
     {
@@ -130,13 +134,23 @@ class TamaraService
         if ($status === 'approved') {
             $total = PspPaymentStatus::fromDecimal('authorized', $data['total_amount']['amount'] ?? null, $data['total_amount']['currency'] ?? null);
 
+            if ($session && ! $this->sessions->acceptsPayment($session, 'tamara', $orderId, 'Tamara')) {
+                return PspPaymentStatus::fromDecimal('failed', $total->amount, $total->currency);
+            }
+
             if ($session && $total->amount !== null && ! $total->isFor((string) $session->amount, (string) $session->currency)) {
                 Log::warning('Tamara order not authorised: its total is not the checkout total', ['order_id' => $orderId, 'session_uuid' => $session->session_uuid]);
 
                 return $total;
             }
 
-            return $this->authoriseOrder($orderId, $gateway, $data);
+            $authorised = $this->authoriseOrder($orderId, $gateway, $data);
+
+            if ($session) {
+                $this->sessions->checkTakenPayment($session, 'tamara', $orderId, 'Tamara');
+            }
+
+            return $authorised;
         }
 
         $status = $this->normalizeStatus($orderId, $data['status'] ?? null);

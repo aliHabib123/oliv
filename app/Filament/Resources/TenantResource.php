@@ -81,7 +81,7 @@ class TenantResource extends Resource
 
             Forms\Components\TextInput::make('shopify_client_secret')
                 ->label('Shopify App Client Secret')
-                ->helperText('From your Shopify app credentials')
+                ->helperText('From the client\'s own Shopify app. Cleared when the client connects through onboarding (our app).')
                 ->password()
                 ->visible(fn (): bool => static::isStaff())
                 ->columnSpanFull(),

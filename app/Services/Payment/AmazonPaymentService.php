@@ -508,33 +508,6 @@ class AmazonPaymentService
     }
 
     /**
-     * Verify the response signature from APS.
-     */
-    public function verifyResponseSignature(array $response, PaymentGateway $gateway): bool
-    {
-        $config = $gateway->getServerConfig();
-        $shaResponsePhrase = $config['sha_response_phrase'] ?? '';
-        $shaType = $config['sha_type'] ?? 'SHA-256';
-
-        $receivedSignature = $response['signature'] ?? '';
-        unset($response['signature']);
-
-        if ($shaResponsePhrase === '' || ! is_string($receivedSignature) || $receivedSignature === '') {
-            return false;
-        }
-
-        foreach ($response as $value) {
-            if (! is_scalar($value) && $value !== null) {
-                return false;
-            }
-        }
-
-        $calculatedSignature = $this->generateSignature($response, $shaResponsePhrase, $shaType);
-
-        return hash_equals($calculatedSignature, $receivedSignature);
-    }
-
-    /**
      * Generate SHA signature for APS request/response.
      */
     private function generateSignature(array $params, string $shaPhrase, string $shaType = 'SHA-256'): string

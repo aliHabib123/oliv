@@ -132,7 +132,13 @@ class ShopifyOnboardingController extends Controller
         $storefrontToken = $this->oauth->createStorefrontToken($shop, $tokens['access_token']);
 
         $this->oauth->storeCredentials($tenant, $shop, $tokens, $storefrontToken);
-        $tenant->forceFill(['shopify_connected_at' => now()])->save();
+
+        // Now on the platform app: a leftover custom app's secret would reject the platform-signed webhooks (card 3.16).
+        if (filled($tenant->shopify_client_secret) || filled($tenant->shopify_client_id)) {
+            Log::info('Shopify OAuth connect: custom app credentials cleared', ['tenant_id' => $tenant->id]);
+        }
+
+        $tenant->forceFill(['shopify_connected_at' => now(), 'shopify_client_secret' => null, 'shopify_client_id' => null])->save();
         RegisterStoreWebhooks::dispatch($tenant->id);
 
         Log::info('Shopify store connected for tenant', [

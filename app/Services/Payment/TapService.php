@@ -17,6 +17,17 @@ class TapService
     /** Prefix of our per-attempt wallet references (WalletPaymentService). */
     public const WALLET_REFERENCE_PREFIX = 'yc_';
 
+    /**
+     * What a Tap charge (created here, or a callback) may write to psp_session_data (card 3.16): its id,
+     * status, amount, references, response and times. Nothing the server writes there (wallet,
+     * wallet_reference, outcome_unknown, redirect_url, psp_status), no card or customer details.
+     */
+    public const CHARGE_FIELDS = [
+        'id', 'status', 'amount', 'currency', 'threeDSecure',
+        'reference.transaction', 'reference.order', 'reference.payment', 'reference.gateway', 'reference.acquirer', 'reference.track',
+        'response.code', 'response.message', 'transaction.created', 'transaction.url',
+    ];
+
     private const LOOKUP_PAGE_SIZE = 50;
 
     private const LOOKUP_MAX_PAGES = 20;
@@ -75,7 +86,7 @@ class TapService
         return [
             'charge_id' => $chargeId,
             'payment_url' => $paymentUrl,
-            'psp_session_data' => $data,
+            'psp_session_data' => self::chargeData($data),
         ];
     }
 
@@ -443,6 +454,24 @@ class TapService
             'status' => $status,
             'psp_session_data' => $data,
         ];
+    }
+
+    /**
+     * The CHARGE_FIELDS of a Tap charge, plain values only.
+     */
+    public static function chargeData(array $charge): array
+    {
+        $data = [];
+
+        foreach (self::CHARGE_FIELDS as $field) {
+            $value = data_get($charge, $field);
+
+            if (is_scalar($value)) {
+                data_set($data, $field, $value);
+            }
+        }
+
+        return $data;
     }
 
     private function buildChargePayload(CheckoutSession $session, array $config): array

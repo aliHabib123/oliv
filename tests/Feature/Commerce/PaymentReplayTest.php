@@ -191,39 +191,6 @@ class PaymentReplayTest extends TestCase
         $this->assertSame([], AmazonPaymentService::sessionReferences($replay));
     }
 
-    private static function apsSignature(array $params, string $phrase): string
-    {
-        ksort($params);
-        $string = $phrase;
-        foreach ($params as $key => $value) {
-            $string .= "{$key}={$value}";
-        }
-
-        return hash('sha256', $string.$phrase);
-    }
-
-    public function test_a_signed_aps_callback_for_another_checkout_is_refused(): void
-    {
-        $paid = $this->checkoutSession(CheckoutSession::STATUS_PAYMENT_INITIATED);
-        $this->payment($paid, 'amazon_payment_services', 'yc_'.str_repeat('a', 32), [AmazonPaymentService::SERVER_REFERENCE => 'yc_'.str_repeat('a', 32)], PaymentTransaction::STATUS_PENDING);
-        $replay = $this->checkoutSession(CheckoutSession::STATUS_PAYMENT_INITIATED);
-        $this->payment($replay, 'amazon_payment_services', 'yc_'.str_repeat('b', 32), [AmazonPaymentService::SERVER_REFERENCE => 'yc_'.str_repeat('b', 32)], PaymentTransaction::STATUS_PENDING);
-
-        // APS's genuine, signed answer for checkout A, posted for B (the session parameter is not signed).
-        $payload = ['response_code' => '14000', 'status' => '14', 'fort_id' => '169996200000158270', 'merchant_reference' => 'yc_'.str_repeat('a', 32), 'amount' => '29800', 'currency' => 'AED'];
-        $this->postJson("/api/v1/payments/aps/callback?session={$replay->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])
-            ->assertStatus(400)
-            ->assertJson(['error' => 'Payment does not belong to this session']);
-
-        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $replay->fresh()->status);
-        $this->assertSame(PaymentTransaction::STATUS_PENDING, $replay->paymentTransactions()->sole()->status);
-        $this->assertSame('yc_'.str_repeat('b', 32), $replay->paymentTransactions()->sole()->psp_transaction_id);
-
-        // The same answer for its own checkout settles it.
-        $this->postJson("/api/v1/payments/aps/callback?session={$paid->session_uuid}", [...$payload, 'signature' => self::apsSignature($payload, 'resp')])->assertOk();
-        $this->assertSame(PaymentTransaction::STATUS_CAPTURED, $paid->paymentTransactions()->sole()->status);
-    }
-
     public function test_the_migration_keeps_the_first_of_existing_duplicates_and_can_be_rolled_back(): void
     {
         $migration = require database_path('migrations/2026_12_09_100000_unique_psp_transaction_per_client.php');

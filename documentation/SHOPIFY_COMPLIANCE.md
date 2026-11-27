@@ -28,7 +28,7 @@ uri = "https://portal.yottocode.com/api/webhooks/shopify/shop/redact"
 
 Use the production host (`APP_URL`). Shopify signs them with the app's client secret (`SHOPIFY_APP_CLIENT_SECRET`), like every other webhook.
 
-A client on its **own custom app** needs the same three URLs in that app's configuration, and staff must put the custom app's client secret on the client (Clients → edit → *Shopify App Client Secret*), or its webhooks are rejected with 401. Once a client has its own secret, webhooks signed with the platform secret no longer apply to it.
+A client on its **own custom app** needs the same three URLs in that app's configuration, and staff must put the custom app's client secret on the client (Clients → edit → *Shopify App Client Secret*), or its webhooks are rejected with 401. Once a client has its own secret, webhooks signed with the platform secret no longer apply to it. Connecting the client through the onboarding OAuth flow (the platform app) clears its custom app client id and secret (card 3.16), so the platform-signed webhooks apply to it again.
 
 ## Compliance webhooks
 
@@ -103,4 +103,4 @@ So a client can't reach another client on the same shop domain by signing with i
 
 ## Repeated shop/redact
 
-A signed shop/redact can arrive again with a new webhook id (a replay or a resend). It is skipped (status `skipped`, logged) when the client already has a completed shop/redact and hasn't reconnected its store since (`tenants.shopify_connected_at`, set by the OAuth callback). Without a connect time, a repeat within 30 days is skipped.
+A signed shop/redact can arrive again with a new webhook id (a replay or a resend). It is skipped (status `skipped`, logged) when the client already has a completed shop/redact and hasn't reconnected its store since (`tenants.shopify_connected_at`, set by the OAuth callback, and for a custom-app client whenever its client secret or shop domain is saved with both filled, card 3.16; token refreshes don't change it). Without a connect time, a repeat within 30 days is skipped.
