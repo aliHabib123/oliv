@@ -46,6 +46,9 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | M3.10 | Mobile | merged | card/M3.10-checkout-followups | yottocode-app | Merged locally (27 Nov, 5d86167). QA PASS (26 Nov) at b6390d8 (1221 tests). Merge with/after backend 3.12 (`payment_review`). Ali: a guest who signs in is treated as the same shopper; after `payment_review` the bag is kept. Device checks in card-notes/M3.10.md |
 | 3.16 | API | merged | card/3.16-payment-shopify-followups | oliv | Merged locally (27 Nov, 30b200e). QA PASS (27 Nov) at c73a28b (1655 tests). APS callback removed (404). 🔑 Tamara: an approval after the checkout expired/failed is not taken (no charge, staff alerted) instead of placing the order: OK? 🔑 Check the APS back-office for a Transaction Feedback URL pointing at the old callback and clear it. LOWs → B18. Details: card-notes/3.16.md |
 | M3.11 | Mobile | merged | card/M3.11-app-followups | yottocode-app | Merged locally (27 Nov, 4cce841). QA PASS (27 Nov) at abb4d83 (1251 tests). Sign-out is now immediate; the server logout runs in the background and is retried on start/resume. One narrow LOW left (renewal finishing mid sign-out write). Device checks in card-notes/M3.11.md |
+| 3.17 | Portal | review | card/3.17-branding-one-section | oliv | QA PASS (28 Nov) at c5eff44 (1657 tests). Clients see one Branding section; only staff switch themes (Client form; server 403 otherwise). 🔑 Onboarding still lets a new client pick Fashion/Grocery by name: keep that step, or staff choose? Details: card-notes/3.17.md |
+| 3.18 | API | review | card/3.18-client-languages | oliv | QA PASS (28 Nov) at de9f9af after one fix pass (1708 tests). Merge before app M3.12, then re-sync the app's contract copy from main. Deploy: DB backup, migrate (2 migrations; text conversion can't be undone), config:clear, queue:restart, staff check each client's languages + default. 🔑 An optional text left only in a removed language is dropped on the next save of its page (the app showed it via fallback): OK? Details: card-notes/3.18.md |
+| M3.12 | Mobile | review | card/M3.12-client-languages | yottocode-app | QA PASS (28 Nov) at 67ed644; fix pass 9540687; contract re-synced from 3.18 c899f7f (a6ef071, 1301 tests). Merge with/after backend 3.18 (re-sync from main after). Picker lists only languages with app UI strings (en, ar). Device checks in card-notes/M3.12.md |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -212,3 +215,21 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-11-27 · all · every card is review, merged or blocked 🔑 (M3.8 store accounts); loop stopped · —
 2026-11-27 · 3.16 · merged into local backend main (1655 tests, 1 known fail) · 30b200e
 2026-11-27 · M3.11 · merged into local app main with the contract copy synced from backend main (1251 tests, 0 analyzer errors) · cb93d2a
+2026-11-28 · plan · Ali: Branding without theme names → 3.17; content in each client's languages → 3.18 (API/Portal) + M3.12 (Mobile) · —
+2026-11-28 · 3.17 · started (items 1–2) · —
+2026-11-28 · 3.18 · started: contract first (contract-keeper) · —
+2026-11-28 · 3.17 · items 1–2: one Branding section for clients, theme switch staff-only (server 403), theme names removed from client screens (1657 tests); QA running · c5eff44
+2026-11-28 · 3.17 · QA PASS → review (2 LOW: stale docblock fixed, one test relies on hidden-section guard) · c5eff44
+2026-11-28 · 3.18 · contract: localized_text is a language-code map; languages endpoint takes any code; fixtures incl. French and Arabic-only clients · d4fea6c
+2026-11-28 · 3.18 · started (items 1–2: client languages, served text + migration) · —
+2026-11-28 · M3.12 · started (items 1–2) · —
+2026-11-28 · M3.12 · items 1–2: contract synced from 3.18, one helper reads the language map (exact → base language → client default → any), RTL by code, picker limited to languages with UI strings (1293 tests); QA running · 67ed644
+2026-11-28 · M3.12 · QA PASS (4 LOW); fix pass running: first-launch languages wait/retry, stale doc comment. Re-sync contract after 3.18 settles · 67ed644
+2026-11-28 · M3.12 · fix pass: first launch waits up to 2.5 s for client languages, retries on reconnect/resume/Home while unknown; doc comment (1301 tests). Waits for the final 3.18 contract re-sync + short re-QA · 9540687
+2026-11-28 · 3.18 · items 1–2: client languages on Tenant (config list en/ar, store sync on connect, staff edit), text served/stored as language maps + data migration, delivery text in app-config (1689 tests) · c899f7f
+2026-11-28 · 3.18 · started item 3 (one portal field per client language) + defaults: reconnect fills only an empty set, preview toggles follow client languages · —
+2026-11-28 · M3.12 · contract re-synced from 3.18 c899f7f, 1301 tests pass → review · a6ef071
+2026-11-28 · 3.18 · item 3: one portal field per client language (own-name labels, default required, RTL per code), store details + previews follow client languages, reconnect fills only an empty set (1705 tests); QA running · caa697f
+2026-11-28 · 3.18 · QA PASS with 1 MED (hidden-language text can't be cleared and blocks saving) + 2 LOW; fix pass running · caa697f
+2026-11-28 · 3.18 · fix pass: empty visible inputs clear hidden-language text, legacy text under the default language, default-language hint on the Client form (1708 tests); re-QA running · de9f9af
+2026-11-28 · 3.18 · re-QA PASS → review (1 LOW for Ali: hidden-language text dropped on save) · de9f9af

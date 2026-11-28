@@ -195,6 +195,15 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] APS callback: check whether APS still calls `/v1/payments/aps/callback` for SDK payments; remove it if nothing does, keep it otherwise (if it can't be told without the sandbox → 🔑)
 - [x] Shopify OAuth connect clears a leftover custom-app `shopify_client_secret` (else platform-signed webhooks for that client are rejected); custom-app clients get `shopify_connected_at` too
 
+**3.17 Branding: one section for clients `[Portal]`** — Ali, 28 Nov
+- [x] A client's Branding page has one "Branding" section (app name, logo, colours): no theme cards, theme names or switch buttons for client users; switching a theme stays staff-only on the server too
+- [x] Staff keep the theme picker on the Client edit form; anywhere else a client sees a theme name (home editor, presets, hidden-section notices) is reworded without it
+
+**3.18 Content in each client's languages `[API]` `[Portal]`** — Ali, 28 Nov; app side is M3.12
+- [x] Client languages stored on the client (codes + default), filled from the store's published languages that the app supports (en, ar today, listed in one place); staff can edit them on the Client form; `/v1/catalog/languages` uses them (app-config only carries the delivery text)
+- [x] Contract: `localized_text` becomes a map of language code → text (default language required, others optional); all schemas and fixtures updated, served text converted, stored `{en, ar}` content migrated
+- [x] Portal: `LocalizedTextInput` draws one field per client language, labelled with the language's own name, default first and required, text direction per language; covers home sections, welcome screens and store details; no "Arabic"/"English" hard-coded in labels or help text
+
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
 - [x] Figma inventory; gaps flagged 🔑
@@ -239,6 +248,10 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **M3.11 App follow-ups** — was B17 (Ali, 27 Nov)
 - [x] Handle 409 `payment_already_used` from record-payment: final, no retry with that id, en/ar message
 - [x] A failed server sign-out (`POST /v1/customer/logout`) is retried on the next start/resume, so the device doesn't stay linked to the shopper (since 3.15 a guest re-register no longer unlinks)
+
+**M3.12 Content in each client's languages, app side** — Ali, 28 Nov; needs 3.18
+- [x] Sync the 3.18 contracts; read the language map everywhere content is shown: the shopper's language, else the client's default language, else any
+- [x] No content code assumes en/ar or falls back to English; the language picker and RTL follow the client's languages
 
 **M3.8 Store release 🔑** — needs store accounts
 - [ ] Signed builds per client; TestFlight + Play internal track pipeline
