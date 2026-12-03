@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Tenant;
 use App\Services\Home\LegacyBlockConverter;
+use App\Support\StoredImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -42,7 +43,7 @@ class LegacyBlockConversionTest extends TestCase
                     'cta_target_id' => 'gid://shopify/Collection/1',
                 ]],
                 ['type' => 'hero', 'props' => ['slides' => [[
-                    'image' => ['url' => 'https://cdn.test/storage/home-layout/hero.jpg', 'ratio' => 'hero'],
+                    'image' => ['url' => 'home-layout/hero.jpg', 'ratio' => 'hero'],
                     'badge' => ['en' => 'New in'],
                     'link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/1'],
                     'cta_label' => ['en' => 'Shop'],
@@ -74,7 +75,7 @@ class LegacyBlockConversionTest extends TestCase
                         [
                             'link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/10'],
                             'title' => ['en' => 'Women'],
-                            'image' => ['url' => 'https://cdn.test/storage/home-layout/women.jpg', 'ratio' => 'tile'],
+                            'image' => ['url' => 'home-layout/women.jpg', 'ratio' => 'tile'],
                         ],
                         [
                             'link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/11'],
@@ -116,7 +117,7 @@ class LegacyBlockConversionTest extends TestCase
                     'cta_target_id' => 'Acme',
                 ]],
                 ['type' => 'promo_banner', 'props' => [
-                    'image' => ['url' => 'https://cdn.test/storage/home-layout/promo.jpg', 'ratio' => 'banner'],
+                    'image' => ['url' => 'home-layout/promo.jpg', 'ratio' => 'banner'],
                     'title' => ['en' => 'Summer sale'],
                     'text' => ['en' => 'Up to 50% off'],
                     'link' => ['type' => 'brand', 'value' => 'Acme'],
@@ -131,14 +132,14 @@ class LegacyBlockConversionTest extends TestCase
                     'cta_target_type' => 'none',
                 ]],
                 ['type' => 'promo_banner', 'props' => [
-                    'image' => ['url' => 'https://cdn.test/storage/home-layout/promo.jpg', 'ratio' => 'banner'],
+                    'image' => ['url' => 'home-layout/promo.jpg', 'ratio' => 'banner'],
                     'title' => ['en' => 'Hello'],
                 ]],
             ],
             'mini_banner -> promo_banner' => [
                 ['type' => 'mini_banner', 'data' => ['image_url' => 'home-layout/mini.jpg', 'url' => 'https://shop.example.com/x']],
                 ['type' => 'promo_banner', 'props' => [
-                    'image' => ['url' => 'https://cdn.test/storage/home-layout/mini.jpg', 'ratio' => 'banner'],
+                    'image' => ['url' => 'home-layout/mini.jpg', 'ratio' => 'banner'],
                     'link' => ['type' => 'url', 'value' => 'https://shop.example.com/x'],
                 ]],
             ],
@@ -159,7 +160,8 @@ class LegacyBlockConversionTest extends TestCase
         ]], $sections);
 
         $validator = new JsonSchemaValidator(self::BASE_URI, dirname(__DIR__, 2).'/contracts');
-        $data = json_decode(json_encode($sections[0]), false);
+        // Stored images are disk paths; the contract checks the address they are served at.
+        $data = json_decode(json_encode(StoredImage::toUrls($sections[0])), false);
 
         $this->assertSame([], $validator->validate($data, self::BASE_URI."sections/v1/{$expected['type']}.schema.json"));
     }
@@ -215,7 +217,7 @@ class LegacyBlockConversionTest extends TestCase
         $validator = new JsonSchemaValidator(self::BASE_URI, dirname(__DIR__, 2).'/contracts');
 
         foreach ($sections as $section) {
-            $this->assertSame([], $validator->validate(json_decode(json_encode($section), false), self::BASE_URI."sections/v1/{$section['type']}.schema.json"));
+            $this->assertSame([], $validator->validate(json_decode(json_encode(StoredImage::toUrls($section)), false), self::BASE_URI."sections/v1/{$section['type']}.schema.json"));
         }
     }
 
@@ -231,7 +233,7 @@ class LegacyBlockConversionTest extends TestCase
         $this->assertSame(['hero', 'product_rail'], array_column($sections, 'type'));
         $this->assertSame(['sec_1', 'sec_4'], array_column($sections, 'id'));
         $this->assertSame(
-            ['https://cdn.test/storage/home-layout/one.jpg', 'https://cdn.test/storage/home-layout/two.jpg', 'https://cdn.test/storage/home-layout/three.jpg'],
+            ['home-layout/one.jpg', 'home-layout/two.jpg', 'home-layout/three.jpg'],
             array_column(array_column($sections[0]['props']['slides'], 'image'), 'url'),
         );
         $this->assertSame(['type' => 'product', 'value' => 'gid://shopify/Product/2'], $sections[0]['props']['slides'][1]['link']);
@@ -254,7 +256,7 @@ class LegacyBlockConversionTest extends TestCase
         );
         $this->assertCount(1, $sections[0]['props']['slides']);
         $this->assertSame([
-            'image' => ['url' => 'https://cdn.test/storage/home-layout/b1.jpg', 'ratio' => 'banner'],
+            'image' => ['url' => 'home-layout/b1.jpg', 'ratio' => 'banner'],
             'title' => ['en' => 'B1'],
             'text' => ['en' => 'Sub 1'],
         ], $sections[2]['props']);

@@ -31,7 +31,7 @@
         },
         "ecommerce": {
             "shipping_promise": "Free shipping over AED 200",
-            "payment_options_image": "app-settings/payment-options/cards.png",
+            "payment_options_image": "https://app.test/storage/app-settings/payment-options/cards.png",
             "tabby_enabled": true,
             "tabby_text": "Split in 4",
             "tamara_enabled": false

@@ -142,7 +142,7 @@ class HomeScreenHardeningTest extends TestCase
                 ->assertHasNoErrors();
 
             $url = $this->tab->fresh()->draft_sections[0]['props']['image']['url'];
-            $this->assertStringContainsString("/home-screen/{$this->tenant->id}/", $url, $name);
+            $this->assertStringStartsWith("home-screen/{$this->tenant->id}/", $url, $name);
             Storage::disk('public')->assertExists("home-screen/{$this->tenant->id}/".basename($url));
         }
     }

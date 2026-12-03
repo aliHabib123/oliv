@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Settings;
 
+use App\Filament\Forms\Components\MissingUpload;
 use App\Filament\Resources\PaymentGatewayResource;
 use App\Support\CurrencyExponent;
 use BackedEnum;
@@ -141,7 +142,7 @@ class CheckoutOptions extends AppConfigurationPage
                             ->placeholder('e.g., Free shipping on orders over $50')
                             ->helperText('Short line shown to shoppers about shipping.'),
 
-                        FileUpload::make('ecommerce.payment_options_image')
+                        MissingUpload::apply(FileUpload::make('ecommerce.payment_options_image'))
                             ->label('Payment methods image')
                             ->image()
                             ->disk('public')

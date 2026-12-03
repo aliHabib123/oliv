@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Presets\Schemas;
 
+use App\Filament\Forms\Components\MissingUpload;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -38,7 +39,7 @@ class PresetForm
                     ->nullable()
                     ->hidden(),
 
-                FileUpload::make('preview_image')
+                MissingUpload::apply(FileUpload::make('preview_image'))
                     ->label('Preview Image')
                     ->image()
                     ->disk('public')

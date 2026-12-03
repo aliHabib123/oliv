@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\RemembersMissingUploads;
+use App\Filament\Forms\Components\MissingUpload;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\Presets\PresetResource;
 use App\Models\Preset;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\Auth;
 class PresetEditor extends Page implements HasForms
 {
     use InteractsWithForms;
+    use RemembersMissingUploads;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
 
@@ -125,9 +128,8 @@ class PresetEditor extends Page implements HasForms
         $state = $this->form->getState();
         $layout = $state['layout_data'] ?? [];
 
-        if (! is_array($layout)) {
-            $layout = [];
-        }
+        // Builders keep keys no field owns: never store a missing-image mark.
+        $layout = is_array($layout) ? MissingUpload::withoutMarks($layout) : [];
 
         $preset->update([
             'layout_json' => json_encode($layout),
@@ -170,7 +172,7 @@ class PresetEditor extends Page implements HasForms
                                         ->hidden(),
                                 ]),
 
-                                Forms\Components\FileUpload::make('image_url')
+                                MissingUpload::apply(Forms\Components\FileUpload::make('image_url'))
                                     ->label('Image')
                                     ->image()
                                     ->disk('public')
@@ -215,7 +217,7 @@ class PresetEditor extends Page implements HasForms
                         Forms\Components\Builder\Block::make('mini_banner')
                             ->label('Mini banner')
                             ->schema([
-                                Forms\Components\FileUpload::make('image_url')
+                                MissingUpload::apply(Forms\Components\FileUpload::make('image_url'))
                                     ->label('Image')
                                     ->image()
                                     ->disk('public')
@@ -231,7 +233,7 @@ class PresetEditor extends Page implements HasForms
                         Forms\Components\Builder\Block::make('promo_card')
                             ->label('Promo card')
                             ->schema([
-                                Forms\Components\FileUpload::make('image_url')
+                                MissingUpload::apply(Forms\Components\FileUpload::make('image_url'))
                                     ->label('Image')
                                     ->image()
                                     ->disk('public')
@@ -280,7 +282,7 @@ class PresetEditor extends Page implements HasForms
                                 Forms\Components\Repeater::make('categories')
                                     ->label('Categories')
                                     ->schema([
-                                        Forms\Components\FileUpload::make('image_url')
+                                        MissingUpload::apply(Forms\Components\FileUpload::make('image_url'))
                                             ->label('Image')
                                             ->image()
                                             ->disk('public')

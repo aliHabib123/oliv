@@ -2,14 +2,18 @@
 
 namespace App\Http\Resources;
 
+use App\Support\StoredImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Arr;
 
 class AppConfigResource extends JsonResource
 {
     /** Page links (card 3.5) sent only when set; the older ones are a URL or null. */
     public const OPTIONAL_PAGES = ['terms_and_conditions', 'faq', 'contact_us'];
+
+    /** Uploaded images, stored as disk paths: sent as full addresses, null when the file is gone. */
+    public const IMAGES = ['basic.logo', 'ecommerce.payment_options_image'];
 
     /**
      * Transform the resource into an array.
@@ -24,9 +28,12 @@ class AppConfigResource extends JsonResource
 
         $data = $this->resource;
 
-        // Transform logo to full URL
-        if (! empty($data['basic']['logo'])) {
-            $data['basic']['logo'] = url(Storage::url($data['basic']['logo']));
+        foreach (self::IMAGES as $key) {
+            $image = Arr::get($data, $key);
+
+            if (is_string($image) && $image !== '') {
+                Arr::set($data, $key, StoredImage::exists($image) ? StoredImage::url($image) : null);
+            }
         }
 
         if (is_array($data['static_pages'] ?? null)) {

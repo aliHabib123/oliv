@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Settings;
 
+use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
 use App\Models\AppConfiguration;
@@ -29,6 +30,7 @@ use UnitEnum;
 abstract class AppConfigurationPage extends Page implements HasForms
 {
     use InteractsWithForms;
+    use RemembersMissingUploads;
 
     protected static string|UnitEnum|null $navigationGroup = NavigationGroups::SETTINGS;
 

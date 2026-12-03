@@ -267,8 +267,8 @@ class HomeScreenEditorTest extends TestCase
 
         $image = collect($this->defaultTab->fresh()->sections)->firstWhere('id', 'sec_promo')['props']['image'];
         $this->assertSame('banner', $image['ratio']);
-        $this->assertStringStartsWith('http', $image['url']);
-        $this->assertStringContainsString('/home-screen/'.$this->tenant->id.'/', $image['url']);
+        // Stored as a path on the disk; the full address is built when served (card 3.19).
+        $this->assertStringStartsWith('home-screen/'.$this->tenant->id.'/', $image['url']);
         Storage::disk('public')->assertExists('home-screen/'.$this->tenant->id.'/'.basename($image['url']));
     }
 

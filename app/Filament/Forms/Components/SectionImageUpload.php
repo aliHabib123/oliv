@@ -2,16 +2,17 @@
 
 namespace App\Filament\Forms\Components;
 
+use App\Support\StoredImage;
 use Filament\Forms\Components\BaseFileUpload;
 use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Components\Component;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 
 /**
- * An image for a home section. Its state is the contract image {url, ratio}: an absolute
- * URL plus the name of the theme ratio it is shown at (a key of theme.image_ratios),
- * or null when no image is uploaded.
+ * An image for a home section. Its state is the contract image {url, ratio}: the file's path on
+ * the public disk (an outside URL stays a URL; the full address is built when served, StoredImage)
+ * plus the name of the theme ratio it is shown at (a key of theme.image_ratios), or null when no
+ * image is uploaded. A stored file that is gone loads as empty, with a note (MissingUpload).
  *
  * Uploads are cropped to the theme's ratio for that name (e.g. hero = 4:5) in the browser
  * by Filament's image editor, where the client can move the crop, then scaled down to the
@@ -94,14 +95,14 @@ class SectionImageUpload extends Component
         $this->columnSpanFull();
 
         $this->schema(fn (): array => [
-            CroppedFileUpload::make('url')
+            MissingUpload::apply(CroppedFileUpload::make('url'))
                 ->label($this->label)
                 ->acceptedFileTypes(self::ACCEPTED_TYPES)
                 ->disk('public')
                 ->directory(fn (FileUpload $component): string => self::owner($component)->directory())
                 ->visibility('public')
                 ->maxSize(5120)
-                // Saved values are URLs, not paths on the disk, so don't look them up there.
+                // Some saved values are outside URLs; MissingUpload drops paths whose file is gone.
                 ->fetchFileInformation(false)
                 ->required($this->isRequired)
                 // Everything that depends on the ratio is read from the owning SectionImageUpload
@@ -117,12 +118,11 @@ class SectionImageUpload extends Component
                 ->automaticallyResizeImagesToWidth(fn (FileUpload $component): ?string => self::owner($component)->getAspectRatio() !== null ? (string) self::owner($component)->targetSize()[0] : null)
                 ->automaticallyResizeImagesToHeight(fn (FileUpload $component): ?string => self::owner($component)->getAspectRatio() !== null ? (string) self::owner($component)->targetSize()[1] : null)
                 ->automaticallyUpscaleImagesWhenResizing(false)
-                // Saved sections hold absolute URLs (some from before uploads lived on this disk).
                 ->getUploadedFileUsing(fn (BaseFileUpload $component, string $file): array => [
                     'name' => basename(parse_url($file, PHP_URL_PATH) ?: $file),
                     'size' => 0,
                     'type' => null,
-                    'url' => self::absoluteUrl($file),
+                    'url' => StoredImage::url(StoredImage::toPath($file), relative: true),
                 ]),
         ]);
 
@@ -361,11 +361,6 @@ class SectionImageUpload extends Component
         };
     }
 
-    public static function absoluteUrl(string $file): string
-    {
-        return preg_match('#^https?://#i', $file) ? $file : url(Storage::disk('public')->url($file));
-    }
-
     /**
      * @param  array<string, mixed>|null  $state
      * @return array{url: string, ratio: string}|null
@@ -382,6 +377,6 @@ class SectionImageUpload extends Component
             return null;
         }
 
-        return ['url' => self::absoluteUrl(trim($file)), 'ratio' => $this->getRatio()];
+        return ['url' => StoredImage::toPath($file), 'ratio' => $this->getRatio()];
     }
 }

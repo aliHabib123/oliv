@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Forms\Components\BenefitIconPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
@@ -51,6 +52,8 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 class WelcomeScreens extends Page
 {
+    use RemembersMissingUploads;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
 
     protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::STOREFRONT;
@@ -422,9 +425,7 @@ class WelcomeScreens extends Page
             } catch (\Throwable) {
                 $image = null;
             }
-        } elseif (is_string($image) && $image !== '') {
-            $image = SectionImageUpload::absoluteUrl($image);
-        } else {
+        } elseif (! is_string($image) || $image === '') {
             $image = null;
         }
 

@@ -8,6 +8,7 @@ use App\Services\ClientLanguages;
 use App\Support\ClientTime;
 use App\Support\JsonSchema\JsonSchemaValidator;
 use App\Support\LocalizedText;
+use App\Support\StoredImage;
 
 /**
  * Checks home sections before they are saved: each one against its contract schema
@@ -109,7 +110,8 @@ class SectionValidator
                 continue;
             }
 
-            foreach ($this->schemas->validate(json_decode(json_encode($section)), $schema) as $message) {
+            // Stored images are disk paths; the contract checks the address they are served at.
+            foreach ($this->schemas->validate(json_decode(json_encode(StoredImage::toUrls($section))), $schema) as $message) {
                 $errors[] = $this->fromSchemaError($index, $message);
             }
 

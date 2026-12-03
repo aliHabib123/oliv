@@ -6,6 +6,7 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Commerce\Data\CommerceContext;
+use App\Support\StoredImage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -19,6 +20,7 @@ class HomeScreenService
     public function __construct(
         private LegacyBlockConverter $converter,
         private GridSourceResolver $grids,
+        private SectionValidator $validator,
     ) {}
 
     /**
@@ -65,8 +67,55 @@ class HomeScreenService
             // Brand colour changes drop this cache (AppConfiguration::booted).
             'theme' => ThemeBranding::apply($theme->toContract(), ThemeBranding::brandColors($tenant)),
             'layout_id' => $layout?->id,
-            'sections' => $this->storedSections($tenant, $layout),
+            'sections' => $this->withImages($this->storedSections($tenant, $layout), $theme, [
+                'tenant_id' => $tenant->id,
+                'home_tab_id' => $layout?->id,
+            ]),
         ];
+    }
+
+    /**
+     * Stored images (disk paths) get their full address. An image whose file is gone is left
+     * out; when its section then no longer matches the contract (the image was required), the
+     * section is not served, as the validator would not save it. Logged once per cache generation.
+     */
+    private function withImages(array $sections, Theme $theme, array $context): array
+    {
+        $served = [];
+
+        foreach ($sections as $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+
+            $section = StoredImage::serve($section, $missing);
+
+            if ($missing && ($errors = $this->validator->validate([$section], $theme)) !== []) {
+                $this->logMissingImage($context, $section, $errors);
+
+                continue;
+            }
+
+            $served[] = $section;
+        }
+
+        return $served;
+    }
+
+    private function logMissingImage(array $context, array $section, array $errors): void
+    {
+        $sectionId = is_string($section['id'] ?? null) ? $section['id'] : null;
+
+        if (! HomeTabCache::firstNotice($context['tenant_id'], "missing_image:{$context['home_tab_id']}:{$sectionId}")) {
+            return;
+        }
+
+        Log::warning('Home section not shown: an image it needs is missing from storage', [
+            ...$context,
+            'section_id' => $sectionId,
+            'section_type' => $section['type'] ?? null,
+            'errors' => array_slice(array_map(fn (array $error): string => implode('.', $error['path']).': '.$error['message'], $errors), 0, 5),
+        ]);
     }
 
     private function storedSections(Tenant $tenant, ?HomeTab $layout): array

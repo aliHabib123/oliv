@@ -45,7 +45,12 @@ class HomeV2ApiTest extends TestCase
         parent::setUp();
 
         config(['filesystems.disks.public.url' => 'https://cdn.test/storage']);
-        Storage::forgetDisk('public');
+        Storage::fake('public', ['url' => 'https://cdn.test/storage']);
+
+        // Served images must exist on the disk (card 3.19).
+        foreach (['hero', 'a', 'b', 'c', 'd', 'm', 'p', 'w', 'legacy'] as $name) {
+            Storage::disk('public')->put("home-layout/{$name}.jpg", 'jpg');
+        }
     }
 
     private static function contractsDir(): string

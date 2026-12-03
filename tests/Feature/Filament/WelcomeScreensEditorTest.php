@@ -10,6 +10,7 @@ use App\Services\Welcome\InvalidWelcomeScreensException;
 use App\Services\Welcome\WelcomeEditor;
 use App\Services\Welcome\WelcomePublisher;
 use App\Services\Welcome\WelcomeScreens as WelcomeDocument;
+use App\Support\StoredImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -65,7 +66,7 @@ class WelcomeScreensEditorTest extends TestCase
     {
         $validator = new JsonSchemaValidator('https://contracts.yottocode.com/', base_path('contracts'));
 
-        $this->assertSame([], $validator->validate(json_decode((string) json_encode($welcome)), WelcomeDocument::SCHEMA));
+        $this->assertSame([], $validator->validate(json_decode((string) json_encode(StoredImage::toUrls($welcome))), WelcomeDocument::SCHEMA));
     }
 
     private function welcomeApi(?Tenant $tenant = null): array
@@ -147,7 +148,7 @@ class WelcomeScreensEditorTest extends TestCase
         $this->assertSame(['en' => 'Welcome to Acme', 'ar' => 'أهلاً بك'], $welcome['screens'][0]['title']);
         $this->assertSame(['en' => 'Get started', 'ar' => 'ابدأ الآن'], $welcome['screens'][0]['button_label']);
         $this->assertSame('welcome', $welcome['screens'][0]['image']['ratio']);
-        $this->assertStringContainsString('/welcome-screens/'.$this->tenant->id.'/', $welcome['screens'][0]['image']['url']);
+        $this->assertStringStartsWith('welcome-screens/'.$this->tenant->id.'/', $welcome['screens'][0]['image']['url']);
         $this->assertCount(1, Storage::disk('public')->files('welcome-screens/'.$this->tenant->id));
     }
 
@@ -340,7 +341,7 @@ class WelcomeScreensEditorTest extends TestCase
 
         $image = $this->tenant->fresh()->welcome_screens_draft['screens'][0]['image'];
         $this->assertSame('welcome', $image['ratio']);
-        $this->assertStringContainsString('/welcome-screens/'.$this->tenant->id.'/', $image['url']);
+        $this->assertStringStartsWith('welcome-screens/'.$this->tenant->id.'/', $image['url']);
     }
 
     public function test_switching_asks_before_dropping_content(): void

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Settings;
 
+use App\Filament\Forms\Components\MissingUpload;
 use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -51,7 +52,7 @@ class Branding extends AppConfigurationPage
                             ->required()
                             ->placeholder('e.g., My Store'),
 
-                        FileUpload::make('basic.logo')
+                        MissingUpload::apply(FileUpload::make('basic.logo'))
                             ->label('Logo')
                             ->image()
                             ->disk('public')

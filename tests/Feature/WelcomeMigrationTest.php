@@ -21,7 +21,7 @@ class WelcomeMigrationTest extends TestCase
 
     private const MIGRATION = 'database/migrations/2026_12_02_100200_convert_intro_config_to_welcome_screens.php';
 
-    private const BANNER = ['url' => 'https://cdn.test/storage/introduction/banner.jpg', 'ratio' => 'welcome'];
+    private const BANNER = ['url' => 'introduction/banner.jpg', 'ratio' => 'welcome'];
 
     protected function setUp(): void
     {

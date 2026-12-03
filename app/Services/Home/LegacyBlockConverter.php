@@ -3,8 +3,8 @@
 namespace App\Services\Home;
 
 use App\Support\LocalizedText;
+use App\Support\StoredImage;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -263,9 +263,7 @@ class LegacyBlockConverter
             return null;
         }
 
-        $url = preg_match('#^https?://#i', $path) ? $path : url(Storage::disk('public')->url($path));
-
-        return ['url' => $url, 'ratio' => $ratio];
+        return ['url' => StoredImage::toPath($path), 'ratio' => $ratio];
     }
 
     /**

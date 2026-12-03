@@ -4,6 +4,7 @@ namespace App\Services\Welcome;
 
 use App\Models\Tenant;
 use App\Support\JsonSchema\JsonSchemaValidator;
+use App\Support\StoredImage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -68,12 +69,16 @@ class WelcomeScreens
                 return self::notSetUp();
             }
 
+            // Images get their full address; one whose file is gone is left out, so a screen that
+            // needs it no longer matches the contract and none are served (like any invalid document).
+            $welcome = StoredImage::serve($welcome, $missing);
             $errors = $this->validate($welcome);
 
             if ($errors !== []) {
                 Log::warning('Stored welcome screens do not match welcome/v1; serving none', [
                     'tenant_id' => $tenant->id,
                     'errors' => array_slice($errors, 0, 10),
+                    'missing_images' => $missing,
                 ]);
 
                 return self::notSetUp();
@@ -91,6 +96,7 @@ class WelcomeScreens
     {
         $validator = new JsonSchemaValidator(self::BASE_URI, base_path('contracts'));
 
-        return $validator->validate(json_decode((string) json_encode($welcome)), self::SCHEMA);
+        // Stored images are disk paths; the contract checks the address they are served at.
+        return $validator->validate(json_decode((string) json_encode(StoredImage::toUrls($welcome))), self::SCHEMA);
     }
 }

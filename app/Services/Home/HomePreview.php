@@ -7,6 +7,7 @@ use App\Models\Theme;
 use App\Services\ClientLanguages;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
+use App\Support\StoredImage;
 use Illuminate\Support\Carbon;
 
 /**
@@ -413,11 +414,27 @@ class HomePreview
         return LocalizedText::pick($text, $locale, $fallback);
     }
 
+    /**
+     * The address to draw an image at: a stored path on the portal's own host, an outside or
+     * temporary upload URL as it is. Null (a plain placeholder) when the stored file is gone.
+     */
     public static function image(mixed $image): ?string
     {
         $url = is_array($image) ? ($image['url'] ?? null) : $image;
 
-        return is_string($url) && preg_match('#^(https?://|/)#i', $url) ? $url : null;
+        if (! is_string($url) || ($url = trim($url)) === '') {
+            return null;
+        }
+
+        if (preg_match('#^(https?://|/)#i', $url)) {
+            $url = StoredImage::toPath($url);
+        }
+
+        if (StoredImage::isUrl($url)) {
+            return preg_match('#^https?://#i', $url) ? $url : null;
+        }
+
+        return StoredImage::exists($url) ? StoredImage::url($url, relative: true) : null;
     }
 
     /**

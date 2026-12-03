@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Forms\Components\SectionImageUpload;
+use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Pages\Concerns\ManagesHomeTabs;
 use App\Filament\Resources\TenantResource;
@@ -47,6 +47,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 class HomeScreen extends Page
 {
     use ManagesHomeTabs;
+    use RemembersMissingUploads;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
 
@@ -547,7 +548,7 @@ class HomeScreen extends Page
         }
 
         if (! is_array($state)) {
-            return $key === 'url' && is_string($state) && $state !== '' ? SectionImageUpload::absoluteUrl($state) : $state;
+            return $state;
         }
 
         if ($key === 'url') {
