@@ -219,8 +219,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [ ] API: `GET /v1/landing-pages/{handle}` (hidden outside its dates) and its product list through the commerce layer; landing pages selectable as a link target in home sections and push notifications
 
 **3.22 No template choice at sign-up; template change kept as an option `[Portal]`** — Ali, 4 Dec
-- [ ] Sign-up wizard has no template step (Shopify → Branding → Categories → Store info → Finish); a new client starts on the default template, or the one staff set on the Client form
-- [ ] Branding page: one brand section (app name, logo, colours) first; under it a collapsed "App template" option showing the current template's preview, with "Change template" (previews, no industry names, confirm listing sections that would hide). Clients (owner, admin) may switch again; staff keep the picker on the Client form
+- [x] Sign-up wizard has no template step (Shopify → Branding → Categories → Store info → Finish); a new client starts on the default template, or the one staff set on the Client form
+- [x] Branding page: one brand section (app name, logo, colours) first; under it a collapsed "App template" option showing the current template's preview, with "Change template" (previews, no industry names, confirm listing sections that would hide). Clients (owner, admin) may switch again; staff keep the picker on the Client form
 
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**

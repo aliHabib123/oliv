@@ -53,8 +53,8 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | 3.20 | API | merged | card/3.20-firebase-push | oliv | Merged locally (4 Dec, 7ff29d2). QA PASS after one fix pass (1768 tests). Deploy: composer install (google/auth), migrate (deletes OneSignal device rows), remove ONESIGNAL_* from .env + config:clear, queue:restart with a database-queue worker (sends over 200 devices are queued), swagger; staff upload each client's Firebase files. Pushes reach devices only once the app ships M3.13. |
 | 3.21 | API | in-progress | card/3.21-landing-pages | oliv | Ali, 4 Dec: event landing pages (banner + CTA, widgets, products by category/brand with shopper filters, link + optional dates). Starts with contract-keeper. |
 | M3.13 | Mobile | in-progress | card/M3.13-firebase-push | yottocode-app | Base main. devices contract from the 3.20 branch (not merged yet). |
-| M3.14 | Mobile | in-progress | card/M3.14-landing-pages | yottocode-app | Base main. Contract from the 3.21 branch (not merged yet). |
-| 3.22 | Portal | in-progress | card/3.22-no-template-at-signup | oliv | Ali, 4 Dec: no Fashion/Grocery choice at sign-up; Branding = brand section + optional, collapsed template change (no industry names). Partly reverses 3.17's staff-only switching. |
+| M3.14 | Mobile | review | card/M3.14-landing-pages | yottocode-app | QA PASS (4 Dec) + fix pass 8cac0b4 (1385 tests). Merge after backend 3.21, then re-sync the contract from main. Device checks: push cold/background to a landing page, chips on slow network, Arabic layout. |
+| 3.22 | Portal | merged | card/3.22-no-template-at-signup | oliv | Merged locally (4 Dec, d01291f). QA PASS after one fix pass (1767 tests). Sign-up has 5 steps; Branding = brand section + collapsed App template (Template N, owner/admin or staff can switch). Deploy: npm run build (CSS). |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -274,3 +274,7 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-12-04 · 3.20 · re-QA PASS → merged into local backend main (1768 tests, 1 known fail); CLAUDE.md push line updated · 7ff29d2
 2026-12-04 · 3.22 · fix pass: staff funnel without the theme step, brand colours on template previews, Template N badge in the header (1724 tests); re-QA running · a69f7ca
 2026-12-04 · M3.14 · QA PASS with 2 MED state gaps (paging spinner, skeleton after 422) + LOWs; fix pass running before merge · 07dc1de
+2026-12-04 · M3.13 · fix pass: iOS keeps UIScene; AppDelegate runs the plugin's missed launch setup via a push_launch channel, 10 s guards, guard test; build tool restore safety; early foreground banners queued (1357 tests); re-QA running; iOS device check 🔑 · 119324a
+2026-12-04 · M3.14 · fix pass: paging spinner and 422 skeleton fixed, refresh snackbar, chip tap targets ≥48, stale-answer test (1385 tests) → review, waits for 3.21 · 8cac0b4
+2026-12-04 · 3.22 · re-QA PASS → merged into local backend main (1767 tests, 1 known fail) · d01291f
+2026-12-04 · M3.13 · re-QA FAIL: iOS cold-start tap still lost (plugin never sees the launch response, so getInitialMessage returns null); 2 LOW; second fix pass running · 119324a
