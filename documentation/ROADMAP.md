@@ -208,6 +208,20 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Uploaded images (home sections, welcome screens, branding logo, app settings, presets) are stored as a file path on the storage disk; the full address is built when the API, preview or portal serves them, so changing `APP_URL` or the domain breaks nothing. Existing full addresses are converted by a migration; images on outside hosts (e.g. Shopify) stay as they are
 - [x] An upload field whose stored file is missing shows as empty with a short note ("The earlier image is missing. Upload it again.") instead of loading forever; the preview shows a plain placeholder
 
+**3.20 Firebase push `[API]` `[Portal]`** — Ali, 4 Dec; replaces OneSignal; app side is M3.13
+- [x] Staff-only Firebase section on the Client form: server key (service account JSON, stored encrypted, never shown again) and the two app config files (Android `google-services.json`, iOS `GoogleService-Info.plist`) the build uses; a "Send test push" action
+- [x] Push sent through Firebase Cloud Messaging (HTTP v1) with each client's own key; device tokens are Firebase tokens (`contracts/devices/v1` updated); invalid tokens are removed; OneSignal removed from the server and config
+- [x] Build: per-client Firebase files can be exported for `scripts/build_client.sh` (command or download), without committing them to either repo
+
+**3.21 Event landing pages `[API]` `[Portal]`** — Ali, 4 Dec; app side is M3.14
+- [ ] Contract: landing page shape (banner with image, title, text and CTA; widget sections; product scope by categories and/or brands; shopper filters), `landing_page` link type, product list endpoint with category/brand filters and paging
+- [ ] Portal: "Landing pages" in the sidebar's Storefront group under Home screen and Welcome screens, opening a list where clients see, add, edit and delete pages (status, dates, link); editor (title per client language, link handle, optional start/end dates, banner + CTA, widgets from the home section types, product scope), draft/publish and preview
+- [ ] API: `GET /v1/landing-pages/{handle}` (hidden outside its dates) and its product list through the commerce layer; landing pages selectable as a link target in home sections and push notifications
+
+**3.22 No template choice at sign-up; template change kept as an option `[Portal]`** — Ali, 4 Dec
+- [ ] Sign-up wizard has no template step (Shopify → Branding → Categories → Store info → Finish); a new client starts on the default template, or the one staff set on the Client form
+- [ ] Branding page: one brand section (app name, logo, colours) first; under it a collapsed "App template" option showing the current template's preview, with "Change template" (previews, no industry names, confirm listing sections that would hide). Clients (owner, admin) may switch again; staff keep the picker on the Client form
+
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
 - [x] Figma inventory; gaps flagged 🔑
@@ -256,6 +270,14 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **M3.12 Content in each client's languages, app side** — Ali, 28 Nov; needs 3.18
 - [x] Sync the 3.18 contracts; read the language map everywhere content is shown: the shopper's language, else the client's default language, else any
 - [x] No content code assumes en/ar or falls back to English; the language picker and RTL follow the client's languages
+
+**M3.13 Firebase push, app side** — Ali, 4 Dec; needs 3.20
+- [ ] Push through Firebase Messaging (`firebase_messaging`); `onesignal_flutter` removed; device registration sends the Firebase token (sync `contracts/devices/v1`); tapping a push opens the right screen as before
+- [ ] `scripts/build_client.sh` takes each client's Firebase files from the client config (outside the repo) and uses them for that build; the files in the repo stay as they are
+
+**M3.14 Event landing pages, app side** — Ali, 4 Dec; needs 3.21
+- [ ] Landing page screen: banner with CTA, widget sections, product grid with paging and category/brand filter chips; opened from `landing_page` links in sections and from push
+- [ ] Both themes; Arabic/RTL; empty and expired states
 
 **M3.8 Store release 🔑** — needs store accounts
 - [ ] Signed builds per client; TestFlight + Play internal track pipeline

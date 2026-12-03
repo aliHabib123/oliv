@@ -50,6 +50,11 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | 3.18 | API | merged | card/3.18-client-languages | oliv | Merged locally (4 Dec, d6d620b; intro texts merged with 3.17's wording). QA PASS (28 Nov) after one fix pass. Deploy: DB backup, migrate (2 migrations; text conversion can't be undone), config:clear, queue:restart, staff check each client's languages + default. 🔑 Optional text left only in a removed language is dropped on the next save of its page: OK? Details: card-notes/3.18.md |
 | M3.12 | Mobile | merged | card/M3.12-client-languages | yottocode-app | Merged locally (4 Dec, 787eb2c) with the contract synced from backend main (5d766f9; 1301 tests, 0 analyzer errors). Device checks in card-notes/M3.12.md |
 | 3.19 | API | merged | card/3.19-image-paths | oliv | Merged locally (4 Dec, ae1fbab). QA PASS after one fix pass (1725 tests). Deploy: migrate (converts stored image addresses to paths; can't be undone), storage:link on each server. A missing welcome image hides the welcome screens (invalid document), as before. LOW left: an outside URL with /storage/<our folder>/ in its path is treated as ours. |
+| 3.20 | API | merged | card/3.20-firebase-push | oliv | Merged locally (4 Dec, 7ff29d2). QA PASS after one fix pass (1768 tests). Deploy: composer install (google/auth), migrate (deletes OneSignal device rows), remove ONESIGNAL_* from .env + config:clear, queue:restart with a database-queue worker (sends over 200 devices are queued), swagger; staff upload each client's Firebase files. Pushes reach devices only once the app ships M3.13. |
+| 3.21 | API | in-progress | card/3.21-landing-pages | oliv | Ali, 4 Dec: event landing pages (banner + CTA, widgets, products by category/brand with shopper filters, link + optional dates). Starts with contract-keeper. |
+| M3.13 | Mobile | in-progress | card/M3.13-firebase-push | yottocode-app | Base main. devices contract from the 3.20 branch (not merged yet). |
+| M3.14 | Mobile | in-progress | card/M3.14-landing-pages | yottocode-app | Base main. Contract from the 3.21 branch (not merged yet). |
+| 3.22 | Portal | in-progress | card/3.22-no-template-at-signup | oliv | Ali, 4 Dec: no Fashion/Grocery choice at sign-up; Branding = brand section + optional, collapsed template change (no industry names). Partly reverses 3.17's staff-only switching. |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -243,3 +248,29 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-12-04 · 3.19 · QA FAIL: 1 MED (preset editor saves the missing-image flag into layout_json) + LOWs (toPath path-traversal throw, query strings); fix pass running · 83da27c
 2026-12-04 · 3.19 · fix pass: missing-image marks moved out of form data on every page (trait), traversal-safe toPath, query strings and sub-paths handled (1725 tests); re-QA running · 3ea92ff
 2026-12-04 · 3.19 · re-QA PASS → merged into local backend main (1725 tests, 1 known fail) · ae1fbab
+2026-12-04 · plan · Ali: Firebase push (replace OneSignal, staff keys) → 3.20 + M3.13; event landing pages → 3.21 + M3.14 · —
+2026-12-04 · 3.20 · started (items 1–2) · —
+2026-12-04 · 3.21 · started: contract first (contract-keeper) · —
+2026-12-04 · 3.21 · contract: landing-pages/v1 (page, products, errors), catalog product schemas written down, landing_page link type · 388f181
+2026-12-04 · 3.21 · started items 2–3 (API + portal); defaults: one chip per dimension, widgets = home types minus announcement bar/hero (max 6), hero ratio for the banner, scope dropped from the response · —
+2026-12-04 · M3.14 · started (items 1–2) · —
+2026-12-04 · 3.20 · items 1–2: staff-only Firebase section (encrypted key + app files, test push), FCM HTTP v1 sending with batches and token cleanup, OneSignal removed, devices/v1 provider firebase only (1751 tests) · e337768
+2026-12-04 · 3.20 · started item 3 (export Firebase files for builds) · —
+2026-12-04 · M3.13 · started (items 1–2) · —
+2026-12-04 · plan · Ali: no template choice at sign-up, template change optional under Branding → 3.22 · —
+2026-12-04 · 3.22 · started (items 1–2) · —
+2026-12-04 · 3.20 · item 3: client:firebase-files command (refuses git dirs, 0600) + staff zip download (1759 tests); QA running · 7239376
+2026-12-04 · 3.20 · QA FAIL: MED uploaded Firebase key left in livewire-tmp as plain text; MED batch timeout > retry_after; 2 LOW; fix pass running (+ CLAUDE.md push line) · 7239376
+2026-12-04 · M3.14 · items 1–2: landing page screen (banner + CTA, widgets, chips, paged grid, all states, both themes, RTL, push/deep links), contract synced from 3.21 388f181 (1373 tests); waits for final 3.21 contract, then QA · be08b8b
+2026-12-04 · 3.22 · items 1–2: template step removed from sign-up (5 steps), Branding = brand section + collapsed App template (Template N labels, change with confirm; owner/admin or staff) (1720 tests); QA running · a342d4e
+2026-12-04 · 3.21 · API: model, publisher, both endpoints, LinkPicker + push picker, scope dropped, widget rules (1829 tests); resumed for banner ratio + push link format · 96069a8
+2026-12-04 · M3.13 · items 1–2: firebase_messaging replaces OneSignal (token registrar, taps, Android channel), per-client Firebase files swapped in at build and restored (1341 tests); QA running; Xcode OneSignal extension/app group/Podfile clean-up listed for Ali · 95044b5
+2026-12-04 · 3.20 · fix pass: temp uploads deleted, batches finish under retry_after with idempotent finish(), inline sends always finish, Firebase no-secrets tests (1768 tests); re-QA running · 2253d1a
+2026-12-04 · 3.22 · QA FAIL: MED staff onboarding funnel still counts a 'Pick a theme' step; 4 LOW; fix pass running · a342d4e
+2026-12-04 · 3.21 · banner at the theme's banner ratio, push link as JSON string under link (1829 tests); portal step (sidebar list + editor + preview) started · d1ce6a0
+2026-12-04 · M3.14 · contract re-synced from 3.21 d1ce6a0; landing goldens to regenerate for the banner ratio · dbad4da
+2026-12-04 · M3.13 · QA FAIL: HIGH iOS UIScene lifecycle means firebase_messaging never initialises (no APNs/FCM token, launch taps hang); 2 LOW; fix pass running. iOS OneSignal extension/app group/Podfile.lock left for Ali · 95044b5
+2026-12-04 · M3.14 · goldens regenerated for the banner ratio, scope ignored (1375 tests); QA running · 07dc1de
+2026-12-04 · 3.20 · re-QA PASS → merged into local backend main (1768 tests, 1 known fail); CLAUDE.md push line updated · 7ff29d2
+2026-12-04 · 3.22 · fix pass: staff funnel without the theme step, brand colours on template previews, Template N badge in the header (1724 tests); re-QA running · a69f7ca
+2026-12-04 · M3.14 · QA PASS with 2 MED state gaps (paging spinner, skeleton after 422) + LOWs; fix pass running before merge · 07dc1de

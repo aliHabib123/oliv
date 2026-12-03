@@ -57,7 +57,7 @@ POST /v1/checkout/confirm        → verify with PSP, create Shopify order, clea
 
 - **Shopify** (`app/Services/Shopify/`): `ShopifyStorefrontService` (catalog), `ShopifyAdminService` (orders), `ShopifyAdminTokenService` (admin token refresh; tokens stored on `Tenant` with an expiry). Inbound Shopify webhooks in `ShopifyWebhookController`.
 - **Multi-country pricing**: `Country`, `PackagePricing`, `AddonPricing` models + `CountryPricingService` resolve subscription prices and Stripe price IDs per country (US/AE/SA/QA/GB/EU). See `COUNTRY_PRICING_IMPLEMENTATION.md`.
-- **Push**: `app/Services/OneSignal/OneSignalService.php`, `DeviceToken` model.
+- **Push**: `app/Services/Push/`: `PushSender` (portal sends; large audiences go out as queued `SendPushBatch` jobs) and `Firebase/FirebaseMessaging.php` (FCM HTTP v1). Each client has its own Firebase project; staff enter its server key and app files on the Client form (Firebase section) and export the app files for builds with `php artisan client:firebase-files`. `DeviceToken` holds FCM registration tokens. OneSignal has been removed.
 - **Cart**: `app/Services/Cart/CartService.php`, with `Cart`/`CartEvent`/`CheckoutEvent` logging activity.
 
 ## Deployment
