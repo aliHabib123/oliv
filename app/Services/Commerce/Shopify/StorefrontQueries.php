@@ -133,6 +133,22 @@ final class StorefrontQueries
         }
     GRAPHQL;
 
+    /**
+     * Light product list: each product's id, cursor and collections only, so the list can be
+     * narrowed to several collections and paged from the last one kept.
+     */
+    public const PRODUCT_SCAN = <<<'GRAPHQL'
+        query ProductScan($first: Int!, $after: String, $query: String, $sortKey: ProductSortKeys, $reverse: Boolean, $language: LanguageCode, $country: CountryCode) @inContext(language: $language, country: $country) {
+            products(first: $first, after: $after, query: $query, sortKey: $sortKey, reverse: $reverse) {
+                pageInfo { hasNextPage endCursor }
+                edges {
+                    cursor
+                    node { id collections(first: 250) { nodes { id } } }
+                }
+            }
+        }
+    GRAPHQL;
+
     public const SEARCH = <<<'GRAPHQL'
         query SearchProducts($query: String!, $first: Int!, $after: String, $sortKey: SearchSortKeys, $reverse: Boolean, $filters: [ProductFilter!], $language: LanguageCode, $country: CountryCode) @inContext(language: $language, country: $country) {
             search(query: $query, first: $first, after: $after, sortKey: $sortKey, reverse: $reverse, types: [PRODUCT], productFilters: $filters, unavailableProducts: LAST) {

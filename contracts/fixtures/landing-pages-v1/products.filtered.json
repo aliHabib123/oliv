@@ -1,0 +1,178 @@
+{
+  "ok": true,
+  "data": [
+    {
+      "id": "gid://shopify/Product/812345679001",
+      "title": "Canvas backpack",
+      "slug": "canvas-backpack",
+      "description": "Canvas backpack by Atelier Noor.",
+      "description_html": "<p>Canvas backpack by Atelier Noor.</p>",
+      "brand": "Atelier Noor",
+      "product_type": "Backpacks",
+      "tags": [
+        "back-to-school"
+      ],
+      "available": true,
+      "min_price": {
+        "amount": 18900,
+        "currency": "AED"
+      },
+      "max_price": {
+        "amount": 18900,
+        "currency": "AED"
+      },
+      "compare_at_price": {
+        "amount": 24900,
+        "currency": "AED"
+      },
+      "featured_image": {
+        "url": "https://cdn.shopify.com/s/files/1/0612/3456/files/canvas-backpack.jpg",
+        "alt": "Canvas backpack",
+        "width": 1200,
+        "height": 1500
+      },
+      "images": [
+        {
+          "url": "https://cdn.shopify.com/s/files/1/0612/3456/files/canvas-backpack.jpg",
+          "alt": "Canvas backpack",
+          "width": 1200,
+          "height": 1500
+        }
+      ],
+      "options": [
+        {
+          "name": "Size",
+          "values": [
+            "S",
+            "M"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "gid://shopify/ProductVariant/4512345670010",
+          "title": "S",
+          "price": {
+            "amount": 18900,
+            "currency": "AED"
+          },
+          "available": true,
+          "compare_at_price": {
+            "amount": 24900,
+            "currency": "AED"
+          },
+          "sku": "AN-CANVAS-S",
+          "options": {
+            "Size": "S"
+          },
+          "image": null,
+          "quantity_available": 12,
+          "pack_size": null
+        },
+        {
+          "id": "gid://shopify/ProductVariant/4512345670011",
+          "title": "M",
+          "price": {
+            "amount": 18900,
+            "currency": "AED"
+          },
+          "available": true,
+          "compare_at_price": {
+            "amount": 24900,
+            "currency": "AED"
+          },
+          "sku": "AN-CANVAS-M",
+          "options": {
+            "Size": "M"
+          },
+          "image": null,
+          "quantity_available": 12,
+          "pack_size": null
+        }
+      ],
+      "collection_ids": [
+        "gid://shopify/Collection/411000000001"
+      ],
+      "attributes": {
+        "material": "Recycled polyester"
+      },
+      "brand_id": "Atelier Noor",
+      "url": "https://shop.example.com/products/canvas-backpack"
+    },
+    {
+      "id": "gid://shopify/Product/812345679002",
+      "title": "Rolling school bag",
+      "slug": "rolling-school-bag",
+      "description": "Rolling school bag by Atelier Noor.",
+      "description_html": "<p>Rolling school bag by Atelier Noor.</p>",
+      "brand": "Atelier Noor",
+      "product_type": "Backpacks",
+      "tags": [
+        "back-to-school"
+      ],
+      "available": false,
+      "min_price": {
+        "amount": 32900,
+        "currency": "AED"
+      },
+      "max_price": {
+        "amount": 32900,
+        "currency": "AED"
+      },
+      "compare_at_price": null,
+      "featured_image": {
+        "url": "https://cdn.shopify.com/s/files/1/0612/3456/files/rolling-school-bag.jpg",
+        "alt": "Rolling school bag",
+        "width": 1200,
+        "height": 1500
+      },
+      "images": [
+        {
+          "url": "https://cdn.shopify.com/s/files/1/0612/3456/files/rolling-school-bag.jpg",
+          "alt": "Rolling school bag",
+          "width": 1200,
+          "height": 1500
+        }
+      ],
+      "options": [
+        {
+          "name": "Size",
+          "values": [
+            "One size"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "gid://shopify/ProductVariant/4512345670020",
+          "title": "One size",
+          "price": {
+            "amount": 32900,
+            "currency": "AED"
+          },
+          "available": false,
+          "compare_at_price": null,
+          "sku": "AN-ROLLIN-One size",
+          "options": {
+            "Size": "One size"
+          },
+          "image": null,
+          "quantity_available": 0,
+          "pack_size": null
+        }
+      ],
+      "collection_ids": [
+        "gid://shopify/Collection/411000000001"
+      ],
+      "attributes": {},
+      "brand_id": "Atelier Noor",
+      "url": "https://shop.example.com/products/rolling-school-bag"
+    }
+  ],
+  "page": {
+    "has_next_page": true,
+    "end_cursor": "eyJsYXN0X2lkIjo4MTIzNDU2NzkwMDIsImxhc3RfdmFsdWUiOiI4MTIzNDU2NzkwMDIifQ=="
+  },
+  "facets": [],
+  "total_count": 14
+}

@@ -73,7 +73,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Customer account limits answer in the customer/v1 error shape (rate_limited + retry_after).
+     * Customer account and landing page limits answer in the customer/v1 error shape (rate_limited + retry_after).
      */
     private function customerRateLimits(): void
     {
@@ -83,6 +83,10 @@ class AppServiceProvider extends ServiceProvider
         $config = fn (string $name) => (int) config("commerce.customer_rate_limits.{$name}");
         // Before validation: a non-string email gets an empty key and then a 422.
         $email = fn (Request $request) => is_string($value = $request->input('email')) ? mb_strtolower(trim($value)) : '';
+
+        // Landing pages (/v1/landing-pages/*) share the catalog's limit and answer in the customer/v1 shape.
+        RateLimiter::for('landing-pages', fn (Request $request) => $limit(Limit::perMinute(config('commerce.rate_limits.catalog'))
+            ->by('landing-pages|'.self::clientKey($request).'|'.$request->ip())));
 
         RateLimiter::for('customer', fn (Request $request) => $limit(Limit::perMinute($config('customer'))
             ->by('customer|'.self::clientKey($request).'|'.$request->ip())));

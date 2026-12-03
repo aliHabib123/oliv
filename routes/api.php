@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\CheckoutSessionController;
 use App\Http\Controllers\Api\ContentController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DeviceTokenController;
+use App\Http\Controllers\Api\LandingPageController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ShopifyComplianceController;
 use App\Http\Controllers\Api\ShopifyWebhookController;
@@ -32,6 +33,14 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::get('v1/welcome', [ContentController::class, 'welcome']);
     Route::get('v1/app-config', [ContentController::class, 'appConfig']);
     Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings']);
+
+    // Event landing pages (contracts/landing-pages/v1): customer/v1 error shape; the page ignores an unknown country like /v1/home
+    Route::middleware('throttle:landing-pages')->group(function () {
+        Route::get('v1/landing-pages/{handle}', [LandingPageController::class, 'show'])
+            ->middleware(ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT);
+        Route::get('v1/landing-pages/{handle}/products', [LandingPageController::class, 'products'])
+            ->middleware(ResolveCommerceContext::class);
+    });
 
     // Device token endpoints
     // A valid X-Customer-Token links the device to that shopper; a missing or invalid one leaves its link

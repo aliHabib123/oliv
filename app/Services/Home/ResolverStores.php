@@ -19,7 +19,7 @@ use App\Services\Commerce\Data\CommerceContext;
  * the flag is up nothing is read. Other errors (not found, GraphQL errors) give an empty result
  * for that read only. A translation failure (e.g. no Arabic menu) only skips that language here.
  *
- * Used by GridSourceResolver.
+ * Used by GridSourceResolver and LandingPageService (filter chip titles).
  */
 final class ResolverStores
 {
@@ -81,6 +81,35 @@ final class ResolverStores
     public function brands(int $limit): array
     {
         return $this->read(fn () => $this->store($this->defaultLanguage)->brands(null, $limit));
+    }
+
+    /**
+     * A collection's title in one of the client's languages (default: the client's default
+     * language), or null when it can't be read. A failed read in the default language counts like
+     * any main read (it may flag the store down); a translation failure only skips that language.
+     */
+    public function collectionTitle(string $collectionId, ?string $language = null): ?string
+    {
+        $language ??= $this->defaultLanguage;
+        $translation = $language !== $this->defaultLanguage;
+
+        if (($translation && isset($this->translationFailed[$language])) || $this->failed || HomeStoreHealth::isDown($this->tenant->id)) {
+            return null;
+        }
+
+        try {
+            $title = HomeStoreHealth::read(fn () => $this->store($language)->collection($collectionId))?->title;
+        } catch (\Throwable $exception) {
+            if ($translation) {
+                $this->translationFailed[$language] = true;
+            } elseif (HomeStoreHealth::failed($this->tenant->id, $exception, ['while' => 'reading a collection title'])) {
+                $this->failed = true;
+            }
+
+            return null;
+        }
+
+        return is_string($title) && trim($title) !== '' ? trim($title) : null;
     }
 
     /**

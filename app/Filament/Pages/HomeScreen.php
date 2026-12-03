@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Pages\Concerns\EditsSections;
 use App\Filament\Pages\Concerns\ManagesHomeTabs;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\HomeSectionBlocks;
@@ -12,12 +13,10 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\ClientLanguages;
-use App\Services\Home\GridSourceResolver;
 use App\Services\Home\HomeTabPublisher;
 use App\Services\Home\InvalidSectionsException;
 use App\Services\Home\LegacyBlockConverter;
 use App\Services\Home\SectionValidator;
-use App\Support\ClientTime;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -32,10 +31,8 @@ use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Components\View as ViewComponent;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * One page for the client's home screen: a tab bar (default tab + one per top
@@ -46,6 +43,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 class HomeScreen extends Page
 {
+    use EditsSections;
     use ManagesHomeTabs;
     use RemembersMissingUploads;
 
@@ -204,35 +202,8 @@ class HomeScreen extends Page
         $this->selectedTabId = $homeTab?->id;
 
         $allowed = collect($this->theme()?->toContract()['allowed_sections'] ?? [])->pluck('type')->all();
-        $items = [];
         $leftOut = [];
-
-        foreach ($this->storedSections($homeTab) as $section) {
-            if (! in_array($section['type'] ?? null, $allowed, true)) {
-                $leftOut[] = SectionValidator::typeLabel((string) ($section['type'] ?? 'unknown'));
-
-                continue;
-            }
-
-            $props = $section['props'] ?? [];
-
-            if (in_array($section['type'], GridSourceResolver::GRID_TYPES, true)) {
-                $props['source'] ??= ['type' => 'manual'];
-            }
-
-            $items[] = [
-                'type' => $section['type'],
-                'data' => [
-                    'id' => $section['id'] ?? HomeSectionBlocks::newId(),
-                    'visible' => ($section['visible'] ?? true) === true,
-                    'schedule' => [
-                        'starts_at' => $section['schedule']['starts_at'] ?? null,
-                        'ends_at' => $section['schedule']['ends_at'] ?? null,
-                    ],
-                    'props' => $props,
-                ],
-            ];
-        }
+        $items = $this->builderItems($this->storedSections($homeTab), $allowed, $leftOut);
 
         $this->sectionsLeftOut = array_values(array_unique($leftOut));
 
@@ -387,137 +358,6 @@ class HomeScreen extends Page
     }
 
     /**
-     * Builder state to section envelopes: dehydrated state when saving, raw state for the preview.
-     * Times arrive as UTC strings (dehydrated) or as the client typed them in their time zone
-     * (raw); both end up as the contract's UTC strings.
-     *
-     * @param  array<int|string, mixed>  $items
-     * @return list<array<string, mixed>>
-     */
-    protected function toSections(array $items): array
-    {
-        $timezone = $this->resolveTenant()->timezoneName();
-        $sections = [];
-
-        foreach (array_values($items) as $item) {
-            $data = is_array($item['data'] ?? null) ? $item['data'] : [];
-            $id = is_string($data['id'] ?? null) && $data['id'] !== '' ? $data['id'] : HomeSectionBlocks::newId();
-
-            $section = [
-                'id' => $id,
-                'type' => $item['type'] ?? null,
-                'version' => LegacyBlockConverter::SECTION_VERSION,
-                'visible' => (bool) ($data['visible'] ?? true),
-            ];
-
-            $schedule = is_array($data['schedule'] ?? null) ? $data['schedule'] : [];
-            $schedule = [
-                'starts_at' => ClientTime::toUtc($schedule['starts_at'] ?? null, $timezone),
-                'ends_at' => ClientTime::toUtc($schedule['ends_at'] ?? null, $timezone),
-            ];
-
-            // No start and no end: always shown, so no schedule at all (as sections had before).
-            if ($schedule['starts_at'] !== null || $schedule['ends_at'] !== null) {
-                $section['schedule'] = $schedule;
-            }
-
-            $section['props'] = $this->withoutEmpty(is_array($data['props'] ?? null) ? $data['props'] : []);
-
-            if (array_key_exists('countdown_ends_at', $section['props'])) {
-                $section['props']['countdown_ends_at'] = ClientTime::toUtc($section['props']['countdown_ends_at'], $timezone);
-                $section['props'] = $this->withoutEmpty($section['props']);
-            }
-
-            // Grids filled only from the store have no items of their own (the list is hidden).
-            if (in_array($section['type'], GridSourceResolver::GRID_TYPES, true)) {
-                $section['props']['items'] ??= [];
-            }
-
-            $sections[] = $section;
-        }
-
-        return $sections;
-    }
-
-    /**
-     * Drops optional props left empty (null), at the top level and in list items (slides,
-     * items, messages, banner grid rows and their banners), at any depth.
-     *
-     * @param  array<string, mixed>  $props
-     * @return array<string, mixed>
-     */
-    private function withoutEmpty(array $props): array
-    {
-        foreach ($props as $key => $value) {
-            if ($value === null) {
-                unset($props[$key]);
-            } elseif (self::isListOfObjects($value)) {
-                $props[$key] = array_map(fn ($item) => is_array($item) ? $this->withoutEmpty($item) : $item, $value);
-            }
-        }
-
-        return $props;
-    }
-
-    private static function isListOfObjects(mixed $value): bool
-    {
-        return is_array($value) && array_is_list($value) && $value !== [] && is_array($value[0]) && ! array_is_list($value[0]);
-    }
-
-    /**
-     * Maps section errors to the editor fields they belong to, so they show next to the input.
-     *
-     * @param  list<array{section: int, path: list<string|int>, message: string}>  $errors
-     * @return array<string, string>
-     */
-    private function fieldErrors(array $errors): array
-    {
-        $fields = collect($this->form->getFlatFields(withHidden: false))
-            ->map(fn ($field) => $field->getStatePath())
-            ->flip();
-
-        $itemKeys = array_keys($this->data['sections'] ?? []);
-        $messages = [];
-
-        foreach ($errors as $error) {
-            if ($error['section'] < 0) {
-                $messages['data.sections'] ??= $error['message'];
-
-                continue;
-            }
-
-            $itemKey = $itemKeys[$error['section']] ?? null;
-            $type = $this->data['sections'][$itemKey]['type'] ?? '';
-            $base = "data.sections.{$itemKey}.data";
-            $raw = $this->data['sections'][$itemKey]['data'] ?? [];
-            $path = $base;
-
-            foreach ($error['path'] as $segment) {
-                if (is_int($segment)) {
-                    // Repeater items are keyed by uuid in the form; schema paths use positions.
-                    $segment = array_keys(is_array($raw) ? $raw : [])[$segment] ?? $segment;
-                }
-
-                $raw = is_array($raw) ? ($raw[$segment] ?? null) : null;
-                $path .= ".{$segment}";
-            }
-
-            $target = collect([$path, "{$path}.".$this->resolveTenant()->defaultLanguage(), "{$path}.url", "{$path}.value", "{$path}.type"])
-                ->first(fn (string $candidate) => $fields->has($candidate));
-
-            if ($target === null || $itemKey === null) {
-                $position = $error['section'] + 1;
-                $target = 'data.sections';
-                $error['message'] = "Section {$position} (".SectionValidator::typeLabel((string) $type)."): {$error['message']}";
-            }
-
-            $messages[$target] ??= $error['message'];
-        }
-
-        return $messages;
-    }
-
-    /**
      * Sends the editor's sections (the draft, including unsaved edits) to the phone preview.
      */
     public function refreshPreview(): void
@@ -532,39 +372,6 @@ class HomeScreen extends Page
         if (str_starts_with($name, 'data.sections')) {
             $this->refreshPreview();
         }
-    }
-
-    /**
-     * Raw form state made preview-ready: uploads become URLs, keyed lists become lists.
-     */
-    private function previewState(mixed $state, ?string $key = null): mixed
-    {
-        if ($state instanceof TemporaryUploadedFile) {
-            try {
-                return $state->temporaryUrl();
-            } catch (\Throwable) {
-                return null;
-            }
-        }
-
-        if (! is_array($state)) {
-            return $state;
-        }
-
-        if ($key === 'url') {
-            // FileUpload state: [uuid => file]
-            return $this->previewState(reset($state) ?: null, 'url');
-        }
-
-        $mapped = [];
-
-        foreach ($state as $childKey => $value) {
-            $mapped[$childKey] = $this->previewState($value, is_string($childKey) ? $childKey : null);
-        }
-
-        $isUuidKeyed = $mapped !== [] && collect(array_keys($mapped))->every(fn ($k) => is_string($k) && Str::isUuid($k));
-
-        return $isUuidKeyed ? array_values($mapped) : $mapped;
     }
 
     public function defaultForm(Schema $schema): Schema

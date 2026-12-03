@@ -47,9 +47,9 @@ return Application::configure(basePath: dirname(__DIR__))
             return CustomerError::make($request, 'token_invalid', 401);
         });
 
-        // /v1/customer/* answers in the customer/v1 error shape.
+        // /v1/customer/* and /v1/landing-pages/* answer in the customer/v1 error shape.
         $exceptions->render(function (ValidationException $e, Request $request) {
-            return $request->is('api/v1/customer/*')
+            return $request->is('api/v1/customer/*', 'api/v1/landing-pages/*')
                 ? CustomerError::make($request, 'validation_failed', 422, $e->errors())
                 : null;
         });

@@ -77,6 +77,7 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 | Model | Description | Key Relationships |
 |-------|-------------|-------------------|
 | **HomeTab** | Home screen tab (default or per top category): legacy blocks + v2 sections; table `home_tabs` | tenant |
+| **LandingPage** | Event landing page (card 3.21): handle, title, banner, widget sections, product scope, dates; draft → publish (`LandingPagePublisher`); table `landing_pages` | tenant |
 | **AppConfiguration** | App settings and branding | tenant |
 | **Preset** | Ready-made tab content tied to a theme; table `presets` | theme |
 
@@ -87,6 +88,7 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 | Controller | Endpoints | Description |
 |------------|-----------|-------------|
 | **ContentController** | `/v1/home`, `/v1/welcome`, `/v1/introduction`, `/v1/app-config`, `/v1/payment-settings` | Static content and configuration |
+| **LandingPageController** | `/v1/landing-pages/{handle}`, `/v1/landing-pages/{handle}/products` | Event landing pages (contracts/landing-pages/v1) |
 | **DeviceTokenController** | `/v1/device-tokens/*` | Push notification management |
 | **AddonController** | `/v1/addons` | Available addons list |
 | **CartController** | `/v1/cart/*` | Shopping cart operations |

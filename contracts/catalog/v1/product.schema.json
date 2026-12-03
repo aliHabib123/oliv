@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/catalog/v1/product.schema.json",
+  "title": "Catalog product v1",
+  "description": "A product as every /v1/catalog product endpoint returns it (OpenAPI CommerceProduct): list items of GET /v1/catalog/products and /v1/catalog/search, GET /v1/catalog/products/by-ids, the data of GET /v1/catalog/product, and GET /v1/landing-pages/{handle}/products. Written down in card 3.21 from what the API already serves; no shape change. Text is the store's, in the request language (Accept-Language), not a localized_text map. Ids are opaque (customer/v1 common id). Money is minor units plus currency.",
+  "type": "object",
+  "required": ["id", "title", "slug", "description", "description_html", "brand", "product_type", "tags", "available", "min_price", "max_price", "compare_at_price", "featured_image", "images", "options", "variants", "collection_ids", "attributes", "brand_id", "url"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "../../customer/v1/common.schema.json#/$defs/id" },
+    "title": { "type": "string" },
+    "slug": { "$ref": "../../customer/v1/common.schema.json#/$defs/nullable_string" },
+    "description": { "type": "string", "description": "Plain text; may be empty." },
+    "description_html": { "$ref": "../../customer/v1/common.schema.json#/$defs/nullable_string" },
+    "brand": { "$ref": "../../customer/v1/common.schema.json#/$defs/nullable_string", "description": "Display name (the Shopify vendor)." },
+    "product_type": { "$ref": "../../customer/v1/common.schema.json#/$defs/nullable_string" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "available": { "type": "boolean" },
+    "min_price": { "$ref": "../../customer/v1/common.schema.json#/$defs/money_or_null" },
+    "max_price": { "$ref": "../../customer/v1/common.schema.json#/$defs/money_or_null" },
+    "compare_at_price": { "$ref": "../../customer/v1/common.schema.json#/$defs/money_or_null" },
+    "featured_image": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "../../customer/v1/common.schema.json#/$defs/commerce_image" }
+      ]
+    },
+    "images": { "type": "array", "items": { "$ref": "../../customer/v1/common.schema.json#/$defs/commerce_image" } },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "values"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "values": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "variants": { "type": "array", "items": { "$ref": "#/$defs/variant" } },
+    "collection_ids": { "type": "array", "items": { "$ref": "../../customer/v1/common.schema.json#/$defs/id" } },
+    "attributes": {
+      "description": "Extra store fields as display strings. origin and pack_size when the store has them; other keys are store-specific. Always an object, {} when empty.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "brand_id": {
+      "description": "The brand's id (GET /v1/catalog/brands id); pass as brand[] to /v1/catalog/products or as brand to /v1/landing-pages/{handle}/products. On Shopify it is the vendor name.",
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "../../customer/v1/common.schema.json#/$defs/id" }
+      ]
+    },
+    "url": { "$ref": "../../customer/v1/common.schema.json#/$defs/nullable_string", "description": "The product's web page, for sharing." }
+  },
+  "$defs": {
+    "variant": {
+      "type": "object",
+      "required": ["id", "title", "price", "available", "compare_at_price", "sku", "options", "image", "quantity_available", "pack_size"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "../../customer/v1/common.schema.json#/$defs/id" },
+        "title": { "type": "string" },
+        "price": { "$ref": "../../customer/v1/common.schema.json#/$defs/money" },
+        "available": { "type": "boolean" },
+        "compare_at_price": { "$ref": "../../customer/v1/common.schema.json#/$defs/money_or_null" },
+        "sku": { "$ref": "../../customer/v1/common.schema.json#/$defs/nullable_string" },
+        "options": {
+          "description": "Option name => selected value; always an object, {} when empty.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "image": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "../../customer/v1/common.schema.json#/$defs/commerce_image" }
+          ]
+        },
+        "quantity_available": { "type": ["integer", "null"], "description": "Null when the store does not expose stock levels." },
+        "pack_size": { "$ref": "../../customer/v1/common.schema.json#/$defs/nullable_string", "description": "Display string, e.g. \"500 g\"." }
+      }
+    }
+  }
+}

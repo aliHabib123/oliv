@@ -2,9 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
 use App\Models\KnownCustomer;
+use App\Models\LandingPage;
 use App\Models\PushSend;
 use App\Models\Tenant;
 use App\Models\User;
@@ -155,7 +157,7 @@ class SendNotification extends Page implements HasForms
                 options: $options,
                 title: $data['title'],
                 message: $data['message'],
-                data: $data['custom_data'] ? json_decode($data['custom_data'], true) : null
+                data: $this->pushData($data['custom_data'] ?? null, $data['landing_page'] ?? null),
             );
 
             if (in_array($send->status, [PushSend::STATUS_SENT, PushSend::STATUS_PARTIAL, PushSend::STATUS_SENDING], true)) {
@@ -183,6 +185,7 @@ class SendNotification extends Page implements HasForms
                     'days' => $data['days'] ?? 30,
                     'title' => '',
                     'message' => '',
+                    'landing_page' => null,
                     'custom_data' => '',
                 ]);
             } elseif ($send->status === PushSend::STATUS_NO_DEVICES && $target === PushAudience::CUSTOMER) {
@@ -205,6 +208,23 @@ class SendNotification extends Page implements HasForms
                 ->danger()
                 ->send();
         }
+    }
+
+    /**
+     * The push's data: the custom JSON, plus `link` holding the contract link {type: landing_page,
+     * value: handle} as a JSON string when a landing page is picked (push data values are strings
+     * on FCM; the app's AppLink.fromPushData reads it). Only this client's pages are taken.
+     */
+    private function pushData(?string $customData, ?string $landingPage): ?array
+    {
+        $data = filled($customData) ? json_decode($customData, true) : null;
+        $data = is_array($data) ? $data : null;
+
+        if ($this->tenant && filled($landingPage) && LandingPage::forTenant($this->tenant)->where('handle', $landingPage)->exists()) {
+            $data = ['link' => json_encode(['type' => 'landing_page', 'value' => $landingPage])] + ($data ?? []);
+        }
+
+        return $data;
     }
 
     private function customerLabel(?string $customerId): ?string
@@ -266,6 +286,16 @@ class SendNotification extends Page implements HasForms
                     ->maxLength(500)
                     ->rows(4)
                     ->placeholder('e.g., Get 50% off on all items this weekend!')
+                    ->columnSpanFull(),
+
+                Forms\Components\Select::make('landing_page')
+                    ->label('When tapped, open a landing page')
+                    ->placeholder('Nothing (opens the app)')
+                    ->options(fn (): array => $this->tenant ? LinkPicker::landingPagesOf($this->tenant) : [])
+                    ->searchable()
+                    ->native(false)
+                    ->in(fn (): array => $this->tenant ? array_map('strval', array_keys(LinkPicker::landingPagesOf($this->tenant))) : [])
+                    ->helperText('Shoppers who tap the notification see this page while it is published and inside its dates.')
                     ->columnSpanFull(),
 
                 Forms\Components\Textarea::make('custom_data')

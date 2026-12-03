@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Jobs\SyncClientLanguages;
 use App\Services\ClientLanguages;
 use App\Services\Home\HomeTabCache;
+use App\Services\LandingPages\LandingPageCache;
 use App\Services\Overview\ClientOverview;
 use App\Services\Welcome\WelcomeScreens;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -108,6 +109,11 @@ class Tenant extends Model
                 DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));
             }
 
+            // Landing page widgets follow the theme's section rules.
+            if ($tenant->wasChanged('theme_id')) {
+                DB::afterCommit(fn () => LandingPageCache::forgetTenant($tenant->id));
+            }
+
             if ($tenant->wasChanged('welcome_screens')) {
                 DB::afterCommit(function () use ($tenant): void {
                     WelcomeScreens::forget($tenant->id);
@@ -186,6 +192,11 @@ class Tenant extends Model
     public function homeTabs()
     {
         return $this->hasMany(HomeTab::class);
+    }
+
+    public function landingPages()
+    {
+        return $this->hasMany(LandingPage::class);
     }
 
     public function paymentGateways()

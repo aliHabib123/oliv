@@ -32,10 +32,10 @@
     },
     "link_type": {
       "type": "string",
-      "enum": ["product", "collection", "category", "brand", "url"]
+      "enum": ["product", "collection", "category", "brand", "url", "landing_page"]
     },
     "link": {
-      "description": "Where a tap goes. `value` is the commerce-layer id/handle for product, collection, category and brand, or an absolute http(s) URL for type url. For type category, `value` is the category's collection id (`collection_id` in /v1/catalog/categories), not the menu item id; menu items without a collection (links to a URL, page or product) are never category links.",
+      "description": "Where a tap goes. `value` is the commerce-layer id/handle for product, collection, category and brand, an absolute http(s) URL for type url, or a landing page handle for type landing_page (opens GET /v1/landing-pages/{handle}; added in card 3.21). For type category, `value` is the category's collection id (`collection_id` in /v1/catalog/categories), not the menu item id; menu items without a collection (links to a URL, page or product) are never category links.",
       "type": "object",
       "required": ["type", "value"],
       "additionalProperties": false,
@@ -43,8 +43,23 @@
         "type": { "$ref": "#/$defs/link_type" },
         "value": { "type": "string", "minLength": 1 }
       },
-      "if": { "properties": { "type": { "const": "url" } } },
-      "then": { "properties": { "value": { "format": "uri", "pattern": "^https?://" } } }
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "url" } } },
+          "then": { "properties": { "value": { "format": "uri", "pattern": "^https?://" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "landing_page" } } },
+          "then": { "properties": { "value": { "$ref": "#/$defs/landing_page_handle" } } }
+        }
+      ]
+    },
+    "landing_page_handle": {
+      "description": "A landing page's link handle (card 3.21): lowercase letters, digits and single hyphens, e.g. back-to-school. Set by the client, unique per client, stable while the page exists. Used in the path of GET /v1/landing-pages/{handle}.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
     "schedule": {
       "description": "Optional publish window. Both bounds are ISO 8601 UTC (trailing Z); null means open-ended.",

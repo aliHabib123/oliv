@@ -1,0 +1,191 @@
+{
+  "ok": true,
+  "version": 1,
+  "handle": "back-to-school",
+  "title": {
+    "en": "Back to school",
+    "ar": "العودة إلى المدارس"
+  },
+  "banner": {
+    "image": {
+      "url": "https://cdn.example.com/yottocode/demo/landing-back-to-school.jpg",
+      "ratio": "banner",
+      "alt": {
+        "en": "Backpacks, notebooks and pencils on a desk",
+        "ar": "حقائب ظهر ودفاتر وأقلام على مكتب"
+      }
+    },
+    "title": {
+      "en": "Ready for the new term",
+      "ar": "مستعدون للفصل الجديد"
+    },
+    "text": {
+      "en": "Bags, shoes and uniforms from the brands they love.",
+      "ar": "حقائب وأحذية وزي مدرسي من علاماتهم المفضلة."
+    },
+    "cta": {
+      "label": {
+        "en": "Shop backpacks",
+        "ar": "تسوق حقائب الظهر"
+      },
+      "link": {
+        "type": "category",
+        "value": "gid://shopify/Collection/411000000001"
+      }
+    }
+  },
+  "sections": [
+    {
+      "id": "lp_categories",
+      "type": "shop_by_category",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Shop by category",
+          "ar": "تسوق حسب الفئة"
+        },
+        "items": [
+          {
+            "link": {
+              "type": "category",
+              "value": "gid://shopify/Collection/411000000001"
+            },
+            "title": {
+              "en": "Backpacks",
+              "ar": "حقائب الظهر"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/cat-backpacks.jpg",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "gid://shopify/Collection/411000000002"
+            },
+            "title": {
+              "en": "School shoes",
+              "ar": "أحذية مدرسية"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/cat-school-shoes.jpg",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "gid://shopify/Collection/411000000003"
+            },
+            "title": {
+              "en": "Uniforms",
+              "ar": "الزي المدرسي"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lp_brands",
+      "type": "shop_by_brand",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Top brands",
+          "ar": "أفضل العلامات"
+        },
+        "items": [
+          {
+            "link": {
+              "type": "brand",
+              "value": "Atelier Noor"
+            },
+            "title": {
+              "en": "Atelier Noor",
+              "ar": "أتيليه نور"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/brand-noor.png",
+              "ratio": "logo"
+            }
+          },
+          {
+            "link": {
+              "type": "brand",
+              "value": "Sahara Studio"
+            },
+            "title": {
+              "en": "Sahara Studio"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lp_promo",
+      "type": "promo_banner",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/promo-stationery.jpg",
+          "ratio": "banner"
+        },
+        "title": {
+          "en": "Free pencil case over AED 200",
+          "ar": "مقلمة مجانية للطلبات فوق 200 درهم"
+        },
+        "cta_label": {
+          "en": "See the sale",
+          "ar": "شاهد التخفيضات"
+        },
+        "link": {
+          "type": "landing_page",
+          "value": "school-sale"
+        }
+      }
+    }
+  ],
+  "products": {
+    "filters": {
+      "categories": [
+        {
+          "id": "gid://shopify/Collection/411000000001",
+          "title": {
+            "en": "Backpacks",
+            "ar": "حقائب الظهر"
+          }
+        },
+        {
+          "id": "gid://shopify/Collection/411000000002",
+          "title": {
+            "en": "School shoes",
+            "ar": "أحذية مدرسية"
+          }
+        },
+        {
+          "id": "gid://shopify/Collection/411000000003",
+          "title": {
+            "en": "Uniforms",
+            "ar": "الزي المدرسي"
+          }
+        }
+      ],
+      "brands": [
+        {
+          "id": "Atelier Noor",
+          "name": "Atelier Noor"
+        },
+        {
+          "id": "Sahara Studio",
+          "name": "Sahara Studio"
+        }
+      ]
+    }
+  },
+  "starts_at": "2026-08-01T00:00:00Z",
+  "ends_at": "2026-09-15T23:59:59Z"
+}

@@ -145,11 +145,19 @@ class SectionValidator
     }
 
     /**
-     * Turns "$.props.slides[0].image: missing required 'url'" into a path and a plain message.
-     *
      * @return array{section: int, path: list<string|int>, message: string}
      */
     private function fromSchemaError(int $index, string $error): array
+    {
+        return ['section' => $index, ...self::describeSchemaError($error)];
+    }
+
+    /**
+     * Turns "$.props.slides[0].image: missing required 'url'" into a path and a plain message.
+     *
+     * @return array{path: list<string|int>, message: string}
+     */
+    public static function describeSchemaError(string $error): array
     {
         [$where, $what] = array_pad(explode(': ', $error, 2), 2, '');
 
@@ -159,13 +167,13 @@ class SectionValidator
         if (preg_match("/^missing required '([^']+)'$/", $what, $missing)) {
             $path[] = $missing[1];
 
-            return $this->error($index, $path, 'This is required.');
+            return ['path' => $path, 'message' => 'This is required.'];
         }
 
         if (preg_match("/^'([^']+)' requires '([^']+)'$/", $what, $dependent)) {
             $path[] = $dependent[2];
 
-            return $this->error($index, $path, 'Choose where the button goes, or remove the button label.');
+            return ['path' => $path, 'message' => 'Choose where the button goes, or remove the button label.'];
         }
 
         $message = match (true) {
@@ -181,7 +189,7 @@ class SectionValidator
             default => 'This value isn’t valid.',
         };
 
-        return $this->error($index, $path, $message);
+        return ['path' => $path, 'message' => $message];
     }
 
     /**

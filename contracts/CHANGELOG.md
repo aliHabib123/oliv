@@ -2,7 +2,70 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php` and `LandingPagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-12-04 — landing pages v1: decisions applied, endpoints served (card 3.21)
+
+Edited in place, same day as the v1 contract below and before any app sync, so the version stays 1. The contract test now
+also stores each page fixture through the portal's publisher and checks that the API answers it exactly.
+
+- `landing_page.schema.json`: `products.scope` is no longer served; `products` is `{filters}` only. The client's pick of
+  categories and brands stays on the server, which applies it to `/products`. A category whose name the store can't give
+  right now is left out of the chips (so a page can briefly have no category chips).
+- `landing_page.schema.json`: `sections` allows at most 6 widgets and never `announcement_bar` or `hero` (the banner
+  takes the hero's place); the home's theme rules still apply (types it doesn't allow are not served, like `/v1/home`).
+- `landing_page.schema.json`: `banner.image.ratio` is always `banner` (the theme's existing wide banner ratio; no new
+  ratio). `hero` was too tall on Fashion: it filled the first screen.
+- `/products`: the app shows no sort control and sends no `sort` (the store's default order); `sort` stays optional.
+- Unchanged and confirmed: one chip per dimension (`category`, `brand` single values); unknown, unpublished and
+  out-of-dates pages are the same 404 `not_found` (message "This page is no longer available.").
+- Fixtures: `products.scope` dropped from both page fixtures; `landing_page.back-to-school.json` banner ratio `hero` →
+  `banner`.
+- Push: a portal push can open a landing page. The push data then carries `link` = the JSON string
+  `{"type":"landing_page","value":"<handle>"}` (the section link shape, as AppLink.fromPushData reads it; FCM data values
+  are strings) next to any custom data; still no push schema here (roadmap B6).
+
+## 2026-12-04 — landing pages v1, landing_page links, catalog product page written down (card 3.21)
+
+New endpoints (contract only; the API comes with the rest of the card) and one additive link type. No existing shape
+changes. Not synced to the app yet: once synced, the app's Dart link model must accept `landing_page` (the Fashion
+home fixture uses it).
+
+- New `landing-pages/v1/landing_page.schema.json`: `GET /v1/landing-pages/{handle}` answers
+  `{ok, version: 1, handle, title, banner, sections, products, starts_at, ends_at}`.
+  - `title`: localized_text. `banner`: `{image, title?, text?, cta?: {label, link}}` or null (image is the section
+    `image` {url, ratio, alt?}; label/title/text are localized_text).
+  - `sections`: widgets under the banner, any home section (same envelope and per-type schemas as `/v1/home` v2,
+    already filtered and ordered; unknown types skipped). No theme in the response: the page uses the home's theme.
+  - `products.scope {categories: [category collection ids], brands: [brand ids]}`: what the client picked (on Shopify a
+    brand id is the vendor name); at least one list non-empty; with both, a product must match both. Informational,
+    the app never sends it back.
+  - `products.filters {categories: [{id, title: localized_text}], brands: [{id, name}]}`: the chips above the list; a
+    row is shown only when non-empty; a chip only narrows within the scope.
+  - `starts_at` / `ends_at`: ISO 8601 UTC or null. Outside them, and for an unknown or unpublished handle, the page
+    and its products answer 404 `not_found`.
+- New `landing-pages/v1/products.schema.json`: `GET /v1/landing-pages/{handle}/products?category=&brand=&sort=&first=&after=`
+  answers exactly a catalog product page (below) with `facets: []`. `category` and `brand` are one chip id each
+  (both = narrow by both); `sort`, `first`, `after` are those of `/v1/catalog/products` (paging is `after` =
+  `page.end_cursor`, not `cursor`). Query documented as `landing-pages/v1/requests/products.schema.json`. A category or
+  brand that isn't one of the page's chips is 422 `validation_failed` (`errors.category` / `errors.brand`).
+- New `landing-pages/v1/error.schema.json`: the customer v1 error shape `{ok: false, error, message, errors?, retry_after?}`
+  with codes `not_found`, `validation_failed`, `rate_limited`, `store_unavailable`. A bad X-App-Key keeps the
+  middleware's existing 404, outside the contract.
+- New `catalog/v1/product.schema.json` and `catalog/v1/product_page.schema.json`: the product card and product page that
+  `/v1/catalog/products`, `/search`, `/product` and `/products/by-ids` already serve (OpenAPI CommerceProduct /
+  CommerceProductPage), written down so the landing products can reuse them. No shape change; the contract test checks
+  them against the real `/v1/catalog/products` and `/v1/catalog/product` output.
+- `sections/v1/common.schema.json`: `link_type` gets `landing_page`; its `value` is a landing page handle
+  (new `$defs/landing_page_handle`: `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 64). Usable everywhere a link is (hero, promo
+  banner, banner CTA, ...). Grids that restrict their link type (shop_by_category, shop_by_brand) are unchanged.
+  Push notification links have no schema in `contracts/` yet (roadmap B6), so nothing changes there.
+- Fixtures: new `fixtures/landing-pages-v1/` with `landing_page.back-to-school.json` (en + ar, categories and brands,
+  banner with CTA, category/brand/promo widgets, dates), `landing_page.brands-sale.json` (brands only, no category
+  chips, no widgets, no start date), `products.filtered.json` (category + brand applied, sorted by price, next cursor),
+  `error.not-found.json`, `error.validation-filter.json`, and `requests/products.filtered.json` /
+  `requests/products.next-page.json`. `home-v2/fashion-default.json` and `sections-v1/hero.json` get a third hero slide
+  linking to `{type: landing_page, value: back-to-school}`.
 
 ## 2026-12-04 — devices v1: Firebase Cloud Messaging tokens (card 3.20)
 

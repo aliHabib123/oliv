@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/landing-pages/v1/landing_page.schema.json",
+  "title": "GET /v1/landing-pages/{handle} (v1) response",
+  "description": "An event landing page (back to school, Halloween, a sale; card 3.21), opened from a link {type: landing_page, value: handle} in a home section, another landing page or a push notification. Top to bottom the app shows: the banner, then `sections` (widgets, the same section shapes and rules as GET /v1/home: already filtered and ordered, unknown types skipped), then the filter chips and the product list from GET /v1/landing-pages/{handle}/products. Same headers as /v1/home: X-App-Key, Accept-Language and country / X-Country (texts filled from the store use the shopper's language). The theme is the home's (no theme here). A page that doesn't exist, is unpublished, or is outside its starts_at/ends_at answers 404 not_found (error.schema.json), the same for all three. Text shown to shoppers is localized_text; images are {url, ratio} with a theme ratio name.",
+  "type": "object",
+  "required": ["ok", "version", "handle", "title", "banner", "sections", "products", "starts_at", "ends_at"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "version": { "const": 1 },
+    "handle": { "$ref": "../../sections/v1/common.schema.json#/$defs/landing_page_handle" },
+    "title": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text", "description": "Page title for the app bar and sharing." },
+    "banner": {
+      "description": "The top banner, or null when the page has none.",
+      "type": ["object", "null"],
+      "$ref": "#/$defs/banner"
+    },
+    "sections": {
+      "description": "Widgets under the banner: any home section type except announcement_bar and hero (e.g. shop_by_category, shop_by_brand, product_rail, promo_banner), at most 6, of the types the home's theme allows. Section ids are unique within the page. May be empty.",
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "allOf": [
+          { "$ref": "../../home/v2/home.schema.json#/$defs/any_section" },
+          { "not": { "required": ["type"], "properties": { "type": { "enum": ["announcement_bar", "hero"] } } } }
+        ]
+      }
+    },
+    "products": { "$ref": "#/$defs/products" },
+    "starts_at": {
+      "description": "When the page started being served (ISO 8601 UTC), or null when it has no start. Informational: the server already refuses the page before it.",
+      "$ref": "../../sections/v1/common.schema.json#/$defs/utc_datetime_or_null"
+    },
+    "ends_at": {
+      "description": "When the page stops being served (ISO 8601 UTC), or null when open-ended. The app may show a countdown; after it, the page and its products answer 404 not_found.",
+      "$ref": "../../sections/v1/common.schema.json#/$defs/utc_datetime_or_null"
+    }
+  },
+  "$defs": {
+    "banner": {
+      "description": "Object rules only; the property that uses it sets the type (object or null).",
+      "required": ["image"],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "description": "Always drawn at the theme's banner ratio (wide).",
+          "allOf": [
+            { "$ref": "../../sections/v1/common.schema.json#/$defs/image" },
+            { "properties": { "ratio": { "const": "banner" } } }
+          ]
+        },
+        "title": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" },
+        "text": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" },
+        "cta": {
+          "description": "Call-to-action button over the banner; absent when there is none.",
+          "type": "object",
+          "required": ["label", "link"],
+          "additionalProperties": false,
+          "properties": {
+            "label": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" },
+            "link": { "$ref": "../../sections/v1/common.schema.json#/$defs/link" }
+          }
+        }
+      }
+    },
+    "products": {
+      "description": "The page's product list. The client picks categories and/or brands; GET /v1/landing-pages/{handle}/products only ever answers products within that pick (with both, a product must be in one of the categories AND by one of the brands). `filters` are the chips the app shows above the list: one category chip per picked category, one brand chip per picked brand. A chip row is shown only when its list is non-empty; a category whose name the store can't give right now is left out of the chips. A chip narrows within the pick, never widens it.",
+      "type": "object",
+      "required": ["filters"],
+      "additionalProperties": false,
+      "properties": {
+        "filters": {
+          "type": "object",
+          "required": ["categories", "brands"],
+          "additionalProperties": false,
+          "properties": {
+            "categories": {
+              "description": "Category chips. Send the chosen chip's id as `category`.",
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "required": ["id", "title"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "$ref": "../../customer/v1/common.schema.json#/$defs/id" },
+                  "title": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" }
+                }
+              }
+            },
+            "brands": {
+              "description": "Brand chips. Send the chosen chip's id as `brand`. Brand names are not translated.",
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "$ref": "../../customer/v1/common.schema.json#/$defs/id" },
+                  "name": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -37,6 +37,9 @@ class LocalizedTextInput extends Component
 
     protected int $maxLength = 255;
 
+    /** Send each input to the server when it loses focus (e.g. to refresh a preview). */
+    protected bool $isLiveOnBlur = false;
+
     protected Tenant|Closure|null $tenant = null;
 
     final public function __construct(string $name)
@@ -83,6 +86,13 @@ class LocalizedTextInput extends Component
     public function multiline(bool $condition = true): static
     {
         $this->isMultiline = $condition;
+
+        return $this;
+    }
+
+    public function liveOnBlur(bool $condition = true): static
+    {
+        $this->isLiveOnBlur = $condition;
 
         return $this;
     }
@@ -179,6 +189,10 @@ class LocalizedTextInput extends Component
             $input = $this->input($code)
                 ->label(self::inputLabel($this->label, $languages, $code))
                 ->extraInputAttributes(['dir' => ClientLanguages::direction($code), 'lang' => $code]);
+
+            if ($this->isLiveOnBlur) {
+                $input->live(onBlur: true);
+            }
 
             if ($code === $default) {
                 $input->required($this->isRequired);

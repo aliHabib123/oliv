@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Home\HomeTabCache;
+use App\Services\LandingPages\LandingPageCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ class Theme extends Model
 
                 foreach ($tenantIds as $tenantId) {
                     HomeTabCache::forgetTenant($tenantId);
+                    LandingPageCache::forgetTenant($tenantId);
                 }
             });
         });

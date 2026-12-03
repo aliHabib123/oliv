@@ -2943,6 +2943,301 @@
                 ]
             }
         },
+        "/v1/landing-pages/{handle}": {
+            "get": {
+                "tags": [
+                    "Content"
+                ],
+                "summary": "An event landing page: banner, widget sections and the product filter chips (contracts/landing-pages/v1/landing_page.schema.json)",
+                "description": "Opened from a link {type: landing_page, value: handle}. Served only while published and inside starts_at/ends_at (UTC); otherwise 404 not_found, the same as an unknown handle. Widgets follow the home's rules (any home section type except announcement_bar and hero, at most 6, of the types the client's theme allows, visible and in schedule; store-filled grids arrive as plain items). The theme is the home's (GET /v1/home). Filter chip titles are read from the store in each of the client's languages; a category whose name the store can't give right now is left out of the chips. An unknown country is ignored, as on /v1/home.",
+                "operationId": "289fd4a3ead5f2a272e666e8f58f10aa",
+                "parameters": [
+                    {
+                        "name": "handle",
+                        "in": "path",
+                        "description": "Lowercase letters, numbers and single dashes, up to 64",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "back-to-school"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The page",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "version": {
+                                            "type": "integer",
+                                            "example": 1
+                                        },
+                                        "handle": {
+                                            "type": "string",
+                                            "example": "back-to-school"
+                                        },
+                                        "title": {
+                                            "description": "localized_text: language code => text",
+                                            "type": "object",
+                                            "example": {
+                                                "en": "Back to school",
+                                                "ar": "العودة إلى المدارس"
+                                            }
+                                        },
+                                        "banner": {
+                                            "description": "{image: {url, ratio: \"banner\", alt?}, title?, text?, cta?: {label, link}}",
+                                            "type": "object",
+                                            "nullable": true
+                                        },
+                                        "sections": {
+                                            "description": "Home section envelopes (sections/v1)",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "products": {
+                                            "properties": {
+                                                "filters": {
+                                                    "properties": {
+                                                        "categories": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "title": {
+                                                                        "description": "localized_text",
+                                                                        "type": "object"
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            }
+                                                        },
+                                                        "brands": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            }
+                                                        }
+                                                    },
+                                                    "type": "object"
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "starts_at": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "example": "2026-08-01T00:00:00Z",
+                                            "nullable": true
+                                        },
+                                        "ends_at": {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "example": "2026-09-15T23:59:59Z",
+                                            "nullable": true
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found: no such page, unpublished or outside its dates (or an unknown X-App-Key)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/landing-pages/{handle}/products": {
+            "get": {
+                "tags": [
+                    "Content"
+                ],
+                "summary": "The landing page's products, within the categories and/or brands the client picked (contracts/landing-pages/v1/products.schema.json)",
+                "description": "Exactly a catalog product page (as /v1/catalog/products) with facets always []. Products are in any of the page's categories and, when it has brands, by one of them. category and brand (one chip id each from products.filters) narrow within that. With several categories and no category chip, a page can come back short (even empty) with has_next_page true: keep paging. Paging: after = page.end_cursor; repeat category, brand and sort unchanged.",
+                "operationId": "24dffc97eecf922206b68cc7b738f773",
+                "parameters": [
+                    {
+                        "name": "handle",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "back-to-school"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "description": "One id from products.filters.categories",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "brand",
+                        "in": "query",
+                        "description": "One id from products.filters.brands",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "default",
+                                "best_selling",
+                                "newest",
+                                "price_asc",
+                                "price_desc",
+                                "title_asc",
+                                "title_desc"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "first",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "description": "page.end_cursor from the previous page",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of products",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CommerceProductPage"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "not_found, as for the page",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed: a category or brand that isn't one of the page's chips, a bad sort/first/after, or an unknown country",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "store_unavailable: the store could not be reached",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/orders/{order_id}/status": {
             "get": {
                 "tags": [

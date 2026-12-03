@@ -73,6 +73,7 @@ class ShopifyFixtures
                 default => 'collection_products',
             },
             'Products' => 'products',
+            'ProductScan' => ($variables['after'] ?? null) === 'scan-cursor-1004' ? 'product_scan_page_2' : 'product_scan',
             'SearchProducts' => 'search',
             'SearchProductScan' => ($variables['after'] ?? null) === 'cursor-1004' ? 'search_scan_page_2' : 'search_scan',
             'Collections' => 'collections',

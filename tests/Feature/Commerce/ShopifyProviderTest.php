@@ -416,6 +416,57 @@ class ShopifyProviderTest extends AdapterTestKit
         $this->assertCount(3, $page->facets);
     }
 
+    public function test_listing_several_collections_scans_the_product_list_and_keeps_their_products(): void
+    {
+        $page = $this->provider()->products(new ProductQuery(
+            brands: ['Maison Nour'],
+            sort: ProductSort::Newest,
+            collectionIds: [ShopifyFixtures::COLLECTION_ID, '3002'],
+        ));
+
+        $this->assertSame(['gid://shopify/Product/1001', 'gid://shopify/Product/1004', 'gid://shopify/Product/1005'], array_map(fn ($product) => $product->id, $page->items));
+        $this->assertFalse($page->hasNextPage);
+        $this->assertSame('scan-cursor-1005', $page->endCursor);
+        $this->assertSame([], $page->facets);
+
+        $calls = ShopifyFixtures::variablesFor('ProductScan');
+        $this->assertCount(2, $calls);
+        $this->assertSame('vendor:"Maison Nour"', $calls[0]['query']);
+        $this->assertSame('CREATED_AT', $calls[0]['sortKey']);
+        $this->assertTrue($calls[0]['reverse']);
+        $this->assertSame(50, $calls[0]['first']);
+        $this->assertSame('scan-cursor-1004', $calls[1]['after']);
+        $this->assertStringNotContainsString('ProductFields', ShopifyFixtures::documentsFor('ProductScan')[0]);
+        $this->assertSame([], ShopifyFixtures::variablesFor('CollectionProducts'));
+    }
+
+    public function test_listing_several_collections_stops_at_the_page_size(): void
+    {
+        $page = $this->provider()->products(new ProductQuery(first: 1, collectionIds: [ShopifyFixtures::COLLECTION_ID, 'gid://shopify/Collection/3002']));
+
+        $this->assertSame(['gid://shopify/Product/1001'], array_map(fn ($product) => $product->id, $page->items));
+        $this->assertTrue($page->hasNextPage);
+        $this->assertSame('scan-cursor-1001', $page->endCursor);
+        $this->assertNull(ShopifyFixtures::variablesFor('ProductScan')[0]['query']);
+    }
+
+    public function test_listing_one_collection_of_a_list_uses_the_collection(): void
+    {
+        $this->provider()->products(new ProductQuery(brands: ['Maison Nour'], collectionIds: [ShopifyFixtures::COLLECTION_ID]));
+
+        $variables = ShopifyFixtures::variablesFor('CollectionProducts')[0];
+        $this->assertSame(ShopifyFixtures::COLLECTION_ID, $variables['id']);
+        $this->assertEquals([['productVendor' => 'Maison Nour']], $variables['filters']);
+        $this->assertSame([], ShopifyFixtures::variablesFor('ProductScan'));
+    }
+
+    public function test_listing_collections_that_cant_exist_is_not_found(): void
+    {
+        $this->expectException(NotFoundException::class);
+
+        $this->provider()->products(new ProductQuery(collectionIds: ['not-a-gid', 'gid://shopify/Product/1']));
+    }
+
     public function test_search_within_a_collection_keeps_its_products_and_pages_by_result_cursor(): void
     {
         $page = $this->provider()->search('shirt', new ProductQuery(collectionId: ShopifyFixtures::COLLECTION_ID, options: ['Size' => ['S']]));

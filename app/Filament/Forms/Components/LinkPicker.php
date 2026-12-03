@@ -2,8 +2,10 @@
 
 namespace App\Filament\Forms\Components;
 
+use App\Models\LandingPage;
 use App\Models\Tenant;
 use App\Services\Home\CatalogLookup;
+use App\Support\LocalizedText;
 use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -18,7 +20,8 @@ use Filament\Schemas\Components\Utilities\Set;
  *
  * Product, collection, category and brand are searched in the client's store
  * (CatalogLookup, cached like /v1/catalog); the stored value is the store's opaque id.
- * Web page accepts only http(s) addresses.
+ * Web page accepts only http(s) addresses. Landing page lists the client's landing pages
+ * (any status, so a page can be linked before it goes live); the stored value is its handle.
  */
 class LinkPicker extends Component
 {
@@ -28,12 +31,13 @@ class LinkPicker extends Component
         'category' => 'Category',
         'brand' => 'Brand',
         'url' => 'Web page',
+        'landing_page' => 'Landing page',
     ];
 
     protected string $view = 'filament-schemas::components.grid';
 
     /** @var list<string> */
-    protected array $types = ['product', 'collection', 'category', 'brand', 'url'];
+    protected array $types = ['product', 'collection', 'category', 'brand', 'url', 'landing_page'];
 
     protected bool $isRequired = false;
 
@@ -79,6 +83,16 @@ class LinkPicker extends Component
                 array_values(array_intersect(CatalogLookup::KINDS, $this->types)),
             ),
 
+            Select::make('value')
+                ->label('Landing page')
+                ->options(fn (): array => $this->landingPageOptions())
+                ->getOptionLabelUsing(fn ($value): string => $this->landingPageOptions()[$value] ?? 'This landing page no longer exists')
+                ->searchable()
+                ->native(false)
+                ->required()
+                ->noSearchResultsMessage('No landing page matches that search.')
+                ->visible(fn (Get $get): bool => $get('type') === 'landing_page' && in_array('landing_page', $this->types, true)),
+
             TextInput::make('value')
                 ->label('Web address')
                 ->placeholder('https://')
@@ -95,7 +109,7 @@ class LinkPicker extends Component
     }
 
     /**
-     * @param  list<string>  $types  any of product, collection, category, brand, url
+     * @param  list<string>  $types  any of product, collection, category, brand, url, landing_page
      */
     public function types(array $types): static
     {
@@ -165,6 +179,41 @@ class LinkPicker extends Component
         }
 
         return $select->options(fn (): array => $lookup()?->search($kind, null) ?? []);
+    }
+
+    /**
+     * The client's landing pages, handle => "Title (handle)", marked when shoppers can't open them yet.
+     *
+     * @return array<string, string>
+     */
+    public function landingPageOptions(): array
+    {
+        $tenant = $this->evaluate($this->tenant);
+
+        return $tenant instanceof Tenant ? self::landingPagesOf($tenant) : [];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function landingPagesOf(Tenant $tenant): array
+    {
+        $default = $tenant->defaultLanguage();
+
+        return LandingPage::forTenant($tenant)
+            ->orderBy('handle')
+            ->get()
+            ->mapWithKeys(function (LandingPage $page) use ($default): array {
+                $title = LocalizedText::pick($page->editorContent()['title'], $default) ?? $page->handle;
+                $note = match (true) {
+                    $page->isPublished() => '',
+                    $page->status === LandingPage::STATUS_UNPUBLISHED => ' · unpublished',
+                    default => ' · not published yet',
+                };
+
+                return [$page->handle => "{$title} ({$page->handle}){$note}"];
+            })
+            ->all();
     }
 
     public function lookup(): ?CatalogLookup

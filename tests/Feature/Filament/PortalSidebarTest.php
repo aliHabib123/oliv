@@ -20,6 +20,7 @@ class PortalSidebarTest extends TestCase
         '# Storefront',
         'Home screen',
         'Welcome screens',
+        'Landing pages',
         '# Marketing',
         'Push notifications',
         'In-app messages',
@@ -56,6 +57,7 @@ class PortalSidebarTest extends TestCase
     private const CLIENT_PAGES = [
         '/admin/home-screen',
         '/admin/welcome-screens',
+        '/admin/landing-pages',
         '/admin/cart-analytics',
         '/admin/branding',
         '/admin/store-details',

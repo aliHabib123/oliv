@@ -12,6 +12,7 @@ return [
         'rate_limited' => 'Too many attempts. Please try again in a minute.',
         'store_unavailable' => 'The store isn\'t available right now. Please try again shortly.',
         'client_not_found' => 'This app isn\'t set up yet.',
+        'landing_page_not_found' => 'This page is no longer available.',
     ],
 
     'input' => [

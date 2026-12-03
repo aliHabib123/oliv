@@ -19,7 +19,7 @@ class StoredImage
     public const DISK = 'public';
 
     /** Top folders our uploads go to. An old full address of one of them, on any host, is ours. */
-    public const FOLDERS = ['home-screen', 'welcome-screens', 'home-layout', 'app-settings', 'templates', 'notifications', 'addons', 'card-brands'];
+    public const FOLDERS = ['home-screen', 'welcome-screens', 'home-layout', 'app-settings', 'templates', 'notifications', 'addons', 'card-brands', 'landing-pages'];
 
     public static function isUrl(string $value): bool
     {

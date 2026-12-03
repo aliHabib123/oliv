@@ -155,8 +155,12 @@ class ShopifyProvider implements CommerceProvider
 
     public function products(ProductQuery $query = new ProductQuery): ProductPage
     {
+        if (! $query->inCollection() && count($query->collectionIds) === 1) {
+            $query = $query->withCollection($query->collectionIds[0]);
+        }
+
         if (! $query->inCollection()) {
-            return $this->allProducts($query);
+            return $query->collectionIds === [] ? $this->allProducts($query) : $this->productsInCollections($query);
         }
 
         $collectionId = $query->collectionId === null ? null : $this->gid('Collection', $query->collectionId);
@@ -743,7 +747,90 @@ class ShopifyProvider implements CommerceProvider
             return $this->search(self::ALL_PRODUCTS_TERM, $query);
         }
 
-        [$sortKey, $reverse] = match ($query->sort) {
+        [$sortKey, $reverse] = $this->rootSort($query);
+
+        $data = $this->storefront(StorefrontQueries::PRODUCTS.$this->productFragment(), [
+            'first' => $query->first,
+            'after' => $query->after,
+            'query' => $this->rootQuery($query),
+            'sortKey' => $sortKey,
+            'reverse' => $reverse,
+        ]);
+
+        return $this->productPage($data['products'] ?? []);
+    }
+
+    /**
+     * Products in any of several collections. Shopify lists one collection at a time, so the
+     * root product list (with its search-syntax filters and sorts) is scanned for ids and
+     * collections only, keeping the products in one of them; those are then read with
+     * PRODUCTS_BY_IDS. Option and facet filters don't apply. A page can come back short (even
+     * empty) with hasNextPage true, as with collection-scoped search.
+     *
+     * @throws NotFoundException when none of the ids can be a collection
+     */
+    private function productsInCollections(ProductQuery $query): ProductPage
+    {
+        $wanted = array_flip(array_filter(
+            array_map(fn (string $id) => $this->gid('Collection', $id), $query->collectionIds),
+            fn (string $id) => $this->validId('Collection', $id),
+        ));
+
+        if ($wanted === []) {
+            throw new NotFoundException('Collection not found.');
+        }
+
+        [$sortKey, $reverse] = $this->rootSort($query);
+        $deadline = now()->addSeconds(self::SCOPED_SEARCH_BUDGET_SECONDS);
+        $ids = [];
+        $after = $query->after;
+        $hasNextPage = false;
+
+        for ($page = 0; $page < self::SCOPED_SEARCH_PAGES; $page++) {
+            $products = $this->storefront(StorefrontQueries::PRODUCT_SCAN, [
+                'first' => self::SCOPED_SEARCH_PAGE_SIZE,
+                'after' => $after,
+                'query' => $this->rootQuery($query),
+                'sortKey' => $sortKey,
+                'reverse' => $reverse,
+            ])['products'] ?? [];
+
+            $edges = array_values(array_filter($products['edges'] ?? [], fn ($edge) => is_array($edge) && isset($edge['cursor'])));
+            $hasNextPage = (bool) Arr::get($products, 'pageInfo.hasNextPage', false);
+
+            foreach ($edges as $index => $edge) {
+                $after = $edge['cursor'];
+                $node = $edge['node'] ?? [];
+
+                if (empty($node['id']) || array_intersect_key(array_flip(Arr::pluck(Arr::get($node, 'collections.nodes', []), 'id')), $wanted) === []) {
+                    continue;
+                }
+
+                $ids[] = $node['id'];
+
+                if (count($ids) === $query->first) {
+                    $hasNextPage = $hasNextPage || $index < count($edges) - 1;
+
+                    break 2;
+                }
+            }
+
+            if (! $hasNextPage || $edges === [] || now()->greaterThanOrEqualTo($deadline)) {
+                break;
+            }
+        }
+
+        return new ProductPage(items: $this->productsByIds($ids), hasNextPage: $hasNextPage, endCursor: $after);
+    }
+
+    /**
+     * Sort of the root product list (it has no collection order: Default is the store's).
+     *
+     * @return array{?string, bool}
+     */
+    private function rootSort(ProductQuery $query): array
+    {
+        return match ($query->sort) {
             ProductSort::Default => [null, false],
             ProductSort::BestSelling => ['BEST_SELLING', false],
             ProductSort::Newest => ['CREATED_AT', true],
@@ -752,7 +839,13 @@ class ShopifyProvider implements CommerceProvider
             ProductSort::TitleAsc => ['TITLE', false],
             ProductSort::TitleDesc => ['TITLE', true],
         };
+    }
 
+    /**
+     * The root product list's search-syntax filter, or null for every product.
+     */
+    private function rootQuery(ProductQuery $query): ?string
+    {
         $clauses = array_filter([
             $this->anyOf('vendor', $query->brands),
             $this->anyOf('product_type', $query->productTypes),
@@ -762,15 +855,7 @@ class ShopifyProvider implements CommerceProvider
             $query->maxPrice ? 'variants.price:<='.$query->maxPrice->toDecimal() : null,
         ]);
 
-        $data = $this->storefront(StorefrontQueries::PRODUCTS.$this->productFragment(), [
-            'first' => $query->first,
-            'after' => $query->after,
-            'query' => $clauses === [] ? null : implode(' AND ', $clauses),
-            'sortKey' => $sortKey,
-            'reverse' => $reverse,
-        ]);
-
-        return $this->productPage($data['products'] ?? []);
+        return $clauses === [] ? null : implode(' AND ', $clauses);
     }
 
     /**

@@ -1,0 +1,54 @@
+{
+  "data": {
+    "products": {
+      "pageInfo": {
+        "hasNextPage": true,
+        "endCursor": "scan-cursor-1004"
+      },
+      "edges": [
+        {
+          "cursor": "scan-cursor-1002",
+          "node": {
+            "id": "gid://shopify/Product/1002",
+            "collections": {
+              "nodes": [
+                {
+                  "id": "gid://shopify/Collection/3009"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cursor": "scan-cursor-1001",
+          "node": {
+            "id": "gid://shopify/Product/1001",
+            "collections": {
+              "nodes": [
+                {
+                  "id": "gid://shopify/Collection/3001"
+                },
+                {
+                  "id": "gid://shopify/Collection/3009"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "cursor": "scan-cursor-1004",
+          "node": {
+            "id": "gid://shopify/Product/1004",
+            "collections": {
+              "nodes": [
+                {
+                  "id": "gid://shopify/Collection/3002"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

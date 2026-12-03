@@ -315,7 +315,7 @@ class ClientOverview
     }
 
     /**
-     * Indexes of the sections the app shows at $at, like HomeScreenService::visibleSections():
+     * Indexes of the sections the app shows at $at, like ServedSections::visible():
      * visible, inside their schedule, of a type the theme allows and within its cap, in order.
      *
      * @param  list<array<string, mixed>>  $sections

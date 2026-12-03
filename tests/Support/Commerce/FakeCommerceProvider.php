@@ -75,6 +75,9 @@ class FakeCommerceProvider implements CommerceProvider
     /** @var list<string> catalog method calls, to assert caching */
     public array $calls = [];
 
+    /** @var list<ProductQuery> queries passed to products() */
+    public array $productQueries = [];
+
     /** Last context passed to withContext(); the fake applies it to itself. */
     public ?CommerceContext $context = null;
 
@@ -193,10 +196,15 @@ class FakeCommerceProvider implements CommerceProvider
     {
         $this->calls[] = 'products';
 
+        $this->productQueries[] = $query;
+
         $ids = array_keys($this->products);
 
         if ($query->inCollection()) {
             $ids = $this->collectionProductIds($query);
+        } elseif ($query->collectionIds !== []) {
+            $inAny = array_merge(...array_map(fn (string $id) => $this->collectionProducts[$id] ?? [], $query->collectionIds));
+            $ids = array_values(array_intersect($ids, $inAny));
         }
 
         return $this->page(array_map(fn (string $id) => $this->products[$id], $ids), $query);

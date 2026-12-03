@@ -375,6 +375,92 @@
         }
     }
 
+    /* ---------- Landing pages (card 3.21) ---------- */
+
+    /* Editor: the line saying what shoppers see now. */
+    .yc-landing-status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    /* Page links (handles) in the list and the editor. */
+    .yc-landing-handle {
+        font-family: var(--font-mono, ui-monospace, monospace);
+        font-size: 0.8125rem;
+    }
+
+    /* Phone preview: app bar, banner, chips and the product grid under the sections. */
+    .yc-landing-appbar {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: -0.75rem;
+        padding-inline: 1rem;
+    }
+
+    .yc-landing-back {
+        font-size: 1.5rem;
+        line-height: 1;
+        color: var(--yc-app-text-primary);
+    }
+
+    .yc-landing-appbar-title {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .yc-landing-banner {
+        & .yc-app-media {
+            border-radius: 0;
+        }
+    }
+
+    .yc-landing-banner-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        padding-inline: 1rem;
+    }
+
+    .yc-landing-chips {
+        gap: 0.375rem;
+    }
+
+    .yc-landing-chip {
+        flex: none;
+        padding: 0.3rem 0.75rem;
+        border: 1px solid var(--yc-app-border);
+        border-radius: 9999px;
+        font-size: var(--yc-app-label-size, 12px);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .yc-landing-chip-on {
+        border-color: var(--yc-app-primary);
+        background-color: var(--yc-app-primary);
+        color: var(--yc-app-on-primary);
+    }
+
+    .yc-landing-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+
+        & .yc-app-card {
+            flex: none;
+        }
+    }
+
     /* ---------- Home screen phone preview (App\Livewire\HomeScreenPreview) ---------- */
 
     .yc-preview {

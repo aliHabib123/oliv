@@ -206,6 +206,24 @@
               "type": "category",
               "value": "abayas"
             }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/hero-back-to-school.jpg",
+              "ratio": "hero"
+            },
+            "title": {
+              "en": "Back to school",
+              "ar": "العودة إلى المدارس"
+            },
+            "cta_label": {
+              "en": "Shop the edit",
+              "ar": "تسوق التشكيلة"
+            },
+            "link": {
+              "type": "landing_page",
+              "value": "back-to-school"
+            }
           }
         ],
         "autoplay_seconds": 6

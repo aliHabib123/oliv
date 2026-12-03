@@ -70,13 +70,19 @@ class HomeSectionBlocks
     public function __construct(private Theme $theme, private Tenant $tenant) {}
 
     /**
+     * @param  list<string>  $except  section types left out (landing pages have no hero or announcement bar)
+     * @param  string  $where  where the section shows, for the visibility toggle ("the home screen", "this page")
      * @return list<Block>
      */
-    public function blocks(): array
+    public function blocks(array $except = [], string $where = 'the home screen'): array
     {
         $blocks = [];
 
         foreach ($this->theme->toContract()['allowed_sections'] as $allowed) {
+            if (in_array($allowed['type'], $except, true)) {
+                continue;
+            }
+
             $fields = $this->props($allowed['type']);
 
             if ($fields === null) {
@@ -90,7 +96,7 @@ class HomeSectionBlocks
                 ->schema([
                     Hidden::make('id')->default(fn (): string => self::newId()),
                     Toggle::make('visible')
-                        ->label('Show on the home screen')
+                        ->label("Show on {$where}")
                         ->helperText('Turn off to hide this section from shoppers without deleting it.')
                         ->default(true)
                         ->live(),

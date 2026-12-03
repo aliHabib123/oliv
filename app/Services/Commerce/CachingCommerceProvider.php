@@ -329,7 +329,7 @@ class CachingCommerceProvider implements CommerceProvider
             'sort' => $query->sort->value,
             'first' => $query->first,
             'after' => $query->after,
-        ];
+        ] + ($query->collectionIds === [] ? [] : ['collection_ids' => $sorted($query->collectionIds)]);
     }
 
     private static function version(int $tenantId): int

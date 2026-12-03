@@ -16,15 +16,16 @@ class CustomerError
     /**
      * @param  array<string, list<string>>  $errors  validation_failed only
      * @param  array<string, string|int>  $headers
+     * @param  string|null  $message  instead of the code's usual message
      */
-    public static function make(Request $request, string $error, int $status, array $errors = [], ?int $retryAfter = null, array $headers = []): JsonResponse
+    public static function make(Request $request, string $error, int $status, array $errors = [], ?int $retryAfter = null, array $headers = [], ?string $message = null): JsonResponse
     {
         $locale = self::locale($request);
 
         return response()->json(array_filter([
             'ok' => false,
             'error' => $error,
-            'message' => __("customer.errors.{$error}", [], $locale),
+            'message' => $message ?? __("customer.errors.{$error}", [], $locale),
             'errors' => $errors ?: null,
             'retry_after' => $retryAfter === null ? null : max(1, $retryAfter),
         ], fn ($value) => $value !== null), $status, $headers);

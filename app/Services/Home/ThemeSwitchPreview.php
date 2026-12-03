@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  * does not allow (or that go over its cap for their type) are only hidden, and come back when
  * the client switches to a theme that allows them again.
  *
- * Mirrors HomeScreenService::visibleSections() for type and cap; schedules are ignored here
+ * Mirrors ServedSections::visible() for type and cap; schedules are ignored here
  * because the list is about the theme, not about today's date.
  */
 class ThemeSwitchPreview
