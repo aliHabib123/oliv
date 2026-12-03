@@ -4,14 +4,16 @@
   "title": "Shared building blocks for section schemas v1",
   "$defs": {
     "localized_text": {
-      "description": "Text shown to shoppers. `en` is always present; `ar` is null when the client has not translated it (the app falls back to `en`).",
+      "description": "Text shown to shoppers: a map of language code to text. The keys are the client's languages (the codes GET /v1/catalog/languages lists), so a client in French and English sends {\"fr\": ..., \"en\": ...} and an Arabic-only client sends {\"ar\": ...}. The client's default language is always present (the server enforces it); other languages may be missing, never null or empty. The app shows the shopper's language, else the client's default language (default_language in GET /v1/catalog/languages), else any value present. Text direction comes from the code, not the payload: ar, he, fa and ur are right-to-left.",
       "type": "object",
-      "required": ["en", "ar"],
-      "additionalProperties": false,
-      "properties": {
-        "en": { "type": "string", "minLength": 1 },
-        "ar": { "type": ["string", "null"], "minLength": 1 }
-      }
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/language_code" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "language_code": {
+      "description": "A lowercase ISO 639 language code with an optional region or script subtag, as the store reports it: en, fr, ar, pt-BR, zh-TW.",
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$"
     },
     "image": {
       "description": "An absolute image URL plus the name of the theme image ratio it was cropped to (a key of theme.image_ratios).",

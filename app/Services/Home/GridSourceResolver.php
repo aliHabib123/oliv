@@ -9,6 +9,7 @@ use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\CommerceContext;
 use App\Services\Commerce\Data\Image;
 use App\Services\Commerce\IdCodec;
+use App\Support\LocalizedText;
 
 /**
  * Turns the automatic sources of shop_by_category / shop_by_brand grids (sections v1.2
@@ -16,8 +17,8 @@ use App\Services\Commerce\IdCodec;
  * app keeps receiving plain items and `source` never leaves the server.
  *
  * Store reads go through CommerceManager::forTenant(), so they are cached per client
- * exactly like /v1/catalog. Titles are read in English and Arabic (same country); the
- * Arabic one is null when the store has no translation. Without a store image the item
+ * exactly like /v1/catalog. Titles are read in each of the client's languages (same country);
+ * a language the store doesn't translate is left out of the title. Without a store image the item
  * has no `image` and the app draws a text tile. A store error leaves only the client's
  * own items; a grid with no items at all is left out. After a store error the store isn't
  * called again for a minute (HomeStoreHealth), and reads use a short timeout.
@@ -132,8 +133,12 @@ class GridSourceResolver
     {
         $categories = $stores->categories();
         $nodes = $parent === null ? $categories : ($this->find($categories, $this->ids->decode($tenant->commercePlatform(), $parent))?->children ?? []);
-        // No Arabic menu: titles stay English only.
-        $arabic = $this->titles($stores->arabicCategories() ?? []);
+        // A language without a menu: titles stay without it.
+        $translations = [];
+
+        foreach ($stores->otherLanguages as $language) {
+            $translations[$language] = $this->titles($stores->translatedCategories($language) ?? []);
+        }
 
         $items = [];
 
@@ -144,8 +149,7 @@ class GridSourceResolver
 
             $items[] = $this->item(
                 ['type' => 'category', 'value' => $this->ids->encode($tenant->commercePlatform(), $category->collectionId)],
-                $category->title,
-                $arabic[$category->id] ?? null,
+                [$stores->defaultLanguage => $category->title, ...array_map(fn (array $titles) => $titles[$category->id] ?? null, $translations)],
                 $category->image,
                 'tile',
             );
@@ -162,8 +166,7 @@ class GridSourceResolver
         return array_values(array_map(
             fn (Brand $brand) => $this->item(
                 ['type' => 'brand', 'value' => $this->ids->encode($tenant->commercePlatform(), $brand->id)],
-                $brand->name,
-                null,
+                [$stores->defaultLanguage => $brand->name],
                 $brand->logo,
                 'logo',
             ),
@@ -172,14 +175,20 @@ class GridSourceResolver
     }
 
     /**
+     * A translation equal to the default language's title is no translation, so it is left out.
+     *
      * @param  array{type: string, value: string}  $link
+     * @param  array<string, ?string>  $titles  default language first
      * @return array<string, mixed>
      */
-    private function item(array $link, string $title, ?string $arabic, ?Image $image, string $ratio): array
+    private function item(array $link, array $titles, ?Image $image, string $ratio): array
     {
+        $title = LocalizedText::clean($titles) ?? [];
+        $default = reset($title);
+
         $item = [
             'link' => $link,
-            'title' => ['en' => trim($title), 'ar' => $arabic !== null && trim($arabic) !== '' && trim($arabic) !== trim($title) ? trim($arabic) : null],
+            'title' => array_filter($title, fn (string $text, string $language) => $language === array_key_first($title) || $text !== $default, ARRAY_FILTER_USE_BOTH),
         ];
 
         if ($image !== null && preg_match('#^https?://#i', $image->url)) {

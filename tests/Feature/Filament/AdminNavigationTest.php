@@ -151,9 +151,9 @@ class AdminNavigationTest extends TestCase
             'preset' => 'single_hero',
             'screens' => [[
                 'image' => ['url' => 'https://cdn.example.com/hero.jpg', 'ratio' => 'welcome'],
-                'title' => ['en' => 'Old title', 'ar' => null],
-                'text' => ['en' => 'Old text', 'ar' => null],
-                'button_label' => ['en' => 'Get started', 'ar' => null],
+                'title' => ['en' => 'Old title'],
+                'text' => ['en' => 'Old text'],
+                'button_label' => ['en' => 'Get started'],
             ]],
         ];
         $this->tenant->save();
@@ -168,7 +168,7 @@ class AdminNavigationTest extends TestCase
 
         $welcome = $this->tenant->fresh()->welcome_screens;
         $this->assertSame('single_hero', $welcome['preset']);
-        $this->assertSame(['en' => 'Welcome to Acme', 'ar' => null], $welcome['screens'][0]['title']);
+        $this->assertSame(['en' => 'Welcome to Acme'], $welcome['screens'][0]['title']);
         $this->assertSame('https://cdn.example.com/hero.jpg', $welcome['screens'][0]['image']['url']);
     }
 

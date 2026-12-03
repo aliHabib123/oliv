@@ -40,6 +40,12 @@
                 }
             }
         },
+        "store": {
+            "delivery_eta_text": {
+                "en": "Delivery in 60 minutes",
+                "ar": "التوصيل خلال 60 دقيقة"
+            }
+        },
         "theme": {
             "key": "grocery",
             "colors": {

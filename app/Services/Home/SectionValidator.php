@@ -2,14 +2,18 @@
 
 namespace App\Services\Home;
 
+use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\ClientLanguages;
 use App\Support\ClientTime;
 use App\Support\JsonSchema\JsonSchemaValidator;
+use App\Support\LocalizedText;
 
 /**
  * Checks home sections before they are saved: each one against its contract schema
  * (contracts/sections/v1/<type>.schema.json), plus the client's theme rules (allowed
- * section types, how many of each) and unique ids.
+ * section types, how many of each) and unique ids. With the client given, every text must
+ * have the client's default language (card 3.18).
  *
  * Errors come back as a section index, a path inside that section (e.g.
  * ['props', 'slides', 0, 'image', 'url']) and a message written for the client.
@@ -50,8 +54,10 @@ class SectionValidator
      * @param  list<array<string, mixed>>  $sections
      * @return list<array{section: int, path: list<string|int>, message: string}>
      */
-    public function validate(array $sections, Theme $theme): array
+    public function validate(array $sections, Theme $theme, ?Tenant $tenant = null): array
     {
+        $default = $tenant?->defaultLanguage();
+
         // Whole-tab size first: section -1 means "the tab", not one section.
         if (strlen((string) json_encode($sections)) > self::MAX_BYTES) {
             return [$this->error(-1, [], 'This tab is too large to save (over 256 KB). Remove some sections, slides or long text.')];
@@ -105,6 +111,10 @@ class SectionValidator
 
             foreach ($this->schemas->validate(json_decode(json_encode($section)), $schema) as $message) {
                 $errors[] = $this->fromSchemaError($index, $message);
+            }
+
+            foreach ($default === null ? [] : LocalizedText::missing($section, $default) as $path) {
+                $errors[] = $this->error($index, $path, 'Add this text in '.ClientLanguages::nameOf($tenant, $default).'.');
             }
 
             if (($scheduleError = $this->scheduleError($section['schedule'] ?? null)) !== null) {

@@ -3,6 +3,8 @@
 namespace App\Services\Welcome;
 
 use App\Models\Tenant;
+use App\Services\ClientLanguages;
+use App\Support\LocalizedText;
 
 /**
  * Draft → publish for welcome screens, like Home screen tabs (HomeTabPublisher).
@@ -52,7 +54,7 @@ class WelcomePublisher
      */
     public function saveDraft(Tenant $tenant, array $document): void
     {
-        $this->validate($document);
+        $this->validate($document, $tenant);
 
         $unchanged = $document === $tenant->welcome_screens;
 
@@ -75,7 +77,7 @@ class WelcomePublisher
             return false;
         }
 
-        $this->validate($draft);
+        $this->validate($draft, $tenant);
 
         $tenant->forceFill([
             'welcome_screens' => $draft,
@@ -102,16 +104,26 @@ class WelcomePublisher
     }
 
     /**
+     * Against the schema and, with the client given, every text in the client's default language.
+     *
      * @param  array<string, mixed>  $document
      *
      * @throws InvalidWelcomeScreensException
      */
-    public function validate(array $document): void
+    public function validate(array $document, ?Tenant $tenant = null): void
     {
-        $errors = $this->welcome->validate($document);
+        $errors = array_map(self::fromSchemaError(...), $this->welcome->validate($document));
+
+        if ($tenant !== null) {
+            $default = $tenant->defaultLanguage();
+
+            foreach (LocalizedText::missing($document, $default) as $path) {
+                $errors[] = ['path' => $path, 'message' => 'Add this text in '.ClientLanguages::nameOf($tenant, $default).'.'];
+            }
+        }
 
         if ($errors !== []) {
-            throw new InvalidWelcomeScreensException(array_map(self::fromSchemaError(...), $errors));
+            throw new InvalidWelcomeScreensException($errors);
         }
     }
 

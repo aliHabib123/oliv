@@ -6,8 +6,8 @@
   "screens": [
     {
       "image": { "url": "https://cdn.yottocode.com/acme/welcome/hero.jpg", "ratio": "welcome" },
-      "title": { "en": "Welcome", "ar": null },
-      "text": { "en": "Shop the new season.", "ar": null },
+      "title": { "en": "Welcome" },
+      "text": { "en": "Shop the new season." },
       "button_label": { "en": "Get started", "ar": "ابدأ الآن" }
     }
   ]

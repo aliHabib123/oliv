@@ -93,7 +93,8 @@ class SettingsPagesTest extends TestCase
 
         $this->setUpPortal();
 
-        $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
+        // An English and Arabic client (card 3.18: text inputs follow the client's languages).
+        $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en']);
     }
 
     public function test_the_three_pages_cover_every_old_field_exactly_once(): void
@@ -259,12 +260,12 @@ class SettingsPagesTest extends TestCase
         Livewire::test(StoreDetails::class)
             ->assertSet('data.store.delivery_eta_text.en', 'Delivery in 60 minutes');
 
-        // English only: Arabic is stored as null (the app falls back to English).
+        // English only: Arabic is left out (the app falls back to English).
         Livewire::test(StoreDetails::class)
             ->set('data.store.delivery_eta_text.ar', '')
             ->call('save')
             ->assertHasNoErrors();
-        $this->assertSame(['en' => 'Delivery in 60 minutes', 'ar' => null], AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config['store']['delivery_eta_text']);
+        $this->assertSame(['en' => 'Delivery in 60 minutes'], AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config['store']['delivery_eta_text']);
 
         // Emptying them removes the keys (and their groups) again.
         Livewire::test(CheckoutOptions::class)
@@ -339,7 +340,7 @@ class SettingsPagesTest extends TestCase
         Livewire::test(StoreDetails::class)
             ->set('data.store.delivery_eta_text.ar', 'التوصيل خلال 60 دقيقة')
             ->call('save')
-            ->assertHasErrors(['data.store.delivery_eta_text.en' => 'required']);
+            ->assertHasErrors(['data.store.delivery_eta_text.en' => 'required_with']);
 
         $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first()?->config['checkout'] ?? null);
     }

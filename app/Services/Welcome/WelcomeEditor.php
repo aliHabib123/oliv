@@ -2,6 +2,9 @@
 
 namespace App\Services\Welcome;
 
+use App\Models\Tenant;
+use App\Services\ClientLanguages;
+use App\Support\LocalizedText;
 use Illuminate\Support\Str;
 
 /**
@@ -30,12 +33,12 @@ class WelcomeEditor
 
     /**
      * Editor state (screens) for a stored document. Optional fields missing from the
-     * document come back empty.
+     * document come back empty (the button label with its built-in text in the client's languages).
      *
      * @param  array<string, mixed>  $welcome
      * @return list<array<string, mixed>>
      */
-    public static function toEditor(array $welcome): array
+    public static function toEditor(array $welcome, ?Tenant $tenant = null): array
     {
         $preset = $welcome['preset'] ?? null;
 
@@ -47,7 +50,7 @@ class WelcomeEditor
         $screens = [];
 
         foreach (range(0, self::screenCount($preset) - 1) as $index) {
-            $screen = self::blankScreen($preset);
+            $screen = self::blankScreen($preset, $tenant);
             $from = $stored[$index] ?? [];
 
             foreach (['title', 'text', 'button_label'] as $key) {
@@ -128,17 +131,19 @@ class WelcomeEditor
      * @param  list<array<string, mixed>>  $screens  current editor screens (raw state)
      * @return array{screens: list<array<string, mixed>>, dropped: list<string>}
      */
-    public static function switchPreset(?string $from, string $to, array $screens): array
+    public static function switchPreset(?string $from, string $to, array $screens, ?Tenant $tenant = null): array
     {
         $screens = array_values(array_filter($screens, 'is_array'));
 
         if (! in_array($from, WelcomeScreens::PRESETS, true) || $screens === []) {
-            return ['screens' => self::blankScreens($to), 'dropped' => []];
+            return ['screens' => self::blankScreens($to, $tenant), 'dropped' => []];
         }
 
         if ($from === $to) {
             return ['screens' => $screens, 'dropped' => []];
         }
+
+        $language = $tenant?->defaultLanguage() ?? ClientLanguages::fallback();
 
         // The content in reading order: the first screen, then the parts after it.
         $first = $screens[0];
@@ -153,18 +158,18 @@ class WelcomeEditor
 
         if ($from === 'benefits') {
             foreach (array_values(array_filter(is_array($first['items'] ?? null) ? $first['items'] : [], 'is_array')) as $index => $item) {
-                $rest[] = ['label' => self::benefitLabel($index, $item), 'image' => null, 'title' => $item['title'] ?? null, 'text' => $item['text'] ?? null, 'icon' => $item['icon'] ?? null];
+                $rest[] = ['label' => self::benefitLabel($index, $item, $language), 'image' => null, 'title' => $item['title'] ?? null, 'text' => $item['text'] ?? null, 'icon' => $item['icon'] ?? null];
             }
         }
 
         $rest = array_values(array_filter($rest, fn (array $part): bool => self::hasImage($part['image']) || self::hasText($part['title']) || self::hasText($part['text'])));
 
-        $target = self::blankScreens($to);
+        $target = self::blankScreens($to, $tenant);
         $target[0]['image'] = $first['image'] ?? $target[0]['image'];
         $target[0]['title'] = $first['title'] ?? null;
         $target[0]['text'] = $first['text'] ?? null;
 
-        if ($from === 'single_hero' && $to !== 'single_hero' && self::hasText($first['button_label'] ?? null) && ($first['button_label'] ?? null) !== self::defaultButtonLabel()) {
+        if ($from === 'single_hero' && $to !== 'single_hero' && self::hasText($first['button_label'] ?? null) && ! self::isDefaultButtonLabel($first['button_label'] ?? null, $tenant)) {
             $dropped[] = 'The button label';
         }
 
@@ -214,18 +219,18 @@ class WelcomeEditor
     /**
      * @return list<array<string, mixed>>
      */
-    public static function blankScreens(string $preset): array
+    public static function blankScreens(string $preset, ?Tenant $tenant = null): array
     {
-        return array_map(fn () => self::blankScreen($preset), range(1, self::screenCount($preset)));
+        return array_map(fn () => self::blankScreen($preset, $tenant), range(1, self::screenCount($preset)));
     }
 
     /**
      * @return array<string, mixed>
      */
-    public static function blankScreen(string $preset): array
+    public static function blankScreen(string $preset, ?Tenant $tenant = null): array
     {
         return match ($preset) {
-            'single_hero' => ['image' => null, 'title' => null, 'text' => null, 'button_label' => self::defaultButtonLabel()],
+            'single_hero' => ['image' => null, 'title' => null, 'text' => null, 'button_label' => self::defaultButtonLabel($tenant)],
             'benefits' => ['image' => null, 'title' => null, 'text' => null, 'items' => self::padItems([])],
             default => ['image' => null, 'title' => null, 'text' => null],
         };
@@ -237,11 +242,25 @@ class WelcomeEditor
     }
 
     /**
-     * @return array{en: string, ar: string}
+     * The single screen's starting button label ("Get started") in the client's languages
+     * (ClientLanguages::builtInText); English only without a client.
+     *
+     * @return array<string, string>
      */
-    public static function defaultButtonLabel(): array
+    public static function defaultButtonLabel(?Tenant $tenant = null): array
     {
-        return LegacyIntroConverter::BUTTON_LABEL;
+        return ClientLanguages::builtInText('storefront.welcome.button_label', $tenant ?? new Tenant);
+    }
+
+    /** Whether a button label is the starting one (in any order of languages). */
+    public static function isDefaultButtonLabel(mixed $label, ?Tenant $tenant = null): bool
+    {
+        $label = LocalizedText::clean($label) ?? [];
+        $default = self::defaultButtonLabel($tenant);
+        ksort($label);
+        ksort($default);
+
+        return $label === $default;
     }
 
     public static function hasText(mixed $text): bool
@@ -250,7 +269,7 @@ class WelcomeEditor
             return trim($text) !== '';
         }
 
-        return is_array($text) && collect(['en', 'ar'])->contains(fn (string $key): bool => is_string($text[$key] ?? null) && trim($text[$key]) !== '');
+        return LocalizedText::clean($text) !== null;
     }
 
     public static function hasImage(mixed $image): bool
@@ -288,9 +307,9 @@ class WelcomeEditor
     /**
      * @param  array<string, mixed>  $item
      */
-    private static function benefitLabel(int $index, array $item): string
+    private static function benefitLabel(int $index, array $item, string $language): string
     {
-        $title = $item['title']['en'] ?? null;
+        $title = LocalizedText::pick($item['title'] ?? null, $language);
 
         return 'Benefit '.($index + 1).(is_string($title) && trim($title) !== '' ? ' ('.Str::limit(trim($title), 40).')' : '');
     }

@@ -86,7 +86,7 @@ class HomeV2ContractTest extends TestCase
             $this->assertFileExists(self::contractsDir()."/sections/v1/{$type}.schema.json");
             $this->assertFileExists(self::contractsDir()."/fixtures/sections-v1/{$type}.json");
         }
-        foreach (['fashion-default', 'grocery-default', 'unknown-section'] as $case) {
+        foreach (['fashion-default', 'grocery-default', 'unknown-section', 'french-client', 'arabic-only'] as $case) {
             $this->assertFileExists(self::contractsDir()."/fixtures/home-v2/{$case}.json");
         }
     }
@@ -241,9 +241,15 @@ class HomeV2ContractTest extends TestCase
         $first = fn (string $type) => fn (stdClass $home) => collect($home->sections)->firstWhere('type', $type);
 
         return [
-            'text missing ar key' => [function (stdClass $h) use ($first) {
-                unset($first('hero')($h)->props->slides[0]->title->ar);
-            }, "missing required 'ar'"],
+            'text with no language' => [function (stdClass $h) use ($first) {
+                $first('hero')($h)->props->slides[0]->title = new stdClass;
+            }, 'needs at least 1 properties'],
+            'untranslated language sent as null' => [function (stdClass $h) use ($first) {
+                $first('hero')($h)->props->slides[0]->title->ar = null;
+            }, 'expected string'],
+            'language name instead of code' => [function (stdClass $h) use ($first) {
+                $first('product_rail')($h)->props->title = (object) ['English' => 'New arrivals'];
+            }, "'English' does not match"],
             'text as plain string' => [function (stdClass $h) use ($first) {
                 $first('product_rail')($h)->props->title = 'New arrivals';
             }, 'expected object'],

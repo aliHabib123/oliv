@@ -10,10 +10,12 @@ use App\Filament\Resources\TenantResource;
 use App\Livewire\WelcomeScreensPreview;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\ClientLanguages;
 use App\Services\Welcome\InvalidWelcomeScreensException;
 use App\Services\Welcome\WelcomeEditor;
 use App\Services\Welcome\WelcomePublisher;
 use App\Services\Welcome\WelcomeScreens as WelcomeDocument;
+use App\Support\LocalizedText;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -143,7 +145,7 @@ class WelcomeScreens extends Page
 
         $this->form->fill([
             'enabled' => $this->preset === null ? true : ($document['enabled'] ?? false) === true,
-            'screens' => WelcomeEditor::toEditor($document),
+            'screens' => WelcomeEditor::toEditor($document, $this->resolveTenant()),
         ]);
 
         $this->refreshPreview();
@@ -159,7 +161,7 @@ class WelcomeScreens extends Page
             return;
         }
 
-        $switch = WelcomeEditor::switchPreset($this->preset, $preset, array_values($this->data['screens'] ?? []));
+        $switch = WelcomeEditor::switchPreset($this->preset, $preset, array_values($this->data['screens'] ?? []), $this->resolveTenant());
 
         if ($switch['dropped'] !== []) {
             $this->mountAction('switchPreset', ['preset' => $preset]);
@@ -182,7 +184,7 @@ class WelcomeScreens extends Page
             ->modalDescription(null)
             ->modalContent(fn (array $arguments) => view('filament.pages.welcome-screens.switch-confirm', [
                 'dropped' => in_array($arguments['preset'] ?? null, WelcomeDocument::PRESETS, true)
-                    ? WelcomeEditor::switchPreset($this->preset, $arguments['preset'], array_values($this->data['screens'] ?? []))['dropped']
+                    ? WelcomeEditor::switchPreset($this->preset, $arguments['preset'], array_values($this->data['screens'] ?? []), $this->resolveTenant())['dropped']
                     : [],
             ]))
             ->modalSubmitActionLabel('Switch layout')
@@ -193,7 +195,7 @@ class WelcomeScreens extends Page
                     return;
                 }
 
-                $this->applyPreset($preset, WelcomeEditor::switchPreset($this->preset, $preset, array_values($this->data['screens'] ?? []))['screens']);
+                $this->applyPreset($preset, WelcomeEditor::switchPreset($this->preset, $preset, array_values($this->data['screens'] ?? []), $this->resolveTenant())['screens']);
             });
     }
 
@@ -203,7 +205,7 @@ class WelcomeScreens extends Page
     protected function applyPreset(string $preset, array $screens): void
     {
         $this->preset = $preset;
-        $this->data['screens'] = array_map(self::rawScreen(...), $screens);
+        $this->data['screens'] = array_map($this->rawScreen(...), $screens);
         $this->data['enabled'] ??= true;
         $this->resetErrorBag();
 
@@ -219,18 +221,20 @@ class WelcomeScreens extends Page
      * @param  array<string, mixed>  $screen
      * @return array<string, mixed>
      */
-    private static function rawScreen(array $screen): array
+    private function rawScreen(array $screen): array
     {
+        $blank = array_fill_keys(ClientLanguages::codesOf($this->resolveTenant()), null);
+
         foreach ($screen as $key => $value) {
             if ($key === 'image' && ! is_array($value)) {
                 $screen[$key] = ['url' => []];
             } elseif (in_array($key, ['title', 'text', 'button_label'], true) && ! is_array($value)) {
-                $screen[$key] = ['en' => null, 'ar' => null];
+                $screen[$key] = $blank;
             } elseif ($key === 'items' && is_array($value)) {
                 $screen[$key] = array_map(fn (array $item): array => [
                     'icon' => $item['icon'] ?? WelcomeDocument::DEFAULT_ICON,
-                    'title' => is_array($item['title'] ?? null) ? $item['title'] : ['en' => null, 'ar' => null],
-                    'text' => is_array($item['text'] ?? null) ? $item['text'] : ['en' => null, 'ar' => null],
+                    'title' => is_array($item['title'] ?? null) ? $item['title'] : $blank,
+                    'text' => is_array($item['text'] ?? null) ? $item['text'] : $blank,
                 ], $value);
             }
         }
@@ -367,7 +371,7 @@ class WelcomeScreens extends Page
                 $path .= ".{$segment}";
             }
 
-            $target = collect([$path, "{$path}.en", "{$path}.url"])
+            $target = collect([$path, "{$path}.".$this->resolveTenant()->defaultLanguage(), "{$path}.url"])
                 ->first(fn (string $candidate) => $fields->has($candidate)) ?? 'data.screens';
 
             $messages[$target] ??= $error['message'];
@@ -458,28 +462,28 @@ class WelcomeScreens extends Page
                 'single_hero' => [
                     $this->screenSection(0, 'Your welcome screen', [
                         $this->image()->required(),
-                        LocalizedTextInput::make('title')->label('Title')->required()->maxLength(80),
-                        LocalizedTextInput::make('text')->label('Text')->multiline()->required()->maxLength(300),
-                        LocalizedTextInput::make('button_label')->label('Button label')->required()->maxLength(30),
+                        $this->text('title')->label('Title')->required()->maxLength(80),
+                        $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
+                        $this->text('button_label')->label('Button label')->required()->maxLength(30),
                     ]),
                 ],
                 'carousel' => array_map(fn (int $index): Section => $this->screenSection($index, 'Slide '.($index + 1), [
                     $this->image()->required(),
-                    LocalizedTextInput::make('title')->label('Title')->required()->maxLength(80),
-                    LocalizedTextInput::make('text')->label('Text')->multiline()->required()->maxLength(300),
+                    $this->text('title')->label('Title')->required()->maxLength(80),
+                    $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
                 ]), range(0, WelcomeEditor::SLIDES - 1)),
                 'benefits' => [
                     $this->screenSection(0, 'Your benefits screen', [
                         $this->image()->label('Image (optional)'),
-                        LocalizedTextInput::make('title')->label('Title')->required()->maxLength(80),
-                        LocalizedTextInput::make('text')->label('Text')->multiline()->required()->maxLength(300),
+                        $this->text('title')->label('Title')->required()->maxLength(80),
+                        $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
                         Forms\Components\Repeater::make('items')
                             ->label('Benefits')
                             ->helperText('Between '.WelcomeEditor::MIN_BENEFITS.' and '.WelcomeEditor::MAX_BENEFITS.'. Pick the icon that fits each one.')
                             ->schema([
                                 BenefitIconPicker::make('icon'),
-                                LocalizedTextInput::make('title')->label('Benefit')->required()->maxLength(60),
-                                LocalizedTextInput::make('text')->label('Details')->maxLength(120),
+                                $this->text('title')->label('Benefit')->required()->maxLength(60),
+                                $this->text('text')->label('Details')->maxLength(120),
                             ])
                             ->minItems(WelcomeEditor::MIN_BENEFITS)
                             ->maxItems(WelcomeEditor::MAX_BENEFITS)
@@ -488,7 +492,7 @@ class WelcomeScreens extends Page
                             ->reorderableWithButtons()
                             ->collapsible()
                             ->cloneable(false)
-                            ->itemLabel(fn (array $state): ?string => $state['title']['en'] ?? null)
+                            ->itemLabel(fn (array $state): ?string => LocalizedText::pick($state['title'] ?? null, $this->resolveTenant()->defaultLanguage()))
                             ->required(),
                     ]),
                 ],
@@ -512,6 +516,12 @@ class WelcomeScreens extends Page
             ->compact();
     }
 
+    /** Text shoppers read, with an input per language of the client. */
+    private function text(string $name): LocalizedTextInput
+    {
+        return LocalizedTextInput::make($name)->tenant(fn (): Tenant => $this->resolveTenant());
+    }
+
     private function image(): SectionImageUpload
     {
         return SectionImageUpload::make('image', WelcomeDocument::RATIO)
@@ -529,6 +539,7 @@ class WelcomeScreens extends Page
                     ->viewData(fn (): array => [
                         'preset' => $this->preset,
                         'presets' => WelcomeEditor::PRESET_LABELS,
+                        'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
                         'draft' => $this->draftStatus(),
                     ]),
 

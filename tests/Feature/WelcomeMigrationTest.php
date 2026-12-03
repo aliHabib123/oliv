@@ -33,7 +33,7 @@ class WelcomeMigrationTest extends TestCase
 
     private static function t(string $en): array
     {
-        return ['en' => $en, 'ar' => null];
+        return ['en' => $en];
     }
 
     private static function features(array $titles, string $sectionTitle = 'WHY CHOOSE US?'): array

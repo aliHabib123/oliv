@@ -68,6 +68,7 @@ class HomeScreenEditorTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', $themeKey)->value('id'),
+            'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en',
         ]);
         $tenant->forceFill(['shopify_shop_domain' => strtolower($name).'.myshopify.com', 'shopify_storefront_token' => 'token'])->save();
 
@@ -86,19 +87,19 @@ class HomeScreenEditorTest extends TestCase
             ['id' => 'sec_hero', 'type' => 'hero', 'version' => 1, 'visible' => true, 'props' => [
                 'slides' => [[
                     'image' => ['url' => 'https://cdn.example.com/hero.jpg', 'ratio' => 'hero'],
-                    'badge' => ['en' => 'New', 'ar' => null],
-                    'cta_label' => ['en' => 'Shop now', 'ar' => null],
+                    'badge' => ['en' => 'New'],
+                    'cta_label' => ['en' => 'Shop now'],
                     'link' => ['type' => 'collection', 'value' => 'fake-collection-women'],
                 ]],
             ]],
             ['id' => 'sec_rail', 'type' => 'product_rail', 'version' => 1, 'visible' => true, 'props' => [
-                'title' => ['en' => 'Picks', 'ar' => null],
+                'title' => ['en' => 'Picks'],
                 'source' => ['type' => 'manual', 'product_ids' => ['fake-product-1', 'fake-product-2']],
                 'limit' => 2,
             ]],
             ['id' => 'sec_promo', 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'props' => [
                 'image' => ['url' => 'https://cdn.example.com/promo.jpg', 'ratio' => 'banner'],
-                'title' => ['en' => 'Sale', 'ar' => null],
+                'title' => ['en' => 'Sale'],
             ]],
         ];
     }
@@ -155,7 +156,7 @@ class HomeScreenEditorTest extends TestCase
 
         $page->assertOk()
             ->assertSee(['Announcement bar', 'Hero banner', 'Shop by category', 'Shop by brand', 'Product row', 'Promo banner', 'Two banners'])
-            ->assertSee(['When tapped, open', 'Products shown', 'Show on the home screen', 'in Arabic']);
+            ->assertSee(['When tapped, open', 'Products shown', 'Show on the home screen', 'Title (English)', 'Title (العربية)']);
     }
 
     // ---------- Allowed types and caps ----------
@@ -202,7 +203,7 @@ class HomeScreenEditorTest extends TestCase
 
         Livewire::test(HomeScreen::class)
             ->set('data.sections.injected', ['type' => 'shop_by_brand', 'data' => ['id' => 'sec_brand', 'visible' => true, 'props' => [
-                'items' => [['link' => ['type' => 'brand', 'value' => 'Maison Nour'], 'title' => ['en' => 'Maison Nour', 'ar' => null]]],
+                'items' => [['link' => ['type' => 'brand', 'value' => 'Maison Nour'], 'title' => ['en' => 'Maison Nour']]],
             ]]])
             ->call('publish')
             ->assertHasErrors(['data.sections']);
@@ -243,13 +244,13 @@ class HomeScreenEditorTest extends TestCase
 
         $page->set("data.sections.{$rail}.data.props.title", ['en' => '  Best sellers ', 'ar' => 'الأكثر مبيعاً'])
             ->set("data.sections.{$promo}.data.props.title", ['en' => 'Summer sale', 'ar' => ''])
-            ->set("data.sections.{$promo}.data.props.text", ['en' => '', 'ar' => null])
+            ->set("data.sections.{$promo}.data.props.text", ['en' => ''])
             ->call('publish')
             ->assertHasNoErrors();
 
         $sections = collect($this->defaultTab->fresh()->sections)->keyBy('id');
         $this->assertSame(['en' => 'Best sellers', 'ar' => 'الأكثر مبيعاً'], $sections['sec_rail']['props']['title']);
-        $this->assertSame(['en' => 'Summer sale', 'ar' => null], $sections['sec_promo']['props']['title']);
+        $this->assertSame(['en' => 'Summer sale'], $sections['sec_promo']['props']['title']);
         $this->assertArrayNotHasKey('text', $sections['sec_promo']['props']);
     }
 
@@ -297,7 +298,7 @@ class HomeScreenEditorTest extends TestCase
     {
         $page = Livewire::test(HomeScreen::class)
             ->set('data.sections.pair', ['type' => 'banner_pair', 'data' => ['id' => 'sec_pair', 'visible' => true, 'props' => [
-                'items' => ['only' => ['image' => ['url' => ['https://cdn.example.com/a.jpg']], 'title' => ['en' => 'A', 'ar' => null], 'link' => ['type' => null, 'value' => null]]],
+                'items' => ['only' => ['image' => ['url' => ['https://cdn.example.com/a.jpg']], 'title' => ['en' => 'A'], 'link' => ['type' => null, 'value' => null]]],
             ]]])
             ->call('publish')
             ->assertHasErrors(['data.sections.pair.data.props.items']);
@@ -391,8 +392,8 @@ class HomeScreenEditorTest extends TestCase
     {
         $page = Livewire::test(HomeScreen::class)
             ->set('data.sections.grid', ['type' => 'shop_by_category', 'data' => ['id' => 'sec_grid', 'visible' => true, 'props' => [
-                'title' => ['en' => null, 'ar' => null],
-                'items' => ['one' => ['link' => ['type' => 'brand', 'value' => 'Maison Nour'], 'title' => ['en' => 'Nour', 'ar' => null], 'image' => ['url' => []]]],
+                'title' => ['en' => null],
+                'items' => ['one' => ['link' => ['type' => 'brand', 'value' => 'Maison Nour'], 'title' => ['en' => 'Nour'], 'image' => ['url' => []]]],
             ]]])
             ->call('publish')
             ->assertHasErrors(['data.sections.grid.data.props.items.one.link.type']);
@@ -402,7 +403,7 @@ class HomeScreenEditorTest extends TestCase
             ->assertHasNoErrors();
 
         $grid = collect($this->defaultTab->fresh()->sections)->firstWhere('id', 'sec_grid');
-        $this->assertSame([['link' => ['type' => 'category', 'value' => 'fake-collection-women'], 'title' => ['en' => 'Nour', 'ar' => null]]], $grid['props']['items']);
+        $this->assertSame([['link' => ['type' => 'category', 'value' => 'fake-collection-women'], 'title' => ['en' => 'Nour']]], $grid['props']['items']);
     }
 
     // ---------- Client scoping ----------
@@ -411,7 +412,7 @@ class HomeScreenEditorTest extends TestCase
     {
         $other = $this->makeTenant('Other', 'fashion');
         $otherSections = [['id' => 'sec_other', 'type' => 'product_rail', 'version' => 1, 'visible' => true, 'props' => [
-            'title' => ['en' => 'Other shop', 'ar' => null], 'source' => ['type' => 'newest'], 'limit' => 5,
+            'title' => ['en' => 'Other shop'], 'source' => ['type' => 'newest'], 'limit' => 5,
         ]]];
         $otherTab = HomeTab::create([
             'tenant_id' => $other->id,

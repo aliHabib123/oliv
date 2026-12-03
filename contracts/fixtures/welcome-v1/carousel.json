@@ -11,8 +11,8 @@
     },
     {
       "image": { "url": "https://cdn.yottocode.com/acme/welcome/slide-2.jpg", "ratio": "welcome" },
-      "title": { "en": "Delivered in 30 minutes", "ar": null },
-      "text": { "en": "Order before 10 pm for delivery tonight.", "ar": null }
+      "title": { "en": "Delivered in 30 minutes" },
+      "text": { "en": "Order before 10 pm for delivery tonight." }
     },
     {
       "image": { "url": "https://cdn.yottocode.com/acme/welcome/slide-3.jpg", "ratio": "welcome", "alt": { "en": "A basket of groceries", "ar": "سلة مشتريات" } },

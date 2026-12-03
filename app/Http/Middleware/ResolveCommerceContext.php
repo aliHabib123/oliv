@@ -38,7 +38,7 @@ class ResolveCommerceContext
         foreach ($request->getLanguages() as $locale) {
             $language = strtolower(strtok($locale, '_-'));
 
-            if (in_array($language, CommerceContext::LANGUAGES, true)) {
+            if (in_array($language, CommerceContext::languages(), true)) {
                 return $language;
             }
         }

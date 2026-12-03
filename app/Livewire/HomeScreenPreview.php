@@ -13,8 +13,8 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Phone preview of a home tab's sections (v2), styled by the client's theme, with an
- * English / Arabic switch. On the Home screen page it follows the editor (draft) through
+ * Phone preview of a home tab's sections (v2), styled by the client's theme, with a
+ * switch between the client's languages (none for a one-language client). On the Home screen page it follows the editor (draft) through
  * the `home-preview-updated` event; elsewhere (preset and tab previews) it shows the
  * sections it was given.
  *
@@ -32,6 +32,7 @@ class HomeScreenPreview extends Component
     #[Locked]
     public array $sections = [];
 
+    /** The preview language: one of the client's languages, their default language at first. */
     public string $locale = 'en';
 
     /**
@@ -55,6 +56,15 @@ class HomeScreenPreview extends Component
     {
         $this->sections = self::limit($sections);
         $this->followsEditor = $followsEditor;
+        $this->locale = ($tenant = $this->tenant()) ? $tenant->defaultLanguage() : $this->locale;
+    }
+
+    /** The signed-in user's own client. */
+    private function tenant(): ?Tenant
+    {
+        $tenantId = auth()->user()?->tenant_id;
+
+        return $tenantId ? Tenant::find($tenantId) : null;
     }
 
     /**
@@ -72,7 +82,8 @@ class HomeScreenPreview extends Component
 
     public function setLocale(string $locale): void
     {
-        $this->locale = in_array($locale, HomePreview::LOCALES, true) ? $locale : 'en';
+        $tenant = $this->tenant();
+        $this->locale = $tenant ? HomePreview::locale($tenant, $locale) : $this->locale;
     }
 
     public function previewNow(): void
@@ -98,13 +109,13 @@ class HomeScreenPreview extends Component
 
     public function render(): View
     {
-        $tenantId = auth()->user()?->tenant_id;
-        $tenant = $tenantId ? Tenant::find($tenantId) : null;
+        $tenant = $this->tenant();
         $timezone = $tenant?->timezoneName() ?? Tenant::DEFAULT_TIMEZONE;
         $at = self::previewMoment($this->previewAt, $timezone);
 
         return view('livewire.home-screen-preview', [
             'preview' => $tenant ? app(HomePreview::class)->build($tenant, $this->sections, $this->locale, $at) : null,
+            'languages' => $tenant?->contentLanguages() ?? [],
             'previewingLater' => $at !== null,
             'previewAtLabel' => $at !== null ? ClientTime::format($at, $timezone) : null,
             'timezoneLabel' => ClientTime::label($timezone, $at),

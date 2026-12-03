@@ -10,7 +10,7 @@
       "text": { "en": "Everything you need, without the hassle.", "ar": "كل ما تحتاجه بلا عناء." },
       "items": [
         { "icon": "truck", "title": { "en": "Free delivery", "ar": "توصيل مجاني" }, "text": { "en": "On orders over AED 100.", "ar": "للطلبات فوق 100 درهم." } },
-        { "icon": "return", "title": { "en": "Easy returns", "ar": "إرجاع سهل" }, "text": { "en": "Within 14 days.", "ar": null } },
+        { "icon": "return", "title": { "en": "Easy returns", "ar": "إرجاع سهل" }, "text": { "en": "Within 14 days." } },
         { "icon": "secure", "title": { "en": "Secure payment", "ar": "دفع آمن" } },
         { "icon": "support", "title": { "en": "24/7 support", "ar": "دعم على مدار الساعة" }, "text": { "en": "Chat with us any time.", "ar": "تحدث معنا في أي وقت." } }
       ]

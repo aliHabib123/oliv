@@ -4,12 +4,14 @@ namespace App\Services\Home;
 
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\ClientLanguages;
 use App\Support\ClientTime;
+use App\Support\LocalizedText;
 use Illuminate\Support\Carbon;
 
 /**
  * Data for the Home screen editor's phone preview: a tab's sections (the draft, as the
- * editor holds it) ready to draw in English or Arabic, styled by the client's theme tokens.
+ * editor holds it) ready to draw in one of the client's languages, styled by the client's theme tokens.
  *
  * Unlike /v1/home nothing is left out: hidden sections, sections outside their schedule and
  * grids with nothing to show are kept, with a note, so the client sees the whole tab.
@@ -18,8 +20,6 @@ use Illuminate\Support\Carbon;
  */
 class HomePreview
 {
-    public const LOCALES = ['en', 'ar'];
-
     /** Cards drawn per product row. */
     private const RAIL_CARDS = 6;
 
@@ -45,9 +45,10 @@ class HomePreview
 
     /**
      * @param  list<array<string, mixed>>  $sections  section envelopes (contracts/sections/v1)
-     * @return array{locale: string, dir: string, style: string, font_url: ?string, sections: list<array<string, mixed>>}
+     * @param  string|null  $locale  one of the client's languages; their default language otherwise
+     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>, sections: list<array<string, mixed>>}
      */
-    public function build(Tenant $tenant, array $sections, string $locale = 'en', ?Carbon $now = null): array
+    public function build(Tenant $tenant, array $sections, ?string $locale = null, ?Carbon $now = null): array
     {
         $screen = $this->screen($tenant, $locale);
         $locale = $screen['locale'];
@@ -73,38 +74,45 @@ class HomePreview
     }
 
     /**
-     * The phone screen for the client's theme (with its brand colours) in a language: direction, theme tokens as CSS
-     * custom properties and the theme font. Shared with the Welcome screens preview.
+     * The phone screen for the client's theme (with its brand colours) in one of the client's languages (their
+     * default language when $locale isn't one): direction, theme tokens as CSS custom properties and the theme
+     * font. Shared with the Welcome screens preview.
      *
-     * @return array{locale: string, dir: string, style: string, font_url: ?string}
+     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
      */
-    public function screen(Tenant $tenant, string $locale = 'en'): array
+    public function screen(Tenant $tenant, ?string $locale = null): array
     {
-        return $this->contractScreen(ThemeBranding::themeFor($tenant), $locale);
+        return $this->contractScreen(ThemeBranding::themeFor($tenant), self::locale($tenant, $locale));
+    }
+
+    /** $locale when it is one of the client's languages, else the client's default language. */
+    public static function locale(Tenant $tenant, ?string $locale): string
+    {
+        return in_array($locale, ClientLanguages::codesOf($tenant), true) ? $locale : $tenant->defaultLanguage();
     }
 
     /**
      * The phone screen for a theme, before any client uses it (onboarding theme choice).
      *
-     * @return array{locale: string, dir: string, style: string, font_url: ?string}
+     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
      */
     public function themeScreen(?Theme $theme, string $locale = 'en'): array
     {
-        return $this->contractScreen($theme?->toContract(), $locale);
+        return $this->contractScreen($theme?->toContract(), preg_match(LocalizedText::CODE_PATTERN, $locale) ? $locale : ClientLanguages::fallback());
     }
 
     /**
      * @param  array<string, mixed>|null  $theme  themes/v1 contract shape
-     * @return array{locale: string, dir: string, style: string, font_url: ?string}
+     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
      */
     private function contractScreen(?array $theme, string $locale): array
     {
-        $locale = in_array($locale, self::LOCALES, true) ? $locale : 'en';
         $font = $this->fontFamily($theme, $locale);
 
         return [
             'locale' => $locale,
-            'dir' => $locale === 'ar' ? 'rtl' : 'ltr',
+            'dir' => ClientLanguages::direction($locale),
+            'words' => self::words($locale),
             'style' => $this->style($theme, $font),
             'font_url' => $font ? 'https://fonts.bunny.net/css?family='.str_replace(' ', '-', strtolower($font)).':400,500,600,700&display=swap' : null,
         ];
@@ -118,7 +126,7 @@ class HomePreview
     {
         $type = $section['type'];
         $props = is_array($section['props'] ?? null) ? $section['props'] : [];
-        $t = fn (mixed $text): ?string => self::text($text, $locale);
+        $t = fn (mixed $text): ?string => self::text($text, $locale, $tenant->defaultLanguage());
 
         $choice = fn (string $key, array $allowed, string $default): string => in_array($props[$key] ?? null, $allowed, true) ? $props[$key] : $default;
 
@@ -374,31 +382,35 @@ class HomePreview
     private function fontFamily(?array $theme, string $locale): ?string
     {
         $family = $theme['tokens']['typography']['font_family'] ?? null;
-        $font = is_array($family) ? ($family[$locale] ?? $family['en'] ?? null) : $family;
+        $font = is_array($family) ? ($family[$locale] ?? $family[explode('-', $locale)[0]] ?? $family['en'] ?? null) : $family;
 
         return is_string($font) && preg_match('/^[A-Za-z0-9 ]{1,40}$/', $font) ? $font : null;
     }
 
     /**
-     * A {en, ar} text in the preview language; Arabic falls back to English like the app.
+     * The app's own words drawn around the content (lang/{code}/storefront.php), English when the app
+     * has no translation in the language.
+     *
+     * @return array<string, string>
      */
-    public static function text(mixed $text, string $locale): ?string
+    public static function words(string $locale): array
     {
-        if (is_string($text)) {
-            return trim($text) !== '' ? trim($text) : null;
+        $words = [];
+
+        foreach (['see_all', 'view_all'] as $word) {
+            $key = "storefront.home.{$word}";
+            $words[$word] = ClientLanguages::translation($key, $locale) ?? (string) __($key, [], 'en');
         }
 
-        if (! is_array($text)) {
-            return null;
-        }
+        return $words;
+    }
 
-        foreach ([$locale, 'en'] as $key) {
-            if (is_string($text[$key] ?? null) && trim($text[$key]) !== '') {
-                return trim($text[$key]);
-            }
-        }
-
-        return null;
+    /**
+     * A text in the preview language, else the client's default language, else any, like the app.
+     */
+    public static function text(mixed $text, string $locale, string $fallback = 'en'): ?string
+    {
+        return LocalizedText::pick($text, $locale, $fallback);
     }
 
     public static function image(mixed $image): ?string

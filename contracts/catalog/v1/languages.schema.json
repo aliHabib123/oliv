@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/catalog/v1/languages.schema.json",
   "title": "Catalog languages v1",
-  "description": "Response of GET /v1/catalog/languages: the languages the app can offer the shopper, i.e. the languages the client's store translates its catalog into that YottoCode supports (en, ar). Never empty: a store with none of them answers English only. default_language is the store's own default when supported, else the first listed, and is always in languages. The list can depend on the shopper's country (X-Country header or country query) where the store has per-country languages. The app shows a language picker only when there is more than one language, and sends the chosen code as Accept-Language. A 503 means the store couldn't be reached; the app keeps the list it had.",
+  "description": "Response of GET /v1/catalog/languages: the client's languages, i.e. the languages the client's store publishes its catalog in that the app supports, in the store's order with the default first. The server keeps one list of supported languages (en and ar today; a regional variant such as en-GB counts as its language) and offers only those; the schema does not fix the list, so adding a language needs no contract change. A client may be English and Arabic, French and English, Arabic only, and so on. The list is stored on the client: read from the store when the client connects it (or on the first call), and staff can change it and the default. Never empty: English only when the store offers none of the supported languages. default_language is the store's primary language (or the first supported one, or the one staff picked) and is always in languages. These are also the keys of every localized_text (sections, welcome): the client's default language is always present there. The app derives text direction from the code (ar, he, fa, ur are right-to-left); the payload carries no direction. The list is the same in every shopper country. The app shows a language picker only when there is more than one language, and sends the chosen code as Accept-Language. A 503 means no list is stored yet and the store couldn't be reached; the app keeps the list it had.",
   "type": "object",
   "required": ["ok", "data"],
   "additionalProperties": false,
@@ -17,21 +17,20 @@
         "languages": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 2,
           "items": { "$ref": "#/$defs/language" }
         }
       }
     }
   },
   "$defs": {
-    "code": { "enum": ["en", "ar"] },
+    "code": { "$ref": "../../sections/v1/common.schema.json#/$defs/language_code" },
     "language": {
       "type": "object",
       "required": ["code", "name"],
       "additionalProperties": false,
       "properties": {
         "code": { "$ref": "#/$defs/code" },
-        "name": { "type": "string", "minLength": 1, "description": "The language's name in itself, from the store, e.g. English, العربية." }
+        "name": { "type": "string", "minLength": 1, "description": "The language's name in itself, from the store, e.g. English, Français, العربية." }
       }
     }
   }

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Jobs\SyncClientLanguages;
+use App\Services\ClientLanguages;
 use App\Services\Home\HomeTabCache;
 use App\Services\Overview\ClientOverview;
 use App\Services\Welcome\WelcomeScreens;
@@ -35,6 +37,8 @@ class Tenant extends Model
         'home_layout',
         'theme_id',
         'timezone',
+        'languages',
+        'default_language',
     ];
 
     /** Time zone for clients who haven't picked one (Store details). */
@@ -49,6 +53,7 @@ class Tenant extends Model
         'welcome_screens_published_at' => 'datetime',
         'shopify_admin_token_expires_at' => 'datetime',
         'shopify_connected_at' => 'datetime',
+        'languages' => 'array',
     ];
 
     protected static function booted(): void
@@ -75,6 +80,14 @@ class Tenant extends Model
             }
         });
 
+        // Card 3.18: a connected store fills the client's languages while none are stored. A stored set
+        // (e.g. edited by staff) is kept on a reconnect; staff refresh it with "Use the store's languages".
+        static::created(function (Tenant $tenant): void {
+            if ($tenant->shopify_connected_at !== null && ! ClientLanguages::hasStored($tenant)) {
+                SyncClientLanguages::dispatch($tenant->id)->afterCommit();
+            }
+        });
+
         static::updated(function (Tenant $tenant): void {
             if ($tenant->wasChanged(['theme_id', 'home_layout'])) {
                 DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));
@@ -90,6 +103,10 @@ class Tenant extends Model
             if ($tenant->wasChanged('theme_id')) {
                 DB::afterCommit(fn () => ClientOverview::forgetLiveContent($tenant->id));
             }
+
+            if ($tenant->wasChanged('shopify_connected_at') && $tenant->shopify_connected_at !== null && ! ClientLanguages::hasStored($tenant)) {
+                SyncClientLanguages::dispatch($tenant->id)->afterCommit();
+            }
         });
     }
 
@@ -104,6 +121,22 @@ class Tenant extends Model
         return is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(), true)
             ? $timezone
             : self::DEFAULT_TIMEZONE;
+    }
+
+    /**
+     * The languages the client's content is written in, default first (ClientLanguages).
+     *
+     * @return list<array{code: string, name: string}>
+     */
+    public function contentLanguages(): array
+    {
+        return ClientLanguages::of($this);
+    }
+
+    /** The language every text of the client's content has (ClientLanguages). */
+    public function defaultLanguage(): string
+    {
+        return ClientLanguages::defaultOf($this);
     }
 
     /**

@@ -42,6 +42,7 @@ class AppConfigV1ContractTest extends TestCase
                 'contact_us' => 'https://freshmarket.example/contact',
             ],
             'checkout' => ['currency' => 'AED', 'minimum_order_amount' => 6000, 'free_delivery_threshold' => 15000],
+            'store' => ['delivery_eta_text' => ['en' => 'Delivery in 60 minutes', 'ar' => 'التوصيل خلال 60 دقيقة']],
         ]],
     ];
 
@@ -145,6 +146,12 @@ class AppConfigV1ContractTest extends TestCase
             'about us page relative' => ['branded-grocery', function (stdClass $c) {
                 $c->config->static_pages->about_us = '/about';
             }, 'about_us'],
+            'delivery text with a null language' => ['branded-grocery', function (stdClass $c) {
+                $c->config->store->delivery_eta_text->ar = null;
+            }, 'delivery_eta_text'],
+            'delivery text as a plain string' => ['branded-grocery', function (stdClass $c) {
+                $c->config->store->delivery_eta_text = 'Delivery in 60 minutes';
+            }, 'delivery_eta_text'],
             'contact us page null' => ['branded-grocery', function (stdClass $c) {
                 $c->config->static_pages->contact_us = null;
             }, 'expected string'],

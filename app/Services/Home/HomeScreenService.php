@@ -75,7 +75,7 @@ class HomeScreenService
             return $layout->sections ?? [];
         }
 
-        return $this->converter->convert($tenant->home_layout ?? [], ['tenant_id' => $tenant->id]);
+        return $this->converter->convert($tenant->home_layout ?? [], ['tenant_id' => $tenant->id], $tenant->defaultLanguage());
     }
 
     /**

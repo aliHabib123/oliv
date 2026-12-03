@@ -5,6 +5,7 @@ namespace App\Services\Home;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Support\LocalizedText;
 use Illuminate\Support\Str;
 
 /**
@@ -62,7 +63,7 @@ class ThemeSwitchPreview
 
                 $hidden[] = [
                     'tab' => $tab,
-                    'section' => $this->sectionName($section),
+                    'section' => $this->sectionName($section, $tenant->defaultLanguage()),
                     'reason' => $this->reason($section['type'], $to),
                 ];
             }
@@ -94,7 +95,7 @@ class ThemeSwitchPreview
 
         // Same fallback as HomeScreenService: without a default tab, shoppers get the client's own banners.
         if (! $homeTabs->contains('is_default', true) && ! empty($tenant->home_layout)) {
-            $tabs[] = ['Default tab', array_values($this->converter->convert($tenant->home_layout, ['tenant_id' => $tenant->id]))];
+            $tabs[] = ['Default tab', array_values($this->converter->convert($tenant->home_layout, ['tenant_id' => $tenant->id], $tenant->defaultLanguage()))];
         }
 
         return $tabs;
@@ -136,13 +137,13 @@ class ThemeSwitchPreview
         return $shown;
     }
 
-    private function sectionName(array $section): string
+    private function sectionName(array $section, string $language): string
     {
         $label = self::typeLabel($section['type']);
         $props = $section['props'] ?? [];
 
         $title = $props['title'] ?? $props['slides'][0]['title'] ?? null;
-        $title = is_array($title) ? ($title['en'] ?? null) : $title;
+        $title = LocalizedText::pick($title, $language);
 
         return is_string($title) && $title !== '' ? "{$label}: {$title}" : $label;
     }

@@ -72,7 +72,7 @@ class HomeSchedulingTest extends TestCase
 
         return $section + ['props' => [
             'image' => ['url' => 'https://cdn.example.com/promo.jpg', 'ratio' => 'banner'],
-            'title' => ['en' => $title, 'ar' => null],
+            'title' => ['en' => $title],
         ]];
     }
 

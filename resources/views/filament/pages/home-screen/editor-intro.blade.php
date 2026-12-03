@@ -25,7 +25,9 @@
     <p class="text-sm text-gray-600 dark:text-gray-300">
         Add, hide and drag sections to build this tab.
         The list shows every kind of section your app can use.
-        Text can be written in English and Arabic; shoppers using Arabic see English where there is no Arabic text.
+        @if ($languagesNote ?? null)
+            {{ $languagesNote }}
+        @endif
     </p>
 
     @if (! empty($leftOut))

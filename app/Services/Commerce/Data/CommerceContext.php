@@ -15,8 +15,6 @@ final readonly class CommerceContext implements Arrayable
 {
     use SerializesData;
 
-    public const LANGUAGES = ['en', 'ar'];
-
     private const COUNTRIES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ '
         .'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR '
         .'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP '
@@ -29,13 +27,23 @@ final readonly class CommerceContext implements Arrayable
         public ?string $language = null,
         public ?string $country = null,
     ) {
-        if ($language !== null && ! in_array($language, self::LANGUAGES, true)) {
+        if ($language !== null && ! in_array($language, self::languages(), true)) {
             throw new InvalidArgumentException("Unsupported language [{$language}].");
         }
 
         if ($country !== null && ! self::isCountry($country)) {
             throw new InvalidArgumentException("Invalid country [{$country}].");
         }
+    }
+
+    /**
+     * Languages a shopper may ask for: the ones the app supports (config yottocode.supported_languages).
+     *
+     * @return list<string>
+     */
+    public static function languages(): array
+    {
+        return array_keys(config('yottocode.supported_languages', ['en' => 'English']));
     }
 
     /**

@@ -48,6 +48,8 @@ class HomeGridSourcesTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', 'fashion')->value('id'),
+            'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']],
+            'default_language' => 'en',
         ]);
 
         $this->store = $this->storeWithMenu();
@@ -98,7 +100,7 @@ class HomeGridSourcesTest extends TestCase
     private function grid(string $type, ?array $source, array $items = []): array
     {
         return ['id' => "sec_{$type}", 'type' => $type, 'version' => 1, 'visible' => true, 'props' => array_filter([
-            'title' => ['en' => 'Shop', 'ar' => null],
+            'title' => ['en' => 'Shop'],
             'items' => $items,
             'source' => $source,
         ], fn ($value) => $value !== null)];
@@ -123,7 +125,7 @@ class HomeGridSourcesTest extends TestCase
     {
         return array_filter([
             'link' => ['type' => $type, 'value' => $value],
-            'title' => ['en' => $en, 'ar' => $ar],
+            'title' => array_filter(['en' => $en, 'ar' => $ar]),
             'image' => $image ? ['url' => $image, 'ratio' => $ratio] : null,
         ]);
     }
@@ -141,6 +143,27 @@ class HomeGridSourcesTest extends TestCase
             $this->item('category', 'c-women', 'Women', 'نساء', 'https://cdn.example.com/women.jpg'),
             $this->item('category', 'c-men', 'Men'),
         ], $sections[0]['props']['items']);
+    }
+
+    public function test_menu_titles_follow_the_clients_languages(): void
+    {
+        $this->saveSections([$this->grid('shop_by_category', ['type' => 'menu'])]);
+
+        // Arabic default: the menu is read in Arabic first, English only translates.
+        $this->tenant->forceFill(['default_language' => 'ar'])->save();
+        $this->assertSame([
+            ['link' => ['type' => 'category', 'value' => 'c-women'], 'title' => ['ar' => 'نساء', 'en' => 'Women'], 'image' => ['url' => 'https://cdn.example.com/women.jpg', 'ratio' => 'tile']],
+            ['link' => ['type' => 'category', 'value' => 'c-men'], 'title' => ['ar' => 'Men']],
+        ], $this->home()[0]['props']['items']);
+
+        // English only: the store is not asked for Arabic.
+        $this->tenant->forceFill(['languages' => [['code' => 'en', 'name' => 'English']], 'default_language' => 'en'])->save();
+        $this->store->calls = [];
+        $this->assertSame([
+            $this->item('category', 'c-women', 'Women', null, 'https://cdn.example.com/women.jpg'),
+            $this->item('category', 'c-men', 'Men'),
+        ], $this->home()[0]['props']['items']);
+        $this->assertSame('en', $this->store->context->language);
     }
 
     public function test_menu_source_with_a_parent_gives_its_children(): void
@@ -181,7 +204,7 @@ class HomeGridSourcesTest extends TestCase
         $picked = [$this->item('brand', 'Maison Nour', 'Maison Nour')];
         $this->saveSections([$this->grid('shop_by_brand', null, $picked)]);
 
-        $this->assertSame(['title' => ['en' => 'Shop', 'ar' => null], 'items' => $picked], $this->home()[0]['props']);
+        $this->assertSame(['title' => ['en' => 'Shop'], 'items' => $picked], $this->home()[0]['props']);
         $this->assertSame([], $this->store->calls);
     }
 

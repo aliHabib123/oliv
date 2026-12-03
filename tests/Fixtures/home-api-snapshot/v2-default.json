@@ -138,20 +138,17 @@
                             "ratio": "hero"
                         },
                         "badge": {
-                            "en": "New in",
-                            "ar": null
+                            "en": "New in"
                         },
                         "subtitle": {
-                            "en": "Autumn edit",
-                            "ar": null
+                            "en": "Autumn edit"
                         },
                         "link": {
                             "type": "product",
                             "value": "gid://shopify/Product/1"
                         },
                         "cta_label": {
-                            "en": "Shop now",
-                            "ar": null
+                            "en": "Shop now"
                         }
                     },
                     {
@@ -160,8 +157,7 @@
                             "ratio": "hero"
                         },
                         "badge": {
-                            "en": "Second slide",
-                            "ar": null
+                            "en": "Second slide"
                         },
                         "link": {
                             "type": "url",
@@ -178,8 +174,7 @@
             "visible": true,
             "props": {
                 "title": {
-                    "en": "Categories",
-                    "ar": null
+                    "en": "Categories"
                 },
                 "items": [
                     {
@@ -188,8 +183,7 @@
                             "value": "gid://shopify/Collection/1"
                         },
                         "title": {
-                            "en": "Women",
-                            "ar": null
+                            "en": "Women"
                         },
                         "image": {
                             "url": "https://cdn.test/storage/home-layout/c.jpg",
@@ -202,8 +196,7 @@
                             "value": "gid://shopify/Collection/2"
                         },
                         "title": {
-                            "en": "Men",
-                            "ar": null
+                            "en": "Men"
                         },
                         "image": {
                             "url": "https://cdn.test/storage/home-layout/d.jpg",
@@ -220,8 +213,7 @@
             "visible": true,
             "props": {
                 "title": {
-                    "en": "New Arrivals",
-                    "ar": null
+                    "en": "New Arrivals"
                 },
                 "source": {
                     "type": "newest"
@@ -236,8 +228,7 @@
             "visible": true,
             "props": {
                 "title": {
-                    "en": "Picks",
-                    "ar": null
+                    "en": "Picks"
                 },
                 "source": {
                     "type": "manual",
@@ -259,12 +250,10 @@
                     "ratio": "banner"
                 },
                 "title": {
-                    "en": "Sale",
-                    "ar": null
+                    "en": "Sale"
                 },
                 "text": {
-                    "en": "Now on",
-                    "ar": null
+                    "en": "Now on"
                 }
             }
         },

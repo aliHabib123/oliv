@@ -183,12 +183,10 @@
                     "ratio": "banner"
                 },
                 "title": {
-                    "en": "Legacy",
-                    "ar": null
+                    "en": "Legacy"
                 },
                 "text": {
-                    "en": "From tenants.home_layout",
-                    "ar": null
+                    "en": "From tenants.home_layout"
                 }
             }
         }

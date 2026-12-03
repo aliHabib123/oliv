@@ -40,7 +40,8 @@ class WelcomeScreensEditorTest extends TestCase
         $this->setUpPortal();
         Storage::fake('public');
 
-        $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
+        // An English and Arabic client (card 3.18: text inputs follow the client's languages).
+        $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en']);
         $this->actingAs($this->makeClient($this->tenant));
     }
 
@@ -191,7 +192,7 @@ class WelcomeScreensEditorTest extends TestCase
         $this->assertSame('benefits', $welcome['preset']);
         $this->assertArrayNotHasKey('image', $welcome['screens'][0], 'The optional image is left out when empty.');
         $this->assertSame(['truck', 'return', 'secure'], array_column($welcome['screens'][0]['items'], 'icon'));
-        $this->assertSame(['en' => 'On orders over AED 100.', 'ar' => null], $welcome['screens'][0]['items'][0]['text']);
+        $this->assertSame(['en' => 'On orders over AED 100.'], $welcome['screens'][0]['items'][0]['text']);
         $this->assertArrayNotHasKey('text', $welcome['screens'][0]['items'][1], 'Item text is optional.');
     }
 
@@ -311,7 +312,7 @@ class WelcomeScreensEditorTest extends TestCase
         $this->publishDocument(self::fixture('single-hero'));
         $hero = self::fixture('single-hero')['screens'][0];
         // The default button label is the only thing the single screen has that slides don't.
-        $this->tenant->welcome_screens = array_replace_recursive($this->tenant->welcome_screens, ['screens' => [['button_label' => WelcomeEditor::defaultButtonLabel()]]]);
+        $this->tenant->welcome_screens = array_replace_recursive($this->tenant->welcome_screens, ['screens' => [['button_label' => WelcomeEditor::defaultButtonLabel($this->tenant)]]]);
         $this->tenant->save();
 
         $page = Livewire::test(WelcomeScreens::class)
@@ -360,7 +361,7 @@ class WelcomeScreensEditorTest extends TestCase
         $page->call('save')->assertHasNoErrors();
         $draft = $this->tenant->fresh()->welcome_screens_draft;
         $this->assertSame('single_hero', $draft['preset']);
-        $this->assertSame(WelcomeEditor::defaultButtonLabel(), $draft['screens'][0]['button_label']);
+        $this->assertSame(WelcomeEditor::defaultButtonLabel($this->tenant), $draft['screens'][0]['button_label']);
         $this->assertArrayNotHasKey('items', $draft['screens'][0]);
         $this->assertMatchesContract($draft);
     }

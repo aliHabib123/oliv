@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "data": {
+    "default_language": "ar",
+    "languages": [
+      { "code": "ar", "name": "العربية" }
+    ]
+  }
+}

@@ -102,9 +102,9 @@ class HomeEditorServicesTest extends TestCase
         $this->assertNull(LinkPicker::toContract(['type' => 'product', 'value' => '']));
         $this->assertNull(LinkPicker::toContract(['type' => 'page', 'value' => 'x']));
 
-        $this->assertSame(['en' => 'Hi', 'ar' => null], LocalizedTextInput::toContract(['en' => ' Hi ', 'ar' => '']));
+        $this->assertSame(['en' => 'Hi'], LocalizedTextInput::toContract(['en' => ' Hi ', 'ar' => '']));
         $this->assertSame(['en' => 'Hi', 'ar' => 'مرحبا'], LocalizedTextInput::toContract(['en' => 'Hi', 'ar' => 'مرحبا']));
-        $this->assertNull(LocalizedTextInput::toContract(['en' => '', 'ar' => null]));
+        $this->assertNull(LocalizedTextInput::toContract(['en' => '']));
     }
 
     // ---------- Section validator ----------
@@ -122,12 +122,12 @@ class HomeEditorServicesTest extends TestCase
 
         $errors = $validator->validate([
             [...$valid, 'props' => [...$valid['props'], 'link' => ['type' => 'url', 'value' => 'javascript:alert(1)']]],
-            [...$valid, 'id' => 'sec_2', 'props' => ['image' => ['url' => 'https://cdn.example.com/a.jpg', 'ratio' => 'Banner'], 'cta_label' => ['en' => 'Go', 'ar' => null], 'html' => '<b>']],
+            [...$valid, 'id' => 'sec_2', 'props' => ['image' => ['url' => 'https://cdn.example.com/a.jpg', 'ratio' => 'Banner'], 'cta_label' => ['en' => 'Go'], 'html' => '<b>']],
             ['id' => 'sec_3', 'type' => 'hero', 'version' => 2, 'visible' => true, 'props' => ['slides' => []]],
-            ['id' => 'sec_1', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => ['items' => [['link' => ['type' => 'category', 'value' => 'c1'], 'title' => ['en' => 'A', 'ar' => null]]]]],
-            ['id' => 'sec_5', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => ['items' => [['link' => ['type' => 'brand', 'value' => 'b1'], 'title' => ['en' => '', 'ar' => null]]]]],
+            ['id' => 'sec_1', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => ['items' => [['link' => ['type' => 'category', 'value' => 'c1'], 'title' => ['en' => 'A']]]]],
+            ['id' => 'sec_5', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => ['items' => [['link' => ['type' => 'brand', 'value' => 'b1'], 'title' => ['en' => '']]]]],
             ['id' => 'sec_6', 'type' => 'countdown', 'version' => 1, 'visible' => true, 'props' => []],
-            ['id' => 'sec_7', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => ['items' => [['link' => ['type' => 'category', 'value' => 'c2'], 'title' => ['en' => 'B', 'ar' => null]]]]],
+            ['id' => 'sec_7', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => ['items' => [['link' => ['type' => 'category', 'value' => 'c2'], 'title' => ['en' => 'B']]]]],
         ], $theme);
 
         $find = fn (int $section, array $path) => collect($errors)->first(fn ($error) => $error['section'] === $section && $error['path'] === $path)['message'] ?? null;

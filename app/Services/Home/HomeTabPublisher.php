@@ -29,7 +29,7 @@ class HomeTabPublisher
      */
     public function saveDraft(HomeTab $tab, array $sections, Theme $theme): void
     {
-        $this->validate($sections, $theme);
+        $this->validate($sections, $theme, $tab);
 
         $unchanged = $tab->isPublished() && $tab->editedInV2() && $sections === array_values($tab->sections ?? []);
 
@@ -54,7 +54,7 @@ class HomeTabPublisher
 
         $sections = array_values($tab->draft_sections);
 
-        $this->validate($sections, $theme);
+        $this->validate($sections, $theme, $tab);
 
         $attributes = [
             'sections' => $sections,
@@ -97,9 +97,9 @@ class HomeTabPublisher
      *
      * @throws InvalidSectionsException
      */
-    private function validate(array $sections, Theme $theme): void
+    private function validate(array $sections, Theme $theme, HomeTab $tab): void
     {
-        $errors = $this->validator->validate($sections, $theme);
+        $errors = $this->validator->validate($sections, $theme, $tab->tenant);
 
         if ($errors !== []) {
             throw new InvalidSectionsException($errors);

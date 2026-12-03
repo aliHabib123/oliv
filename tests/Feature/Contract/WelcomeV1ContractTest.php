@@ -20,7 +20,7 @@ class WelcomeV1ContractTest extends TestCase
 
     private const SCHEMA = self::BASE_URI.'welcome/v1/welcome.schema.json';
 
-    private const FIXTURES = ['single-hero', 'carousel', 'benefits', 'disabled', 'not-set-up'];
+    private const FIXTURES = ['single-hero', 'carousel', 'benefits', 'disabled', 'not-set-up', 'french-client', 'arabic-only'];
 
     private JsonSchemaValidator $validator;
 
@@ -111,7 +111,7 @@ class WelcomeV1ContractTest extends TestCase
                 unset($w->screens[0]->button_label);
             }, "missing required 'button_label'"],
             'button label on a carousel slide' => ['carousel', function (stdClass $w) {
-                $w->screens[0]->button_label = (object) ['en' => 'Go', 'ar' => null];
+                $w->screens[0]->button_label = (object) ['en' => 'Go'];
             }, "unexpected property 'button_label'"],
             'carousel slide without image' => ['carousel', function (stdClass $w) {
                 unset($w->screens[1]->image);
@@ -134,9 +134,15 @@ class WelcomeV1ContractTest extends TestCase
             'text as plain string' => ['single-hero', function (stdClass $w) {
                 $w->screens[0]->title = 'Welcome';
             }, 'expected object'],
-            'text missing ar key' => ['carousel', function (stdClass $w) {
-                unset($w->screens[0]->text->ar);
-            }, "missing required 'ar'"],
+            'text with no language' => ['carousel', function (stdClass $w) {
+                $w->screens[0]->text = new stdClass;
+            }, 'needs at least 1 properties'],
+            'untranslated language sent as null' => ['carousel', function (stdClass $w) {
+                $w->screens[1]->text->ar = null;
+            }, 'expected string'],
+            'uppercase language code' => ['french-client', function (stdClass $w) {
+                $w->screens[0]->title = (object) ['FR' => 'Bienvenue'];
+            }, "'FR' does not match"],
             'empty english text' => ['benefits', function (stdClass $w) {
                 $w->screens[0]->items[1]->title->en = '';
             }, 'shorter than 1'],

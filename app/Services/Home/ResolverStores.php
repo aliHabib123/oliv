@@ -3,6 +3,7 @@
 namespace App\Services\Home;
 
 use App\Models\Tenant;
+use App\Services\ClientLanguages;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Data\Brand;
@@ -10,31 +11,39 @@ use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\CommerceContext;
 
 /**
- * The client's store in English and Arabic (same country), opened once per resolve() call.
+ * The client's store in each of the client's languages (same country), opened once per resolve()
+ * call. The default language is the main read; the others only translate titles.
  *
- * Reads run with the short home timeout. An English read that hits an availability error
- * flags the store as down for every caller (HomeStoreHealth) and is not tried again in this
- * request; while the flag is up nothing is read. Other errors (not found, GraphQL errors)
- * give an empty result for that read only. An Arabic failure (e.g. no Arabic menu) only
- * skips Arabic here.
+ * Reads run with the short home timeout. A main read that hits an availability error flags the
+ * store as down for every caller (HomeStoreHealth) and is not tried again in this request; while
+ * the flag is up nothing is read. Other errors (not found, GraphQL errors) give an empty result
+ * for that read only. A translation failure (e.g. no Arabic menu) only skips that language here.
  *
  * Used by GridSourceResolver.
  */
 final class ResolverStores
 {
-    private ?CommerceProvider $english = null;
-
-    private ?CommerceProvider $arabic = null;
+    /** @var array<string, CommerceProvider> */
+    private array $stores = [];
 
     private bool $failed = false;
 
-    private bool $arabicFailed = false;
+    /** @var array<string, true> */
+    private array $translationFailed = [];
+
+    public readonly string $defaultLanguage;
+
+    /** @var list<string> the client's other languages */
+    public readonly array $otherLanguages;
 
     public function __construct(
         private CommerceManager $commerce,
         private Tenant $tenant,
         private ?CommerceContext $context,
-    ) {}
+    ) {
+        $this->defaultLanguage = $tenant->defaultLanguage();
+        $this->otherLanguages = array_values(array_diff(ClientLanguages::codesOf($tenant), [$this->defaultLanguage]));
+    }
 
     /**
      * @return list<Category>
@@ -43,22 +52,22 @@ final class ResolverStores
      */
     public function categories(): array
     {
-        return $this->read(fn () => $this->english()->categories());
+        return $this->read(fn () => $this->store($this->defaultLanguage)->categories());
     }
 
     /**
-     * @return list<Category>|null null when the Arabic menu can't be read
+     * @return list<Category>|null null when the menu can't be read in that language
      */
-    public function arabicCategories(): ?array
+    public function translatedCategories(string $language): ?array
     {
-        if ($this->arabicFailed || $this->failed || HomeStoreHealth::isDown($this->tenant->id)) {
+        if (isset($this->translationFailed[$language]) || $this->failed || HomeStoreHealth::isDown($this->tenant->id)) {
             return null;
         }
 
         try {
-            return HomeStoreHealth::read(fn () => $this->arabic()->categories());
+            return HomeStoreHealth::read(fn () => $this->store($language)->categories());
         } catch (\Throwable) {
-            $this->arabicFailed = true;
+            $this->translationFailed[$language] = true;
 
             return null;
         }
@@ -71,7 +80,7 @@ final class ResolverStores
      */
     public function brands(int $limit): array
     {
-        return $this->read(fn () => $this->english()->brands(null, $limit));
+        return $this->read(fn () => $this->store($this->defaultLanguage)->brands(null, $limit));
     }
 
     /**
@@ -96,13 +105,11 @@ final class ResolverStores
         }
     }
 
-    private function english(): CommerceProvider
+    /** A client language as the store reads it: its base language (en-GB reads as en). */
+    private function store(string $language): CommerceProvider
     {
-        return $this->english ??= $this->commerce->forTenant($this->tenant, new CommerceContext('en', $this->context?->country));
-    }
+        $base = explode('-', $language)[0];
 
-    private function arabic(): CommerceProvider
-    {
-        return $this->arabic ??= $this->commerce->forTenant($this->tenant, new CommerceContext('ar', $this->context?->country));
+        return $this->stores[$base] ??= $this->commerce->forTenant($this->tenant, new CommerceContext($base, $this->context?->country));
     }
 }

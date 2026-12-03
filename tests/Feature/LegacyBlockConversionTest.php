@@ -43,9 +43,9 @@ class LegacyBlockConversionTest extends TestCase
                 ]],
                 ['type' => 'hero', 'props' => ['slides' => [[
                     'image' => ['url' => 'https://cdn.test/storage/home-layout/hero.jpg', 'ratio' => 'hero'],
-                    'badge' => ['en' => 'New in', 'ar' => null],
+                    'badge' => ['en' => 'New in'],
                     'link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/1'],
-                    'cta_label' => ['en' => 'Shop', 'ar' => null],
+                    'cta_label' => ['en' => 'Shop'],
                 ]]]],
             ],
             'banner with url target' => [
@@ -69,16 +69,16 @@ class LegacyBlockConversionTest extends TestCase
                     ],
                 ]],
                 ['type' => 'shop_by_category', 'props' => [
-                    'title' => ['en' => 'Shop by category', 'ar' => null],
+                    'title' => ['en' => 'Shop by category'],
                     'items' => [
                         [
                             'link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/10'],
-                            'title' => ['en' => 'Women', 'ar' => null],
+                            'title' => ['en' => 'Women'],
                             'image' => ['url' => 'https://cdn.test/storage/home-layout/women.jpg', 'ratio' => 'tile'],
                         ],
                         [
                             'link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/11'],
-                            'title' => ['en' => 'Men', 'ar' => null],
+                            'title' => ['en' => 'Men'],
                         ],
                     ],
                 ]],
@@ -93,7 +93,7 @@ class LegacyBlockConversionTest extends TestCase
                     ],
                 ]],
                 ['type' => 'product_rail', 'props' => [
-                    'title' => ['en' => 'Our picks', 'ar' => null],
+                    'title' => ['en' => 'Our picks'],
                     'source' => ['type' => 'manual', 'product_ids' => ['gid://shopify/Product/1', 'gid://shopify/Product/2']],
                     'limit' => 2,
                 ]],
@@ -101,7 +101,7 @@ class LegacyBlockConversionTest extends TestCase
             'new_releases -> product_rail newest' => [
                 ['type' => 'new_releases', 'data' => ['title' => 'New Arrivals', 'limit' => '12']],
                 ['type' => 'product_rail', 'props' => [
-                    'title' => ['en' => 'New Arrivals', 'ar' => null],
+                    'title' => ['en' => 'New Arrivals'],
                     'source' => ['type' => 'newest'],
                     'limit' => 12,
                 ]],
@@ -117,10 +117,10 @@ class LegacyBlockConversionTest extends TestCase
                 ]],
                 ['type' => 'promo_banner', 'props' => [
                     'image' => ['url' => 'https://cdn.test/storage/home-layout/promo.jpg', 'ratio' => 'banner'],
-                    'title' => ['en' => 'Summer sale', 'ar' => null],
-                    'text' => ['en' => 'Up to 50% off', 'ar' => null],
+                    'title' => ['en' => 'Summer sale'],
+                    'text' => ['en' => 'Up to 50% off'],
                     'link' => ['type' => 'brand', 'value' => 'Acme'],
-                    'cta_label' => ['en' => 'Shop the sale', 'ar' => null],
+                    'cta_label' => ['en' => 'Shop the sale'],
                 ]],
             ],
             'promo_card without target drops cta_label' => [
@@ -132,7 +132,7 @@ class LegacyBlockConversionTest extends TestCase
                 ]],
                 ['type' => 'promo_banner', 'props' => [
                     'image' => ['url' => 'https://cdn.test/storage/home-layout/promo.jpg', 'ratio' => 'banner'],
-                    'title' => ['en' => 'Hello', 'ar' => null],
+                    'title' => ['en' => 'Hello'],
                 ]],
             ],
             'mini_banner -> promo_banner' => [
@@ -255,8 +255,8 @@ class LegacyBlockConversionTest extends TestCase
         $this->assertCount(1, $sections[0]['props']['slides']);
         $this->assertSame([
             'image' => ['url' => 'https://cdn.test/storage/home-layout/b1.jpg', 'ratio' => 'banner'],
-            'title' => ['en' => 'B1', 'ar' => null],
-            'text' => ['en' => 'Sub 1', 'ar' => null],
+            'title' => ['en' => 'B1'],
+            'text' => ['en' => 'Sub 1'],
         ], $sections[2]['props']);
         $this->assertValidSections($sections);
     }

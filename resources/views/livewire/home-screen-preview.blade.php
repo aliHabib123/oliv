@@ -7,10 +7,7 @@
     <div class="yc-preview-toolbar">
         <span class="yc-preview-caption">{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
 
-        <div class="yc-preview-locale" role="group" aria-label="Preview language">
-            <button type="button" wire:click="setLocale('en')" aria-pressed="{{ $locale === 'en' ? 'true' : 'false' }}" @class(['yc-preview-locale-on' => $locale === 'en'])>English</button>
-            <button type="button" wire:click="setLocale('ar')" aria-pressed="{{ $locale === 'ar' ? 'true' : 'false' }}" @class(['yc-preview-locale-on' => $locale === 'ar']) lang="ar">العربية</button>
-        </div>
+        @include('livewire.partials.preview-languages')
     </div>
 
     @if ($followsEditor)
@@ -145,7 +142,7 @@
                                     @if ($data['view_all'])
                                         <div class="yc-app-tile yc-app-tile-view-all">
                                             <div class="yc-app-media yc-app-ratio-tile">
-                                                <span class="yc-app-media-text">{{ $preview['locale'] === 'ar' ? 'عرض الكل' : 'View all' }}</span>
+                                                <span class="yc-app-media-text">{{ $preview['words']['view_all'] }}</span>
                                             </div>
                                         </div>
                                     @endif
@@ -157,7 +154,7 @@
                                     <div class="yc-app-rail-head yc-app-pad">
                                         <h3 class="yc-app-title">{{ $data['title'] }}</h3>
                                         @if ($data['see_all'])
-                                            <span class="yc-app-link">{{ $preview['locale'] === 'ar' ? 'عرض الكل' : 'See all' }}</span>
+                                            <span class="yc-app-link">{{ $preview['words']['see_all'] }}</span>
                                         @endif
                                     </div>
                                 @endif
@@ -186,7 +183,7 @@
                                     <div class="yc-app-rail-head yc-app-pad">
                                         <h3 class="yc-app-title">{{ $data['title'] }}</h3>
                                         @if ($data['see_all'])
-                                            <span class="yc-app-link">{{ $preview['locale'] === 'ar' ? 'عرض الكل' : 'See all' }}</span>
+                                            <span class="yc-app-link">{{ $preview['words']['see_all'] }}</span>
                                         @endif
                                     </div>
                                 @endif
@@ -221,7 +218,7 @@
                                         @endif
                                     </h3>
                                     @if ($data['see_all'])
-                                        <span class="yc-app-link">{{ $preview['locale'] === 'ar' ? 'عرض الكل' : 'See all' }}</span>
+                                        <span class="yc-app-link">{{ $preview['words']['see_all'] }}</span>
                                     @endif
                                 </div>
 

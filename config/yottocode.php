@@ -1,0 +1,19 @@
+<?php
+
+return [
+
+    /*
+    | Languages the app supports (its own screens are translated into them), each with its name
+    | in itself. A client's languages are the store's published languages that are listed here
+    | (a regional variant such as en-GB counts as its language); see App\Services\ClientLanguages.
+    | Also the languages a shopper may ask the store for (Accept-Language).
+    */
+    'supported_languages' => [
+        'en' => 'English',
+        'ar' => 'العربية',
+    ],
+
+    /* A client whose languages are not known yet (or whose store lists none of the above). */
+    'default_language' => 'en',
+
+];

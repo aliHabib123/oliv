@@ -11,6 +11,7 @@ use App\Livewire\HomeScreenPreview;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\ClientLanguages;
 use App\Services\Home\GridSourceResolver;
 use App\Services\Home\HomeTabPublisher;
 use App\Services\Home\InvalidSectionsException;
@@ -187,7 +188,7 @@ class HomeScreen extends Page
         // The default tab falls back to the pre-tabs tenants.home_layout; a category tab that
         // is not set up yet has no sections (the setup panel is shown instead of the editor).
         return $this->activeTab === null
-            ? app(LegacyBlockConverter::class)->convert($tenant->home_layout ?? [], ['tenant_id' => $tenant->id])
+            ? app(LegacyBlockConverter::class)->convert($tenant->home_layout ?? [], ['tenant_id' => $tenant->id], $tenant->defaultLanguage())
             : [];
     }
 
@@ -356,7 +357,7 @@ class HomeScreen extends Page
 
         $sections = $this->toSections($state['sections'] ?? []);
 
-        $errors = app(SectionValidator::class)->validate($sections, $theme);
+        $errors = app(SectionValidator::class)->validate($sections, $theme, $tenant);
 
         if ($errors !== []) {
             throw ValidationException::withMessages($this->fieldErrors($errors));
@@ -500,7 +501,7 @@ class HomeScreen extends Page
                 $path .= ".{$segment}";
             }
 
-            $target = collect([$path, "{$path}.en", "{$path}.url", "{$path}.value", "{$path}.type"])
+            $target = collect([$path, "{$path}.".$this->resolveTenant()->defaultLanguage(), "{$path}.url", "{$path}.value", "{$path}.type"])
                 ->first(fn (string $candidate) => $fields->has($candidate));
 
             if ($target === null || $itemKey === null) {
@@ -618,6 +619,7 @@ class HomeScreen extends Page
                 ViewComponent::make('filament.pages.home-screen.editor-intro')
                     ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null)
                     ->viewData(fn (): array => [
+                        'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
                         'leftOut' => $this->sectionsLeftOut,
                         'draft' => $this->draftStatus(),
                     ]),

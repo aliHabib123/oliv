@@ -331,7 +331,7 @@ class ClientOverviewTest extends TestCase
             'schedule' => ['starts_at' => $startsAt, 'ends_at' => $endsAt],
             'props' => [
                 'image' => ['url' => 'https://cdn.example.com/promo.jpg', 'ratio' => 'banner'],
-                'title' => ['en' => $title, 'ar' => null],
+                'title' => ['en' => $title],
             ],
         ];
     }
@@ -357,7 +357,7 @@ class ClientOverviewTest extends TestCase
         $this->tab([
             [
                 'id' => 'sec_announce', 'type' => 'announcement_bar', 'version' => 1, 'visible' => true,
-                'props' => ['messages' => [['text' => ['en' => 'Free delivery this week', 'ar' => null]]], 'rotate_seconds' => 5],
+                'props' => ['messages' => [['text' => ['en' => 'Free delivery this week']]], 'rotate_seconds' => 5],
             ],
             ['id' => 'sec_hero', 'type' => 'hero', 'version' => 1, 'visible' => true, 'props' => ['slides' => []]],
             self::promo('sec_live', 'Black Friday', '2026-12-01T00:00:00Z', '2026-12-12T18:00:00Z'),
@@ -366,7 +366,7 @@ class ClientOverviewTest extends TestCase
             self::promo('sec_later', 'New year', '2026-12-30T00:00:00Z', null),
             self::promo('sec_over', 'Old sale', '2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z'),
             self::promo('sec_hidden', 'Hidden sale', null, '2026-12-15T00:00:00Z', visible: false),
-            ['id' => 'sec_rail', 'type' => 'banner_grid', 'version' => 1, 'visible' => true, 'schedule' => ['starts_at' => null, 'ends_at' => '2026-12-15T00:00:00Z'], 'props' => ['title' => ['en' => 'Not in fashion', 'ar' => null]]],
+            ['id' => 'sec_rail', 'type' => 'banner_grid', 'version' => 1, 'visible' => true, 'schedule' => ['starts_at' => null, 'ends_at' => '2026-12-15T00:00:00Z'], 'props' => ['title' => ['en' => 'Not in fashion']]],
         ], draft: [self::promo('sec_draft', 'Draft only', null, '2026-12-15T00:00:00Z')]);
         $this->tab([self::promo('sec_women', 'Women week', null, '2026-12-14T00:00:00Z')], 'women');
         $this->tab([self::promo('sec_unpublished', 'Unpublished tab', null, '2026-12-14T00:00:00Z')], 'men', published: false);
@@ -407,12 +407,12 @@ class ClientOverviewTest extends TestCase
         $hero = fn (string $id, string $title, ?string $startsAt, ?string $endsAt): array => [
             'id' => $id, 'type' => 'hero', 'version' => 1, 'visible' => true,
             'schedule' => ['starts_at' => $startsAt, 'ends_at' => $endsAt],
-            'props' => ['slides' => [['image' => ['url' => 'https://cdn.example.com/h.jpg', 'ratio' => 'hero'], 'title' => ['en' => $title, 'ar' => null]]]],
+            'props' => ['slides' => [['image' => ['url' => 'https://cdn.example.com/h.jpg', 'ratio' => 'hero'], 'title' => ['en' => $title]]]],
         ];
         $announcement = fn (string $id, string $text, ?string $startsAt): array => [
             'id' => $id, 'type' => 'announcement_bar', 'version' => 1, 'visible' => true,
             'schedule' => ['starts_at' => $startsAt, 'ends_at' => null],
-            'props' => ['messages' => [['text' => ['en' => $text, 'ar' => null]]], 'rotate_seconds' => 5],
+            'props' => ['messages' => [['text' => ['en' => $text]]], 'rotate_seconds' => 5],
         ];
 
         // Fashion shows at most 1 hero and 1 announcement bar per tab.
@@ -449,7 +449,7 @@ class ClientOverviewTest extends TestCase
         $this->tab([[
             'id' => 'sec_announce', 'type' => 'announcement_bar', 'version' => 1, 'visible' => true,
             'schedule' => ['starts_at' => '2026-12-11T08:00:00Z', 'ends_at' => null],
-            'props' => ['messages' => [['text' => ['en' => 'Holiday hours', 'ar' => null]]], 'rotate_seconds' => 5],
+            'props' => ['messages' => [['text' => ['en' => 'Holiday hours']]], 'rotate_seconds' => 5],
         ]]);
 
         Livewire::test(ClientLiveContent::class)->assertSee(['Starts 11 Dec, 12:00', 'Times in Dubai (GMT+4)']);

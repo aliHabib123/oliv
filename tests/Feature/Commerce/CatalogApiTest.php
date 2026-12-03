@@ -12,6 +12,8 @@ use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
+use App\Services\Commerce\Data\StoreLanguage;
+use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\Variant;
 use App\Services\Commerce\Exceptions\RateLimitedException;
 use App\Services\Commerce\Exceptions\UnsupportedFeatureException;
@@ -284,21 +286,44 @@ class CatalogApiTest extends TestCase
         $this->catalog('products/by-ids?ids[]='.str_repeat('a', 256))->assertUnprocessable();
     }
 
-    public function test_languages_are_the_stores_supported_languages_cached_per_client_and_country(): void
+    public function test_languages_are_read_from_the_store_once_then_served_from_the_client(): void
     {
         $this->getJson('/api/v1/catalog/languages')->assertNotFound();
 
-        $this->catalog('languages')->assertOk()->assertExactJson(['ok' => true, 'data' => [
+        $expected = ['ok' => true, 'data' => [
             'default_language' => 'en',
             'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']],
-        ]]);
-        $this->catalog('languages')->assertOk();
+        ]];
+        $this->catalog('languages')->assertOk()->assertExactJson($expected);
+        $this->catalog('languages')->assertOk()->assertExactJson($expected);
+        $this->getJson('/api/v1/catalog/languages?country=SA', ['X-App-Key' => $this->tenant->app_key])->assertOk()->assertExactJson($expected);
         $this->catalog('languages', $this->otherTenant)->assertOk();
-        $this->assertSame(1, collect($this->stores[$this->tenant->id]->calls)->filter(fn ($call) => $call === 'storeSettings')->count());
 
-        $this->getJson('/api/v1/catalog/languages?country=SA', ['X-App-Key' => $this->tenant->app_key])->assertOk();
-        $this->assertSame('SA', $this->stores[$this->tenant->id]->context->country);
-        $this->assertSame(2, collect($this->stores[$this->tenant->id]->calls)->filter(fn ($call) => $call === 'storeSettings')->count());
+        $this->assertSame(1, collect($this->stores[$this->tenant->id]->calls)->filter(fn ($call) => $call === 'storeSettings')->count());
+        $this->assertSame([['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], $this->tenant->refresh()->languages);
+        $this->assertSame('en', $this->tenant->default_language);
+    }
+
+    public function test_stored_languages_win_over_the_store(): void
+    {
+        $this->tenant->forceFill(['languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'ar'])->save();
+
+        $this->catalog('languages')->assertOk()->assertExactJson(['ok' => true, 'data' => [
+            'default_language' => 'ar',
+            'languages' => [['code' => 'ar', 'name' => 'العربية'], ['code' => 'en', 'name' => 'English']],
+        ]]);
+        $this->assertNotContains('storeSettings', $this->stores[$this->tenant->id]->calls);
+    }
+
+    public function test_a_store_without_supported_languages_serves_english_and_is_read_again_later(): void
+    {
+        $this->stores[$this->tenant->id]->settings = new StoreSettings('AED', 'AE', languages: [new StoreLanguage('de', 'Deutsch')]);
+
+        $this->catalog('languages')->assertOk()->assertExactJson(['ok' => true, 'data' => [
+            'default_language' => 'en',
+            'languages' => [['code' => 'en', 'name' => 'English']],
+        ]]);
+        $this->assertNull($this->tenant->refresh()->languages);
     }
 
     public function test_languages_when_the_store_is_unreachable(): void

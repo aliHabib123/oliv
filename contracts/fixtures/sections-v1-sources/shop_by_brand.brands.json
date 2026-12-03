@@ -4,7 +4,7 @@
   "version": 1,
   "visible": true,
   "props": {
-    "title": { "en": "Our brands", "ar": null },
+    "title": { "en": "Our brands" },
     "items": [],
     "source": { "type": "brands", "limit": 12 }
   }

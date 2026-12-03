@@ -64,6 +64,7 @@ class HomeScreenDraftPublishTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', $themeKey)->value('id'),
+            'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en',
         ]);
         $tenant->forceFill(['shopify_shop_domain' => strtolower($name).'.myshopify.com', 'shopify_storefront_token' => 'token'])->save();
 
@@ -90,7 +91,7 @@ class HomeScreenDraftPublishTest extends TestCase
     {
         return [
             ['id' => 'sec_rail', 'type' => 'product_rail', 'version' => 1, 'visible' => true, 'props' => [
-                'title' => ['en' => $title, 'ar' => null],
+                'title' => ['en' => $title],
                 'source' => ['type' => 'newest'],
                 'limit' => 10,
             ]],
@@ -535,7 +536,7 @@ class HomeScreenDraftPublishTest extends TestCase
         $sections[1]['visible'] = false; // hero
         $sections[] = ['id' => 'sec_ended', 'type' => 'promo_banner', 'version' => 1, 'visible' => true,
             'schedule' => ['ends_at' => '2026-11-01T00:00:00Z'],
-            'props' => ['image' => ['url' => 'https://cdn.example.com/old.jpg', 'ratio' => 'banner'], 'title' => ['en' => 'Old sale', 'ar' => null]]];
+            'props' => ['image' => ['url' => 'https://cdn.example.com/old.jpg', 'ratio' => 'banner'], 'title' => ['en' => 'Old sale']]];
 
         Livewire::test(HomeScreenPreview::class, ['sections' => $sections])
             ->assertSee(['Hero banner · Hidden', 'Promo banner · Scheduled: shows from 27 Nov 2026', 'Promo banner · Schedule ended 1 Nov 2026', 'The winter edit', 'Old sale'])

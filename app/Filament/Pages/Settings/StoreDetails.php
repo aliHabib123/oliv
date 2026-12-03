@@ -2,10 +2,13 @@
 
 namespace App\Filament\Pages\Settings;
 
+use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Pages\HomeScreen;
 use App\Models\Tenant;
 use App\Services\CategorySyncService;
+use App\Services\ClientLanguages;
 use App\Support\ClientTime;
+use App\Support\LocalizedText;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -18,6 +21,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 
 class StoreDetails extends AppConfigurationPage
 {
@@ -97,14 +101,19 @@ class StoreDetails extends AppConfigurationPage
         return $options;
     }
 
-    /** The ETA is localized text ({en, ar|null}) or nothing: no English means no strip. */
+    /** The ETA is localized text in the client's default language (others optional) or nothing. */
     protected function prepareForStorage(array $state): array
     {
-        $eta = Arr::get($state, 'store.delivery_eta_text');
-        $en = trim((string) ($eta['en'] ?? ''));
-        $ar = trim((string) ($eta['ar'] ?? ''));
+        $eta = LocalizedText::clean(Arr::get($state, 'store.delivery_eta_text'));
+        $default = $this->tenant()->defaultLanguage();
 
-        Arr::set($state, 'store.delivery_eta_text', $en === '' ? null : ['en' => $en, 'ar' => $ar === '' ? null : $ar]);
+        if ($eta !== null && ! isset($eta[$default])) {
+            throw ValidationException::withMessages([
+                "data.store.delivery_eta_text.{$default}" => 'Add the text in '.ClientLanguages::nameOf($this->tenant(), $default).' too; the app shows it when there\'s none in the shopper\'s language.',
+            ]);
+        }
+
+        Arr::set($state, 'store.delivery_eta_text', $eta);
 
         return $state;
     }
@@ -165,21 +174,11 @@ class StoreDetails extends AppConfigurationPage
 
                 Section::make('Delivery')
                     ->description('A short line under the app header, e.g. "Delivery in 60 minutes". Leave it empty to hide it.')
-                    ->columns(2)
                     ->schema([
-                        TextInput::make('store.delivery_eta_text.en')
-                            ->label('Delivery time (English)')
+                        LocalizedTextInput::make('store.delivery_eta_text')
+                            ->label('Delivery time')
                             ->maxLength(60)
-                            ->placeholder('e.g., Delivery in 60 minutes')
-                            ->required(fn (Get $get): bool => filled($get('store.delivery_eta_text.ar')))
-                            ->validationMessages(['required' => 'Add the English text too; the app shows it when there\'s no Arabic.']),
-
-                        TextInput::make('store.delivery_eta_text.ar')
-                            ->label('Delivery time (Arabic)')
-                            ->maxLength(60)
-                            ->extraInputAttributes(['dir' => 'rtl'])
-                            ->placeholder('مثلاً: التوصيل خلال 60 دقيقة')
-                            ->helperText('Optional. Shoppers using Arabic see the English text when this is empty.'),
+                            ->tenant(fn (): Tenant => $this->tenant()),
                     ]),
 
                 Section::make('Social media')

@@ -5,13 +5,17 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\TenantResource\Pages;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
+use App\Services\ClientLanguages;
+use App\Services\Commerce\Exceptions\CommerceException;
 use BackedEnum;
 use Closure;
 use Filament\Actions;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -93,6 +97,33 @@ class TenantResource extends Resource
                 ])
                 ->visible(fn (): bool => static::isStaff())
                 ->required(),
+
+            // Card 3.18, staff-only: the languages the client's content is written in (ClientLanguages).
+            Forms\Components\Select::make('languages')
+                ->label('Content languages')
+                ->multiple()
+                ->options(fn (?Tenant $record): array => ClientLanguages::options($record))
+                ->required()
+                ->live()
+                ->helperText('Read from the store\'s published languages that the app supports. Every text is written in these; shoppers pick one in the app.')
+                ->hintAction(
+                    Actions\Action::make('languagesFromStore')
+                        ->label('Use the store\'s languages')
+                        ->visible(fn (): bool => static::isStaff())
+                        ->authorize(fn (): bool => static::isStaff())
+                        ->action(fn (Tenant $record, Set $set) => static::languagesFromStore($record, $set)),
+                )
+                ->visible(fn (): bool => static::isStaff())
+                ->hiddenOn('create'),
+
+            Forms\Components\Select::make('default_language')
+                ->label('Default language')
+                ->options(fn (Get $get, ?Tenant $record): array => array_intersect_key(ClientLanguages::options($record), array_flip((array) $get('languages'))))
+                ->in(fn (Get $get): array => (array) $get('languages'))
+                ->required()
+                ->helperText('Every text needs this language; the app falls back to it. After a change, texts the client wrote without it must be filled in before their next save or publish of the Home screen, Welcome screens or Store details.')
+                ->visible(fn (): bool => static::isStaff())
+                ->hiddenOn('create'),
 
             ThemePicker::make(fn (?Tenant $record): ?Tenant => $record)
                 ->hiddenOn('create')
@@ -228,6 +259,31 @@ class TenantResource extends Resource
                 $fail('Another active client already uses this Shopify shop domain.');
             }
         };
+    }
+
+    /**
+     * Replaces the client's languages with the store's supported ones, saved right away.
+     */
+    public static function languagesFromStore(Tenant $record, Set $set): void
+    {
+        try {
+            $changed = app(ClientLanguages::class)->refresh($record);
+        } catch (CommerceException) {
+            Notification::make()->danger()->title('The store can\'t be reached. Try again in a minute.')->send();
+
+            return;
+        }
+
+        if (! $changed) {
+            Notification::make()->warning()->title('The store offers none of the languages the app supports')->send();
+
+            return;
+        }
+
+        $set('languages', ClientLanguages::codesOf($record));
+        $set('default_language', $record->defaultLanguage());
+
+        Notification::make()->success()->title('Languages saved from the store')->send();
     }
 
     /** Who may do what with a client lives in TenantPolicy (also used by bulk actions). */

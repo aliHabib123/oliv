@@ -18,6 +18,7 @@
         },
         "static_pages": { "$ref": "#/$defs/static_pages" },
         "checkout": { "$ref": "#/$defs/checkout" },
+        "store": { "$ref": "#/$defs/store" },
         "theme": { "$ref": "#/$defs/theme" }
       }
     }
@@ -53,6 +54,18 @@
       "format": "uri",
       "pattern": "^https://\\S+$",
       "maxLength": 255
+    },
+    "store": {
+      "description": "Present only once the client saved Store details (card M3.1). delivery_eta_text is the short line under the app header (e.g. \"Delivery in 60 minutes\"): localized_text in the client's languages with the default language present; null or absent means show no line.",
+      "type": "object",
+      "properties": {
+        "delivery_eta_text": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" }
+          ]
+        }
+      }
     },
     "checkout": {
       "type": "object",

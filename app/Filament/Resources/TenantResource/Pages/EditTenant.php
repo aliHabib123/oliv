@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TenantResource\Pages;
 
 use App\Filament\Resources\TenantResource;
 use App\Models\Tenant;
+use App\Services\ClientLanguages;
 use App\Support\Onboarding\OnboardingLink;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -20,6 +21,8 @@ class EditTenant extends EditRecord
         'shopify_storefront_token',
         'shopify_admin_token',
         'shopify_client_secret',
+        'languages',
+        'default_language',
     ];
 
     /** What a client's own users may see of their record; nothing else reaches the browser. */
@@ -56,8 +59,12 @@ class EditTenant extends EditRecord
         // EditRecord fills the Livewire state with every attribute of the record, hidden fields
         // included, so tokens would sit in the page snapshot. Clients get an allowlist instead.
         if (! TenantResource::isStaff()) {
-            $data = array_intersect_key($data, array_flip(self::CLIENT_VISIBLE_FIELDS));
+            return array_intersect_key($data, array_flip(self::CLIENT_VISIBLE_FIELDS));
         }
+
+        // The form edits codes; the record keeps {code, name} (English when nothing is stored).
+        $data['languages'] = ClientLanguages::codesOf($this->record);
+        $data['default_language'] = $this->record->defaultLanguage();
 
         return $data;
     }
@@ -67,6 +74,16 @@ class EditTenant extends EditRecord
         // Defence in depth: never trust posted state for staff-only fields.
         if (! TenantResource::isStaff()) {
             $data = array_diff_key($data, array_flip(self::STAFF_ONLY_FIELDS));
+        }
+
+        if (isset($data['languages'])) {
+            // Saving the form as it opened keeps "nothing stored", so the store's languages are still read later.
+            if (! ClientLanguages::hasStored($this->record) && array_values($data['languages']) === ClientLanguages::codesOf($this->record)
+                && ($data['default_language'] ?? null) === $this->record->defaultLanguage()) {
+                unset($data['languages'], $data['default_language']);
+            } else {
+                $data['languages'] = ClientLanguages::named((array) $data['languages'], $this->record);
+            }
         }
 
         return $data;

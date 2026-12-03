@@ -64,21 +64,28 @@ class CatalogV1ContractTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, list<array{string, string}>}>
+     * The app supports en and ar (config yottocode.supported_languages); cases with French add it.
+     *
+     * @return array<string, array{string, list<array{string, string}>, list<string>}>
      */
     public static function stores(): array
     {
         return [
-            'English and Arabic' => ['languages.en-ar', [['en', 'English'], ['ar', 'العربية']]],
-            'Arabic default' => ['languages.ar-default', [['ar', 'العربية'], ['fr', 'Français'], ['en-GB', 'English (UK)'], ['en', 'English']]],
-            'unsupported languages only' => ['languages.en-only', [['fr', 'Français'], ['pt-BR', 'Português (Brasil)']]],
-            'no languages reported' => ['languages.en-only', []],
+            'English and Arabic' => ['languages.en-ar', [['en', 'English'], ['ar', 'العربية']], []],
+            'Arabic default with more languages' => ['languages.ar-default', [['ar', 'العربية'], ['fr', 'Français'], ['en-GB', 'English (UK)'], ['en', 'English']], ['fr']],
+            'French default' => ['languages.fr-en', [['fr', 'Français'], ['en', 'English']], ['fr']],
+            'Arabic only' => ['languages.ar-only', [['ar', 'العربية']], []],
+            'English only' => ['languages.en-only', [['en', 'English']], []],
+            'French store, app without French' => ['languages.en-only', [['fr', 'Français'], ['en', 'English']], []],
+            'unsupported languages only' => ['languages.en-only', [['fr', 'Français'], ['pt-BR', 'Português (Brasil)']], []],
+            'no languages reported' => ['languages.en-only', [], []],
         ];
     }
 
     #[DataProvider('stores')]
-    public function test_the_api_answers_the_fixture(string $fixture, array $storeLanguages): void
+    public function test_the_api_answers_the_fixture(string $fixture, array $storeLanguages, array $alsoSupported): void
     {
+        config(['yottocode.supported_languages' => [...config('yottocode.supported_languages'), ...array_fill_keys($alsoSupported, 'Français')]]);
         $store = new FakeCommerceProvider;
         $store->settings = new StoreSettings('AED', 'AE', languages: array_map(fn (array $l) => new StoreLanguage(...$l), $storeLanguages));
         $this->app->instance(CommerceProvider::class, $store);
@@ -96,12 +103,15 @@ class CatalogV1ContractTest extends TestCase
             'no languages' => [function (stdClass $r) {
                 $r->data->languages = [];
             }, 'needs at least 1 items'],
-            'unsupported code' => [function (stdClass $r) {
-                $r->data->languages[0]->code = 'fr';
-            }, 'must be one of'],
-            'region code' => [function (stdClass $r) {
-                $r->data->default_language = 'en-GB';
-            }, 'must be one of'],
+            'language name as code' => [function (stdClass $r) {
+                $r->data->languages[0]->code = 'English';
+            }, "'English' does not match"],
+            'uppercase code' => [function (stdClass $r) {
+                $r->data->default_language = 'EN';
+            }, "'EN' does not match"],
+            'underscore region' => [function (stdClass $r) {
+                $r->data->languages[0]->code = 'en_GB';
+            }, "'en_GB' does not match"],
             'empty name' => [function (stdClass $r) {
                 $r->data->languages[1]->name = '';
             }, 'shorter than 1'],

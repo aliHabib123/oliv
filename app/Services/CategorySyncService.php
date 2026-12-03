@@ -102,7 +102,7 @@ class CategorySyncService
                     'category_gid' => null,
                     'category_title' => null,
                     'is_default' => true,
-                    'sections' => app(LegacyBlockConverter::class)->convert($defaultBlocks, ['tenant_id' => $tenant->id]),
+                    'sections' => app(LegacyBlockConverter::class)->convert($defaultBlocks, ['tenant_id' => $tenant->id], $tenant->defaultLanguage()),
                     'name' => 'Default tab',
                     'status' => 'active',
                 ]);

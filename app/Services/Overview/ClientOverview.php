@@ -10,6 +10,7 @@ use App\Services\Commerce\Data\Money;
 use App\Services\Home\SectionValidator;
 use App\Services\Welcome\WelcomeScreens;
 use App\Support\CurrencyExponent;
+use App\Support\LocalizedText;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -278,7 +279,7 @@ class ClientOverview
                     && isset($this->shownAt($sections, $caps, $startsAt)[$index]);
 
                 $item = [
-                    'name' => $this->sectionName($section),
+                    'name' => $this->sectionName($section, $tenant->defaultLanguage()),
                     'type' => SectionValidator::typeLabel($type),
                     'tab' => $tabName,
                     'tab_handle' => $handle,
@@ -398,16 +399,16 @@ class ClientOverview
         }
     }
 
-    /** The English title a client gave the section, or its type's plain name. */
-    private function sectionName(array $section): string
+    /** The title a client gave the section in their default language (else any), or its type's plain name. */
+    private function sectionName(array $section, string $language): string
     {
         $props = is_array($section['props'] ?? null) ? $section['props'] : [];
 
-        foreach (['title.en', 'messages.0.text.en', 'slides.0.title.en', 'items.0.title.en'] as $path) {
-            $text = Arr::get($props, $path);
+        foreach (['title', 'messages.0.text', 'slides.0.title', 'items.0.title'] as $path) {
+            $text = LocalizedText::pick(Arr::get($props, $path), $language);
 
-            if (is_string($text) && trim($text) !== '') {
-                return trim($text);
+            if (is_string($text) && $text !== '') {
+                return $text;
             }
         }
 

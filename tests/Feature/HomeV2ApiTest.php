@@ -179,7 +179,7 @@ class HomeV2ApiTest extends TestCase
         Log::spy();
         $tenant = $this->tenant('grocery');
         $category = fn (string $id) => $this->section($id, 'shop_by_category', ['props' => ['items' => [
-            ['link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/1'], 'title' => ['en' => 'Fruit', 'ar' => null]],
+            ['link' => ['type' => 'category', 'value' => 'gid://shopify/Collection/1'], 'title' => ['en' => 'Fruit']],
         ]]]);
         $layout = $this->layout($tenant, ['sections' => [$category('cats_1'), $category('cats_2'), $category('cats_3')]]);
 

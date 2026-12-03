@@ -122,7 +122,7 @@ class CatalogLookup
         return $this->guard(function () use ($source, $limit, $language): array {
             $provider = $this->provider();
 
-            if ($language !== null && in_array($language, CommerceContext::LANGUAGES, true)) {
+            if ($language !== null && in_array($language, CommerceContext::languages(), true)) {
                 $provider = $provider->withContext(new CommerceContext($language));
             }
 

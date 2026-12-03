@@ -12,6 +12,7 @@ use App\Services\Home\GridSourceResolver;
 use App\Services\Home\HomeStoreHealth;
 use App\Services\Home\SectionValidator;
 use App\Support\ClientTime;
+use App\Support\LocalizedText;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
@@ -176,7 +177,7 @@ class HomeSectionBlocks
                 Repeater::make('messages')
                     ->label('Messages')
                     ->schema([
-                        LocalizedTextInput::make('text')->label('Message')->required()->maxLength(120),
+                        $this->text('text')->label('Message')->required()->maxLength(120),
                         $this->link(),
                     ])
                     ->minItems(1)
@@ -184,7 +185,7 @@ class HomeSectionBlocks
                     ->defaultItems(1)
                     ->addActionLabel('Add message')
                     ->collapsible()
-                    ->itemLabel(fn (array $state): ?string => $state['text']['en'] ?? null)
+                    ->itemLabel(fn (array $state): ?string => $this->pick($state['text'] ?? null))
                     ->required(),
                 $this->seconds('rotate_seconds', 'Seconds per message', 2, 30, 'Used when there is more than one message. Leave empty to use the default.'),
             ],
@@ -193,10 +194,10 @@ class HomeSectionBlocks
                     ->label('Slides')
                     ->schema([
                         $this->image('hero')->required(),
-                        LocalizedTextInput::make('badge')->label('Badge'),
-                        LocalizedTextInput::make('title')->label('Title'),
-                        LocalizedTextInput::make('subtitle')->label('Subtitle'),
-                        LocalizedTextInput::make('cta_label')->label('Button label'),
+                        $this->text('badge')->label('Badge'),
+                        $this->text('title')->label('Title'),
+                        $this->text('subtitle')->label('Subtitle'),
+                        $this->text('cta_label')->label('Button label'),
                         $this->link(),
                     ])
                     ->minItems(1)
@@ -204,13 +205,13 @@ class HomeSectionBlocks
                     ->defaultItems(1)
                     ->addActionLabel('Add slide')
                     ->collapsible()
-                    ->itemLabel(fn (array $state): ?string => $state['title']['en'] ?? $state['badge']['en'] ?? null)
+                    ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null) ?? $this->pick($state['badge'] ?? null))
                     ->required(),
                 $this->seconds('autoplay_seconds', 'Seconds per slide', 0, 30, '0 turns off autoplay. Leave empty to use the default.'),
                 $this->choice('style', 'Slide style', ['full' => 'Full width', 'peek' => 'Inset, with the next slide peeking in'], 'Full width'),
             ],
             'product_rail' => [
-                LocalizedTextInput::make('title')->label('Title'),
+                $this->text('title')->label('Title'),
                 $this->productSource(),
                 TextInput::make('limit')
                     ->label('Products to show')
@@ -231,9 +232,9 @@ class HomeSectionBlocks
             ],
             'promo_banner' => [
                 $this->image('promo_banner')->required(),
-                LocalizedTextInput::make('title')->label('Title'),
-                LocalizedTextInput::make('text')->label('Text')->multiline()->maxLength(500),
-                LocalizedTextInput::make('cta_label')->label('Button label'),
+                $this->text('title')->label('Title'),
+                $this->text('text')->label('Text')->multiline()->maxLength(500),
+                $this->text('cta_label')->label('Button label'),
                 $this->link(),
             ],
             'banner_pair' => [
@@ -241,7 +242,7 @@ class HomeSectionBlocks
                     ->label('Banners')
                     ->schema([
                         $this->image('banner_pair')->required(),
-                        LocalizedTextInput::make('title')->label('Title'),
+                        $this->text('title')->label('Title'),
                         $this->link(),
                     ])
                     ->minItems(2)
@@ -249,8 +250,8 @@ class HomeSectionBlocks
                     ->defaultItems(2)
                     ->addable(false)
                     ->deletable(false)
-                    ->itemLabel(fn (array $state): ?string => $state['title']['en'] ?? null)
-                    ->helperText('The first banner sits on the left in English and on the right in Arabic.')
+                    ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
+                    ->helperText('The first banner sits on the left in left-to-right languages and on the right in right-to-left ones.')
                     ->required(),
             ],
             'shop_by_category' => [
@@ -270,14 +271,14 @@ class HomeSectionBlocks
             ],
             'shop_by_brand' => $this->tiles('shop_by_brand', ['brand'], 'Add brand'),
             'tile_rail' => [
-                LocalizedTextInput::make('title')->label('Title'),
+                $this->text('title')->label('Title'),
                 $this->link('see_all')->typeLabel('“See all” opens'),
                 $this->choice('label_style', 'Tile names', ['below' => 'Below the image', 'bar' => 'On a bar over the image', 'none' => 'Don’t show'], 'Below the image'),
                 Repeater::make('items')
                     ->label('Tiles')
                     ->schema([
                         $this->image('tile_rail')->required(),
-                        LocalizedTextInput::make('title')->label('Name shown'),
+                        $this->text('title')->label('Name shown'),
                         $this->link()->required(),
                     ])
                     ->minItems(1)
@@ -286,11 +287,11 @@ class HomeSectionBlocks
                     ->addActionLabel('Add tile')
                     ->collapsible()
                     ->reorderableWithDragAndDrop()
-                    ->itemLabel(fn (array $state): ?string => $state['title']['en'] ?? null)
+                    ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
                     ->required(),
             ],
             'banner_grid' => [
-                LocalizedTextInput::make('title')->label('Title'),
+                $this->text('title')->label('Title'),
                 $this->link('see_all')->typeLabel('“See all” opens'),
                 $this->choice('gap', 'Space between banners', ['none' => 'None', 'xs' => 'Very small', 'sm' => 'Small', 'md' => 'Medium'], 'Small'),
                 Repeater::make('rows')
@@ -303,7 +304,7 @@ class HomeSectionBlocks
                                     ->themeRatios($this->theme->image_ratios)
                                     ->tenantId($this->tenant->id)
                                     ->required(),
-                                LocalizedTextInput::make('title')->label('Title'),
+                                $this->text('title')->label('Title'),
                                 $this->link(),
                                 TextInput::make('flex')
                                     ->label('Width share')
@@ -320,7 +321,7 @@ class HomeSectionBlocks
                             ->helperText('1 banner: a wide strip. 2: half width each. 3: a third each. The crop follows the number of banners.')
                             ->collapsible()
                             ->live()
-                            ->itemLabel(fn (array $state): ?string => $state['title']['en'] ?? null)
+                            ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
                             ->required(),
                     ])
                     ->minItems(1)
@@ -348,7 +349,7 @@ class HomeSectionBlocks
         $sourceType = fn (Get $get): string => $get('source.type') ?: 'manual';
 
         return [
-            LocalizedTextInput::make('title')->label('Title'),
+            $this->text('title')->label('Title'),
 
             Group::make([
                 Select::make('type')
@@ -400,7 +401,7 @@ class HomeSectionBlocks
                     : ($brands ? 'Brands' : 'Categories'))
                 ->schema([
                     $this->link()->types($linkTypes)->required()->typeLabel('Opens'),
-                    LocalizedTextInput::make('title')->label('Name shown')->required(),
+                    $this->text('title')->label('Name shown')->required(),
                     $this->image($type)->label('Image (optional)'),
                 ])
                 ->minItems(fn (Get $get): int => $sourceType($get) === 'manual' ? 1 : 0)
@@ -409,7 +410,7 @@ class HomeSectionBlocks
                 ->addActionLabel($addLabel)
                 ->collapsible()
                 ->reorderableWithDragAndDrop()
-                ->itemLabel(fn (array $state): ?string => $state['title']['en'] ?? null)
+                ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
                 ->required(fn (Get $get): bool => $sourceType($get) === 'manual')
                 ->live()
                 ->visible(fn (Get $get): bool => $sourceType($get) !== $auto),
@@ -446,7 +447,7 @@ class HomeSectionBlocks
 
         foreach ((array) ($get('items') ?? []) as $item) {
             if (is_array($item) && ($link = LinkPicker::toContract($item['link'] ?? null))) {
-                $items[] = ['link' => $link, 'title' => ['en' => 'item', 'ar' => null]];
+                $items[] = ['link' => $link, 'title' => [$this->tenant->defaultLanguage() => 'item']];
             }
         }
 
@@ -533,6 +534,18 @@ class HomeSectionBlocks
         };
     }
 
+    /** Text shoppers read, with an input per language of the client. */
+    private function text(string $name): LocalizedTextInput
+    {
+        return LocalizedTextInput::make($name)->tenant($this->tenant);
+    }
+
+    /** A text in the client's default language (else any), for item and block labels. */
+    private function pick(mixed $text): ?string
+    {
+        return LocalizedText::pick($text, $this->tenant->defaultLanguage());
+    }
+
     private function link(string $name = 'link'): LinkPicker
     {
         return LinkPicker::make($name)->tenant($this->tenant);
@@ -581,7 +594,7 @@ class HomeSectionBlocks
     private function blockLabel(string $type, ?array $state): Htmlable
     {
         $label = SectionValidator::typeLabel($type);
-        $title = $state['props']['title']['en'] ?? null;
+        $title = $this->pick($state['props']['title'] ?? null);
 
         if (is_string($title) && trim($title) !== '') {
             $label .= ' · '.Str::limit(trim($title), 40);

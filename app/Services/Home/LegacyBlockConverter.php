@@ -2,6 +2,7 @@
 
 namespace App\Services\Home;
 
+use App\Support\LocalizedText;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -16,6 +17,9 @@ class LegacyBlockConverter
 {
     public const SECTION_VERSION = 1;
 
+    /** The client's default language: plain old text is in it, and every text has it (card 3.18). */
+    private string $language = 'en';
+
     private const LINK_TYPES = ['product', 'category', 'brand'];
 
     private const MAX_HERO_SLIDES = 10;
@@ -23,10 +27,12 @@ class LegacyBlockConverter
     /**
      * @param  array<int|string, mixed>  $blocks
      * @param  array<string, mixed>  $context  Added to log entries (tenant_id, home_tab_id).
+     * @param  string  $language  the client's default language (Tenant::defaultLanguage())
      * @return list<array<string, mixed>>
      */
-    public function convert(array $blocks, array $context = []): array
+    public function convert(array $blocks, array $context = [], string $language = 'en'): array
     {
+        $this->language = $language;
         $sections = [];
         $usedIds = [];
         $position = 0;
@@ -263,19 +269,21 @@ class LegacyBlockConverter
     }
 
     /**
-     * @return array{en: string, ar: ?string}|null
+     * Old text is a plain string or {en, ar}; it becomes localized_text. A plain string is in the
+     * client's default language; a map without it gets its first text under the default language,
+     * so the default language is always there (as the contract requires).
+     *
+     * @return array<string, string>|null
      */
     private function text(mixed $value): ?array
     {
-        if (is_array($value)) {
-            $en = $this->string($value['en'] ?? null);
+        $text = LocalizedText::from(is_int($value) ? (string) $value : $value, $this->language);
 
-            return $en === null ? null : ['en' => $en, 'ar' => $this->string($value['ar'] ?? null)];
+        if ($text !== null && ! isset($text[$this->language])) {
+            $text = [$this->language => reset($text)] + $text;
         }
 
-        $en = $this->string($value);
-
-        return $en === null ? null : ['en' => $en, 'ar' => null];
+        return $text;
     }
 
     private function string(mixed $value): ?string

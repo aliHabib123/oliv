@@ -43,6 +43,7 @@ class AnnouncementBarTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', $themeKey)->value('id'),
+            'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en',
         ]);
         $tenant->forceFill(['shopify_shop_domain' => "acme-{$themeKey}.myshopify.com", 'shopify_storefront_token' => 'token'])->save();
 
@@ -79,7 +80,7 @@ class AnnouncementBarTest extends TestCase
             ->set('data.sections.new-bar', ['type' => 'announcement_bar', 'data' => ['id' => 'sec_bar', 'visible' => true, 'props' => [
                 'messages' => [
                     'm1' => ['text' => ['en' => 'Free delivery over AED 100', 'ar' => 'توصيل مجاني فوق 100 درهم'], 'link' => ['type' => null, 'value' => null]],
-                    'm2' => ['text' => ['en' => 'Use code WELCOME', 'ar' => null], 'link' => ['type' => 'url', 'value' => 'https://acme.example.com/offers']],
+                    'm2' => ['text' => ['en' => 'Use code WELCOME'], 'link' => ['type' => 'url', 'value' => 'https://acme.example.com/offers']],
                 ],
                 'rotate_seconds' => 5,
             ]]]);
@@ -103,7 +104,7 @@ class AnnouncementBarTest extends TestCase
         $this->assertNotNull($bar, '/v1/home serves the published announcement bar.');
         $this->assertSame([
             ['text' => ['en' => 'Free delivery over AED 100', 'ar' => 'توصيل مجاني فوق 100 درهم']],
-            ['text' => ['en' => 'Use code WELCOME', 'ar' => null], 'link' => ['type' => 'url', 'value' => 'https://acme.example.com/offers']],
+            ['text' => ['en' => 'Use code WELCOME'], 'link' => ['type' => 'url', 'value' => 'https://acme.example.com/offers']],
         ], $bar['props']['messages']);
         $this->assertSame(5, $bar['props']['rotate_seconds']);
     }
@@ -122,8 +123,8 @@ class AnnouncementBarTest extends TestCase
 
         Livewire::test(HomeScreen::class)
             ->set('data.sections', [])
-            ->set('data.sections.a', ['type' => 'announcement_bar', 'data' => ['id' => 'sec_a', 'visible' => true, 'props' => ['messages' => ['m' => ['text' => ['en' => 'One', 'ar' => null], 'link' => ['type' => null, 'value' => null]]]]]])
-            ->set('data.sections.b', ['type' => 'announcement_bar', 'data' => ['id' => 'sec_b', 'visible' => true, 'props' => ['messages' => ['m' => ['text' => ['en' => 'Two', 'ar' => null], 'link' => ['type' => null, 'value' => null]]]]]])
+            ->set('data.sections.a', ['type' => 'announcement_bar', 'data' => ['id' => 'sec_a', 'visible' => true, 'props' => ['messages' => ['m' => ['text' => ['en' => 'One'], 'link' => ['type' => null, 'value' => null]]]]]])
+            ->set('data.sections.b', ['type' => 'announcement_bar', 'data' => ['id' => 'sec_b', 'visible' => true, 'props' => ['messages' => ['m' => ['text' => ['en' => 'Two'], 'link' => ['type' => null, 'value' => null]]]]]])
             ->call('save')
             ->assertHasErrors(['data.sections']);
     }
@@ -140,7 +141,7 @@ class AnnouncementBarTest extends TestCase
             'sections' => [
                 ['id' => 'sec_bar', 'type' => 'announcement_bar', 'version' => 1, 'visible' => true,
                     'schedule' => ['starts_at' => now()->addDay()->toIso8601ZuluString(), 'ends_at' => null],
-                    'props' => ['messages' => [['text' => ['en' => 'Sale starts tomorrow', 'ar' => null]]]]],
+                    'props' => ['messages' => [['text' => ['en' => 'Sale starts tomorrow']]]]],
             ],
             'sections_source' => HomeTab::SOURCE_V2,
         ]);

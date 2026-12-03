@@ -269,7 +269,7 @@ class HomeScreenHardeningTest extends TestCase
         $long = str_repeat('Lorem ipsum dolor sit amet. ', 400);
         $promo = fn (int $i) => ['id' => "sec_{$i}", 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'props' => [
             'image' => ['url' => 'https://cdn.example.com/'.str_repeat('a', 2000).'.jpg', 'ratio' => 'banner'],
-            'text' => ['en' => $long, 'ar' => null],
+            'text' => ['en' => $long],
         ]];
 
         $errors = app(SectionValidator::class)->validate(array_map($promo, range(1, 30)), Theme::where('key', 'fashion')->firstOrFail());

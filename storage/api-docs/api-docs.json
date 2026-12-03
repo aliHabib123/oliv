@@ -1161,19 +1161,12 @@
                 "tags": [
                     "Catalog"
                 ],
-                "summary": "Languages the app can offer: the store's catalog languages that YottoCode supports (contracts/catalog/v1/languages)",
+                "summary": "The client's languages: the store's published languages that YottoCode supports, as stored on the client (contracts/catalog/v1/languages)",
+                "description": "Answered from the languages stored on the client (staff can edit them). Until some are stored, the store is read once and its supported languages are stored. Never empty: English only when the store offers none of the supported languages.",
                 "operationId": "6abf6bb01c6e737346dd5f34c1ea0803",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/CommerceCountryHeader"
-                    },
-                    {
-                        "$ref": "#/components/parameters/CommerceCountryQuery"
-                    }
-                ],
                 "responses": {
                     "200": {
-                        "description": "At least one language; the store's default first",
+                        "description": "At least one language; the default first",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1192,6 +1185,7 @@
                                                     "items": {
                                                         "properties": {
                                                             "code": {
+                                                                "description": "Language code with an optional region, e.g. en, ar, en-GB",
                                                                 "type": "string",
                                                                 "example": "ar"
                                                             },
@@ -1214,7 +1208,7 @@
                         }
                     },
                     "503": {
-                        "description": "Store unavailable"
+                        "description": "No languages stored yet and the store is unavailable"
                     }
                 },
                 "security": [
@@ -1733,7 +1727,7 @@
                                             "type": "boolean"
                                         },
                                         "config": {
-                                            "description": "Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text ({en, ar|null}), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). static_pages links are always https: the older five are an https URL or null, the newer three are left out when not https. Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client's contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client's theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors).",
+                                            "description": "Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text (localized_text in the client's languages, or null), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). static_pages links are always https: the older five are an https URL or null, the newer three are left out when not https. Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client's contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client's theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors).",
                                             "type": "object"
                                         }
                                     },

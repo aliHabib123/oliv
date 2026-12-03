@@ -60,7 +60,7 @@ class CustomerError
         foreach ($request->getLanguages() as $language) {
             $language = strtolower(strtok($language, '_-'));
 
-            if (in_array($language, CommerceContext::LANGUAGES, true)) {
+            if (in_array($language, CommerceContext::languages(), true)) {
                 return $language;
             }
         }

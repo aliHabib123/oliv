@@ -268,8 +268,7 @@
               "ratio": "tile_portrait"
             },
             "title": {
-              "en": "Organic",
-              "ar": null
+              "en": "Organic"
             },
             "link": {
               "type": "collection",
@@ -383,8 +382,7 @@
               "value": "frozen"
             },
             "title": {
-              "en": "Frozen",
-              "ar": null
+              "en": "Frozen"
             },
             "image": {
               "url": "https://cdn.example.com/yottocode/demo/grocery/cat-frozen.png",
@@ -552,8 +550,7 @@
                   "ratio": "banner_third"
                 },
                 "title": {
-                  "en": "Home care",
-                  "ar": null
+                  "en": "Home care"
                 },
                 "link": {
                   "type": "category",
@@ -647,8 +644,7 @@
       "visible": true,
       "props": {
         "title": {
-          "en": "Snacks",
-          "ar": null
+          "en": "Snacks"
         },
         "source": {
           "type": "category",

@@ -2,6 +2,7 @@
 
 namespace App\Services\Welcome;
 
+use App\Support\LocalizedText;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -75,8 +76,8 @@ class LegacyIntroConverter
             $screenTitle = $title ?? $sectionTitle;
 
             if ($screenTitle !== null && $text !== null) {
-                if ($title !== null && $sectionTitle !== null && $sectionTitle['en'] !== $title['en']) {
-                    $this->log($context, 'feature_sections.0.section_title', 'benefits have one title; the welcome title is used', $sectionTitle['en']);
+                if ($title !== null && $sectionTitle !== null && LocalizedText::pick($sectionTitle, 'en') !== LocalizedText::pick($title, 'en')) {
+                    $this->log($context, 'feature_sections.0.section_title', 'benefits have one title; the welcome title is used', LocalizedText::pick($sectionTitle, 'en'));
                 }
 
                 if (count($items) > self::MAX_BENEFITS) {
@@ -152,7 +153,7 @@ class LegacyIntroConverter
     }
 
     /**
-     * @return list<array{icon: string, title: array{en: string, ar: ?string}}>
+     * @return list<array{icon: string, title: array<string, string>}>
      */
     private function benefits(array $section, array $context): array
     {
@@ -168,11 +169,11 @@ class LegacyIntroConverter
             }
 
             $path = $this->string(is_array($item['icon'] ?? null) ? reset($item['icon']) : ($item['icon'] ?? null));
-            $icon = $this->iconFor($title['en'], $path);
+            $icon = $this->iconFor((string) LocalizedText::pick($title, 'en'), $path);
 
             if ($icon === null) {
                 $this->log($context, "feature_sections.0.items.{$index}.icon", 'no icon key matches; using the default '.WelcomeScreens::DEFAULT_ICON, [
-                    'title' => $title['en'],
+                    'title' => LocalizedText::pick($title, 'en'),
                     'icon' => $path,
                 ]);
             }
@@ -217,19 +218,13 @@ class LegacyIntroConverter
     }
 
     /**
-     * @return array{en: string, ar: ?string}|null
+     * Old text is a plain string (English) or {en, ar}; it becomes localized_text.
+     *
+     * @return array<string, string>|null
      */
     private function text(mixed $value): ?array
     {
-        if (is_array($value)) {
-            $en = $this->string($value['en'] ?? null);
-
-            return $en === null ? null : ['en' => $en, 'ar' => $this->string($value['ar'] ?? null)];
-        }
-
-        $en = $this->string($value);
-
-        return $en === null ? null : ['en' => $en, 'ar' => null];
+        return LocalizedText::from(is_int($value) ? (string) $value : $value);
     }
 
     private function string(mixed $value): ?string

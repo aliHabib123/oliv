@@ -95,24 +95,24 @@ class HomeGroceryEditorTest extends TestCase
                 'see_all' => ['type' => 'collection', 'value' => 'fake-collection-women'],
                 'label_style' => 'bar',
                 'items' => [
-                    't1' => ['image' => self::image('tile-fruit'), 'title' => ['en' => 'Fruit', 'ar' => null], 'link' => ['type' => 'collection', 'value' => 'fake-collection-women']],
+                    't1' => ['image' => self::image('tile-fruit'), 'title' => ['en' => 'Fruit'], 'link' => ['type' => 'collection', 'value' => 'fake-collection-women']],
                     't2' => ['image' => self::image('tile-milk'), 'link' => ['type' => 'url', 'value' => 'https://grocer.example.com/milk']],
                 ],
             ]]],
             'grid' => ['type' => 'banner_grid', 'data' => ['id' => 'sec_grid', 'visible' => true, 'props' => [
-                'title' => ['en' => 'This week', 'ar' => null],
+                'title' => ['en' => 'This week'],
                 'see_all' => self::noLink(),
                 'gap' => 'xs',
                 'rows' => [
                     'r1' => ['items' => ['b1' => ['image' => self::image('strip'), 'link' => ['type' => 'collection', 'value' => 'fake-collection-women']]]],
                     'r2' => ['items' => [
-                        'b2' => ['image' => self::image('left'), 'title' => ['en' => 'Bakery', 'ar' => null], 'link' => self::noLink(), 'flex' => 2],
+                        'b2' => ['image' => self::image('left'), 'title' => ['en' => 'Bakery'], 'link' => self::noLink(), 'flex' => 2],
                         'b3' => ['image' => self::image('right'), 'link' => self::noLink(), 'flex' => '3'],
                     ]],
                 ],
             ]]],
             'rail' => ['type' => 'product_rail', 'data' => ['id' => 'sec_rail', 'visible' => true, 'props' => [
-                'title' => ['en' => 'Flash deals', 'ar' => null],
+                'title' => ['en' => 'Flash deals'],
                 'source' => ['type' => 'newest'],
                 'limit' => 8,
                 'see_all' => self::noLink(),
@@ -121,9 +121,9 @@ class HomeGroceryEditorTest extends TestCase
                 'background' => 'sale_surface',
             ]]],
             'cats' => ['type' => 'shop_by_category', 'data' => ['id' => 'sec_cats', 'visible' => true, 'props' => [
-                'title' => ['en' => 'Aisles', 'ar' => null],
+                'title' => ['en' => 'Aisles'],
                 'source' => ['type' => 'manual'],
-                'items' => ['c1' => ['link' => ['type' => 'category', 'value' => 'fake-collection-women'], 'title' => ['en' => 'Dairy', 'ar' => null], 'image' => ['url' => []]]],
+                'items' => ['c1' => ['link' => ['type' => 'category', 'value' => 'fake-collection-women'], 'title' => ['en' => 'Dairy'], 'image' => ['url' => []]]],
                 'layout' => 'grid',
                 'columns' => '3',
                 'show_view_all' => true,
@@ -181,18 +181,18 @@ class HomeGroceryEditorTest extends TestCase
             'see_all' => ['type' => 'collection', 'value' => 'fake-collection-women'],
             'label_style' => 'bar',
             'items' => [
-                ['image' => ['url' => 'https://cdn.example.com/tile-fruit.jpg', 'ratio' => 'tile_portrait'], 'title' => ['en' => 'Fruit', 'ar' => null], 'link' => ['type' => 'collection', 'value' => 'fake-collection-women']],
+                ['image' => ['url' => 'https://cdn.example.com/tile-fruit.jpg', 'ratio' => 'tile_portrait'], 'title' => ['en' => 'Fruit'], 'link' => ['type' => 'collection', 'value' => 'fake-collection-women']],
                 ['image' => ['url' => 'https://cdn.example.com/tile-milk.jpg', 'ratio' => 'tile_portrait'], 'link' => ['type' => 'url', 'value' => 'https://grocer.example.com/milk']],
             ],
         ], $sections['sec_tiles']['props']);
 
         $this->assertSame([
-            'title' => ['en' => 'This week', 'ar' => null],
+            'title' => ['en' => 'This week'],
             'gap' => 'xs',
             'rows' => [
                 ['items' => [['image' => ['url' => 'https://cdn.example.com/strip.jpg', 'ratio' => 'banner_strip'], 'link' => ['type' => 'collection', 'value' => 'fake-collection-women']]]],
                 ['items' => [
-                    ['image' => ['url' => 'https://cdn.example.com/left.jpg', 'ratio' => 'banner_half'], 'title' => ['en' => 'Bakery', 'ar' => null], 'flex' => 2],
+                    ['image' => ['url' => 'https://cdn.example.com/left.jpg', 'ratio' => 'banner_half'], 'title' => ['en' => 'Bakery'], 'flex' => 2],
                     ['image' => ['url' => 'https://cdn.example.com/right.jpg', 'ratio' => 'banner_half'], 'flex' => 3],
                 ]],
             ],

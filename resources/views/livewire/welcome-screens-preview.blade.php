@@ -7,10 +7,7 @@
     <div class="yc-preview-toolbar">
         <span class="yc-preview-caption">Preview of your draft</span>
 
-        <div class="yc-preview-locale" role="group" aria-label="Preview language">
-            <button type="button" wire:click="setLocale('en')" aria-pressed="{{ $locale === 'en' ? 'true' : 'false' }}" @class(['yc-preview-locale-on' => $locale === 'en'])>English</button>
-            <button type="button" wire:click="setLocale('ar')" aria-pressed="{{ $locale === 'ar' ? 'true' : 'false' }}" @class(['yc-preview-locale-on' => $locale === 'ar']) lang="ar">العربية</button>
-        </div>
+        @include('livewire.partials.preview-languages')
     </div>
 
     @if ($preview)

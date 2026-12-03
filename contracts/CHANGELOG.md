@@ -4,6 +4,39 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-11-28 — text in each client's languages; any store language (card 3.18)
+
+Breaking shape change made in place (same version folders: the product has not launched, no app build reads the old
+shape). The app moves in card M3.12.
+
+- `localized_text` (`sections/v1/common.schema.json`, used by every section type and by `welcome/v1`) is now a map of
+  language code to text instead of `{en, ar|null}`: `{"fr": "Nouveautés", "en": "New arrivals"}`, `{"ar": "..."}`.
+  Keys are the client's languages (the codes in `GET /v1/catalog/languages`) and match the new
+  `common.schema.json#/$defs/language_code` (`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$`, e.g. `en`, `fr`, `pt-BR`); at least one
+  key; values are non-empty strings. The client's default language is always present (the server enforces it); a
+  language the client has not translated is left out, never `null`. The app shows the shopper's language, else the
+  client's default language, else any value present. The app derives text direction from the code (ar, he, fa, ur are
+  right-to-left).
+- `GET /v1/catalog/languages` (`catalog/v1/languages.schema.json`) passes through every language the store publishes
+  instead of only en/ar: `code` is any `language_code` (was `enum [en, ar]`), and the list has no maximum (was 2). It is
+  still never empty (English only when the store reports none), `default_language` is the store's primary language and
+  is in the list, and `name` is the language's own name. This is the app's one source for the client's languages;
+  app-config gets no languages block.
+- Fixtures: `"ar": null` entries dropped everywhere. New `home-v2/french-client.json` and `welcome-v1/french-client.json`
+  (French default plus English, some texts French only), `home-v2/arabic-only.json` and `welcome-v1/arabic-only.json`,
+  `catalog-v1/languages.fr-en.json` and `catalog-v1/languages.ar-only.json`; `catalog-v1/languages.ar-default.json` now
+  lists all four store languages (ar, fr, en-GB, en).
+- Correction (backend, same card): `GET /v1/catalog/languages` offers only the store languages the app supports (one
+  server list, en and ar today; a regional variant such as en-GB counts as its language). The schema stays open
+  (`code` is any `language_code`), so adding a language needs no contract change; the description says so. The list is
+  stored on the client (read from the store on connect or on the first call; staff can edit it and the default), so it
+  no longer depends on the shopper's country, and a 503 now only happens while nothing is stored and the store is down.
+  The French fixtures stay valid: the contract test adds French to the server list for them.
+- `app-config/v1`: `config.store.delivery_eta_text` is now defined: `localized_text` or null (it was sent as
+  `{en, ar|null}` without a schema). `branded-grocery.json` shows it.
+- Unchanged and still en/ar by design: `theme.tokens.typography.font_family` (per script, not per client language) and
+  the Tamara checkout request `language` (Tamara accepts only en/ar).
+
 ## 2026-11-27 — APS callback removed (card 3.16)
 
 No schema changes; it was never part of the contract and the app never called it.

@@ -188,7 +188,7 @@ class HomeScreenTabsTest extends TestCase
 
         $tab->refresh();
         $this->assertSame(HomeTab::SOURCE_V2, $tab->sections_source);
-        $this->assertSame(['en' => 'Women new in', 'ar' => null], $tab->sections[0]['props']['title']);
+        $this->assertSame(['en' => 'Women new in'], $tab->sections[0]['props']['title']);
         $this->assertSame(4, $tab->sections[0]['props']['limit']);
         $this->assertSame($defaultSections, $this->defaultTab->fresh()->sections);
         $this->assertNull($this->tenant->fresh()->home_layout);

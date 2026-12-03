@@ -138,8 +138,7 @@
                             "ratio": "hero"
                         },
                         "badge": {
-                            "en": "Women",
-                            "ar": null
+                            "en": "Women"
                         },
                         "link": {
                             "type": "category",
@@ -156,8 +155,7 @@
             "visible": true,
             "props": {
                 "title": {
-                    "en": "Dresses",
-                    "ar": null
+                    "en": "Dresses"
                 },
                 "source": {
                     "type": "manual",

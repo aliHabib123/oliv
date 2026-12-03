@@ -4,14 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Commerce\CommercePayload;
+use App\Services\ClientLanguages;
 use App\Services\Commerce\Contracts\CommerceProvider;
-use App\Services\Commerce\Data\CommerceContext;
 use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
-use App\Services\Commerce\Data\StoreLanguage;
 use App\Services\Commerce\IdCodec;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -260,39 +259,36 @@ class CatalogController extends Controller
     #[OA\Get(
         path: '/v1/catalog/languages',
         tags: ['Catalog'],
-        summary: 'Languages the app can offer: the store\'s catalog languages that YottoCode supports (contracts/catalog/v1/languages)',
+        summary: 'The client\'s languages: the store\'s published languages that YottoCode supports, as stored on the client (contracts/catalog/v1/languages)',
+        description: 'Answered from the languages stored on the client (staff can edit them). Until some are stored, the store is read once and its supported languages are stored. Never empty: English only when the store offers none of the supported languages.',
         security: [['XAppKey' => []]]
     )]
-    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
-    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryQuery')]
-    #[OA\Response(response: 200, description: 'At least one language; the store\'s default first', content: new OA\JsonContent(properties: [
+    #[OA\Response(response: 200, description: 'At least one language; the default first', content: new OA\JsonContent(properties: [
         new OA\Property(property: 'ok', type: 'boolean'),
         new OA\Property(property: 'data', type: 'object', properties: [
             new OA\Property(property: 'default_language', type: 'string', example: 'en'),
             new OA\Property(property: 'languages', type: 'array', items: new OA\Items(properties: [
-                new OA\Property(property: 'code', type: 'string', example: 'ar'),
+                new OA\Property(property: 'code', type: 'string', description: 'Language code with an optional region, e.g. en, ar, en-GB', example: 'ar'),
                 new OA\Property(property: 'name', type: 'string', description: 'The language\'s name in itself', example: 'العربية'),
             ])),
         ]),
     ]))]
-    #[OA\Response(response: 503, description: 'Store unavailable')]
-    public function languages(Request $request): JsonResponse
+    #[OA\Response(response: 503, description: 'No languages stored yet and the store is unavailable')]
+    public function languages(Request $request, ClientLanguages $clientLanguages): JsonResponse
     {
         if (! $provider = $this->provider($request)) {
             return $this->tenantNotFound();
         }
 
-        // Regional variants ("en-GB") count as their language; the plain code names it when listed.
-        $languages = collect($provider->storeSettings()->languages)
-            ->groupBy(fn (StoreLanguage $language) => explode('-', $language->code)[0])
-            ->only(CommerceContext::LANGUAGES)
-            ->map(fn ($variants, string $code) => ['code' => $code, 'name' => ($variants->firstWhere('code', $code) ?? $variants->first())->name])
-            ->values()
-            ->whenEmpty(fn ($languages) => $languages->push(['code' => 'en', 'name' => 'English']));
+        $tenant = $request->attributes->get('tenant');
+
+        if (! ClientLanguages::hasStored($tenant)) {
+            $clientLanguages->refresh($tenant, $provider);
+        }
 
         return response()->json([
             'ok' => true,
-            'data' => ['default_language' => $languages->first()['code'], 'languages' => $languages->all()],
+            'data' => ['default_language' => $tenant->defaultLanguage(), 'languages' => $tenant->contentLanguages()],
         ]);
     }
 

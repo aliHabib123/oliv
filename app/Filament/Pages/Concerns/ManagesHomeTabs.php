@@ -245,7 +245,7 @@ trait ManagesHomeTabs
      */
     private function fromLegacyBlocks(array $blocks): array
     {
-        return array_values(app(LegacyBlockConverter::class)->convert($blocks, ['tenant_id' => $this->resolveTenant()->id]));
+        return array_values(app(LegacyBlockConverter::class)->convert($blocks, ['tenant_id' => $this->resolveTenant()->id], $this->resolveTenant()->defaultLanguage()));
     }
 
     /**

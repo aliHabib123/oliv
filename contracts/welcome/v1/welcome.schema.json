@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/welcome/v1/welcome.schema.json",
   "title": "Welcome screens v1",
-  "description": "The first-launch intro screens of a client's app (GET /v1/welcome; also the stored shape the portal edits). Content only: layout, colors and fonts come from the theme. One of three presets: single_hero (one screen with a button), carousel (3 slides), benefits (a title, intro text and 3-6 icon items). When enabled is false the app skips the welcome screens; preset is null only when the client has never set them up. Text is localized {en, ar|null}; images are absolute URLs with the theme ratio name they were cropped to (the themes define `welcome`). Icons are keys from a fixed set, never URLs; apps draw an icon they do not know as `check`.",
+  "description": "The first-launch intro screens of a client's app (GET /v1/welcome; also the stored shape the portal edits). Content only: layout, colors and fonts come from the theme. One of three presets: single_hero (one screen with a button), carousel (3 slides), benefits (a title, intro text and 3-6 icon items). When enabled is false the app skips the welcome screens; preset is null only when the client has never set them up. Text is localized_text, a map of the client's language codes to text ({\"fr\": ..., \"en\": ...}) with the client's default language always present; images are absolute URLs with the theme ratio name they were cropped to (the themes define `welcome`). Icons are keys from a fixed set, never URLs; apps draw an icon they do not know as `check`.",
   "type": "object",
   "required": ["version", "enabled", "preset", "screens"],
   "additionalProperties": false,
