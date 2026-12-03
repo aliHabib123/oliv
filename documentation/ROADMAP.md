@@ -214,7 +214,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Build: per-client Firebase files can be exported for `scripts/build_client.sh` (command or download), without committing them to either repo
 
 **3.21 Event landing pages `[API]` `[Portal]`** — Ali, 4 Dec; app side is M3.14
-- [ ] Contract: landing page shape (banner with image, title, text and CTA; widget sections; product scope by categories and/or brands; shopper filters), `landing_page` link type, product list endpoint with category/brand filters and paging
+- [x] Contract: landing page shape (banner with image, title, text and CTA; widget sections; product scope by categories and/or brands; shopper filters), `landing_page` link type, product list endpoint with category/brand filters and paging
 - [ ] Portal: "Landing pages" in the sidebar's Storefront group under Home screen and Welcome screens, opening a list where clients see, add, edit and delete pages (status, dates, link); editor (title per client language, link handle, optional start/end dates, banner + CTA, widgets from the home section types, product scope), draft/publish and preview
 - [ ] API: `GET /v1/landing-pages/{handle}` (hidden outside its dates) and its product list through the commerce layer; landing pages selectable as a link target in home sections and push notifications
 
@@ -272,8 +272,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] No content code assumes en/ar or falls back to English; the language picker and RTL follow the client's languages
 
 **M3.13 Firebase push, app side** — Ali, 4 Dec; needs 3.20
-- [ ] Push through Firebase Messaging (`firebase_messaging`); `onesignal_flutter` removed; device registration sends the Firebase token (sync `contracts/devices/v1`); tapping a push opens the right screen as before
-- [ ] `scripts/build_client.sh` takes each client's Firebase files from the client config (outside the repo) and uses them for that build; the files in the repo stay as they are
+- [x] Push through Firebase Messaging (`firebase_messaging`); `onesignal_flutter` removed; device registration sends the Firebase token (sync `contracts/devices/v1`); tapping a push opens the right screen as before
+- [x] `scripts/build_client.sh` takes each client's Firebase files from the client config (outside the repo) and uses them for that build; the files in the repo stay as they are
 
 **M3.14 Event landing pages, app side** — Ali, 4 Dec; needs 3.21
 - [ ] Landing page screen: banner with CTA, widget sections, product grid with paging and category/brand filter chips; opened from `landing_page` links in sections and from push
