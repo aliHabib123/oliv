@@ -49,6 +49,7 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 | 3.17 | Portal | merged | card/3.17-branding-one-section | oliv | Merged locally (4 Dec, 65b0cfa). QA PASS (28 Nov). Clients see one Branding section; only staff switch themes. 🔑 Onboarding still lets a new client pick Fashion/Grocery by name: keep, or staff choose? Details: card-notes/3.17.md |
 | 3.18 | API | merged | card/3.18-client-languages | oliv | Merged locally (4 Dec, d6d620b; intro texts merged with 3.17's wording). QA PASS (28 Nov) after one fix pass. Deploy: DB backup, migrate (2 migrations; text conversion can't be undone), config:clear, queue:restart, staff check each client's languages + default. 🔑 Optional text left only in a removed language is dropped on the next save of its page: OK? Details: card-notes/3.18.md |
 | M3.12 | Mobile | merged | card/M3.12-client-languages | yottocode-app | Merged locally (4 Dec, 787eb2c) with the contract synced from backend main (5d766f9; 1301 tests, 0 analyzer errors). Device checks in card-notes/M3.12.md |
+| 3.19 | API | merged | card/3.19-image-paths | oliv | Merged locally (4 Dec, ae1fbab). QA PASS after one fix pass (1725 tests). Deploy: migrate (converts stored image addresses to paths; can't be undone), storage:link on each server. A missing welcome image hides the welcome screens (invalid document), as before. LOW left: an outside URL with /storage/<our folder>/ in its path is treated as ours. |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -236,3 +237,9 @@ Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yo
 2026-12-04 · 3.17 · merged into local backend main · 65b0cfa
 2026-12-04 · 3.18 · merged into local backend main over 3.17 (intro texts: 3.17 wording + 3.18 language note); 1710 tests, 1 known fail · d6d620b
 2026-12-04 · M3.12 · merged into local app main with the contract synced from backend main (1301 tests, 0 analyzer errors) · 787eb2c
+2026-12-04 · plan · Ali: images as paths + missing-file state → 3.19 · —
+2026-12-04 · 3.19 · started (items 1–2) · —
+2026-12-04 · 3.19 · items 1–2: images stored as paths, URLs built at serve time, migration converts old addresses, missing files load empty with a note + preview placeholder; app-config payment image now a full URL (1723 tests); QA running · 83da27c
+2026-12-04 · 3.19 · QA FAIL: 1 MED (preset editor saves the missing-image flag into layout_json) + LOWs (toPath path-traversal throw, query strings); fix pass running · 83da27c
+2026-12-04 · 3.19 · fix pass: missing-image marks moved out of form data on every page (trait), traversal-safe toPath, query strings and sub-paths handled (1725 tests); re-QA running · 3ea92ff
+2026-12-04 · 3.19 · re-QA PASS → merged into local backend main (1725 tests, 1 known fail) · ae1fbab

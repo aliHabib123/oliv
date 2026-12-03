@@ -204,6 +204,10 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Contract: `localized_text` becomes a map of language code → text (default language required, others optional); all schemas and fixtures updated, served text converted, stored `{en, ar}` content migrated
 - [x] Portal: `LocalizedTextInput` draws one field per client language, labelled with the language's own name, default first and required, text direction per language; covers home sections, welcome screens and store details; no "Arabic"/"English" hard-coded in labels or help text
 
+**3.19 Images saved as paths, not full addresses `[API]` `[Portal]`** — Ali, 4 Dec
+- [x] Uploaded images (home sections, welcome screens, branding logo, app settings, presets) are stored as a file path on the storage disk; the full address is built when the API, preview or portal serves them, so changing `APP_URL` or the domain breaks nothing. Existing full addresses are converted by a migration; images on outside hosts (e.g. Shopify) stay as they are
+- [x] An upload field whose stored file is missing shows as empty with a short note ("The earlier image is missing. Upload it again.") instead of loading forever; the preview shows a plain placeholder
+
 ### Phase M3 · Grocery theme + release `[Mobile]`
 **M3.1 Grocery theme from Figma (Grandiose UI)**
 - [x] Figma inventory; gaps flagged 🔑
