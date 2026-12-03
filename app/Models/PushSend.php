@@ -13,8 +13,11 @@ class PushSend extends Model
 {
     public const STATUS_SENT = 'sent';
 
-    /** Some OneSignal batches failed; failed_count devices didn't get it. */
+    /** Some devices failed (card 3.20: per device through FCM); failed_count devices didn't get it. */
     public const STATUS_PARTIAL = 'partial';
+
+    /** A large send whose queued batches are still going out (card 3.20). */
+    public const STATUS_SENDING = 'sending';
 
     public const STATUS_FAILED = 'failed';
 

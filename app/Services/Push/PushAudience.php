@@ -47,7 +47,7 @@ class PushAudience
     {
         $devices = DeviceToken::query()
             ->where('device_tokens.tenant_id', $tenant->id)
-            ->where('provider', 'onesignal');
+            ->where('provider', DeviceToken::PROVIDER_FIREBASE);
 
         if ($target === self::ALL_DEVICES) {
             return $devices;

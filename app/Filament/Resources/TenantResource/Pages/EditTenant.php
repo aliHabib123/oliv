@@ -23,6 +23,9 @@ class EditTenant extends EditRecord
         'shopify_client_secret',
         'languages',
         'default_language',
+        'firebase_service_account',
+        'firebase_android_config',
+        'firebase_ios_config',
     ];
 
     /** What a client's own users may see of their record; nothing else reaches the browser. */

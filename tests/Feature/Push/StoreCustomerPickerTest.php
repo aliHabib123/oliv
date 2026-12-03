@@ -13,8 +13,6 @@ use App\Services\Commerce\CommerceManager;
 use App\Services\Push\PushAudience;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
@@ -22,6 +20,7 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\FakesFirebase;
 use Tests\TestCase;
 
 /**
@@ -31,6 +30,7 @@ use Tests\TestCase;
  */
 class StoreCustomerPickerTest extends TestCase
 {
+    use FakesFirebase;
     use MakesPortalUsers;
     use RefreshDatabase;
 
@@ -44,9 +44,6 @@ class StoreCustomerPickerTest extends TestCase
 
     private User $owner;
 
-    /** @var list<list<string>> */
-    private array $sent = [];
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -56,15 +53,9 @@ class StoreCustomerPickerTest extends TestCase
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
 
-        config(['services.onesignal.app_id' => 'app-id', 'services.onesignal.api_key' => 'api-key']);
-        Http::preventStrayRequests();
-        Http::fake(['onesignal.com/*' => function (Request $request) {
-            $this->sent[] = $request['include_player_ids'];
+        $this->fakeFirebase();
 
-            return Http::response(['id' => 'notification-1', 'recipients' => count($request['include_player_ids'])]);
-        }]);
-
-        $this->mine = Tenant::create(['name' => 'Mine', 'status' => 'active', 'commerce_platform' => 'fake']);
+        $this->mine = $this->withFirebase(Tenant::create(['name' => 'Mine', 'status' => 'active', 'commerce_platform' => 'fake']));
         $this->other = Tenant::create(['name' => 'Other', 'status' => 'active', 'commerce_platform' => 'fake']);
         $this->store = FakeCommerceProvider::withSampleCatalog();
         $this->otherStore = FakeCommerceProvider::withSampleCatalog();
@@ -148,7 +139,7 @@ class StoreCustomerPickerTest extends TestCase
             ->assertHasNoFormErrors()
             ->assertNotified('Notification sent successfully');
 
-        $this->assertSame([['sara-phone']], $this->sent);
+        $this->assertSame(['sara-phone'], $this->fcmTokens());
         $this->assertSame(['customer_id' => $sara], PushSend::sole()->target_options);
     }
 
@@ -165,7 +156,7 @@ class StoreCustomerPickerTest extends TestCase
             ->assertHasNoFormErrors()
             ->assertNotified(Notification::make()->title('Nothing sent')->body('This customer isn\'t signed in to the app on any device.')->warning());
 
-        $this->assertSame([], $this->sent);
+        $this->assertSame([], $this->fcmSent);
         $this->assertSame([PushSend::STATUS_NO_DEVICES, 0], [PushSend::sole()->status, PushSend::sole()->recipients]);
     }
 
@@ -180,7 +171,7 @@ class StoreCustomerPickerTest extends TestCase
             ->call('send')
             ->assertHasFormErrors(['customer_id']);
 
-        $this->assertSame([], $this->sent);
+        $this->assertSame([], $this->fcmSent);
         $this->assertSame(0, PushSend::count());
     }
 

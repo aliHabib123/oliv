@@ -9,6 +9,9 @@ use Illuminate\Database\UniqueConstraintViolationException;
 
 class DeviceToken extends Model
 {
+    /** Push goes through Firebase Cloud Messaging only (card 3.20); push_token is the FCM registration token. */
+    public const PROVIDER_FIREBASE = 'firebase';
+
     protected $fillable = [
         'tenant_id',
         'user_id',
@@ -63,7 +66,7 @@ class DeviceToken extends Model
         int $tenantId,
         string $pushToken,
         ?int $userId = null,
-        ?string $provider = 'onesignal',
+        ?string $provider = self::PROVIDER_FIREBASE,
         ?string $deviceType = null,
         ?string $platform = null,
         ?string $appVersion = null,

@@ -54,6 +54,21 @@ class Tenant extends Model
         'shopify_admin_token_expires_at' => 'datetime',
         'shopify_connected_at' => 'datetime',
         'languages' => 'array',
+        'firebase_service_account' => 'encrypted:array',
+        'firebase_android_config' => 'encrypted',
+        'firebase_ios_config' => 'encrypted',
+    ];
+
+    /**
+     * Card 3.20: Firebase keys and files, set by staff only through FirebaseSettings (never
+     * mass assigned, never serialised, never filled into a form).
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'firebase_service_account',
+        'firebase_android_config',
+        'firebase_ios_config',
     ];
 
     protected static function booted(): void
@@ -137,6 +152,17 @@ class Tenant extends Model
     public function defaultLanguage(): string
     {
         return ClientLanguages::defaultOf($this);
+    }
+
+    /** Whether pushes can be sent: the client's Firebase server key is saved (card 3.20). */
+    public function hasFirebase(): bool
+    {
+        return is_array($this->firebase_service_account) && filled($this->firebase_service_account['project_id'] ?? null);
+    }
+
+    public function firebaseProjectId(): ?string
+    {
+        return $this->hasFirebase() ? $this->firebase_service_account['project_id'] : null;
     }
 
     /**

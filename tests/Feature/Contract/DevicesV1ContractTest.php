@@ -68,6 +68,23 @@ class DevicesV1ContractTest extends CustomerApiTestCase
         $this->assertNotSame([], $this->validator->validate($body, self::REQUEST));
     }
 
+    public function test_only_firebase_tokens_are_registered(): void
+    {
+        $body = self::read('fixtures/devices-v1/requests/register.json');
+        $body->provider = 'onesignal';
+        $this->assertNotSame([], $this->validator->validate($body, self::REQUEST));
+
+        $this->postJson('/api/v1/device-tokens/register', (array) $body, ['X-App-Key' => $this->tenant->app_key])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('provider', 'errors');
+
+        unset($body->provider);
+        $this->assertSame([], $this->validator->validate($body, self::REQUEST));
+        $response = $this->postJson('/api/v1/device-tokens/register', (array) $body, ['X-App-Key' => $this->tenant->app_key])->assertCreated();
+        $this->assertSame('firebase', $response->json('data.provider'));
+        $this->assertSame([], $this->validator->validate(json_decode($response->getContent(), false), self::RESPONSE));
+    }
+
     public function test_the_api_answers_the_fixtures(): void
     {
         Carbon::setTestNow('2026-11-26T09:30:00Z');

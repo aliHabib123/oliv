@@ -4,6 +4,25 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php` and `PaymentsV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-04 — devices v1: Firebase Cloud Messaging tokens (card 3.20)
+
+Breaking change made in place (same version folder: the product has not launched, no released app build reads or sends
+the old shape). The app moves in card M3.13; until then its OneSignal registrations are refused (422).
+
+- `devices/v1/requests/register.schema.json`: `push_token` is the app install's FCM registration token
+  (`FirebaseMessaging.getToken()`); register again on `onTokenRefresh`. `provider` is optional and only `"firebase"`
+  (was `"onesignal" | "firebase"`, default `onesignal`); `"onesignal"` is now 422. No other field changed; there never
+  was a separate OneSignal player/subscription id field.
+- `devices/v1/register.schema.json` (201): `data.provider` is `const "firebase"` (was `"onesignal" | "firebase"`).
+  Pushes go through each client's own Firebase project; a token FCM reports as `UNREGISTERED` (or `INVALID_ARGUMENT`
+  about the token) is deleted on the next send, and the app registers again with its new token.
+- Fixtures `devices-v1/requests/register.json`, `register.guest.json`, `register.customer.json`: an FCM-style token and
+  `provider: "firebase"`.
+- Push payload (not a schema): the notification's `title`/`body` are in FCM's `notification`; the client's custom data
+  is in `data`, where FCM allows only string values, so object values arrive as JSON strings: `link` comes as
+  `"{\"type\":\"product\",\"value\":\"123\"}"` (the app's `AppLink.fromPushData` already accepts a JSON string).
+- Server side: OneSignal devices already stored are deleted by migration (OneSignal ids can't be sent to through FCM).
+
 ## 2026-11-28 — text in each client's languages; any store language (card 3.18)
 
 Breaking shape change made in place (same version folders: the product has not launched, no app build reads the old

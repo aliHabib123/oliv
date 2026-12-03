@@ -732,7 +732,7 @@ in card 3.13, with the APS hosted page (`/v1/payments/aps/initialize`, `/v1/paym
 
 ### 10. Register Device Token
 
-Register a device token for push notifications. Supports OneSignal and Firebase.
+Register the app install's Firebase Cloud Messaging (FCM) registration token for push notifications. Register again whenever FCM issues a new token.
 
 **Endpoint:** `POST /v1/device-tokens/register`
 
@@ -745,8 +745,8 @@ X-Customer-Token: optional, the signed-in shopper's token (links the device to t
 **Request Body:**
 ```json
 {
-  "push_token": "abc123def456...",
-  "provider": "onesignal",
+  "push_token": "fYc3TQkWR0y9kq2xV7mN4b:APA91bHk2Zq8...",
+  "provider": "firebase",
   "platform": "ios",
   "device_type": "iPhone 13 Pro",
   "app_version": "1.0.0",
@@ -758,8 +758,8 @@ X-Customer-Token: optional, the signed-in shopper's token (links the device to t
 ```
 
 **Parameters:**
-- `push_token` (required): Device token from OneSignal or Firebase
-- `provider` (optional): `onesignal` or `firebase` (defaults to `onesignal`)
+- `push_token` (required): The FCM registration token
+- `provider` (optional): only `firebase` (the default); any other value is 422
 - `platform` (optional): `ios` or `android`
 - `device_type` (optional): Device model name
 - `app_version` (optional): App version number
@@ -775,8 +775,8 @@ registered unlinked (never an error). `user_id` is no longer accepted and is ign
   "message": "Device token registered successfully",
   "data": {
     "id": 123,
-    "push_token": "abc123def456...",
-    "provider": "onesignal",
+    "push_token": "fYc3TQkWR0y9kq2xV7mN4b:APA91bHk2Zq8...",
+    "provider": "firebase",
     "customer_linked": false,
     "registered_at": "2026-01-24T12:23:45.000000Z"
   }

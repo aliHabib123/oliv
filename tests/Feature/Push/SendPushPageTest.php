@@ -13,17 +13,16 @@ use App\Models\PushSend;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\OneSignal\OneSignalService;
 use App\Services\Push\PushAudience;
+use App\Services\Push\PushSender;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\FakesFirebase;
 use Tests\TestCase;
 
 /**
@@ -32,6 +31,7 @@ use Tests\TestCase;
  */
 class SendPushPageTest extends TestCase
 {
+    use FakesFirebase;
     use MakesPortalUsers;
     use RefreshDatabase;
 
@@ -40,12 +40,6 @@ class SendPushPageTest extends TestCase
     private Tenant $other;
 
     private User $owner;
-
-    /** @var list<list<string>> player ids of each OneSignal call */
-    private array $sent = [];
-
-    /** @var list<int> 1-based OneSignal calls that answer with an error */
-    private array $failCalls = [];
 
     protected function setUp(): void
     {
@@ -56,20 +50,10 @@ class SendPushPageTest extends TestCase
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
 
-        config(['services.onesignal.app_id' => 'app-id', 'services.onesignal.api_key' => 'api-key']);
-        Http::preventStrayRequests();
-        Http::fake(['onesignal.com/*' => function (Request $request) {
-            $this->sent[] = $request['include_player_ids'];
+        $this->fakeFirebase();
 
-            if (in_array(count($this->sent), $this->failCalls, true)) {
-                return Http::response(['errors' => ['Rate limit exceeded']], 429);
-            }
-
-            return Http::response(['id' => 'notification-'.count($this->sent), 'recipients' => count($request['include_player_ids'])]);
-        }]);
-
-        $this->mine = Tenant::create(['name' => 'Mine', 'status' => 'active']);
-        $this->other = Tenant::create(['name' => 'Other', 'status' => 'active']);
+        $this->mine = $this->withFirebase(Tenant::create(['name' => 'Mine', 'status' => 'active']));
+        $this->other = $this->withFirebase(Tenant::create(['name' => 'Other', 'status' => 'active']), 'other-app');
         $this->owner = $this->makeClient($this->mine);
     }
 
@@ -150,10 +134,7 @@ class SendPushPageTest extends TestCase
 
     private function sentTo(): array
     {
-        $ids = array_merge(...$this->sent ?: [[]]);
-        sort($ids);
-
-        return $ids;
+        return $this->fcmTokens();
     }
 
     public function test_all_devices_still_reaches_every_device_of_the_client(): void
@@ -194,7 +175,7 @@ class SendPushPageTest extends TestCase
 
         $this->sendFrom(['target' => PushAudience::CUSTOMER, 'customer_id' => 'c-foreign'])->assertHasFormErrors(['customer_id']);
 
-        $this->assertSame([], $this->sent);
+        $this->assertSame([], $this->fcmSent);
         $this->assertSame(0, PushSend::count());
     }
 
@@ -243,7 +224,7 @@ class SendPushPageTest extends TestCase
         $this->assertSame(['recent'], $this->sentTo());
         $this->assertSame(['days' => 7], PushSend::sole()->target_options);
 
-        $this->sent = [];
+        $this->fcmSent = [];
         $this->sendFrom(['target' => PushAudience::ORDERED_RECENTLY, 'days' => 60])->assertHasNoFormErrors();
         $this->assertSame(['old', 'recent'], $this->sentTo());
     }
@@ -253,7 +234,7 @@ class SendPushPageTest extends TestCase
         $this->sendFrom(['target' => PushAudience::ORDERED_RECENTLY, 'days' => 0])->assertHasFormErrors(['days']);
         $this->sendFrom(['target' => PushAudience::ORDERED_RECENTLY, 'days' => PushAudience::MAX_DAYS + 1])->assertHasFormErrors(['days']);
 
-        $this->assertSame([], $this->sent);
+        $this->assertSame([], $this->fcmSent);
     }
 
     public function test_customers_with_an_abandoned_cart(): void
@@ -284,7 +265,7 @@ class SendPushPageTest extends TestCase
 
         $this->sendFrom(['target' => PushAudience::SIGNED_IN])->assertNotified('Failed to send notification');
 
-        $this->assertSame([], $this->sent);
+        $this->assertSame([], $this->fcmSent);
         $send = PushSend::sole();
         $this->assertSame([PushSend::STATUS_NO_DEVICES, 0, 0], [$send->status, $send->device_count, $send->recipients]);
     }
@@ -308,49 +289,52 @@ class SendPushPageTest extends TestCase
     {
         foreach (array_chunk(range(1, $count), 500) as $numbers) {
             DeviceToken::insert(array_map(fn (int $i) => [
-                'tenant_id' => $tenant->id, 'push_token' => "player-{$tenant->id}-{$i}", 'provider' => 'onesignal',
+                'tenant_id' => $tenant->id, 'push_token' => "player-{$tenant->id}-{$i}", 'provider' => 'firebase',
                 'created_at' => now(), 'updated_at' => now(),
             ], $numbers));
         }
     }
 
-    public function test_large_audiences_are_sent_in_batches(): void
+    public function test_large_audiences_are_sent_in_queued_batches(): void
     {
-        $this->guestDevices($this->mine, OneSignalService::MAX_PLAYER_IDS + 5);
+        $this->guestDevices($this->mine, PushSender::INLINE_LIMIT + 5);
         $this->guestDevices($this->other, 3);
 
         $this->sendFrom(['target' => PushAudience::ALL_DEVICES])->assertNotified('Notification sent successfully');
 
-        $this->assertSame([OneSignalService::MAX_PLAYER_IDS, 5], array_map('count', $this->sent));
-        $this->assertSame(OneSignalService::MAX_PLAYER_IDS + 5, count(array_unique($this->sentTo())));
+        $this->assertSame(PushSender::INLINE_LIMIT + 5, count(array_unique($this->sentTo())));
+        $this->assertSame(['acme-app'], array_values(array_unique(array_column($this->fcmSent, 'project'))));
+        $this->assertSame(1, DB::table('job_batches')->count());
+        $this->assertSame(2, DB::table('job_batches')->value('total_jobs'));
         $send = PushSend::sole();
-        $this->assertSame([PushSend::STATUS_SENT, OneSignalService::MAX_PLAYER_IDS + 5, OneSignalService::MAX_PLAYER_IDS + 5, 0], [
+        $this->assertSame([PushSend::STATUS_SENT, PushSender::INLINE_LIMIT + 5, PushSender::INLINE_LIMIT + 5, 0], [
             $send->status, $send->device_count, $send->recipients, $send->failed_count,
         ]);
     }
 
     public function test_a_partly_failed_send_is_recorded_and_reported(): void
     {
-        $this->guestDevices($this->mine, OneSignalService::MAX_PLAYER_IDS + 5);
-        $this->failCalls = [2];
+        $this->guestDevices($this->mine, PushSender::INLINE_LIMIT + 5);
+        $this->fcmRespond = fn (string $token, int $call) => $call > PushSender::INLINE_LIMIT ? self::fcmError(429, 'QUOTA_EXCEEDED', 'Rate limit exceeded') : null;
 
         $this->sendFrom(['target' => PushAudience::ALL_DEVICES])->assertNotified(
             Notification::make()
                 ->title('Notification partly sent')
-                ->body('Sent to '.OneSignalService::MAX_PLAYER_IDS.' device(s). 5 of '.(OneSignalService::MAX_PLAYER_IDS + 5).' device(s) failed: Rate limit exceeded')
+                ->body('Sent to '.PushSender::INLINE_LIMIT.' device(s). 5 of '.(PushSender::INLINE_LIMIT + 5).' device(s) failed: QUOTA_EXCEEDED: Rate limit exceeded')
                 ->warning()
         );
 
         $send = PushSend::sole();
-        $this->assertSame([PushSend::STATUS_PARTIAL, OneSignalService::MAX_PLAYER_IDS, 5, 'Rate limit exceeded'], [
+        $this->assertSame([PushSend::STATUS_PARTIAL, PushSender::INLINE_LIMIT, 5, 'QUOTA_EXCEEDED: Rate limit exceeded'], [
             $send->status, $send->recipients, $send->failed_count, $send->error,
         ]);
+        $this->assertSame(PushSender::INLINE_LIMIT + 5, DeviceToken::where('tenant_id', $this->mine->id)->count(), 'Quota errors keep the devices.');
     }
 
-    public function test_a_send_where_every_batch_fails_is_recorded_as_failed(): void
+    public function test_a_send_where_every_device_fails_is_recorded_as_failed(): void
     {
         $this->device($this->mine, 'guest');
-        $this->failCalls = [1];
+        $this->fcmRespond = fn () => self::fcmError(500, 'INTERNAL', 'Internal error');
 
         $this->sendFrom(['target' => PushAudience::ALL_DEVICES])->assertNotified('Failed to send notification');
 

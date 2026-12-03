@@ -15,7 +15,7 @@ class DeviceTokenController extends Controller
     #[OA\Post(
         path: '/v1/device-tokens/register',
         tags: ['Device Tokens'],
-        summary: 'Register device push token',
+        summary: 'Register device push token (FCM registration token)',
         description: 'Send X-Customer-Token when the shopper is signed in: the device is then linked to that shopper and gets pushes sent to them. Without it, or with a token that is no longer valid, registration still succeeds but never changes an existing link: only the linked shopper\'s own sign-out, password change or account deletion unlinks a device, and another shopper\'s valid token relinks it. A new device is registered as a guest. Re-register after sign-in and sign-out. See contracts/devices/v1.',
         security: [['XAppKey' => []]]
     )]
@@ -25,8 +25,8 @@ class DeviceTokenController extends Controller
         content: new OA\JsonContent(
             required: ['push_token'],
             properties: [
-                new OA\Property(property: 'push_token', type: 'string'),
-                new OA\Property(property: 'provider', type: 'string', enum: ['onesignal', 'firebase'], nullable: true),
+                new OA\Property(property: 'push_token', type: 'string', description: 'The Firebase Cloud Messaging registration token of this app install'),
+                new OA\Property(property: 'provider', type: 'string', enum: ['firebase'], nullable: true, description: 'Optional; firebase is the only provider'),
                 new OA\Property(property: 'device_type', type: 'string', nullable: true),
                 new OA\Property(property: 'platform', type: 'string', enum: ['ios', 'android'], nullable: true),
                 new OA\Property(property: 'app_version', type: 'string', nullable: true),
@@ -41,7 +41,7 @@ class DeviceTokenController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'push_token' => 'required|string',
-            'provider' => 'nullable|string|in:onesignal,firebase',
+            'provider' => 'nullable|string|in:'.DeviceToken::PROVIDER_FIREBASE,
             'device_type' => 'nullable|string',
             'platform' => 'nullable|string|in:ios,android',
             'app_version' => 'nullable|string',
@@ -71,7 +71,7 @@ class DeviceTokenController extends Controller
             $deviceToken = DeviceToken::registerToken(
                 tenantId: $tenant->id,
                 pushToken: $request->push_token,
-                provider: $request->provider ?? 'onesignal',
+                provider: DeviceToken::PROVIDER_FIREBASE,
                 deviceType: $request->device_type,
                 platform: $request->platform,
                 appVersion: $request->app_version,

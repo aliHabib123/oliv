@@ -2806,7 +2806,7 @@
                 "tags": [
                     "Device Tokens"
                 ],
-                "summary": "Register device push token",
+                "summary": "Register device push token (FCM registration token)",
                 "description": "Send X-Customer-Token when the shopper is signed in: the device is then linked to that shopper and gets pushes sent to them. Without it, or with a token that is no longer valid, registration still succeeds but never changes an existing link: only the linked shopper's own sign-out, password change or account deletion unlinks a device, and another shopper's valid token relinks it. A new device is registered as a guest. Re-register after sign-in and sign-out. See contracts/devices/v1.",
                 "operationId": "7f684530b24cee91176acd5c9e820aa4",
                 "parameters": [
@@ -2830,13 +2830,14 @@
                                 ],
                                 "properties": {
                                     "push_token": {
+                                        "description": "The Firebase Cloud Messaging registration token of this app install",
                                         "type": "string"
                                     },
                                     "provider": {
+                                        "description": "Optional; firebase is the only provider",
                                         "type": "string",
                                         "nullable": true,
                                         "enum": [
-                                            "onesignal",
                                             "firebase"
                                         ]
                                     },

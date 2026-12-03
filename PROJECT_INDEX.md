@@ -11,7 +11,7 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 - Mobile app API backend
 - Admin panel with Filament
 - Cart and checkout functionality
-- Push notifications via OneSignal
+- Push notifications via Firebase Cloud Messaging (each client's own Firebase project)
 - Payment processing with Stripe
 
 ## Architecture
@@ -140,7 +140,7 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 |---------|-------------|
 | **CategorySyncService** | Sync home screen tab categories from the store's category menu (via CommerceProvider) |
 | **Cart/** | Cart-related services |
-| **OneSignal/** | Push notification services |
+| **Push/** | Push audiences and sending; `Push/Firebase/` sends through FCM HTTP v1 |
 | **Shopify/** | Shopify integration services |
 
 ## Database Migrations
@@ -234,7 +234,7 @@ php artisan test
 
 - **Shopify:** Product catalog, orders, webhooks
 - **Stripe:** Payment processing
-- **OneSignal:** Push notifications
+- **Firebase Cloud Messaging:** Push notifications
 - **Filament:** Admin interface
 
 ## API Documentation

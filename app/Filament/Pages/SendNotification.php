@@ -158,18 +158,24 @@ class SendNotification extends Page implements HasForms
                 data: $data['custom_data'] ? json_decode($data['custom_data'], true) : null
             );
 
-            if (in_array($send->status, [PushSend::STATUS_SENT, PushSend::STATUS_PARTIAL], true)) {
-                $send->status === PushSend::STATUS_SENT
-                    ? Notification::make()
+            if (in_array($send->status, [PushSend::STATUS_SENT, PushSend::STATUS_PARTIAL, PushSend::STATUS_SENDING], true)) {
+                match ($send->status) {
+                    PushSend::STATUS_SENT => Notification::make()
                         ->title('Notification sent successfully')
                         ->body("Sent to {$send->recipients} device(s)")
                         ->success()
-                        ->send()
-                    : Notification::make()
+                        ->send(),
+                    PushSend::STATUS_SENDING => Notification::make()
+                        ->title('Notification is being sent')
+                        ->body("Sending to {$send->device_count} device(s) in the background.")
+                        ->success()
+                        ->send(),
+                    default => Notification::make()
                         ->title('Notification partly sent')
                         ->body("Sent to {$send->recipients} device(s). {$send->failed_count} of {$send->device_count} device(s) failed: ".($send->error ?? 'Unknown error'))
                         ->warning()
-                        ->send();
+                        ->send(),
+                };
 
                 $this->form->fill([
                     'target' => $target,
@@ -264,8 +270,13 @@ class SendNotification extends Page implements HasForms
 
                 Forms\Components\Textarea::make('custom_data')
                     ->label('Custom Data (JSON)')
-                    ->helperText('Optional JSON data to send with notification')
-                    ->placeholder('{"screen": "products", "category_id": "123"}')
+                    ->helperText('Optional JSON object sent with the notification, e.g. the link the app opens')
+                    ->rule(fn (): \Closure => function (string $attribute, mixed $value, \Closure $fail): void {
+                        if (filled($value) && (! is_array($decoded = json_decode((string) $value, true)) || ($decoded !== [] && array_is_list($decoded)))) {
+                            $fail('Custom data must be a JSON object, e.g. {"link": {"type": "product", "value": "123"}}.');
+                        }
+                    })
+                    ->placeholder('{"link": {"type": "product", "value": "123"}}')
                     ->rows(3)
                     ->columnSpanFull(),
 

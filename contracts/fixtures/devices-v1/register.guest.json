@@ -3,8 +3,8 @@
   "message": "Device token registered successfully",
   "data": {
     "id": 1,
-    "push_token": "7f3c2a9e-4b1d-4c8e-9a6f-2d5e8b1c0a47",
-    "provider": "onesignal",
+    "push_token": "fYc3TQkWR0y9kq2xV7mN4b:APA91bHk2Zq8vY3nW5rT1cX6pL0sD9fG4hJ7kM2nB5vC8xZ1aQ3wE6rT9yU2iO5pA8sD1fG4hJ7kL0zX3cV6bN9mQ2wE5rT8yU1iO4pA7sD0fG3hJ6kL9",
+    "provider": "firebase",
     "customer_linked": false,
     "registered_at": "2026-11-26T09:30:00.000000Z"
   }

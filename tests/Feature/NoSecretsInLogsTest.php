@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Payment\AmazonPaymentService;
 use App\Services\Payment\TapService;
+use App\Services\Push\Firebase\FirebaseMessaging;
 use App\Services\Shopify\ShopifyOAuthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\Support\Commerce\ShopifyFixtures;
+use Tests\Support\FakesFirebase;
 use Tests\TestCase;
 
 /**
@@ -24,6 +26,7 @@ use Tests\TestCase;
  */
 class NoSecretsInLogsTest extends TestCase
 {
+    use FakesFirebase;
     use RefreshDatabase;
 
     /** @var list<string> */
@@ -142,5 +145,49 @@ class NoSecretsInLogsTest extends TestCase
         }
 
         $this->assertSame([], $found);
+    }
+
+    /**
+     * Middle parts of the service account's private key (its first characters are the PEM header).
+     *
+     * @return list<string>
+     */
+    private static function privateKeyParts(): array
+    {
+        $body = str_replace(["\n", '-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----'], '', self::privateKey());
+
+        return [substr($body, 0, 16), substr($body, 200, 16), substr($body, -24, 16)];
+    }
+
+    public function test_a_refused_firebase_key_logs_no_part_of_the_key_or_the_signed_request(): void
+    {
+        $this->fakeFirebase();
+        $this->oauthRespond = fn () => Http::response(['error' => 'invalid_grant', 'error_description' => 'Invalid JWT Signature.'], 400);
+        $tenant = $this->withFirebase(Tenant::create(['name' => 'Acme', 'status' => 'active']));
+
+        app(FirebaseMessaging::class)->send($tenant, ['device-token-0123456789'], 'Sale', 'Today');
+
+        $this->assertStringContainsString('Invalid JWT Signature', implode("\n", $this->logged));
+        $this->assertNotLogged(...self::privateKeyParts());
+        $this->assertStringNotContainsString('eyJ', implode("\n", $this->logged), 'No JWT was logged.');
+    }
+
+    public function test_fcm_errors_log_no_access_token_or_key(): void
+    {
+        $this->fakeFirebase();
+        $tenant = $this->withFirebase(Tenant::create(['name' => 'Acme', 'status' => 'active']));
+
+        foreach ([
+            fn () => self::fcmError(401, 'THIRD_PARTY_AUTH_ERROR', 'Request had invalid authentication credentials.'),
+            fn () => self::fcmError(400, 'INVALID_ARGUMENT', 'Invalid value at message.data'),
+        ] as $respond) {
+            $this->fcmRespond = $respond;
+            app(FirebaseMessaging::class)->send($tenant, ['device-token-0123456789'], 'Sale', 'Today');
+        }
+
+        $this->assertStringContainsString('THIRD_PARTY_AUTH_ERROR', implode("\n", $this->logged));
+        $this->assertStringContainsString('INVALID_ARGUMENT', implode("\n", $this->logged));
+        $this->assertNotLogged('ya29.test-1', 'ya29.test-2', ...self::privateKeyParts());
+        $this->assertStringNotContainsString('ya29', implode("\n", $this->logged));
     }
 }
