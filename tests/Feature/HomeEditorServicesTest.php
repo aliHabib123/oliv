@@ -141,9 +141,9 @@ class HomeEditorServicesTest extends TestCase
         $this->assertSame('Two sections share the same id. Remove one and add it again.', $find(3, ['id']));
         // Grocery allows two shop by category sections per tab: the third is over the cap.
         $this->assertNull($find(4, ['type']));
-        $this->assertSame('Your theme allows up to 2 Shop by category sections on a tab. Remove one to save.', $find(6, ['type']));
+        $this->assertSame('Your app allows up to 2 Shop by category sections on a tab. Remove one to save.', $find(6, ['type']));
         $this->assertSame('Pick one of the options.', $find(4, ['props', 'items', 0, 'link', 'type']));
         $this->assertSame('This can’t be empty.', $find(4, ['props', 'items', 0, 'title', 'en']));
-        $this->assertSame('Your theme doesn’t include this kind of section. Remove it to save.', $find(5, ['type']));
+        $this->assertSame('Your app doesn’t include this kind of section. Remove it to save.', $find(5, ['type']));
     }
 }

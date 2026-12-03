@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages\Settings;
 
-use App\Filament\Schemas\ThemePicker;
 use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -42,7 +41,7 @@ class Branding extends AppConfigurationPage
         return $schema
             ->statePath('data')
             ->components([
-                Section::make('Your app')
+                Section::make('Branding')
                     ->description('The name, logo and colors shoppers see.')
                     ->columns(2)
                     ->schema([
@@ -68,13 +67,5 @@ class Branding extends AppConfigurationPage
                             ->placeholder('#ffffff'),
                     ]),
             ]);
-    }
-
-    public function content(Schema $schema): Schema
-    {
-        return $schema->components([
-            $this->getFormContentComponent(),
-            ThemePicker::make(fn () => $this->tenant()),
-        ]);
     }
 }

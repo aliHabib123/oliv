@@ -618,7 +618,6 @@ class HomeScreen extends Page
                 ViewComponent::make('filament.pages.home-screen.editor-intro')
                     ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null)
                     ->viewData(fn (): array => [
-                        'themeName' => $this->theme()?->name,
                         'leftOut' => $this->sectionsLeftOut,
                         'draft' => $this->draftStatus(),
                     ]),

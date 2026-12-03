@@ -71,7 +71,7 @@ class SectionValidator
             $type = is_array($section) && is_string($section['type'] ?? null) ? $section['type'] : null;
 
             if ($type === null || ! array_key_exists($type, $caps)) {
-                $errors[] = $this->error($index, ['type'], 'Your theme doesn’t include this kind of section. Remove it to save.');
+                $errors[] = $this->error($index, ['type'], 'Your app doesn’t include this kind of section. Remove it to save.');
 
                 continue;
             }
@@ -80,7 +80,7 @@ class SectionValidator
 
             if ($caps[$type] !== null && $counts[$type] > $caps[$type]) {
                 $errors[] = $this->error($index, ['type'], sprintf(
-                    'Your theme allows %s %s %s on a tab. Remove one to save.',
+                    'Your app allows %s %s %s on a tab. Remove one to save.',
                     $caps[$type] === 1 ? 'only' : 'up to',
                     $caps[$type],
                     $caps[$type] === 1 ? self::typeLabel($type).' section' : self::typeLabel($type).' sections',

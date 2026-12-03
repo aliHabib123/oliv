@@ -186,7 +186,7 @@ class HomeSectionBlocks
                     ->collapsible()
                     ->itemLabel(fn (array $state): ?string => $state['text']['en'] ?? null)
                     ->required(),
-                $this->seconds('rotate_seconds', 'Seconds per message', 2, 30, 'Used when there is more than one message. Leave empty for the theme default.'),
+                $this->seconds('rotate_seconds', 'Seconds per message', 2, 30, 'Used when there is more than one message. Leave empty to use the default.'),
             ],
             'hero' => [
                 Repeater::make('slides')
@@ -206,7 +206,7 @@ class HomeSectionBlocks
                     ->collapsible()
                     ->itemLabel(fn (array $state): ?string => $state['title']['en'] ?? $state['badge']['en'] ?? null)
                     ->required(),
-                $this->seconds('autoplay_seconds', 'Seconds per slide', 0, 30, '0 turns off autoplay. Leave empty for the theme default.'),
+                $this->seconds('autoplay_seconds', 'Seconds per slide', 0, 30, '0 turns off autoplay. Leave empty to use the default.'),
                 $this->choice('style', 'Slide style', ['full' => 'Full width', 'peek' => 'Inset, with the next slide peeking in'], 'Full width'),
             ],
             'product_rail' => [

@@ -198,7 +198,7 @@ trait ManagesHomeTabs
         $blocks = $preset?->blocks();
 
         if ($blocks === null) {
-            $this->notifyFailure('This preset isn’t available for your theme.');
+            $this->notifyFailure('This preset isn’t available for your app.');
 
             return;
         }

@@ -15,7 +15,7 @@ use Illuminate\View\View;
 /**
  * Step 2 of onboarding (card 3.2): the client picks the theme their app uses (Fashion or
  * Grocery). Each theme shows its colors, fonts and a sample home screen. Saving sets
- * tenants.theme_id; the client can switch later in Branding.
+ * tenants.theme_id; after that only staff change it, on the Client form.
  *
  * Both routes are signed, so a client can only set the theme of the account in their link.
  */

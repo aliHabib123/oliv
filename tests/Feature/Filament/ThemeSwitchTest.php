@@ -4,6 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\Settings\Branding;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
+use App\Filament\Schemas\ThemePicker;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
@@ -11,11 +12,12 @@ use App\Services\Home\ThemeSwitchPreview;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
 
 /**
- * Card 2.3 theme picker: switching shows which sections the new theme hides, saves theme_id,
+ * Card 2.3 theme picker (staff only since card 3.17): switching shows which sections the new theme hides, saves theme_id,
  * bumps the home cache, and never deletes sections, so switching back restores them.
  *
  * Fashion allows 2 "shop by category" sections, Grocery 1; a test-only "Minimal" theme
@@ -123,42 +125,45 @@ class ThemeSwitchTest extends TestCase
         ], ['Banner pair', 'Banner pair', 'Banner pair: Summer']), $hidden);
     }
 
-    public function test_client_switches_theme_from_branding_and_back(): void
+    public function test_client_branding_has_one_section_without_theme_names_or_switches(): void
     {
         $this->actingAs($this->makeClient($this->tenant));
 
-        // Warm the cache with the Fashion response first.
-        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
+        $this->get('/admin/branding')
+            ->assertOk()
+            ->assertSee(['Branding', 'App name', 'Logo', 'Primary color', 'Secondary color'])
+            ->assertDontSee(['Fashion', 'Grocery', 'Current theme', 'Use Grocery', 'Switch to'])
+            ->assertDontSee('Your app');
 
         Livewire::test(Branding::class)
-            ->assertSee('Grocery')
-            ->assertSee('Nunito Sans')
-            ->assertActionVisible($this->switchAction($this->grocery))
-            ->assertSee('Current theme')
-            ->assertDontSee('Use Fashion')
-            ->mountAction($this->switchAction($this->grocery))
-            ->assertMountedActionModalSee(['Default tab', 'Banner pair: Summer', 'Grocery shows up to 2 Banner pair sections per tab', 'Nothing is deleted', 'Switch back to Fashion'])
-            ->callMountedAction()
-            ->assertHasNoActionErrors()
-            ->assertNotified('Theme switched to Grocery');
+            ->assertSchemaComponentDoesNotExist('theme-grocery', 'content')
+            ->assertSchemaComponentDoesNotExist('theme-fashion', 'content');
+    }
 
-        $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
-
-        // Cache was bumped: /v1/home serves Grocery and hides the third banner pair...
-        $this->assertSame('grocery', $this->homeThemeKey());
-        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2'], $this->homeSectionIds());
-
-        // ...which is still stored.
-        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], array_column(HomeTab::where('tenant_id', $this->tenant->id)->sole()->sections, 'id'));
+    public function test_client_cannot_switch_theme_on_branding(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
 
         Livewire::test(Branding::class)
-            ->mountAction($this->switchAction($this->fashion))
-            ->assertMountedActionModalSee('Every section shoppers see now stays visible with Fashion')
-            ->callMountedAction()
-            ->assertNotified('Theme switched to Fashion');
+            ->assertActionDoesNotExist($this->switchAction($this->grocery));
 
-        $this->assertSame('fashion', $this->homeThemeKey());
-        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
+        $this->assertSame($this->fashion->id, $this->tenant->fresh()->theme_id);
+    }
+
+    public function test_client_on_own_client_form_sees_no_theme_picker_and_cannot_switch(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        $this->get("/admin/clients/{$this->tenant->id}/edit")
+            ->assertOk()
+            ->assertDontSee(['Fashion', 'Grocery', 'Use Grocery', 'Current theme']);
+
+        // Calling the switch directly over Livewire is refused on the server.
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->call('mountAction', 'useThemeGrocery', [], ['schemaComponent' => 'form.theme-grocery'])
+            ->call('callMountedAction');
+
+        $this->assertSame($this->fashion->id, $this->tenant->fresh()->theme_id);
     }
 
     public function test_staff_switches_theme_on_the_client_form(): void
@@ -174,23 +179,42 @@ class ThemeSwitchTest extends TestCase
             ->assertNotified('Theme switched to Grocery');
 
         $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
+
+        // Cache was bumped: /v1/home serves Grocery and hides the third banner pair...
+        $this->assertSame('grocery', $this->homeThemeKey());
         $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2'], $this->homeSectionIds());
+
+        // ...which is still stored, so switching back restores it.
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], array_column(HomeTab::where('tenant_id', $this->tenant->id)->sole()->sections, 'id'));
+
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->mountAction($this->switchAction($this->fashion, 'form'))
+            ->assertMountedActionModalSee('Every section shoppers see now stays visible with Fashion')
+            ->callMountedAction()
+            ->assertNotified('Theme switched to Fashion');
+
+        $this->assertSame('fashion', $this->homeThemeKey());
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
     }
 
-    public function test_client_cannot_change_another_clients_theme(): void
+    public function test_switch_authorisation_rejects_everyone_but_staff(): void
     {
-        $other = Tenant::create(['name' => 'Other', 'status' => 'active', 'theme_id' => $this->fashion->id]);
+        $authorize = new \ReflectionMethod(ThemePicker::class, 'authorizedTenant');
 
-        $this->actingAs($this->makeClient($this->tenant));
+        foreach (['owner', 'admin', 'editor'] as $role) {
+            $user = $this->makeClient($this->tenant);
+            $user->syncRoles([$role]);
+            $this->actingAs($user);
 
-        // The Client form only opens the client's own record.
-        $this->get("/admin/clients/{$other->id}/edit")->assertNotFound();
+            try {
+                $authorize->invoke(null, $this->tenant);
+                $this->fail("A client {$role} was allowed to switch their theme.");
+            } catch (HttpException $e) {
+                $this->assertSame(403, $e->getStatusCode());
+            }
+        }
 
-        // Branding always works on the signed-in client's own record.
-        Livewire::test(Branding::class)
-            ->callAction($this->switchAction($this->grocery));
-
-        $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
-        $this->assertSame($this->fashion->id, $other->fresh()->theme_id);
+        $this->actingAs($this->makeStaff());
+        $this->assertSame($this->tenant, $authorize->invoke(null, $this->tenant));
     }
 }

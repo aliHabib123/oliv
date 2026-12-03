@@ -529,7 +529,6 @@ class WelcomeScreens extends Page
                     ->viewData(fn (): array => [
                         'preset' => $this->preset,
                         'presets' => WelcomeEditor::PRESET_LABELS,
-                        'themeName' => $this->theme()?->name,
                         'draft' => $this->draftStatus(),
                     ]),
 

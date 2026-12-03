@@ -66,7 +66,7 @@
     @if (! $activeIsSetUp)
         <x-filament::section>
             <x-slot name="heading">Set up the {{ $activeTitle }} tab</x-slot>
-            <x-slot name="description">Start from a preset made for your theme, copy another tab, or start empty. You can change every section afterwards.</x-slot>
+            <x-slot name="description">Start from a preset made for your app, copy another tab, or start empty. You can change every section afterwards.</x-slot>
 
             <div class="flex flex-col gap-6">
                 <div class="flex flex-col gap-3">
@@ -98,7 +98,7 @@
                             </div>
                         @endif
                     @empty
-                        <p class="text-sm text-gray-500 dark:text-gray-400">There are no presets for your theme yet.</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">There are no presets for your app yet.</p>
                     @endforelse
                 </div>
 

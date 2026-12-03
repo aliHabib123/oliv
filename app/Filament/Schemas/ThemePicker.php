@@ -17,7 +17,9 @@ use Filament\Support\Enums\Width;
 use Illuminate\Support\Str;
 
 /**
- * Theme picker (card 2.3), used in Branding (client) and on the Client edit form (staff).
+ * Theme picker (card 2.3), staff only: shown on the Client edit form (card 3.17 took it off
+ * the client's Branding page). Clients never see theme names or switch actions, and the
+ * switch action rejects anyone who isn't staff, so it can't be called through Livewire.
  *
  * Each theme shows a preview (colors, fonts, sections it offers). Switching goes through a
  * confirm modal listing the sections the new theme would hide. Nothing is deleted: the
@@ -33,7 +35,8 @@ class ThemePicker
         $themes = Theme::query()->orderBy('id')->get();
 
         return Section::make('Theme')
-            ->description('Sets the app\'s colors, fonts and the sections your home screen can use. Switching never deletes anything: sections the new theme doesn\'t use are hidden, and come back if you switch back.')
+            ->description('Sets the client\'s app colors, fonts and the sections their home screen can use. Switching never deletes anything: sections the new theme doesn\'t use are hidden, and come back if you switch back.')
+            ->visible(fn (): bool => self::isStaff())
             ->schema([
                 Grid::make(['default' => 1, 'lg' => 2])
                     ->schema($themes->map(fn (Theme $theme): Component => self::card($theme, $tenant))->all()),
@@ -108,13 +111,15 @@ class ThemePicker
         return $tenant->theme_id ?? Theme::default()?->id;
     }
 
-    /** Staff may switch any client; everyone else only their own. */
+    public static function isStaff(): bool
+    {
+        return (bool) auth()->user()?->hasRole('super_admin');
+    }
+
+    /** Only staff switch themes, for any client. */
     private static function authorizedTenant(mixed $tenant): Tenant
     {
-        $user = auth()->user();
-
-        abort_unless($tenant instanceof Tenant && $user !== null, 403);
-        abort_unless($user->hasRole('super_admin') || (int) $user->tenant_id === (int) $tenant->id, 403);
+        abort_unless($tenant instanceof Tenant && self::isStaff(), 403);
 
         return $tenant;
     }

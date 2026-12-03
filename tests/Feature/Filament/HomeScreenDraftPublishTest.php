@@ -389,7 +389,7 @@ class HomeScreenDraftPublishTest extends TestCase
             app(HomeTabPublisher::class)->publish($this->tab->fresh(), $this->tenant->theme);
             $this->fail('An invalid draft was published.');
         } catch (InvalidSectionsException $exception) {
-            $this->assertStringContainsString('Your theme allows only 1 Hero banner section', $exception->errors[0]['message']);
+            $this->assertStringContainsString('Your app allows only 1 Hero banner section', $exception->errors[0]['message']);
         }
 
         Livewire::test(HomeScreen::class)

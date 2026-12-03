@@ -135,7 +135,7 @@ class HomeScreenEditorTest extends TestCase
     {
         $this->get('/admin/home-screen')
             ->assertOk()
-            ->assertSee(['Add section', 'Announcement bar', 'Hero banner', 'Product row · Picks', 'Fashion theme']);
+            ->assertSee(['Add section', 'Announcement bar', 'Hero banner', 'Product row · Picks', 'every kind of section your app can use'])->assertDontSee(['Fashion', 'Grocery']);
     }
 
     public function test_staff_are_sent_to_the_clients_list(): void
@@ -175,7 +175,7 @@ class HomeScreenEditorTest extends TestCase
         $this->assertSame(['hero', 'product_rail', 'promo_banner'], $names($builder->getBlocks()));
         // One hero and one rail are on the tab already (the announcement bar isn't in this theme).
         $this->assertSame(['product_rail', 'promo_banner'], $names($builder->getBlockPickerBlocks()));
-        $page->assertSet('sectionsLeftOut', ['Announcement bar'])->assertSee('Some sections aren’t part of your theme');
+        $page->assertSet('sectionsLeftOut', ['Announcement bar'])->assertSee('Some sections aren’t available in your app');
     }
 
     public function test_saving_more_sections_than_the_theme_allows_is_rejected(): void
@@ -187,7 +187,7 @@ class HomeScreenEditorTest extends TestCase
         $page->set('data.sections.second-hero', $hero)
             ->call('publish')
             ->assertHasErrors(['data.sections'])
-            ->assertSee('Your theme allows only 1 Hero banner section on a tab.');
+            ->assertSee('Your app allows only 1 Hero banner section on a tab.');
 
         $this->assertSame(self::sections(), $this->defaultTab->fresh()->sections);
     }

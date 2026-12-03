@@ -35,9 +35,7 @@
     <p class="text-sm text-gray-600 dark:text-gray-300">
         Welcome screens greet shoppers the first time they open your app.
         Pick a layout, then add your images and text.
-        @if ($themeName)
-            Colors and fonts come from your {{ $themeName }} theme.
-        @endif
+        Colors and fonts come from your app’s design and your branding.
         Text can be written in English and Arabic; shoppers using Arabic see English where there is no Arabic text.
     </p>
 
