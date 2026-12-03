@@ -5,19 +5,22 @@ namespace Tests\Feature\Filament;
 use App\Filament\Pages\Settings\Branding;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Filament\Schemas\ThemePicker;
+use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\ThemeSwitchPreview;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
 
 /**
- * Card 2.3 theme picker (staff only since card 3.17): switching shows which sections the new theme hides, saves theme_id,
+ * Card 2.3 theme picker: staff on the Client form; since card 3.22 also the client's owner or admin on
+ * Branding → App template, as "Template 1", "Template 2" (never Fashion/Grocery). Switching shows which sections the new theme hides, saves theme_id,
  * bumps the home cache, and never deletes sections, so switching back restores them.
  *
  * Fashion allows 2 "shop by category" sections, Grocery 1; a test-only "Minimal" theme
@@ -101,7 +104,7 @@ class ThemeSwitchTest extends TestCase
         $this->assertSame([[
             'tab' => 'Default tab',
             'section' => 'Banner pair: Summer',
-            'reason' => 'Grocery shows up to 2 Banner pair sections per tab',
+            'reason' => 'The new template shows up to 2 Banner pair sections per tab',
         ]], $hidden);
 
         $this->assertSame([], app(ThemeSwitchPreview::class)->hiddenSections($this->tenant, $this->fashion), 'Current theme hides nothing new.');
@@ -121,33 +124,186 @@ class ThemeSwitchTest extends TestCase
         $this->assertSame(array_map(fn (string $section) => [
             'tab' => 'Default tab',
             'section' => $section,
-            'reason' => 'Minimal doesn\'t use Banner pair sections',
+            'reason' => 'The new template doesn\'t use Banner pair sections',
         ], ['Banner pair', 'Banner pair', 'Banner pair: Summer']), $hidden);
     }
 
-    public function test_client_branding_has_one_section_without_theme_names_or_switches(): void
+    /** The client's "Change template" modal, then the card's switch action inside it. */
+    private function clientSwitch(Theme $theme): array
     {
-        $this->actingAs($this->makeClient($this->tenant));
-
-        $this->get('/admin/branding')
-            ->assertOk()
-            ->assertSee(['Branding', 'App name', 'Logo', 'Primary color', 'Secondary color'])
-            ->assertDontSee(['Fashion', 'Grocery', 'Current theme', 'Use Grocery', 'Switch to'])
-            ->assertDontSee('Your app');
-
-        Livewire::test(Branding::class)
-            ->assertSchemaComponentDoesNotExist('theme-grocery', 'content')
-            ->assertSchemaComponentDoesNotExist('theme-fashion', 'content');
+        return [
+            TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'),
+            TestAction::make('useTemplate'.$theme->id)->schemaComponent('template-'.$theme->id),
+        ];
     }
 
-    public function test_client_cannot_switch_theme_on_branding(): void
+    public function test_client_branding_shows_branding_first_then_a_collapsed_app_template_without_theme_names(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        $response = $this->get('/admin/branding')
+            ->assertOk()
+            ->assertSeeInOrder(['Branding', 'App name', 'Logo', 'Primary color', 'Secondary color', 'App template', 'Template 1', 'In use', 'Fonts', 'Change template'])
+            ->assertSee('yc-phone-sample', false)
+            ->assertDontSee(['Fashion', 'Grocery', 'fashion', 'grocery', 'Current theme']);
+
+        // Collapsed by default.
+        $this->assertMatchesRegularExpression('/x-data="\{\s*isCollapsed:\s*true/', $response->getContent());
+
+        Livewire::test(Branding::class)
+            ->assertSchemaComponentExists('app-template', 'form')
+            ->assertSchemaComponentDoesNotExist('theme-grocery', 'form')
+            ->assertActionVisible(TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'));
+    }
+
+    public function test_collapsed_app_template_header_names_the_current_template(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+        $this->tenant->update(['theme_id' => $this->grocery->id]);
+
+        $html = $this->get('/admin/branding')->assertOk()->getContent();
+
+        // The badge sits in the section header, before the collapsible content.
+        $header = substr($html, strpos($html, 'App template'));
+        $header = substr($header, 0, strpos($header, '</header>'));
+        $this->assertMatchesRegularExpression('/fi-badge-label">\s*Template 2\s*</', $header);
+        $this->assertStringContainsString('Your brand colors stay the same.', $html);
+    }
+
+    public function test_template_previews_use_the_clients_brand_colors(): void
+    {
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => ['app_name' => 'Acme', 'primary_color' => '#12ab34']]]);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        $this->get('/admin/branding')->assertOk()->assertSee('#12AB34', false);
+
+        Livewire::test(Branding::class)
+            ->mountAction(TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'))
+            ->assertMountedActionModalSee(['Fonts, layout and some accent colors change; your brand colors stay.'])
+            ->assertSeeHtml('--yc-app-primary: #12AB34');
+    }
+
+    public function test_client_labels_follow_theme_order_and_are_read_once(): void
+    {
+        $this->assertSame([$this->fashion->id => 'Template 1', $this->grocery->id => 'Template 2'], Theme::clientLabels());
+
+        DB::enableQueryLog();
+        $this->fashion->clientLabel();
+        $this->grocery->clientLabel();
+        $this->assertSame([], DB::getQueryLog());
+    }
+
+    public function test_change_template_modal_shows_numbered_templates_and_marks_the_current_one(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        $this->assertSame('Template 1', $this->fashion->clientLabel());
+        $this->assertSame('Template 2', $this->grocery->clientLabel());
+
+        $component = Livewire::test(Branding::class)
+            ->mountAction(TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'))
+            ->assertMountedActionModalSee(['Change template', 'Template 1', 'Template 2', 'Current template', 'Use Template 2'])
+            ->assertMountedActionModalDontSee(['Fashion', 'Grocery', 'Use Template 1']);
+
+        $this->assertStringNotContainsStringIgnoringCase('grocery', $component->html());
+        $this->assertStringNotContainsStringIgnoringCase('fashion', $component->html());
+    }
+
+    public function test_client_owner_switches_their_own_template_after_seeing_what_hides(): void
     {
         $this->actingAs($this->makeClient($this->tenant));
 
         Livewire::test(Branding::class)
-            ->assertActionDoesNotExist($this->switchAction($this->grocery));
+            ->mountAction($this->clientSwitch($this->grocery))
+            ->assertMountedActionModalSee(['Switch to Template 2?', 'The new template hides 1 section', 'Banner pair: Summer', 'The new template shows up to 2 Banner pair sections per tab', 'Nothing is deleted'])
+            ->assertMountedActionModalDontSee(['Fashion', 'Grocery'])
+            ->callMountedAction()
+            ->assertNotified('Template changed to Template 2')
+            ->assertHasNoErrors()
+            // Both modals close, back on the page showing the new template.
+            ->assertSet('mountedActions', [])
+            ->assertSeeInOrder(['App template', 'Template 2', 'In use']);
 
-        $this->assertSame($this->fashion->id, $this->tenant->fresh()->theme_id);
+        $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
+        $this->assertSame('grocery', $this->homeThemeKey());
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2'], $this->homeSectionIds());
+
+        // Switching back restores the hidden section.
+        Livewire::test(Branding::class)
+            ->mountAction($this->clientSwitch($this->fashion))
+            ->assertMountedActionModalSee('Every section shoppers see now stays visible')
+            ->callMountedAction()
+            ->assertNotified('Template changed to Template 1');
+
+        $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
+    }
+
+    public function test_client_admin_may_switch_but_an_editor_may_not(): void
+    {
+        $admin = $this->makeClient($this->tenant);
+        $admin->syncRoles(['admin']);
+        $this->actingAs($admin);
+
+        Livewire::test(Branding::class)
+            ->mountAction($this->clientSwitch($this->grocery))
+            ->callMountedAction()
+            ->assertNotified('Template changed to Template 2');
+
+        $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
+
+        $editor = $this->makeClient($this->tenant);
+        $editor->syncRoles(['editor']);
+        $this->actingAs($editor);
+
+        $this->get('/admin/branding')->assertForbidden();
+        $this->assertFalse(ThemePicker::mayChange($editor, $this->tenant));
+    }
+
+    public function test_switch_authorisation_on_branding(): void
+    {
+        $authorize = new \ReflectionMethod(ThemePicker::class, 'authorizedTenant');
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active', 'theme_id' => $this->fashion->id]);
+
+        foreach (['owner', 'admin'] as $role) {
+            $user = $this->makeClient($this->tenant);
+            $user->syncRoles([$role]);
+            $this->actingAs($user);
+
+            $this->assertSame($this->tenant, $authorize->invoke(null, $this->tenant, true), "A client {$role} may switch their own template.");
+            $this->assertForbiddenCall(fn () => $authorize->invoke(null, $other, true), "A client {$role} switched another client's template.");
+        }
+
+        $editor = $this->makeClient($this->tenant);
+        $editor->syncRoles(['editor']);
+        $this->actingAs($editor);
+        $this->assertForbiddenCall(fn () => $authorize->invoke(null, $this->tenant, true), 'A client editor switched their template.');
+
+        $this->actingAs($this->makeStaff());
+        $this->assertSame($other, $authorize->invoke(null, $other, true));
+    }
+
+    public function test_client_cannot_switch_another_clients_template_through_livewire(): void
+    {
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active', 'theme_id' => $this->fashion->id]);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        // The page only ever resolves the signed-in user's own client: the other client is untouched.
+        Livewire::test(Branding::class)
+            ->mountAction($this->clientSwitch($this->grocery))
+            ->callMountedAction();
+
+        $this->assertSame($this->fashion->id, $other->fresh()->theme_id);
+        $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
+    }
+
+    private function assertForbiddenCall(\Closure $call, string $message): void
+    {
+        try {
+            $call();
+            $this->fail($message);
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
     }
 
     public function test_client_on_own_client_form_sees_no_theme_picker_and_cannot_switch(): void
@@ -189,7 +345,7 @@ class ThemeSwitchTest extends TestCase
 
         Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
             ->mountAction($this->switchAction($this->fashion, 'form'))
-            ->assertMountedActionModalSee('Every section shoppers see now stays visible with Fashion')
+            ->assertMountedActionModalSee('Every section shoppers see now stays visible')
             ->callMountedAction()
             ->assertNotified('Theme switched to Fashion');
 
@@ -197,7 +353,7 @@ class ThemeSwitchTest extends TestCase
         $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
     }
 
-    public function test_switch_authorisation_rejects_everyone_but_staff(): void
+    public function test_client_form_picker_rejects_everyone_but_staff(): void
     {
         $authorize = new \ReflectionMethod(ThemePicker::class, 'authorizedTenant');
 
@@ -206,15 +362,10 @@ class ThemeSwitchTest extends TestCase
             $user->syncRoles([$role]);
             $this->actingAs($user);
 
-            try {
-                $authorize->invoke(null, $this->tenant);
-                $this->fail("A client {$role} was allowed to switch their theme.");
-            } catch (HttpException $e) {
-                $this->assertSame(403, $e->getStatusCode());
-            }
+            $this->assertForbiddenCall(fn () => $authorize->invoke(null, $this->tenant, false), "A client {$role} used the staff picker.");
         }
 
         $this->actingAs($this->makeStaff());
-        $this->assertSame($this->tenant, $authorize->invoke(null, $this->tenant));
+        $this->assertSame($this->tenant, $authorize->invoke(null, $this->tenant, false));
     }
 }

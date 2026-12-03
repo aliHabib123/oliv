@@ -155,7 +155,7 @@ class ShopifyOnboardingController extends Controller
                 ->with('warning', 'Your store is connected, but we could not set up catalog access automatically. Our team will follow up.');
         }
 
-        return redirect()->to(ThemeController::signedShowUrl($tenant));
+        return redirect()->to(BrandingController::signedShowUrl($tenant));
     }
 
     /**

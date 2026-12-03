@@ -3,6 +3,8 @@
 namespace App\Filament\Pages\Settings;
 
 use App\Filament\Forms\Components\MissingUpload;
+use App\Filament\Schemas\ThemePicker;
+use App\Models\Tenant;
 use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -10,6 +12,10 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
+/**
+ * The client's Branding page: one Branding section (name, logo, colors), then a collapsed
+ * "App template" section to see and, optionally, change the template (card 3.22).
+ */
 class Branding extends AppConfigurationPage
 {
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-paint-brush';
@@ -67,6 +73,9 @@ class Branding extends AppConfigurationPage
                             ->label('Secondary color')
                             ->placeholder('#ffffff'),
                     ]),
+
+                // Resolved from the session on every call, never from component state.
+                ThemePicker::forClient(fn (): ?Tenant => auth()->user()?->tenant),
             ]);
     }
 }

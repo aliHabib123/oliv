@@ -281,13 +281,11 @@ class HomeScreenHardeningTest extends TestCase
 
     public function test_the_theme_switch_confirmation_asks_to_upload_images_again(): void
     {
-        $html = view('filament.components.theme-switch-confirm', [
-            'theme' => Theme::where('key', 'grocery')->firstOrFail(),
-            'current' => Theme::where('key', 'fashion')->firstOrFail(),
-            'hidden' => [],
-        ])->render();
+        $html = view('filament.components.theme-switch-confirm', ['hidden' => []])->render();
 
-        $this->assertStringContainsString('Banners and tiles you uploaded are cropped to Fashion’s shapes', $html);
-        $this->assertStringContainsString('upload them again on the Home screen so they fit Grocery', $html);
+        // Clients see this too (card 3.22), so no theme names.
+        $this->assertStringContainsString("Banners and tiles you uploaded are cropped to your current template's shapes", $html);
+        $this->assertStringContainsString('upload them again on the Home screen so they fit the new one', $html);
+        $this->assertStringNotContainsString('Fashion', $html);
     }
 }

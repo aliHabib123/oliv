@@ -148,16 +148,17 @@ class ThemeSwitchPreview
         return is_string($title) && $title !== '' ? "{$label}: {$title}" : $label;
     }
 
+    /** No theme names: clients read this too (card 3.22). */
     private function reason(string $type, Theme $theme): string
     {
         foreach ($theme->allowed_sections ?? [] as $allowed) {
             if ($allowed['type'] === $type) {
                 $max = (int) $allowed['max'];
 
-                return "{$theme->name} shows up to {$max} ".self::typeLabel($type).' '.Str::plural('section', $max).' per tab';
+                return "The new template shows up to {$max} ".self::typeLabel($type).' '.Str::plural('section', $max).' per tab';
             }
         }
 
-        return "{$theme->name} doesn't use ".self::typeLabel($type).' sections';
+        return "The new template doesn't use ".self::typeLabel($type).' sections';
     }
 }

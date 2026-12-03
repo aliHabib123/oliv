@@ -1,6 +1,7 @@
 @php
     /** @var \App\Models\Theme $theme */
-    $colors = $theme->tokens['colors'] ?? [];
+    /** @var array{primary_color?: string, secondary_color?: string}|null $brand  a client's brand colours, shown over the template's */
+    $colors = \App\Services\Home\ThemeBranding::apply($theme->toContract(), $brand ?? [])['tokens']['colors'] ?? [];
     $swatches = array_filter([
         'Primary' => $colors['primary'] ?? null,
         'Secondary' => $colors['secondary'] ?? null,

@@ -3,7 +3,6 @@
 namespace App\Services\Overview;
 
 use App\Models\CheckoutSession;
-use App\Models\Theme;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -29,7 +28,6 @@ class StaffOverview
     /** Funnel steps in wizard order => on-screen name. */
     public const STEPS = [
         'connect_store' => 'Connect store',
-        'theme' => 'Pick a theme',
         'branding' => 'Branding',
         'categories' => 'Categories',
         'store_info' => 'Store info',
@@ -135,7 +133,7 @@ class StaffOverview
                 }
 
                 $reasons = [];
-                $complete = $client['done'] >= 5;
+                $complete = $client['done'] >= self::complete();
 
                 if (! $complete && $client['created_at']->lt($now->copy()->subDays(self::STUCK_AFTER_DAYS))) {
                     $step = self::STEPS[array_keys(self::STEPS)[$client['done']]];
@@ -200,7 +198,7 @@ class StaffOverview
      * Every client with what the dashboard needs, from one query (clients are few; the
      * onboarding state lives in JSON, so it is read here rather than in SQL).
      *
-     * `done` = number of funnel steps finished, 0..5 (5 = onboarding complete).
+     * `done` = number of funnel steps finished, 0..complete() (complete() = onboarding complete).
      *
      * @return Collection<int, array{id: int, name: string, status: string, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int}>
      */
@@ -211,8 +209,6 @@ class StaffOverview
 
     private function loadClients(): Collection
     {
-        $defaultThemeId = Theme::default()?->id;
-
         $activeSubscriptions = self::idSet(DB::table('subscriptions')->where('status', 'active')->distinct()->pluck('tenant_id'));
 
         // Only whether the Shopify tokens are there: the secrets themselves are never loaded.
@@ -220,14 +216,14 @@ class StaffOverview
             ->leftJoin('app_configurations as c', 'c.tenant_id', '=', 't.id')
             ->orderBy('t.id')
             ->select([
-                't.id', 't.name', 't.status', 't.created_at', 't.theme_id',
+                't.id', 't.name', 't.status', 't.created_at',
                 't.shopify_shop_domain', 't.shopify_admin_token_expires_at', 'c.config',
             ])
             ->selectRaw("(t.shopify_admin_token IS NOT NULL AND t.shopify_admin_token <> '') as has_token")
             ->selectRaw("(t.shopify_admin_refresh_token IS NOT NULL AND t.shopify_admin_refresh_token <> '') as has_refresh_token")
             ->get()
             ->unique('id')
-            ->map(function (object $row) use ($defaultThemeId, $activeSubscriptions): array {
+            ->map(function (object $row) use ($activeSubscriptions): array {
                 $config = is_string($row->config) ? json_decode($row->config, true) : null;
                 $config = is_array($config) ? $config : [];
                 $connected = filled($row->shopify_shop_domain) && (bool) $row->has_token;
@@ -241,7 +237,7 @@ class StaffOverview
                     'token_expires_at' => $row->shopify_admin_token_expires_at ? Carbon::parse($row->shopify_admin_token_expires_at) : null,
                     'has_refresh_token' => (bool) $row->has_refresh_token,
                     'active_subscription' => isset($activeSubscriptions[(int) $row->id]),
-                    'done' => $this->stepsDone($config, $connected, $row->theme_id !== null && (int) $row->theme_id !== $defaultThemeId),
+                    'done' => $this->stepsDone($config, $connected),
                 ];
             })
             ->values();
@@ -250,33 +246,37 @@ class StaffOverview
     /**
      * Steps finished, read from what each step saves. A later step implies the earlier ones.
      *
-     * 5 complete (onboarding.completed_at; saving store info completes onboarding),
-     * 4 categories (categories.collection_ids), 3 branding (basic.app_name),
-     * 2 theme (a theme other than the default; picking the default only shows once branding is saved),
-     * 1 store connected (Shopify domain + admin token).
+     * 4 complete (onboarding.completed_at; saving store info completes onboarding),
+     * 3 categories (categories.collection_ids), 2 branding (basic.app_name),
+     * 1 store connected (Shopify domain + admin token). Sign-up has no template step (card 3.22).
      */
-    private function stepsDone(array $config, bool $connected, bool $themeChanged): int
+    private function stepsDone(array $config, bool $connected): int
     {
         return match (true) {
-            filled(Arr::get($config, 'onboarding.completed_at')) => 5,
-            filled(Arr::get($config, 'categories.collection_ids')) => 4,
-            filled(Arr::get($config, 'basic.app_name')) => 3,
-            $connected && $themeChanged => 2,
+            filled(Arr::get($config, 'onboarding.completed_at')) => self::complete(),
+            filled(Arr::get($config, 'categories.collection_ids')) => 3,
+            filled(Arr::get($config, 'basic.app_name')) => 2,
             $connected => 1,
             default => 0,
         };
     }
 
+    /** `done` of a client whose onboarding is complete: the last step, "Complete". */
+    public static function complete(): int
+    {
+        return count(self::STEPS) - 1;
+    }
+
     /** Onboarding complete, an active subscription, and not suspended. */
     private function isLive(array $client): bool
     {
-        return $client['done'] >= 5 && $client['active_subscription'] && ! isset(self::inactiveStatuses()[$client['status']]);
+        return $client['done'] >= self::complete() && $client['active_subscription'] && ! isset(self::inactiveStatuses()[$client['status']]);
     }
 
     /** Paid (or staff-created), not suspended, onboarding not finished. */
     private function isOnboarding(array $client): bool
     {
-        return $client['done'] < 5 && ! isset(self::inactiveStatuses()[$client['status']]);
+        return $client['done'] < self::complete() && ! isset(self::inactiveStatuses()[$client['status']]);
     }
 
     /** @return array<string, int> status => index, for isset() lookups */

@@ -175,7 +175,63 @@
         }
     }
 
-    /* ---------- Theme picker (Branding, Client form) ---------- */
+    /* ---------- App template (Branding) and theme picker (Client form) ---------- */
+
+    /* Current template on Branding: details beside a sample phone. */
+    .yc-app-template {
+        display: grid;
+        gap: 1.5rem;
+        align-items: start;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: minmax(0, 1fr) auto;
+        }
+    }
+
+    .yc-app-template-details {
+        display: grid;
+        gap: 1rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-app-template-name {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: var(--font-heading);
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-app-template-current {
+        padding: 0.125rem 0.5rem;
+        border-radius: var(--radius-md);
+        background-color: var(--color-primary-50);
+        color: var(--color-primary-700);
+        font-family: inherit;
+        font-size: 0.75rem;
+        font-weight: 600;
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(91 195 245 / 0.12);
+            color: var(--color-primary-300);
+        }
+    }
+
+    /* Template cards in the Change template modal: the sample phone sits under the details. */
+    .yc-theme-card .yc-phone-sample {
+        justify-self: center;
+    }
 
     .yc-theme-card-current {
         outline: 2px solid var(--yc-blue-strong);
@@ -1470,27 +1526,7 @@
         }
     }
 
-    /* ---------- Onboarding: theme choice (resources/views/onboarding/theme.blade.php) ---------- */
-
-    .yc-onboarding-theme {
-        outline: 2px solid transparent;
-        outline-offset: -2px;
-        transition: outline-color 150ms, box-shadow 150ms;
-
-        &:hover {
-            box-shadow: var(--yc-glow);
-        }
-
-        &:has(input:checked) {
-            outline-color: var(--yc-blue-strong);
-        }
-
-        & input {
-            accent-color: var(--yc-blue-strong);
-        }
-    }
-
-    /* A shorter phone for the sample home screen. */
+    /* A shorter phone for a template's sample home screen (Branding, Client form). */
     .yc-phone-sample {
         align-self: center;
         width: 18rem;

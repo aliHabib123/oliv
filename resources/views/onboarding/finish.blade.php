@@ -19,7 +19,7 @@
 
             {{-- Step indicator (all complete) --}}
             <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Theme', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 5; @endphp
+                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 4; @endphp
                 @foreach ($steps as $i => $label)
                     <div class="flex items-center gap-2">
                         <span class="flex items-center justify-center h-6 w-6 rounded-full text-white text-[11px] font-semibold"

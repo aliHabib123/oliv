@@ -93,13 +93,17 @@ class HomePreview
     }
 
     /**
-     * The phone screen for a theme, before any client uses it (onboarding theme choice).
+     * The phone screen for a theme (template previews on Branding and the Client form), with a
+     * client's brand colours over it when given, as the app draws it.
      *
+     * @param  array{primary_color?: string, secondary_color?: string}  $brand  ThemeBranding::brandColors()
      * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
      */
-    public function themeScreen(?Theme $theme, string $locale = 'en'): array
+    public function themeScreen(?Theme $theme, string $locale = 'en', array $brand = []): array
     {
-        return $this->contractScreen($theme?->toContract(), preg_match(LocalizedText::CODE_PATTERN, $locale) ? $locale : ClientLanguages::fallback());
+        $contract = $theme ? ThemeBranding::apply($theme->toContract(), $brand) : null;
+
+        return $this->contractScreen($contract, preg_match(LocalizedText::CODE_PATTERN, $locale) ? $locale : ClientLanguages::fallback());
     }
 
     /**

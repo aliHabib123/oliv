@@ -21,9 +21,9 @@
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
         <div class="max-w-3xl mx-auto">
 
-            {{-- Step indicator (step 5 active) --}}
+            {{-- Step indicator (step 4 active) --}}
             <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Theme', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 4; @endphp
+                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 3; @endphp
                 @foreach ($steps as $i => $label)
                     <div class="flex items-center gap-2">
                         <span class="flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold
@@ -66,7 +66,7 @@
                         </div>
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-medium text-gray-600 mb-1">Address</label>
-                            <textarea name="contact[address]" rows="2" placeholder="123 Fashion St, City, Country" class="fld">{{ old('contact.address', $contact['address'] ?? '') }}</textarea>
+                            <textarea name="contact[address]" rows="2" placeholder="123 Main St, City, Country" class="fld">{{ old('contact.address', $contact['address'] ?? '') }}</textarea>
                         </div>
                     </div>
                 </div>

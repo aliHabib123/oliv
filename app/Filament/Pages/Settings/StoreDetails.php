@@ -148,7 +148,7 @@ class StoreDetails extends AppConfigurationPage
                             ->label('Address')
                             ->maxLength(500)
                             ->rows(3)
-                            ->placeholder('123 Fashion Street, City, Country')
+                            ->placeholder('123 Main St, City, Country')
                             ->columnSpanFull(),
 
                         TextInput::make('addons.whatsapp_chat_number')

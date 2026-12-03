@@ -17,9 +17,9 @@
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
         <div class="max-w-3xl mx-auto">
 
-            {{-- Step indicator (step 4 active) --}}
+            {{-- Step indicator (step 3 active) --}}
             <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Theme', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 3; @endphp
+                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 2; @endphp
                 @foreach ($steps as $i => $label)
                     <div class="flex items-center gap-2">
                         <span class="flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold

@@ -1,16 +1,15 @@
 @php
-    /** @var \App\Models\Theme $theme */
-    /** @var \App\Models\Theme|null $current */
     /** @var list<array{tab: string, section: string, reason: string}> $hidden */
+    // No theme names here: clients see this too (Branding → App template, card 3.22).
     $byTab = collect($hidden)->groupBy('tab');
 @endphp
 
 <div class="yc-theme-switch">
     @if ($byTab->isEmpty())
-        <p>Every section shoppers see now stays visible with {{ $theme->name }}. The app's colors and fonts change.</p>
+        <p>Every section shoppers see now stays visible. The app's fonts, layout and some accent colors change; your brand colors stay.</p>
     @else
         <p>
-            {{ $theme->name }} hides {{ count($hidden) }} {{ \Illuminate\Support\Str::plural('section', count($hidden)) }}
+            The new template hides {{ count($hidden) }} {{ \Illuminate\Support\Str::plural('section', count($hidden)) }}
             shoppers see now:
         </p>
 
@@ -29,15 +28,12 @@
         @endforeach
 
         <p class="yc-theme-switch-note">
-            Nothing is deleted.
-            @if ($current)
-                Switch back to {{ $current->name }} to show them again.
-            @endif
+            Nothing is deleted. Switch back to your current template to show them again.
         </p>
     @endif
 
     <p class="yc-theme-switch-note yc-theme-switch-images">
-        Banners and tiles you uploaded are cropped to {{ $current?->name ?? 'your current theme' }}’s shapes. After switching,
-        upload them again on the Home screen so they fit {{ $theme->name }}.
+        Banners and tiles you uploaded are cropped to your current template's shapes. After switching,
+        upload them again on the Home screen so they fit the new one.
     </p>
 </div>

@@ -7,9 +7,9 @@ use App\Http\Controllers\Onboarding\BrandingController;
 use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
-use App\Http\Controllers\Onboarding\ThemeController;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Models\Theme;
 use App\Models\User;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Support\Onboarding\OnboardingLink;
@@ -56,8 +56,6 @@ class OnboardingLinksTest extends TestCase
         return [
             'shopify show' => ['get', 'onboarding.shopify.show'],
             'shopify connect' => ['post', 'onboarding.shopify.connect'],
-            'theme show' => ['get', 'onboarding.theme.show'],
-            'theme save' => ['post', 'onboarding.theme.save'],
             'branding show' => ['get', 'onboarding.branding.show'],
             'branding save' => ['post', 'onboarding.branding.save'],
             'categories show' => ['get', 'onboarding.categories.show'],
@@ -118,7 +116,6 @@ class OnboardingLinksTest extends TestCase
         Http::fake(['*' => Http::response(['data' => ['shop' => ['name' => 'Store']]])]);
 
         foreach ([
-            ThemeController::signedShowUrl($this->tenant),
             BrandingController::signedShowUrl($this->tenant),
             CategoriesController::signedShowUrl($this->tenant),
             StoreInfoController::signedShowUrl($this->tenant),
@@ -245,7 +242,6 @@ class OnboardingLinksTest extends TestCase
 
         foreach ([
             ShopifyOnboardingController::signedShowUrl($this->tenant),
-            ThemeController::signedShowUrl($this->tenant),
             BrandingController::signedShowUrl($this->tenant),
             CategoriesController::signedShowUrl($this->tenant),
             StoreInfoController::signedShowUrl($this->tenant),
@@ -254,7 +250,6 @@ class OnboardingLinksTest extends TestCase
         }
 
         $this->post(ShopifyOnboardingController::signedConnectUrl($this->tenant), ['shop_domain' => 'attacker'])->assertRedirect('/admin');
-        $this->post(ThemeController::signedSaveUrl($this->tenant), ['theme' => 'grocery'])->assertRedirect('/admin');
         $this->post(BrandingController::signedSaveUrl($this->tenant), ['app_name' => 'Hijacked'])->assertRedirect('/admin');
         $this->post(CategoriesController::signedSaveUrl($this->tenant), ['selected_ids' => ['x']])->assertRedirect('/admin');
         $this->post(StoreInfoController::signedSaveUrl($this->tenant), ['contact' => ['email' => 'evil@example.com']])->assertRedirect('/admin');
@@ -297,6 +292,9 @@ class OnboardingLinksTest extends TestCase
             $mock->shouldReceive('syncWebhookSubscriptions')->once()->andReturn([]);
         });
 
+        // Staff picked the template on the Client form; sign-up never asks (card 3.22).
+        $this->tenant->update(['theme_id' => Theme::where('key', 'grocery')->value('id')]);
+
         // Step 1: the signup link, then OAuth.
         $page = $this->get(OnboardingLink::start($this->tenant))->assertOk()->assertSee('Connect your Shopify store');
         $this->post($this->formAction($page->getContent()), ['shop_domain' => 'mystore'])
@@ -304,10 +302,10 @@ class OnboardingLinksTest extends TestCase
         $state = session('shopify_oauth')['state'];
 
         $next = $this->get($this->callbackUrl('mystore.myshopify.com', 'auth-code', $state))->headers->get('Location');
-        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/theme', $next);
+        // No template step (card 3.22): Shopify leads straight to Branding.
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding', $next);
 
-        // Steps 2–5, following each page's own form and redirect.
-        $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['theme' => 'grocery'])->headers->get('Location');
+        // Steps 2–4, following each page's own form and redirect.
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['app_name' => 'My App'])->headers->get('Location');
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['selected_ids' => ['gid://shopify/Collection/1']])->headers->get('Location');
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['contact' => ['email' => 'shop@example.com']])->headers->get('Location');
