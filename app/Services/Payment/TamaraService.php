@@ -147,7 +147,7 @@ class TamaraService
             $authorised = $this->authoriseOrder($orderId, $gateway, $data);
 
             if ($session) {
-                $this->sessions->checkTakenPayment($session, 'tamara', $orderId, 'Tamara');
+                $this->sessions->checkPaidTwice($session, 'tamara', $orderId, 'Tamara');
             }
 
             return $authorised;

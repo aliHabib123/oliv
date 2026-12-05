@@ -178,9 +178,11 @@ class CheckoutSessionService
 
         if ($paid->status === 'authorized') {
             $transaction->update(['status' => PaymentTransaction::STATUS_AUTHORIZED, 'authorized_at' => now()]);
+            $this->checkPaidTwice($session, $transaction->psp_type, (string) $transaction->psp_transaction_id, $source);
             $session = $this->transition($session, CheckoutSession::STATUS_AUTHORIZED);
         } else {
             $transaction->update(['status' => PaymentTransaction::STATUS_CAPTURED, 'captured_at' => now()]);
+            $this->checkPaidTwice($session, $transaction->psp_type, (string) $transaction->psp_transaction_id, $source);
             $session = $this->markCaptured($session);
         }
 
@@ -312,7 +314,7 @@ class CheckoutSessionService
      * while the session is open and unpaid, as read now. Otherwise it is left untaken: its pending
      * transaction fails, a closed session is flagged payment_not_taken (unless flagged already) and
      * staff are alerted. A session waiting for its order is never flagged, so the order still gets
-     * placed; one flagged amount_mismatch was reported to staff already. A payment of the session
+     * placed; one flagged amount_mismatch keeps that flag. A payment of the session
      * already recorded taken is accepted again (the PSP's authorise is idempotent).
      */
     public function acceptsPayment(CheckoutSession $session, string $pspType, string $pspTransactionId, string $source): bool
@@ -336,10 +338,6 @@ class CheckoutSessionService
 
         $context = ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'psp_type' => $pspType, 'source' => $source, 'status' => $current->status, 'review_reason' => $current->review_reason];
         Log::warning('Payment approved on a checkout no longer payable: not taken', $context);
-
-        if ($current->hasAmountMismatch()) {
-            return false;
-        }
 
         CheckoutSession::whereKey($session->id)
             ->whereIn('status', [CheckoutSession::STATUS_ORDER_CREATED, CheckoutSession::STATUS_EXPIRED, CheckoutSession::STATUS_FAILED])
@@ -365,6 +363,7 @@ class CheckoutSessionService
                 $current->currency,
                 $current->status,
                 match (true) {
+                    $current->hasAmountMismatch() => 'The checkout is already flagged because another payment for it reported an amount other than its total: check that payment with its provider.',
                     $order !== null => "The checkout already has store order {$order}, paid another way: nothing to do unless the shopper asks.",
                     in_array($current->status, [CheckoutSession::STATUS_AUTHORIZED, CheckoutSession::STATUS_CAPTURED], true) => 'It was already paid another way; its order is placed automatically.',
                     default => 'No store order was placed for this payment: tell the shopper to check out again if they still want the items.',
@@ -377,33 +376,42 @@ class CheckoutSessionService
     }
 
     /**
-     * After a payment was taken (Tamara authorise): another payment of the session recorded paid
-     * meanwhile means the shopper paid twice, so staff are alerted to release one.
+     * A payment of the session was recorded paid (recordPaid, a PSP webhook) or taken (Tamara
+     * authorise): another payment of it already recorded paid means the shopper paid twice, so
+     * staff are alerted to release one. Once per set of paid payments.
      */
-    public function checkTakenPayment(CheckoutSession $session, string $pspType, string $pspTransactionId, string $source): void
+    public function checkPaidTwice(CheckoutSession $session, string $pspType, string $pspTransactionId, string $source): void
     {
-        $paidElsewhere = PaymentTransaction::where('checkout_session_id', $session->id)
+        $others = PaymentTransaction::where('checkout_session_id', $session->id)
             ->whereIn('status', [PaymentTransaction::STATUS_AUTHORIZED, PaymentTransaction::STATUS_CAPTURED])
             ->where(fn ($query) => $query->where('psp_type', '!=', $pspType)->orWhere('psp_transaction_id', '!=', $pspTransactionId))
-            ->exists();
+            ->get(['psp_type', 'psp_transaction_id']);
 
-        if (! $paidElsewhere) {
+        if ($others->isEmpty()) {
             return;
         }
 
-        Log::error('Payment taken while another payment of the checkout was recorded paid', ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'psp_type' => $pspType, 'source' => $source]);
+        $payments = $others->map(fn (PaymentTransaction $other) => "{$other->psp_type}:{$other->psp_transaction_id}")
+            ->push("{$pspType}:{$pspTransactionId}")
+            ->unique()
+            ->sort()
+            ->values();
+
+        Log::error('Payment recorded paid while another payment of the checkout was recorded paid', ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'psp_type' => $pspType, 'source' => $source, 'paid_payments' => $payments->count()]);
 
         $this->alerts->send(
-            "paid-twice:{$session->tenant_id}:{$session->id}:{$pspType}:{$pspTransactionId}",
+            "paid-twice:{$session->tenant_id}:{$session->id}:".sha1($payments->implode(',')),
             'Checkout paid twice',
             sprintf(
-                '%s took payment %s for checkout %s (client "%s", %s %s) while another payment for it was recorded paid. YottoCode places one store order: check which payment it is marked paid with, then cancel or refund the other with its provider.',
+                '%s reports payment %s (%s) for checkout %s (client "%s", %s %s) as paid while another payment for it was recorded paid (%s). YottoCode places one store order: check which payment it is marked paid with, then cancel or refund the other with its provider.',
                 $source,
                 $pspTransactionId,
+                $pspType,
                 $session->session_uuid,
                 $session->tenant?->name ?? "#{$session->tenant_id}",
                 $session->amount,
                 $session->currency,
+                $others->map(fn (PaymentTransaction $other) => "{$other->psp_type} {$other->psp_transaction_id}")->implode(', '),
             ),
             ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'psp_type' => $pspType],
         );
@@ -477,6 +485,8 @@ class CheckoutSessionService
      */
     public function authorizeFromPsp(CheckoutSession $session, PaymentTransaction $transaction, string $source): void
     {
+        $this->checkPaidTwice($session, $transaction->psp_type, (string) $transaction->psp_transaction_id, $source);
+
         try {
             if ($session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED)) {
                 $session = $this->transition($session, CheckoutSession::STATUS_AWAITING_CONFIRMATION);
@@ -499,6 +509,8 @@ class CheckoutSessionService
      */
     public function captureFromPsp(CheckoutSession $session, PaymentTransaction $transaction, string $source): void
     {
+        $this->checkPaidTwice($session, $transaction->psp_type, (string) $transaction->psp_transaction_id, $source);
+
         try {
             $session = $this->markCaptured($session);
         } catch (InvalidStateTransitionException $e) {

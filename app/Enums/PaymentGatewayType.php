@@ -170,9 +170,9 @@ enum PaymentGatewayType: string
                 'sha_response_phrase' => [
                     'label' => 'SHA Response Phrase',
                     'type' => 'password',
-                    'required' => true,
+                    'required' => false,
                     'public' => false,
-                    'hint' => 'SHA response phrase for signature verification',
+                    'hint' => 'Not used yet: YottoCode takes no APS callbacks',
                 ],
                 'sha_type' => [
                     'label' => 'SHA Type',

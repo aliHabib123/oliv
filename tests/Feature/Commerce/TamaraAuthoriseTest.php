@@ -386,17 +386,22 @@ class TamaraAuthoriseTest extends TestCase
         $this->assertStringContainsString('No store order was placed', $this->alerts());
     }
 
-    public function test_a_session_flagged_amount_mismatch_is_not_authorised_or_alerted_again(): void
+    public function test_an_approval_dropped_on_a_session_flagged_amount_mismatch_alerts_staff_once_and_keeps_the_flag(): void
     {
         $session = $this->tamaraSession();
         $session->update(['needs_review_at' => now(), 'review_reason' => CheckoutSession::REVIEW_AMOUNT_MISMATCH]);
         $this->fakeTamara(authorise: fn () => $this->fail('Never authorise on a flagged checkout'));
 
         $this->webhook()->assertOk();
+        $this->webhook()->assertOk();
 
         $this->assertSame(PaymentTransaction::STATUS_FAILED, $this->tamaraPayment($session)->status);
         $this->assertSame(CheckoutSession::REVIEW_AMOUNT_MISMATCH, $session->fresh()->review_reason);
-        $this->assertSame(0, $this->staff->notifications()->count());
+        $this->assertSame(0, ShopifyOrderMapping::count());
+        $this->assertSame(1, $this->staff->notifications()->count());
+        $this->assertStringContainsString('Payment approved on a closed checkout was not taken', $this->alerts());
+        $this->assertStringContainsString('tam-order-1', $this->alerts());
+        $this->assertStringContainsString('another payment for it reported an amount other than its total', $this->alerts());
     }
 
     public function test_a_payment_recorded_paid_while_tamara_authorises_alerts_staff(): void
