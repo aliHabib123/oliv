@@ -29,7 +29,7 @@
             // Full URLs (temp files) or storage paths (saved)
             if (path.startsWith('http')) return path;
             if (path.startsWith('/storage/')) return path;
-            return '/storage/' + path;
+            return @js(\App\Support\StoredImage::base(relative: true)) + path;
         }
     }"
      @preview-updating.window="isUpdating = true">

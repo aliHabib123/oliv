@@ -29,7 +29,8 @@ class PresetsTable
                 TextColumn::make('style')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                ImageColumn::make('preview_image'),
+                ImageColumn::make('preview_image')
+                    ->disk('public'),
                 IconColumn::make('is_active')
                     ->boolean(),
                 TextColumn::make('created_by')

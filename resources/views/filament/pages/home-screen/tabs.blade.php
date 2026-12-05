@@ -79,7 +79,7 @@
 
                         <div class="flex flex-col overflow-hidden rounded-xl ring-1 ring-gray-950/10 dark:ring-white/10" wire:key="preset-{{ $preset->id }}">
                             @if ($preset->preview_image)
-                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($preset->preview_image) }}" alt="" class="aspect-video w-full object-cover" />
+                                <img src="{{ \App\Support\StoredImage::url($preset->preview_image) }}" alt="" class="aspect-video w-full object-cover" />
                             @else
                                 <div class="flex aspect-video w-full items-center justify-center bg-gray-100 text-xs text-gray-500 dark:bg-white/5 dark:text-gray-400">No picture</div>
                             @endif

@@ -75,6 +75,7 @@ class CardBrandResource extends Resource
             Forms\Components\FileUpload::make('image')
                 ->label('Brand Logo')
                 ->image()
+                ->disk('public')
                 ->directory('card-brands')
                 ->imageResizeMode('contain')
                 ->imageCropAspectRatio('3:2')
@@ -101,6 +102,7 @@ class CardBrandResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\ImageColumn::make('image')
+                    ->disk('public')
                     ->label('Logo')
                     ->circular(false)
                     ->height(40),

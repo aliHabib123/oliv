@@ -33,20 +33,27 @@ class StoredImage
     public static function toPath(string $value): string
     {
         $value = trim($value);
+        $base = self::base();
+
+        if ($base !== '' && str_starts_with($value, $base)) {
+            // An address on the disk's own URL (e.g. the R2 bucket's domain) is ours whatever the folder.
+            $path = self::safePath((string) preg_replace('#[?\#].*$#s', '', substr($value, strlen($base))));
+
+            return $path ?? $value;
+        }
 
         // Any host, also under a sub-path (https://host/app/storage/…); a query or fragment is dropped.
         if (! preg_match('#^(?:(?:https?:)?//[^/?\#]+)?(?:/[^?\#]*?)?/storage/([^?\#]+)(?:[?\#].*)?$#is', $value, $match)) {
             return $value;
         }
 
-        $path = rawurldecode($match[1]);
-        $segments = explode('/', $path);
+        $path = self::safePath($match[1]);
 
-        if (array_intersect($segments, ['', '.', '..']) !== []) {
+        if ($path === null) {
             return $value;
         }
 
-        if (in_array($segments[0], self::FOLDERS, true)) {
+        if (in_array(explode('/', $path)[0], self::FOLDERS, true)) {
             return $path;
         }
 
@@ -74,10 +81,20 @@ class StoredImage
             return $value;
         }
 
-        $url = url(self::disk()->url($value));
-        $root = rtrim((string) config('app.url'), '/').'/';
+        return self::relative(url(self::disk()->url($value)), $relative);
+    }
 
-        return $relative && $root !== '/' && str_starts_with($url, $root) ? '/'.substr($url, strlen($root)) : $url;
+    /**
+     * The disk's URL our paths are added to, ending in "/": "https://portal…/storage/" for the
+     * local disk, the bucket's public URL when the public disk is S3-compatible storage (R2).
+     */
+    public static function base(bool $relative = false): string
+    {
+        try {
+            return self::relative(rtrim(url(self::disk()->url('')), '/').'/', $relative);
+        } catch (\Throwable) {
+            return '';
+        }
     }
 
     /**
@@ -167,6 +184,21 @@ class StoredImage
         }
 
         return $data;
+    }
+
+    /** The decoded disk path, or null when it is empty or steps out of the disk. */
+    private static function safePath(string $encoded): ?string
+    {
+        $path = rawurldecode($encoded);
+
+        return array_intersect(explode('/', $path), ['', '.', '..']) === [] ? $path : null;
+    }
+
+    private static function relative(string $url, bool $relative): string
+    {
+        $root = rtrim((string) config('app.url'), '/').'/';
+
+        return $relative && $root !== '/' && str_starts_with($url, $root) ? '/'.substr($url, strlen($root)) : $url;
     }
 
     private static function isImage(array $value): bool

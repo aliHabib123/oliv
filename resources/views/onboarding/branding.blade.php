@@ -67,7 +67,7 @@
                         <div class="flex items-center gap-4">
                             <div class="h-16 w-16 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
                                 @php
-                                    $initialLogo = $logoPath ? asset('storage/'.$logoPath) : $suggestedLogoUrl;
+                                    $initialLogo = $logoPath ? \App\Support\StoredImage::url($logoPath) : $suggestedLogoUrl;
                                 @endphp
                                 <img id="pv-logo-thumb" src="{{ $initialLogo }}" alt=""
                                     class="h-full w-full object-contain {{ $initialLogo ? '' : 'hidden' }}">

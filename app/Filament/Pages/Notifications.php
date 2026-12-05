@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Navigation\NavigationGroups;
 use App\Livewire\NotificationPreview;
+use App\Support\StoredImage;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -85,13 +86,13 @@ class Notifications extends Page implements HasForms
 
             // Check if it's a string path (permanent storage)
             if (is_string($firstFile)) {
-                return asset('storage/'.$firstFile);
+                return StoredImage::url($firstFile);
             }
         }
 
         // Handle string path (permanent storage)
         if (is_string($this->image_url)) {
-            return asset('storage/'.$this->image_url);
+            return StoredImage::url($this->image_url);
         }
 
         return null;

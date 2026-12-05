@@ -121,7 +121,7 @@
                 name: '{{ addslashes($addon->name) }}',
                 subtitle: '{{ addslashes($addon->subtitle ?? '') }}',
                 description: {!! json_encode($addon->description) !!},
-                image: '{{ $addon->image }}',
+                image: @js(\App\Support\StoredImage::url($addon->image)),
                 video: '{{ $addon->video }}',
                 price: {{ $addon->price }}
             };
@@ -136,7 +136,7 @@
             // Add image if exists
             if (addon.image) {
                 content += `<div style="margin-bottom: 1rem;">
-                    <img src="/storage/${addon.image}" alt="${addon.name}" style="width: 100%; border-radius: 0.5rem;">
+                    <img src="${addon.image}" alt="${addon.name}" style="width: 100%; border-radius: 0.5rem;">
                 </div>`;
             }
 
