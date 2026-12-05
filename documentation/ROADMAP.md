@@ -285,6 +285,28 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ---
 
+## Week 4 — 7–13 Dec (Ali, 5 Dec: work on `main`)
+
+### Phase 4 · Launch readiness `[Portal & API]`
+**4.1 Payment and sign-out follow-ups `[API]`** — was B18
+- [ ] Server items of B18: paid-elsewhere check on every `recordPaid`; log/alert a Tamara approval dropped on an `amount_mismatch` session; 402 OpenAPI text; APS `sha_response_phrase` optional
+
+**4.2 Payment "Test connection" button `[Portal]` `[API]`** — was B19
+- [ ] "Test connection" on each payment provider (Tabby, Tamara, Tap, APS): one call with the saved keys per Test Mode, shows OK or the provider's error in plain words; no payment made; tests with faked provider answers
+
+**4.3 Launch infrastructure in code `[API]`** — code part of B24; servers/Forge stay 🔑
+- [ ] Cache, queue and locks work on Redis (config + `.env.example`), database kept as local default; scheduled tasks `onOneServer()`; `public` disk can point at S3-compatible storage (R2) by config only; tests pass on both
+
+### Phase M4 · App quality `[Mobile]`
+**M4.1 Reliable screenshot tests**
+- [ ] Golden tests load the app's bundled fonts (test config), so they render the same on every machine; CI Flutter pin raised to the local version (3.50.1); all goldens regenerated once and passing (incl. the 5 Dec even-spacing change on home and landing)
+
+**M4.2 Per-client app icon and splash screen** — part of B27
+- [ ] `scripts/build_client.sh` sets each client's app icon and native splash from the client config (no `oliv_splash_1024.png` / shared `store-icon.png` in client builds); a client without its own uses a neutral YottoCode default
+
+**M4.3 Sign-out follow-up** — app part of B18
+- [ ] Re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts`, with a test
+
 ## Backlog (after week 3)
 
 | Card | Track | Contents |
@@ -300,8 +322,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B16 → M3.10 (+ 3.12) App checkout follow-ups | Mobile | Handle 409 `order_with_store` from confirm ("payment received, the store is completing your order"; no retry, no new charge). M3.6 LOWs: same person with a new cart id (guest → customer sign-in, country switch) confirms the kept wallet session before the new charge, without resetting the new cart; an unclear 3DS-closed attempt isn't shown as "being confirmed"; `retryPending` clears `WalletRetryStore.current`. Server: clear the `mark_paid_failed` flag when the session reaches `order_created` |
 | B12 → 3.14 Shopify compliance + webhook setup | API | Mandatory Shopify compliance webhooks (customers/data_request, customers/redact, shop/redact); register webhook subscriptions in code on connect; per-client app secrets if clients use custom apps; `TapService::createRefund` hard-codes SAR |
 | B17 → 3.16 + M3.11 Payment and push follow-ups | API + Mobile | Moved into Week 3 (Ali, 27 Nov). The `contracts/devices/v1` sync was done when 3.15 was merged |
-| B18 Payment and sign-out follow-ups (from 3.16 + M3.11 QA) | API + Mobile | Alert staff when a second provider's payment is recorded paid on an already-paid session (run the paid-elsewhere check on every `recordPaid`, not only after Tamara authorise); log/alert when a Tamara approval is dropped on an `amount_mismatch` session; confirm 402 OpenAPI text: "the server still places the order" except Tamara; make APS `sha_response_phrase` optional (unused since the callback was removed); app: re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts` |
-| B19 Payment "Test connection" button | Portal + API | On each payment provider in the portal, a "Test connection" button sends one call to the provider with the saved keys (sandbox or live, per Test Mode) and shows OK or the provider's error (wrong key, wrong environment, inactive account). No payment is made. Covers Tabby, Tamara, Tap, Amazon Payment Services. Replaces our manual key check before building a client's app |
+| B18 → 4.1 + M4.3 Payment and sign-out follow-ups (from 3.16 + M3.11 QA) | API + Mobile | Alert staff when a second provider's payment is recorded paid on an already-paid session (run the paid-elsewhere check on every `recordPaid`, not only after Tamara authorise); log/alert when a Tamara approval is dropped on an `amount_mismatch` session; confirm 402 OpenAPI text: "the server still places the order" except Tamara; make APS `sha_response_phrase` optional (unused since the callback was removed); app: re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts` |
+| B19 → 4.2 Payment "Test connection" button | Portal + API | On each payment provider in the portal, a "Test connection" button sends one call to the provider with the saved keys (sandbox or live, per Test Mode) and shows OK or the provider's error (wrong key, wrong environment, inactive account). No payment is made. Covers Tabby, Tamara, Tap, Amazon Payment Services. Replaces our manual key check before building a client's app |
 | B20 Payment "Test payment" button | Portal + API | After B19. In Test Mode only: a "Test payment" button creates a small sandbox payment through the provider's hosted payment page, opens it for staff to pay with the provider's test card, then shows that the payment and its webhook/confirmation came back. Tests the server side only (not the app's payment screen or Apple Pay); one hosted-page flow per provider |
 | B21 Setup guides in the portal | Portal | Short written guides with screenshots, linked next to the form they explain: each payment provider (where to find the keys in Tabby, Tamara, Tap, Amazon Payment Services and which portal field each goes in; for Apple Pay, how to get the provider's certificate request file to us), the home screen editor, opening Apple and Google developer accounts (incl. D-U-N-S), inviting YottoCode as Admin in Apple Developer / App Store Connect and Google Play Console (organization account, not personal), and creating a Firebase project (or using an existing one) and adding YottoCode as Owner. Help text on the onboarding Shopify step for common issues (products not published to the app's sales channel). Videos later |
 | B22 App status on the dashboard + emails | Portal + API | A status section on the client's dashboard for their app: Setting up → Ready to publish → Building → In review → Needs your action (rejection reason in plain words) → Live. Staff move the status (later automated from the build/store tools); the client gets an email on every change |

@@ -56,6 +56,12 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M3.14 | Mobile | merged | card/M3.14-landing-pages | yottocode-app | Merged locally (4 Dec, dbb3661) with the contract synced from backend main 000d1e0 (1442 tests, 0 analyzer errors). Device checks in the Log. |
 | 3.22 | Portal | merged | card/3.22-no-template-at-signup | oliv | Merged locally (4 Dec, d01291f). QA PASS after one fix pass (1767 tests). Sign-up has 5 steps; Branding = brand section + collapsed App template (Template N, owner/admin or staff can switch). Deploy: npm run build (CSS). |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
+| M4.1 | Mobile | todo | | yottocode-app | Do first: screenshot tests must be trustworthy before other app work. |
+| 4.1 | API | todo | | oliv | |
+| M4.2 | Mobile | todo | | yottocode-app | Needs M4.1. |
+| 4.2 | Portal | todo | | oliv | |
+| M4.3 | Mobile | todo | | yottocode-app | |
+| 4.3 | API | todo | | oliv | Code only; choosing servers/Forge/R2 accounts is 🔑 Ali. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
