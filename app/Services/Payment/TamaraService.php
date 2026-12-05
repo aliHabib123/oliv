@@ -12,9 +12,11 @@ use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\CartLineInput;
 use App\Services\Commerce\Data\CommerceContext;
 use App\Services\Commerce\Data\Money;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class TamaraService
 {
@@ -222,6 +224,25 @@ class TamaraService
         $amount = $data['authorized_amount'] ?? $order['total_amount'] ?? [];
 
         return PspPaymentStatus::fromDecimal($paid, $amount['amount'] ?? null, $amount['currency'] ?? null)->verified('tamara');
+    }
+
+    /**
+     * "Test connection" (card 4.2): asks for an order id that can't exist. Tamara answers 404 to a
+     * token it accepts and 401 to one it doesn't, including a token of the other environment.
+     *
+     * @throws ConnectionException
+     */
+    public function testConnection(PaymentGateway $gateway): ConnectionTestResult
+    {
+        $response = Http::withHeaders(['Authorization' => 'Bearer '.$gateway->getServerConfig()['api_token']])
+            ->timeout(15)
+            ->get(PaymentGatewayType::TAMARA->getApiUrl($gateway->is_test_mode).'/orders/'.Str::uuid());
+
+        return match (true) {
+            $response->successful(), $response->notFound() => ConnectionTestResult::ok('Tamara', $gateway->is_test_mode),
+            in_array($response->status(), [401, 403], true) => ConnectionTestResult::rejected('Tamara', 'API token', $gateway->is_test_mode),
+            default => ConnectionTestResult::unexpected('Tamara', $response, $response->json('message')),
+        };
     }
 
     private function unknownStatus(string $orderId, mixed $status): PspApiException

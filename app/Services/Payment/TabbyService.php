@@ -7,6 +7,7 @@ use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Support\CurrencyExponent;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -120,6 +121,31 @@ class TabbyService
         };
 
         return PspPaymentStatus::fromDecimal($status, $data['amount'] ?? null, $data['currency'] ?? null)->verified('tabby');
+    }
+
+    /**
+     * "Test connection" (card 4.2): lists at most one payment with the secret key. Tabby has one
+     * host for both environments; the key's sk_test_ prefix says which one it belongs to.
+     *
+     * @throws ConnectionException
+     */
+    public function testConnection(PaymentGateway $gateway): ConnectionTestResult
+    {
+        $secretKey = (string) $gateway->getServerConfig()['secret_key'];
+
+        if (str_starts_with($secretKey, 'sk_test_') !== $gateway->is_test_mode) {
+            return ConnectionTestResult::wrongMode('Tabby', 'secret key', $gateway->is_test_mode, 'sk_test_');
+        }
+
+        $response = Http::withHeaders(['Authorization' => "Bearer {$secretKey}"])
+            ->timeout(15)
+            ->get(PaymentGatewayType::TABBY->getApiUrl($gateway->is_test_mode).'/api/v2/payments', ['limit' => 1]);
+
+        return match (true) {
+            $response->successful() => ConnectionTestResult::ok('Tabby', $gateway->is_test_mode),
+            in_array($response->status(), [401, 403], true) => ConnectionTestResult::rejected('Tabby', 'secret key', $gateway->is_test_mode),
+            default => ConnectionTestResult::unexpected('Tabby', $response, $response->json('error') ?? $response->json('message')),
+        };
     }
 
     private function unknownStatus(string $paymentId, mixed $status): PspApiException

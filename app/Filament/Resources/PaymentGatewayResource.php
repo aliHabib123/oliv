@@ -7,8 +7,10 @@ use App\Filament\Concerns\ScopesToClient;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Models\PaymentGateway;
+use App\Services\Payment\PaymentConnectionTester;
 use Filament\Actions;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -245,6 +247,7 @@ class PaymentGatewayResource extends Resource
                     ->boolean(),
             ])
             ->actions([
+                static::testConnectionAction(),
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),
             ])
@@ -253,6 +256,28 @@ class PaymentGatewayResource extends Resource
                     Actions\DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /** Card 4.2: one read-only call to the provider with the saved keys, per Test Mode. */
+    public static function testConnectionAction(): Actions\Action
+    {
+        return Actions\Action::make('testConnection')
+            ->label('Test connection')
+            ->icon('heroicon-o-signal')
+            ->tooltip('Checks the saved keys with the provider. No payment is made.')
+            ->visible(fn (PaymentGateway $record) => PaymentConnectionTester::supports($record))
+            ->authorize('update')
+            ->action(function (PaymentGateway $record) {
+                $result = app(PaymentConnectionTester::class)->test($record);
+
+                $notification = Notification::make()->body($result->message);
+
+                $result->ok
+                    ? $notification->success()->title('Connection OK')
+                    : $notification->danger()->title('Connection failed')->persistent();
+
+                $notification->send();
+            });
     }
 
     public static function getPages(): array

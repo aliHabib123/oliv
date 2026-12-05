@@ -9,6 +9,7 @@ use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Support\CurrencyExponent;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -484,6 +485,44 @@ class AmazonPaymentService
             'redirect_url' => null,
             'paid' => self::checkStatusResult($status, $data, $currency),
         ];
+    }
+
+    /**
+     * "Test connection" (card 4.2): a signed CHECK_STATUS for a merchant reference that was never
+     * used. "Order not found" means APS accepted the merchant identifier, access code and signature.
+     *
+     * @throws ConnectionException
+     */
+    public function testConnection(PaymentGateway $gateway): ConnectionTestResult
+    {
+        $config = $gateway->getServerConfig();
+        $environment = ConnectionTestResult::environment($gateway->is_test_mode);
+
+        $payload = [
+            'query_command' => 'CHECK_STATUS',
+            'merchant_identifier' => $config['merchant_identifier'],
+            'access_code' => $config['access_code'],
+            'merchant_reference' => self::newMerchantReference(),
+            'language' => 'en',
+        ];
+        $payload['signature'] = $this->generateSignature($payload, $config['sha_request_phrase'], $config['sha_type'] ?? 'SHA-256');
+
+        $response = Http::withHeaders(['Content-Type' => 'application/json'])
+            ->timeout(15)
+            ->post(PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getApiUrl($gateway->is_test_mode).'/FortAPI/paymentApi', $payload);
+
+        $responseCode = (string) $response->json('response_code');
+        $message = strlen($responseCode) === 5 ? substr($responseCode, 2) : null;
+
+        return match (true) {
+            ! $response->successful() || $responseCode === '' => ConnectionTestResult::unexpected('Amazon Payment Services', $response, $response->json('response_message')),
+            in_array($responseCode, ['12000', '14000'], true), in_array($message, self::NOT_FOUND_MESSAGES, true) => ConnectionTestResult::ok('Amazon Payment Services', $gateway->is_test_mode),
+            $message === '008' => ConnectionTestResult::failed("Amazon Payment Services says the signature does not match. Check the SHA Request Phrase and SHA Type (SHA-256 or SHA-512) against the {$environment} account's settings."),
+            $message === '015' => ConnectionTestResult::failed("Amazon Payment Services says this merchant account is inactive in {$environment}. Ask APS to activate it."),
+            self::isCredentialError($responseCode) => ConnectionTestResult::rejected('Amazon Payment Services', 'merchant identifier or access code', $gateway->is_test_mode),
+            self::isSystemError($responseCode) => ConnectionTestResult::failed('Amazon Payment Services had a temporary problem. Try again in a minute.'),
+            default => ConnectionTestResult::failed('Amazon Payment Services answered with an error: '.Str::limit((string) $response->json('response_message'), 200)." (code {$responseCode})."),
+        };
     }
 
     /**

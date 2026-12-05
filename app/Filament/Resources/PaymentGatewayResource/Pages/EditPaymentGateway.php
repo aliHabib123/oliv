@@ -14,6 +14,7 @@ class EditPaymentGateway extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            PaymentGatewayResource::testConnectionAction(),
             Actions\DeleteAction::make(),
         ];
     }

@@ -9,6 +9,7 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Support\CurrencyExponent;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -148,6 +149,34 @@ class TapService
     /**
      * @return string authorized|captured|failed|pending
      */
+    /**
+     * "Test connection" (card 4.2): lists at most one charge of the last day with the secret key.
+     * Tap has one host for both environments; the key's sk_test_ prefix says which one it belongs to.
+     *
+     * @throws ConnectionException
+     */
+    public function testConnection(PaymentGateway $gateway): ConnectionTestResult
+    {
+        $secretKey = (string) $gateway->getServerConfig()['secret_key'];
+
+        if (str_starts_with($secretKey, 'sk_test_') !== $gateway->is_test_mode) {
+            return ConnectionTestResult::wrongMode('Tap', 'secret key', $gateway->is_test_mode, 'sk_test_');
+        }
+
+        $response = Http::withHeaders(['Authorization' => "Bearer {$secretKey}"])
+            ->timeout(15)
+            ->post(PaymentGatewayType::TAP->getApiUrl($gateway->is_test_mode).'/v2/charges/list', [
+                'period' => ['date' => ['from' => now()->subDay()->getTimestampMs(), 'to' => now()->getTimestampMs()]],
+                'limit' => 1,
+            ]);
+
+        return match (true) {
+            $response->successful() => ConnectionTestResult::ok('Tap', $gateway->is_test_mode),
+            in_array($response->status(), [401, 403], true) => ConnectionTestResult::rejected('Tap', 'secret key', $gateway->is_test_mode),
+            default => ConnectionTestResult::unexpected('Tap', $response, $response->json('errors.0.description') ?? $response->json('message')),
+        };
+    }
+
     private function normalizeStatus(string $chargeId, mixed $status): string
     {
         return match (strtolower((string) $status)) {
