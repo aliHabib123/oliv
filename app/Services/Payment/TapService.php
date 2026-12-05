@@ -147,9 +147,6 @@ class TapService
     }
 
     /**
-     * @return string authorized|captured|failed|pending
-     */
-    /**
      * "Test connection" (card 4.2): lists at most one charge of the last day with the secret key.
      * Tap has one host for both environments; the key's sk_test_ prefix says which one it belongs to.
      *
@@ -177,6 +174,9 @@ class TapService
         };
     }
 
+    /**
+     * @return string authorized|captured|failed|pending
+     */
     private function normalizeStatus(string $chargeId, mixed $status): string
     {
         return match (strtolower((string) $status)) {

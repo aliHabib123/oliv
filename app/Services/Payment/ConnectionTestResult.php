@@ -48,16 +48,22 @@ final class ConnectionTestResult
         return new self(false, "{$provider} could not be reached (no answer in time or a network error). Try again in a minute.");
     }
 
-    /** An answer that is neither OK nor a refused key: the provider's trouble or its own error text. */
-    public static function unexpected(string $provider, Response $response, ?string $providerMessage = null): self
+    /** An answer that is neither OK nor a refused key: the provider's trouble or its own error text, when it is text. */
+    public static function unexpected(string $provider, Response $response, mixed $providerMessage = null): self
     {
         if ($response->serverError() || in_array($response->status(), [408, 429], true)) {
             return new self(false, "{$provider} is having trouble right now (HTTP {$response->status()}). Try again later.");
         }
 
-        $providerMessage = trim((string) $providerMessage);
+        $providerMessage = self::text($providerMessage);
 
-        return new self(false, "{$provider} answered with an error (HTTP {$response->status()})".($providerMessage !== '' ? ': '.Str::limit($providerMessage, 200) : '.'));
+        return new self(false, "{$provider} answered with an error (HTTP {$response->status()})".($providerMessage !== '' ? ': '.$providerMessage : '.'));
+    }
+
+    /** A provider's error message as short text; anything but a string (an object, a list) counts as none. */
+    public static function text(mixed $value): string
+    {
+        return is_string($value) ? Str::limit(trim($value), 200) : '';
     }
 
     public static function environment(bool $testMode): string

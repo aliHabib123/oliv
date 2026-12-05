@@ -521,7 +521,7 @@ class AmazonPaymentService
             $message === '015' => ConnectionTestResult::failed("Amazon Payment Services says this merchant account is inactive in {$environment}. Ask APS to activate it."),
             self::isCredentialError($responseCode) => ConnectionTestResult::rejected('Amazon Payment Services', 'merchant identifier or access code', $gateway->is_test_mode),
             self::isSystemError($responseCode) => ConnectionTestResult::failed('Amazon Payment Services had a temporary problem. Try again in a minute.'),
-            default => ConnectionTestResult::failed('Amazon Payment Services answered with an error: '.Str::limit((string) $response->json('response_message'), 200)." (code {$responseCode})."),
+            default => ConnectionTestResult::failed(trim('Amazon Payment Services answered with an error: '.ConnectionTestResult::text($response->json('response_message')), ' :')." (code {$responseCode})."),
         };
     }
 

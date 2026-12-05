@@ -301,6 +301,19 @@ class PaymentConnectionTesterTest extends TestCase
         }
     }
 
+    #[DataProvider('providers')]
+    public function test_an_object_shaped_error_is_answered_without_its_text(string $type, array $config): void
+    {
+        $object = ['code' => 'bad_request', 'detail' => ['field' => 'limit']];
+        Http::fake(fn () => Http::response(['error' => $object, 'message' => $object, 'errors' => [['description' => $object]], 'response_code' => '12002', 'response_message' => $object], $type === 'amazon_payment_services' ? 200 : 400));
+
+        $result = $this->test($this->gateway($type, $config));
+
+        $this->assertFalse($result->ok);
+        $this->assertStringNotContainsString('bad_request', $result->message);
+        $this->assertStringEndsWith($type === 'amazon_payment_services' ? 'answered with an error (code 12002).' : 'answered with an error (HTTP 400).', $result->message);
+    }
+
     public function test_missing_keys_are_named_and_nothing_is_sent(): void
     {
         Http::fake();
