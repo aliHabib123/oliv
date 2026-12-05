@@ -74,5 +74,5 @@ The mobile app lives in `~/projects/yottocode-app` (its own CLAUDE.md). Work is 
 
 - Agents (`.claude/agents/`): `backend-dev`, `portal-ui`, `flutter-dev`, `contract-keeper` (API ↔ app JSON contract in `contracts/`), `qa-reviewer` (read-only gate).
 - Skills (`.claude/skills/`): `next-card` (one unattended work cycle; run as `/loop /next-card`), `daily-update`, `section-type`, `new-theme`, `commerce-adapter`, `figma-to-flutter`.
-- Card work happens in git worktrees under `~/projects/yottocode-worktrees/`, on local `card/<id>-<slug>` branches. Agents never push, open PRs or merge into `main`; Ali reviews and merges. This checkout may hold Ali's uncommitted work, so agents don't edit code here.
+- All work happens directly on `main` in both repos, committed locally. No card branches or worktrees. Nothing is pushed and no PRs are opened without Ali. Either checkout may hold Ali's uncommitted work: check `git status` first, stage only your own files by name, and never stash, reset or overwrite his changes.
 - The product is named **YottoCode** (formerly Oliv). Don't introduce "Oliv" anywhere; in code the account model stays `Tenant`, on screen it's "Client".

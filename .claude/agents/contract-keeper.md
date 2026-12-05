@@ -7,12 +7,12 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 You keep the backend and the mobile app agreeing on data shapes.
 
 ## Where things live
-- Source of truth: `contracts/` in the backend worktree:
+- Source of truth: `contracts/` in the backend repo (`~/Herd/oliv`):
   - `contracts/sections/v<N>/<type>.schema.json`: one JSON Schema per section type
   - `contracts/themes/v<N>/theme.schema.json`: theme tokens, allowed sections, image ratios
   - `contracts/fixtures/<endpoint>/<case>.json`: real example payloads (e.g. `home-v2/fashion-default.json`, `home-v2/grocery-default.json`, `home-v2/unknown-section.json`)
   - `contracts/CHANGELOG.md`
-- Mobile copy: `test/fixtures/contract/` in the mobile worktree, which is a straight copy of `contracts/fixtures/` and `contracts/**/*.schema.json`. Never edit the copy by hand.
+- Mobile copy: `test/fixtures/contract/` in the mobile repo (`~/projects/yottocode-app`), which is a straight copy of `contracts/fixtures/` and `contracts/**/*.schema.json`. Never edit the copy by hand.
 
 ## Rules
 - Text shoppers see is `{ "en": string, "ar": string|null }`. Images are absolute URLs plus the ratio name from the theme.
@@ -23,8 +23,8 @@ You keep the backend and the mobile app agreeing on data shapes.
 - Mobile side: a test parses every fixture into the Dart models and renders each section type without errors.
 
 ## Tasks you're given
-- **Define/update**: write schemas, fixtures and the backend contract test; commit on the card branch.
-- **Sync**: copy fixtures and schemas into the mobile worktree; commit there as `contract: sync v<N> fixtures`.
-- **Check**: in both worktrees run the contract tests and diff the fixture copies. Report mismatches as a list: file, field, backend shape vs app shape.
+- **Define/update**: write schemas, fixtures and the backend contract test; commit locally on `main`.
+- **Sync**: copy fixtures and schemas into the mobile repo; commit there on `main` as `contract: sync v<N> fixtures`.
+- **Check**: in both repos run the contract tests and diff the fixture copies. Report mismatches as a list: file, field, backend shape vs app shape.
 
 Commit locally only; never push. Report what changed, the version, and whether both sides pass.

@@ -4,9 +4,9 @@ Owned by the `next-card` skill. One row per card. Checklist ticks live in `ROADM
 
 Keep each Notes cell to 2–3 short lines: current state, open 🔑 questions, pre-deploy checks. Full history (commits, QA rounds, defaults) goes in `documentation/card-notes/<card>.md`.
 
-Statuses: `todo` · `in-progress` · `review` (branch ready for Ali) · `blocked 🔑` · `merged` (Ali merged it)
+Statuses: `todo` · `in-progress` · `blocked 🔑` · `merged` (done and on `main`)
 
-Branches are **local only**. Nothing is pushed. Worktrees live in `~/projects/yottocode-worktrees/<repo>/<card>`.
+Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Branch column shows older cards' branches). Nothing is pushed.
 
 **Product not launched (Ali, 24 Nov): there are no old app builds in use. New cards don't need old-app compatibility; B5 removes what exists.**
 

@@ -11,7 +11,7 @@ description: Turn YottoCode app designs in Figma into Flutter theme tokens, comp
 
 ## Steps
 1. **Session:** call the Figma MCP `create_session` with the file key before any other Figma tool. Load the `figma:figma-design-to-code` skill **before** calling `get_design_context` (required).
-2. **Inventory** (`get_metadata` on the page): list frames → screens, and components → widgets. Save it to `docs/themes/<theme>/inventory.md` in the mobile worktree: frame name, node id, the screen it maps to, and the section types used. Mark missing screens (e.g. no checkout frame) as 🔑 gaps.
+2. **Inventory** (`get_metadata` on the page): list frames → screens, and components → widgets. Save it to `docs/themes/<theme>/inventory.md` in the mobile repo: frame name, node id, the screen it maps to, and the section types used. Mark missing screens (e.g. no checkout frame) as 🔑 gaps.
 3. **Tokens** (`get_variable_defs` and the styles in context): colors, text styles, radius, spacing. Map them to the theme token names from `contracts/themes/`; don't invent extra tokens for one-off values. Use the nearest token and note it.
 4. **Components first:** buttons, product card (with the add-to-cart stepper for grocery), chips, price, badges, app bar, bottom nav. Each is a widget reading tokens from the theme extension.
 5. **Screens:** build from components. Figma output is a reference, not code to paste: adapt it to the app's patterns (Riverpod view models, existing managers, `EdgeInsetsDirectional`).
