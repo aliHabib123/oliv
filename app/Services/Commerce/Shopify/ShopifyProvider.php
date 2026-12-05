@@ -163,11 +163,7 @@ class ShopifyProvider implements CommerceProvider
             return $query->collectionIds === [] ? $this->allProducts($query) : $this->productsInCollections($query);
         }
 
-        $collectionId = $query->collectionId === null ? null : $this->gid('Collection', $query->collectionId);
-
-        if ($collectionId !== null && ! $this->validId('Collection', $collectionId)) {
-            throw new NotFoundException('Collection not found.');
-        }
+        $collection = $this->collectionArguments($query);
 
         [$sortKey, $reverse] = match ($query->sort) {
             ProductSort::Default => ['COLLECTION_DEFAULT', false],
@@ -179,9 +175,7 @@ class ShopifyProvider implements CommerceProvider
             ProductSort::TitleDesc => ['TITLE', true],
         };
 
-        $data = $this->storefront(StorefrontQueries::COLLECTION_PRODUCTS.$this->productFragment(), [
-            'id' => $collectionId,
-            'handle' => $collectionId ? null : $query->collectionSlug,
+        $data = $this->storefront(StorefrontQueries::COLLECTION_PRODUCTS.$this->productFragment(), $collection + [
             'first' => $query->first,
             'after' => $query->after,
             'sortKey' => $sortKey,
@@ -922,18 +916,32 @@ class ShopifyProvider implements CommerceProvider
      */
     private function scopeCollectionId(ProductQuery $query): string
     {
-        $id = $query->collectionId === null ? null : $this->gid('Collection', $query->collectionId);
+        $collection = $this->storefront(StorefrontQueries::COLLECTION, $this->collectionArguments($query))['collection'] ?? null;
 
-        if ($id !== null && ! $this->validId('Collection', $id)) {
+        return $collection['id'] ?? throw new NotFoundException('Collection not found.');
+    }
+
+    /**
+     * The query's collection as the `collection(id:, handle:)` arguments: exactly one of
+     * them, as Shopify rejects the other even when it is sent as null.
+     *
+     * @return array{id: string}|array{handle: string}
+     *
+     * @throws NotFoundException
+     */
+    private function collectionArguments(ProductQuery $query): array
+    {
+        if ($query->collectionId === null) {
+            return ['handle' => $query->collectionSlug];
+        }
+
+        $id = $this->gid('Collection', $query->collectionId);
+
+        if (! $this->validId('Collection', $id)) {
             throw new NotFoundException('Collection not found.');
         }
 
-        $collection = $this->storefront(StorefrontQueries::COLLECTION, [
-            'id' => $id,
-            'handle' => $id ? null : $query->collectionSlug,
-        ])['collection'] ?? null;
-
-        return $collection['id'] ?? throw new NotFoundException('Collection not found.');
+        return ['id' => $id];
     }
 
     /**

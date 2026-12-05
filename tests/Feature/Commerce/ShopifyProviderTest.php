@@ -334,6 +334,7 @@ class ShopifyProviderTest extends AdapterTestKit
         $variables = ShopifyFixtures::variablesFor('CollectionProducts')[0];
 
         $this->assertSame(ShopifyFixtures::COLLECTION_ID, $variables['id']);
+        $this->assertArrayNotHasKey('handle', $variables);
         $this->assertSame(10, $variables['first']);
         $this->assertSame('cursor-1', $variables['after']);
         $this->assertSame('PRICE', $variables['sortKey']);
@@ -355,6 +356,7 @@ class ShopifyProviderTest extends AdapterTestKit
         $page = $this->provider()->products(new ProductQuery(collectionSlug: 'women'));
 
         $this->assertSame('women', ShopifyFixtures::variablesFor('CollectionProducts')[0]['handle']);
+        $this->assertArrayNotHasKey('id', ShopifyFixtures::variablesFor('CollectionProducts')[0]);
         $this->assertSame('COLLECTION_DEFAULT', ShopifyFixtures::variablesFor('CollectionProducts')[0]['sortKey']);
         $this->assertSame(['filter.v.availability', 'filter.p.vendor', 'filter.v.price'], array_map(fn ($facet) => $facet->id, $page->facets));
         $this->assertSame(FacetType::PriceRange, $page->facets[2]->type);

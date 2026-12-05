@@ -55,6 +55,15 @@ class ShopifyFixtures
                 return Http::response(self::load($overrides[$operation]));
             }
 
+            // Shopify counts a variable sent as null as given: product/collection take id or handle, never both.
+            if (in_array($operation, ['Product', 'Collection', 'CollectionProducts'], true)
+                && array_key_exists('id', $variables) === array_key_exists('handle', $variables)) {
+                return Http::response(['errors' => [[
+                    'message' => 'collection must include exactly one of the following arguments: id, handle.',
+                    'extensions' => ['code' => 'INVALID_FIELD_ARGUMENTS'],
+                ]]]);
+            }
+
             if ($operation === 'ProductsByIds') {
                 return Http::response(self::productsByIds($variables['ids'] ?? []));
             }
