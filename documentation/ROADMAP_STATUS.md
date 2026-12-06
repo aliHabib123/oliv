@@ -69,7 +69,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 5.3 | Portal | merged | main | oliv | On main (6 Dec, 114bd68). QA PASS (1999 pass). Deploy: migrate, queue worker for mail. 🔑 Return app status in the mobile API? List "Needs your action" clients on the staff attention list? Email support line: name an address or "reply to this email"? Details: card-notes/5.3.md |
 | 5.4 | Portal | merged | | oliv | On main (6 Dec, aa44540 + QA LOW fix 2ba5359). QA PASS (2024 pass). Deploy: migrate (payment_gateways.connection_tested_at). 🔑 Client upload/contact for icon+splash? Require a live-mode test? Store details minimum? Stripe/PayPal/Telr can't tick the payment line. Details: card-notes/5.4.md |
 | 5.5 | Portal | merged | | oliv | On main (6 Dec, f9e4b0c + QA LOW fix 34f92d9). QA PASS (2056 pass). 8 guides at /admin/guides, linked from their forms; screenshot boxes for Ali 🔑. 🔑 Invite email (GUIDES_INVITE_EMAIL), .csr to support@?, Shopify sales channel name, provider menu paths, Tap Apple Pay merchant id: we create it or Tap provides? Details: card-notes/5.5.md |
-| 6.1 | Portal | todo | | oliv | Ali 6 Dec: icon/splash always the client's own; icon background = brand accent; invalid refused. |
+| 6.1 | Portal | merged | main | oliv | On main (6 Dec, dd7aae3, 9c94450 + QA fix 9c254b5). QA PASS after one fix pass (2085 pass). 🔑 Clients set the splash colour too, or staff only? Demo build marker for M6.1 (`--demo` flag or `demo: true`)? Reject or ignore icon/splash in clients/<client>.json? Browser check of Branding. Details: card-notes/6.1.md |
 | M6.1 | Mobile | todo | | yottocode-app | Needs 6.1. |
 | 6.2 | Portal | todo | | oliv | |
 | 6.3 | API | todo | | oliv | |
@@ -77,7 +77,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 6.5 | Portal | todo | | oliv | Contract change: contract-keeper first. |
 | M6.2 | Mobile | todo | | yottocode-app | Needs 6.5. |
 | 6.6 | Portal | todo | | oliv | Ali 6 Dec: client can reset the store and restart onboarding. |
-| M6.3 | Mobile | todo | | yottocode-app | |
+| M6.3 | Mobile | merged | main | yottocode-app | On main (6 Dec, 6a5eafb). QA PASS (1365 pass; simulator build OK). 🔑 Remove the App Groups capability, the onesignal group and the old extension App ID in the Apple Developer portal and regenerate profiles before the next device build? Details: card-notes/M6.3.md |
 | 6.7 | API | todo | | oliv | Docs only. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -328,3 +328,9 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-06 10:19 · 5.3 · app status (enum, AppStatusChanger, staff-only Client form section, "Your app" on client Overview) + queued owner email in client language (1999 pass); QA PASS → merged (on main) · 114bd68
 2026-12-06 10:55 · 5.4 · Ready to publish checklist on client Overview + staff Client form (PublishChecklist, connection_tested_at), auto Setting up → Ready to publish after watched saves, staff notified once; QA PASS, LOW fix (errors reported, never break the save) (2024 pass) → merged (on main) · aa44540, 2ba5359
 2026-12-06 11:20 · 5.5 · Setup guides (Guide enum + /admin/guides, field names from PaymentGatewayType, links on Payments/Home screen/Overview/Client form/onboarding Shopify step, screenshot placeholders); QA PASS, LOW fix: Tamara field labelled Notification Token (2056 pass) → merged (on main) · f9e4b0c, 34f92d9
+2026-12-06 18:35 · 6.1 · items 1–2: client icon/splash upload on Branding, splash square ≥960 px, Ready to publish needs valid files, icon background = accent (2071 pass); item 3 running · dd7aae3
+2026-12-06 18:35 · M6.3 · OneSignal extension target, Podfile block, app group removed; simulator build OK (1365 pass); QA running · 6a5eafb
+2026-12-06 18:38 · M6.3 · QA PASS → merged (on main) · 6a5eafb
+2026-12-06 18:42 · 6.1 · item 3: client:app-assets always complete (accent as icon background) or fails with reasons (2075 pass); QA running · 9c94450
+2026-12-06 18:47 · 6.1 · QA FAIL: Branding save accepts a crafted path to another client's file; fix pass running · 9c94450
+2026-12-06 18:59 · 6.1 · fix: icon/splash paths must be the client's own (save, checklist, export; 2085 pass); re-QA PASS → merged (on main) · 9c254b5

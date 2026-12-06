@@ -343,9 +343,9 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ### Phase 6 · Client control and design system `[Portal & API]`
 **6.1 Icon and splash from the client's own branding `[Portal]` `[API]`** — Ali, 6 Dec; app side is M6.1
-- [ ] Client users (owner, admin) upload the app icon and splash image on their Branding page (staff keep it on the Client form); the separate icon background colour from 5.1 is removed: the icon background is the client's brand **accent** colour
-- [ ] A splash or icon that is too small, not square or otherwise invalid is refused on upload; without a valid icon and splash the client is not "Ready to publish" (5.4 lines updated)
-- [ ] `client:app-assets` exports the icon, the splash, the splash colour and the accent colour as the icon background; the portal's data always wins over anything in `clients/<client>.json`
+- [x] Client users (owner, admin) upload the app icon and splash image on their Branding page (staff keep it on the Client form); the separate icon background colour from 5.1 is removed: the icon background is the client's brand **accent** colour
+- [x] A splash or icon that is too small, not square or otherwise invalid is refused on upload; without a valid icon and splash the client is not "Ready to publish" (5.4 lines updated)
+- [x] `client:app-assets` exports the icon, the splash, the splash colour and the accent colour as the icon background; the portal's data always wins over anything in `clients/<client>.json`
 
 **6.2 Status, checklist and payment-provider rules `[Portal]` `[API]`** — Ali, 6 Dec (5.3/5.4 questions)
 - [ ] App status stays out of the mobile API; clients in "Needs your action" appear on the staff attention list
@@ -383,7 +383,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [ ] The app reads spacing, section gap, font weights and colour roles from the served theme (contract synced); selected tabs and prices use the role colour; goldens updated
 
 **M6.3 Remove the OneSignal leftovers from Xcode**
-- [ ] OneSignal notification extension target, Podfile block and app group removed from the iOS project; build still works on the simulator
+- [x] OneSignal notification extension target, Podfile block and app group removed from the iOS project; build still works on the simulator
 
 ---
 
