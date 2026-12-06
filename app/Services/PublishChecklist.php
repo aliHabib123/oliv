@@ -45,8 +45,11 @@ class PublishChecklist
 
         $done = [
             'shopify' => filled($tenant->shopify_shop_domain) && filled($tenant->shopify_admin_token),
+            // Card 6.2: tested with live keys. A pass is cleared when Test Mode changes, so a pass
+            // with Test Mode off now was run against the provider's live service.
             'payments' => PaymentGateway::where('tenant_id', $tenant->id)
                 ->where('is_enabled', true)
+                ->where('is_test_mode', false)
                 ->whereNotNull('connection_tested_at')
                 ->exists(),
             'home_screen' => HomeTab::where('tenant_id', $tenant->id)
@@ -55,7 +58,8 @@ class PublishChecklist
                 ->whereNotNull('published_at')
                 ->exists(),
             'branding' => $filled('basic.app_name') && $filled('basic.logo'),
-            'store_details' => $filled('contact.email') && $filled('static_pages.privacy_policy'),
+            // Card 6.2: the store's name (the client's name), contact email and phone, plus the privacy policy (5.4).
+            'store_details' => trim((string) $tenant->name) !== '' && $filled('contact.email') && $filled('contact.phone') && $filled('static_pages.privacy_policy'),
             // Card 6.1: the stored files themselves must pass the upload checks, not just be named.
             'app_assets' => AppImage::icon()->isValidStored($tenant, $tenant->app_icon) && AppImage::splash()->isValidStored($tenant, $tenant->app_splash),
         ];
@@ -143,19 +147,19 @@ class PublishChecklist
 
     private const LABELS = [
         'shopify' => 'Shopify store connected',
-        'payments' => 'A payment provider switched on and passing "Test connection"',
+        'payments' => 'A payment provider switched on and passing "Test connection" with live keys',
         'home_screen' => 'Home screen published',
         'branding' => 'App name and logo added',
-        'store_details' => 'Contact email and privacy policy added',
+        'store_details' => 'Contact email, phone and privacy policy added',
         'app_assets' => 'App icon and splash screen added',
     ];
 
     private const MISSING = [
         'shopify' => 'Connect your Shopify store so the app can show your products.',
-        'payments' => 'Add a payment provider\'s keys, switch it on and press "Test connection".',
+        'payments' => 'Add a payment provider\'s live keys, turn Test Mode off, switch it on and press "Test connection".',
         'home_screen' => 'Publish your home screen so shoppers see it when they open the app.',
         'branding' => 'Add your app name and logo on Branding.',
-        'store_details' => 'Add your contact email and a link to your privacy policy on Store details.',
+        'store_details' => 'Add your contact email, phone number and a link to your privacy policy on Store details.',
         'app_assets' => 'Upload your app icon (a square PNG, at least 1024 px) and splash image (a square PNG, at least 960 px) on Branding.',
     ];
 }

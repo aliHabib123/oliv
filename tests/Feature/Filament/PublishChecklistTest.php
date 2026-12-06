@@ -8,6 +8,7 @@ use App\Filament\Pages\Settings\Branding;
 use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Resources\PaymentGatewayResource\Pages\EditPaymentGateway;
+use App\Filament\Resources\PaymentGatewayResource\Pages\ListPaymentGateways;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Filament\Widgets\ClientPublishChecklist;
 use App\Models\AppConfiguration;
@@ -73,7 +74,7 @@ class PublishChecklistTest extends TestCase
     {
         $gateway = PaymentGateway::updateOrCreate(
             ['tenant_id' => $tenant->id, 'gateway_type' => 'tabby'],
-            ['is_enabled' => $enabled, 'config' => ['public_key' => 'pk_test_public', 'secret_key' => 'sk_test_secret']],
+            ['is_enabled' => $enabled, 'is_test_mode' => false, 'config' => ['public_key' => 'pk_live_public', 'secret_key' => 'sk_live_secret']],
         );
         $gateway->forceFill(['connection_tested_at' => now()])->save();
 
@@ -95,7 +96,7 @@ class PublishChecklistTest extends TestCase
     {
         $this->settings($tenant, [
             'basic' => ['app_name' => 'Acme', 'logo' => 'app-settings/logo.png'],
-            'contact' => ['email' => 'hello@acme.test'],
+            'contact' => ['email' => 'hello@acme.test', 'phone' => '+971500000000'],
             'static_pages' => ['privacy_policy' => 'https://acme.test/privacy'],
         ]);
     }
@@ -132,7 +133,7 @@ class PublishChecklistTest extends TestCase
         $this->assertTrue($this->states()['shopify']);
     }
 
-    public function test_payments_need_a_switched_on_provider_that_passed_test_connection(): void
+    public function test_payments_need_a_switched_on_provider_that_passed_test_connection_with_live_keys(): void
     {
         $gateway = PaymentGateway::create([
             'tenant_id' => $this->tenant->id,
@@ -142,8 +143,23 @@ class PublishChecklistTest extends TestCase
         ]);
         $this->assertFalse($this->states()['payments'], 'saved keys alone are not enough');
 
+        // Card 6.2: a pass in Test Mode (sandbox) is not enough.
+        $gateway->forceFill(['connection_tested_at' => now()])->save();
+        $this->assertTrue($gateway->fresh()->is_test_mode);
+        $this->assertFalse($this->states()['payments'], 'a sandbox pass does not count');
+
+        $gateway->update(['is_test_mode' => false, 'config' => ['public_key' => 'pk_live_public', 'secret_key' => 'sk_live_secret']]);
+        $this->assertFalse($this->states()['payments'], 'live keys not tested yet');
+
         $gateway->forceFill(['connection_tested_at' => now()])->save();
         $this->assertTrue($this->states()['payments']);
+
+        // Back to Test Mode clears the live pass.
+        $gateway->update(['is_test_mode' => true]);
+        $this->assertFalse($this->states()['payments']);
+        $gateway->update(['is_test_mode' => false]);
+        $this->assertFalse($this->states()['payments'], 'the earlier live pass is gone; test again');
+        $gateway->forceFill(['connection_tested_at' => now()])->save();
 
         $gateway->update(['is_enabled' => false]);
         $this->assertFalse($this->states()['payments'], 'a provider that is switched off takes no payments');
@@ -154,14 +170,14 @@ class PublishChecklistTest extends TestCase
         $gateway = $this->gatewayThatPassed($this->tenant);
 
         // Saving the same keys (an empty optional field included) keeps it.
-        $gateway->update(['config' => ['secret_key' => 'sk_test_secret', 'public_key' => 'pk_test_public', 'merchant_code' => null], 'display_name' => 'Pay later']);
+        $gateway->update(['config' => ['secret_key' => 'sk_live_secret', 'public_key' => 'pk_live_public', 'merchant_code' => null], 'display_name' => 'Pay later']);
         $this->assertNotNull($gateway->fresh()->connection_tested_at);
 
-        $gateway->update(['config' => ['public_key' => 'pk_test_public', 'secret_key' => 'sk_test_other']]);
+        $gateway->update(['config' => ['public_key' => 'pk_live_public', 'secret_key' => 'sk_live_other']]);
         $this->assertNull($gateway->fresh()->connection_tested_at);
 
         $gateway = $this->gatewayThatPassed($this->tenant);
-        $gateway->update(['is_test_mode' => false]);
+        $gateway->update(['is_test_mode' => true]);
         $this->assertNull($gateway->fresh()->connection_tested_at);
     }
 
@@ -180,14 +196,54 @@ class PublishChecklistTest extends TestCase
             ->callAction('testConnection')
             ->assertNotified('Connection OK');
         $this->assertTrue($gateway->fresh()->passedConnectionTest());
+        $this->assertFalse($this->states()['payments'], 'card 6.2: a sandbox pass does not count');
+
+        // Live keys with Test Mode off, tested again.
+        $gateway->fresh()->update(['is_test_mode' => false, 'config' => ['public_key' => 'pk_live_public', 'secret_key' => 'sk_live_secret']]);
+        Livewire::test(EditPaymentGateway::class, ['record' => $gateway->getRouteKey()])
+            ->callAction('testConnection')
+            ->assertNotified('Connection OK');
+        $this->assertTrue($gateway->fresh()->passedConnectionTest());
         $this->assertTrue($this->states()['payments']);
+    }
+
+    public function test_the_payments_list_says_whether_a_pass_was_with_live_keys(): void
+    {
+        $gateway = $this->gatewayThatPassed($this->tenant);
+        $this->actingAs($this->owner);
+
+        Livewire::test(ListPaymentGateways::class)->assertSee('Passed with live keys on');
+
+        // Back in Test Mode (which clears the pass), then a sandbox pass.
+        $gateway->update(['is_test_mode' => true]);
+        $gateway->forceFill(['connection_tested_at' => now()])->save();
+        Livewire::test(ListPaymentGateways::class)->assertSee('Test again with live keys before you publish.');
+    }
+
+    public function test_test_keys_with_test_mode_off_fail_and_do_not_count(): void
+    {
+        $gateway = PaymentGateway::create([
+            'tenant_id' => $this->tenant->id,
+            'gateway_type' => 'tabby',
+            'is_enabled' => true,
+            'is_test_mode' => false,
+            'config' => ['public_key' => 'pk_test_public', 'secret_key' => 'sk_test_secret'],
+        ]);
+        $this->actingAs($this->owner);
+
+        Http::fake();
+        Livewire::test(EditPaymentGateway::class, ['record' => $gateway->getRouteKey()])
+            ->callAction('testConnection')
+            ->assertNotified('Connection failed');
+        Http::assertNothingSent();
+        $this->assertFalse($this->states()['payments']);
     }
 
     public function test_a_failed_test_connection_clears_an_earlier_pass(): void
     {
         // A live key while Test Mode is on fails before any call to the provider.
         $gateway = $this->gatewayThatPassed($this->tenant);
-        $gateway->forceFill(['config' => ['public_key' => 'pk_test_public', 'secret_key' => 'sk_live_secret'], 'connection_tested_at' => now()])->save();
+        $gateway->forceFill(['is_test_mode' => true, 'config' => ['public_key' => 'pk_test_public', 'secret_key' => 'sk_live_secret'], 'connection_tested_at' => now()])->save();
         $this->actingAs($this->owner);
 
         Livewire::test(EditPaymentGateway::class, ['record' => $gateway->getRouteKey()])
@@ -215,13 +271,23 @@ class PublishChecklistTest extends TestCase
         $this->assertTrue($this->states()['branding']);
     }
 
-    public function test_store_details_need_a_contact_email_and_privacy_policy(): void
+    public function test_store_details_need_the_store_name_contact_email_phone_and_privacy_policy(): void
     {
-        $this->settings($this->tenant, ['contact' => ['email' => 'hello@acme.test', 'phone' => '+971500000000']]);
-        $this->assertFalse($this->states()['store_details']);
+        $this->settings($this->tenant, ['contact' => ['email' => 'hello@acme.test'], 'static_pages' => ['privacy_policy' => 'https://acme.test/privacy']]);
+        $this->assertFalse($this->states()['store_details'], 'card 6.2: the phone is needed too');
 
-        $this->settings($this->tenant, ['static_pages' => ['privacy_policy' => 'https://acme.test/privacy']]);
+        $this->settings($this->tenant, ['contact' => ['phone' => '  ']]);
+        $this->assertFalse($this->states()['store_details'], 'a blank phone is no phone');
+
+        $this->settings($this->tenant, ['contact' => ['phone' => '+971500000000']]);
         $this->assertTrue($this->states()['store_details']);
+
+        $this->settings($this->tenant, ['contact' => ['email' => '']]);
+        $this->assertFalse($this->states()['store_details'], 'the email is still needed');
+        $this->settings($this->tenant, ['contact' => ['email' => 'hello@acme.test']]);
+
+        $this->tenant->forceFill(['name' => ' '])->save();
+        $this->assertFalse($this->states()['store_details'], 'the store needs a name');
     }
 
     public function test_app_assets_need_the_icon_and_the_splash(): void
@@ -412,6 +478,7 @@ class PublishChecklistTest extends TestCase
 
         Livewire::test(StoreDetails::class)
             ->set('data.contact.email', 'hello@acme.test')
+            ->set('data.contact.phone', '+971500000000')
             ->set('data.static_pages.privacy_policy', 'https://acme.test/privacy')
             ->call('save')
             ->assertHasNoFormErrors();

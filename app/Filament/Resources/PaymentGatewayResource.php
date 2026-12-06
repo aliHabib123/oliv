@@ -240,9 +240,12 @@ class PaymentGatewayResource extends Resource
                     ->label('Test connection')
                     ->boolean()
                     ->getStateUsing(fn (PaymentGateway $record) => $record->passedConnectionTest())
-                    ->tooltip(fn (PaymentGateway $record) => $record->passedConnectionTest()
-                        ? 'Passed on '.$record->connection_tested_at->format('j M Y')
-                        : 'Not passed with the saved keys yet'),
+                    // Card 6.2: only a pass with live keys (Test Mode off) counts for Ready to publish.
+                    ->tooltip(fn (PaymentGateway $record) => match (true) {
+                        ! $record->passedConnectionTest() => 'Not passed with the saved keys yet',
+                        $record->is_test_mode => 'Passed in Test Mode on '.$record->connection_tested_at->format('j M Y').'. Test again with live keys before you publish.',
+                        default => 'Passed with live keys on '.$record->connection_tested_at->format('j M Y'),
+                    }),
 
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label('Last Updated')
