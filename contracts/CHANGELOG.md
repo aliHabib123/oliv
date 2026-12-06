@@ -4,6 +4,26 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php` and `LandingPagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-06 — theme v1.3: section gap, font weights and colour roles (card 6.5)
+
+Additive, so themes stay v1 (and `/v1/home` stays v2). The staff Design system page edits these per theme; the server
+always sends them (it fills each theme's defaults), so all three are required in `tokens`. Not served by the API yet:
+the backend seeder, data migration and portal page come next in card 6.5. The app gets them with the next sync.
+
+- `themes/v1/theme.schema.json` `tokens.section_gap`: a `tokens.spacing` step name (`xs` | `sm` | `md` | `lg` | `xl`).
+  The one gap between Home sections, also above the first section (below the header). The spacing scale itself stays
+  `tokens.spacing` (unchanged; the same page edits it).
+- `tokens.font_weights {heading, price, button}`: 100–900, multiples of 100. Heading = section and screen titles,
+  price = the current price (cards, rails, product page), button = button text. They override the weight of the
+  matching text styles; sizes and line heights stay in `typography.scale`.
+- `tokens.color_roles {selected_tab, price, button}`: each names a brand colour key of `tokens.colors`
+  (`primary` | `secondary` | `accent` | `text_primary`), never a hex value; the app reads the brand-merged colour
+  from `tokens.colors`. selected_tab = selected tab, chip or bottom-nav item; price = current price (sale styling
+  keeps `sale`); button = main button fill (text: `on_primary` / `on_secondary`, else black or white by contrast).
+- Defaults (all `home-v2` fixtures): Fashion `section_gap` `md` (16), weights heading 600 / price 600 / button 500,
+  roles selected_tab `accent`, price `accent`, button `primary`. Grocery `section_gap` `xl` (24), weights 800 / 800 /
+  800, roles selected_tab `primary`, price `text_primary`, button `primary`.
+
 ## 2026-12-04 — landing pages v1: decisions applied, endpoints served (card 3.21)
 
 Edited in place, same day as the v1 contract below and before any app sync, so the version stays 1. The contract test now

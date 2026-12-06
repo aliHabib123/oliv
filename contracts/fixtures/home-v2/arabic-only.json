@@ -73,6 +73,17 @@
         "md": 16,
         "lg": 24,
         "xl": 32
+      },
+      "section_gap": "md",
+      "font_weights": {
+        "heading": 600,
+        "price": 600,
+        "button": 500
+      },
+      "color_roles": {
+        "selected_tab": "accent",
+        "price": "accent",
+        "button": "primary"
       }
     },
     "image_ratios": {

@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 /**
  * Validates the shared API <-> app contract in contracts/:
- * section schemas v1, theme schema v1 (v1.1 since card M3.1), the /v1/home v2 response schema,
+ * section schemas v1, theme schema v1 (v1.1 since card M3.1, v1.3 since card 6.5), the /v1/home v2 response schema,
  * and every fixture the mobile app will also be tested against.
  */
 class HomeV2ContractTest extends TestCase
@@ -211,6 +211,28 @@ class HomeV2ContractTest extends TestCase
         }
     }
 
+    /** Card 6.5 defaults: Fashion draws selected tabs and prices in its accent; Grocery keeps its 800 weights. */
+    public function test_fixtures_carry_each_themes_design_defaults(): void
+    {
+        $expected = [
+            'fashion' => ['md', ['heading' => 600, 'price' => 600, 'button' => 500], ['selected_tab' => 'accent', 'price' => 'accent', 'button' => 'primary']],
+            'grocery' => ['xl', ['heading' => 800, 'price' => 800, 'button' => 800], ['selected_tab' => 'primary', 'price' => 'text_primary', 'button' => 'primary']],
+        ];
+
+        foreach (self::homeFixtures() as [$relative]) {
+            $theme = json_decode((string) file_get_contents(self::contractsDir().'/'.$relative), true)['theme'];
+            $tokens = $theme['tokens'];
+            [$gap, $weights, $roles] = $expected[$theme['key']];
+
+            $this->assertSame($gap, $tokens['section_gap'], "{$relative} section_gap");
+            $this->assertSame($weights, $tokens['font_weights'], "{$relative} font_weights");
+            $this->assertSame($roles, $tokens['color_roles'], "{$relative} color_roles");
+            foreach ($roles as $role => $color) {
+                $this->assertArrayHasKey($color, $tokens['colors'], "{$relative} color_roles.{$role} names a colour of the theme");
+            }
+        }
+    }
+
     public function test_v1_0_theme_without_any_v1_1_token_is_still_valid(): void
     {
         $theme = self::read('fixtures/home-v2/grocery-default.json')->theme;
@@ -299,6 +321,36 @@ class HomeV2ContractTest extends TestCase
             'bad ratio format' => [function (stdClass $h) {
                 $h->theme->image_ratios->hero = '1.25';
             }, 'does not match'],
+            'theme without section gap' => [function (stdClass $h) {
+                unset($h->theme->tokens->section_gap);
+            }, "missing required 'section_gap'"],
+            'section gap in pixels' => [function (stdClass $h) {
+                $h->theme->tokens->section_gap = 16;
+            }, 'expected string'],
+            'section gap not a spacing step' => [function (stdClass $h) {
+                $h->theme->tokens->section_gap = 'xxl';
+            }, 'must be one of'],
+            'font weight not a multiple of 100' => [function (stdClass $h) {
+                $h->theme->tokens->font_weights->price = 650;
+            }, 'not a multiple of 100'],
+            'font weight above 900' => [function (stdClass $h) {
+                $h->theme->tokens->font_weights->heading = 1000;
+            }, 'above maximum 900'],
+            'font weight role missing' => [function (stdClass $h) {
+                unset($h->theme->tokens->font_weights->button);
+            }, "missing required 'button'"],
+            'unknown font weight role' => [function (stdClass $h) {
+                $h->theme->tokens->font_weights->body = 400;
+            }, "unexpected property 'body'"],
+            'color role as hex' => [function (stdClass $h) {
+                $h->theme->tokens->color_roles->price = '#B98B69';
+            }, 'must be one of'],
+            'color role naming a non-brand colour' => [function (stdClass $h) {
+                $h->theme->tokens->color_roles->selected_tab = 'sale';
+            }, 'must be one of'],
+            'theme without color roles' => [function (stdClass $h) {
+                unset($h->theme->tokens->color_roles);
+            }, "missing required 'color_roles'"],
         ];
     }
 
