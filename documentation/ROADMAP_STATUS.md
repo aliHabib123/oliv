@@ -78,7 +78,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M6.2 | Mobile | merged | main | yottocode-app | On main (7 Dec, 64bd766, dd9bf98; QA fixes 84a3697, 3c90107, 2a945c8). QA PASS after fixes (1530 pass). Missing/unknown v1.3 values fall back per field (logged). 🔑 Fashion button weight 500 (6.5 default) or 600? Fallback-theme wishlist price bold or 600? Device check: accent tabs, chips, prices on a fashion client. Details: card-notes/M6.2.md |
 | 6.6 | Portal | merged | main | oliv | On main (7 Dec, 55ca800, 514380a; QA fixes bfd150e). QA PASS (2214 pass). Deploy: migrate (tenants.store_reset_requested_at); queue worker must run. Owner resets from Store details (not when Live); staff from the Client form any time; saves refused while pending. Browser check: /admin/store-details (owner/admin/Live, light+dark), Client form button, onboarding holding page. Details: card-notes/6.6.md |
 | M6.3 | Mobile | merged | main | yottocode-app | On main (6 Dec, 6a5eafb). QA PASS (1365 pass; simulator build OK). 🔑 Remove the App Groups capability, the onesignal group and the old extension App ID in the Apple Developer portal and regenerate profiles before the next device build? Details: card-notes/M6.3.md |
-| 6.8 | Portal | todo | | oliv | Ali 7 Dec: sign-up and payment flow end to end (payment-gated onboarding, welcome/receipt/failed/cancelled emails, lost-link recovery, tests). Before 6.7. |
+| 6.8 | Portal | in-progress | main | oliv | Started 7 Dec (backend-dev): items 1–2. Before 6.7. |
 | 6.7 | API | todo | | oliv | Docs only. Runs after 6.8. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -347,5 +347,5 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-07 00:30 · 6.5 · contract theme v1.3 (section_gap, font_weights, color_roles; synced to app); staff Design system page + defaults (seeder + migration); QA PASS → merged (2180 pass) · e274eeb, 108ed8f, 1bc5f0b
 2026-12-07 00:55 · 6.5 · QA fixes: ThemeSeeder only adds missing themes/keys, save() re-checks staff, migration clears cached /v1/home (697 targeted pass) · 0e43101
 2026-12-07 · plan · Ali: registration → Stripe payment → onboarding has gaps (link only on success page, no emails, no payment check, no tests) → 6.8, before 6.7 · —
-2026-12-07 04:00 · M6.2 · role colours/weights on tabs, chips, prices, buttons; tolerant v1.3 parsing + 23 tests; QA FAIL → fixes → CTA font regression fixed; QA PASS → merged (1530 pass) · 64bd766, dd9bf98, 84a3697, 3c90107, 2a945c8
-2026-12-07 04:20 · 6.6 · Store details danger zone + staff Client form reset, holding page, saves refused while pending; QA PASS; fixes: no re-run after commit, webhooks re-registered on failure, stale-job skip, connectionColumns() → merged (2214 pass) · 55ca800, 514380a, bfd150e
+2026-12-07 03:30 · M6.2 · role colours/weights on tabs, chips, prices, buttons; tolerant v1.3 parsing + 23 tests; QA FAIL → fixes → CTA font regression fixed; QA PASS → merged (1530 pass) · 64bd766, dd9bf98, 84a3697, 3c90107, 2a945c8
+2026-12-07 03:40 · 6.6 · Store details danger zone + staff Client form reset, holding page, saves refused while pending; QA PASS; fixes: no re-run after commit, webhooks re-registered on failure, stale-job skip, connectionColumns() → merged (2214 pass) · 55ca800, 514380a, bfd150e
