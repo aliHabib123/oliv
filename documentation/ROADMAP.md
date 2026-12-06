@@ -365,8 +365,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Sidebar "Users" renamed "Team"; the onboarding Theme page's old inline navy styles moved to the portal styling
 
 **6.5 Design system page `[Portal]` `[API]`** — Ali, 6 Dec; app side is M6.2
-- [ ] Staff-only "Design system" page per theme: spacing scale and section gap (one gap used everywhere on Home, also above the first section), font weights for heading/price/button, and colour roles (which brand colour is used for selected tabs, prices, buttons); served in the theme in `/v1/home` (contract updated)
-- [ ] Defaults: Fashion selected tabs and prices use the accent colour; Grocery keeps its current weights; every theme uses its standard section gap
+- [x] Staff-only "Design system" page per theme: spacing scale and section gap (one gap used everywhere on Home, also above the first section), font weights for heading/price/button, and colour roles (which brand colour is used for selected tabs, prices, buttons); served in the theme in `/v1/home` (contract updated)
+- [x] Defaults: Fashion selected tabs and prices use the accent colour; Grocery keeps its current weights; every theme uses its standard section gap
 
 **6.6 Reset my store `[Portal]` `[API]`** — Ali, 6 Dec
 - [ ] "Reset store" for the client owner (in Store details, danger zone): typed confirmation with the store name, then every piece of the client's data is deleted (home tabs, welcome screens, landing pages, branding and uploaded files, categories, payment providers, Firebase files, Shopify connection and webhooks, devices, carts and checkouts, app status) and the owner lands on step 1 of onboarding; the owner's login and team stay
