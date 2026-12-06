@@ -303,4 +303,51 @@ class PaymentTestRunTest extends TestCase
     {
         $this->get('/payments/test-runs/00000000-0000-0000-0000-000000000000/success')->assertNotFound();
     }
+
+    public function test_tabby_with_a_live_key_in_test_mode_sends_nothing(): void
+    {
+        $run = app(PaymentTestRunner::class)->start($this->gateway('tabby', ['public_key' => 'pk_1', 'secret_key' => 'sk_live_tabby_1']), 'AED');
+
+        $this->assertSame(PaymentTestRun::STATUS_CREATE_FAILED, $run->status);
+        $this->assertStringContainsString('live Tabby key', $run->status_message);
+        Http::assertNothingSent();
+    }
+
+    public function test_once_the_gateway_leaves_test_mode_the_provider_is_never_asked(): void
+    {
+        $run = $this->tabbyRun();
+        $run->gateway->update(['is_test_mode' => false]);
+        Http::fake(['api.tabby.ai/api/v2/payments/*' => Http::response(['status' => 'AUTHORIZED'])]);
+
+        $this->get(route('payments.test-run.return', ['run' => $run, 'outcome' => 'success']))->assertOk();
+        app(PaymentTestRunner::class)->check($run->fresh());
+
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/api/v2/payments/'));
+        $this->assertSame(PaymentTestRun::STATUS_WAITING, $run->fresh()->status);
+        $this->assertNull($run->fresh()->returned_at);
+    }
+
+    public function test_an_unsigned_aps_return_is_not_noted_when_no_response_phrase_is_saved(): void
+    {
+        $config = self::APS_CONFIG;
+        unset($config['sha_response_phrase']);
+        $run = app(PaymentTestRunner::class)->start($this->gateway('amazon_payment_services', $config), 'AED');
+
+        $this->post(route('payments.test-run.return', ['run' => $run, 'outcome' => 'return']), ['response_message' => str_repeat('x', 500)])
+            ->assertOk();
+
+        $this->assertNull($run->fresh()->returned_at);
+        $this->assertNull($run->fresh()->return_outcome);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_long_return_outcome_is_cut_to_100_characters(): void
+    {
+        $run = $this->tabbyRun();
+        Http::fake(['api.tabby.ai/api/v2/payments/*' => Http::response(['status' => 'CREATED'])]);
+
+        app(PaymentTestRunner::class)->returned($run, str_repeat('y', 500));
+
+        $this->assertSame(100, strlen($run->fresh()->return_outcome));
+    }
 }

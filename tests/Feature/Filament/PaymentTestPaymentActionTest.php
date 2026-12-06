@@ -149,4 +149,13 @@ class PaymentTestPaymentActionTest extends TestCase
             ->assertSee('https://sbcheckout.payfort.com/FortAPI/paymentPage')
             ->assertSee($run->merchant_reference);
     }
+
+    public function test_the_aps_form_is_gone_once_the_gateway_leaves_test_mode(): void
+    {
+        $run = $this->apsRun();
+        $run->gateway->update(['is_test_mode' => false]);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        $this->get(route('payments.test-run.open', ['run' => $run]))->assertNotFound();
+    }
 }

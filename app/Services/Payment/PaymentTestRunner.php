@@ -96,7 +96,8 @@ class PaymentTestRunner
     /** Asks the provider how the payment stands and records paid / declined / still waiting. */
     public function check(PaymentTestRun $run): PaymentTestRun
     {
-        if ($run->status === PaymentTestRun::STATUS_CREATE_FAILED || ! $run->gateway) {
+        // Never ask the provider once the gateway left Test Mode (or is gone).
+        if ($run->status === PaymentTestRun::STATUS_CREATE_FAILED || ! $run->gateway || ! self::supports($run->gateway)) {
             return $run;
         }
 
@@ -130,7 +131,7 @@ class PaymentTestRunner
     /** The browser came back from the hosted page. The outcome is only noted; the status comes from the provider. */
     public function returned(PaymentTestRun $run, string $outcome): PaymentTestRun
     {
-        $run->update(['return_outcome' => $outcome, 'returned_at' => now()]);
+        $run->update(['return_outcome' => mb_substr($outcome, 0, 100), 'returned_at' => now()]);
 
         return $this->check($run);
     }
@@ -228,6 +229,12 @@ class PaymentTestRunner
     private function createTabby(PaymentTestRun $run, PaymentGateway $gateway): array|ConnectionTestResult
     {
         $config = $gateway->getServerConfig();
+
+        // One host for sandbox and live: a live key here would make a real checkout.
+        if (! str_starts_with((string) $config['secret_key'], 'sk_test_')) {
+            return ConnectionTestResult::wrongMode('Tabby', 'secret key', true, 'sk_test_');
+        }
+
         [, $prefix] = self::COUNTRIES[$run->currency];
 
         $response = Http::withToken((string) $config['secret_key'])

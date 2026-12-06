@@ -20,9 +20,11 @@ class PaymentTestRunController extends Controller
 
     public function return(Request $request, PaymentTestRun $run, string $outcome): Response
     {
-        if ($run->type() === PaymentGatewayType::AMAZON_PAYMENT_SERVICES && $request->isMethod('post')) {
-            // A forged POST cannot change the result (the status check decides); it is just not noted.
-            if ($this->runner->apsReturnSigned($run, $request->post()) !== false) {
+        if (! $run->gateway || ! PaymentTestRunner::supports($run->gateway)) {
+            // The gateway left Test Mode since: nothing is noted or asked of the provider.
+        } elseif ($run->type() === PaymentGatewayType::AMAZON_PAYMENT_SERVICES && $request->isMethod('post')) {
+            // Only an answer signed with the saved SHA response phrase is noted; the status check decides the result.
+            if ($this->runner->apsReturnSigned($run, $request->post()) === true) {
                 $this->runner->returned($run, (string) $request->post('response_message', 'return'));
             }
         } elseif ($run->status !== PaymentTestRun::STATUS_CREATE_FAILED) {
@@ -40,7 +42,7 @@ class PaymentTestRunController extends Controller
     public function open(Request $request, PaymentTestRun $run): Response
     {
         abort_unless($run->gateway && $request->user()?->can('update', $run->gateway), 403);
-        abort_unless($run->type() === PaymentGatewayType::AMAZON_PAYMENT_SERVICES && $run->status === PaymentTestRun::STATUS_WAITING, 404);
+        abort_unless(PaymentTestRunner::supports($run->gateway) && $run->type() === PaymentGatewayType::AMAZON_PAYMENT_SERVICES && $run->status === PaymentTestRun::STATUS_WAITING, 404);
 
         return response()
             ->view('payments.test-run-aps-form', $this->runner->apsForm($run))
