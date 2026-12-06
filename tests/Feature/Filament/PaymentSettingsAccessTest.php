@@ -111,7 +111,8 @@ class PaymentSettingsAccessTest extends TestCase
         $this->actingAs($user);
 
         foreach ($this->pages() as $url) {
-            $this->get($url)->assertOk();
+            // Card 6.4: adding a provider means entering its secret keys, which only the owner may.
+            $this->get($url)->assertStatus($role === 'admin' && $url === '/admin/payment-gateways/create' ? 403 : 200);
         }
 
         $this->assertContains('Payments', $this->sidebar($this->get('/admin')));

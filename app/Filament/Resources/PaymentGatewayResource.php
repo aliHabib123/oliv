@@ -48,6 +48,99 @@ class PaymentGatewayResource extends Resource
         return $record?->gateway_type ?? $get('gateway_type');
     }
 
+    /**
+     * Card 6.4: whether the signed-in user may see and change this gateway's secret keys (staff and
+     * the client's owner, see PaymentGatewayPolicy). A new gateway: whoever may add one.
+     */
+    public static function maySeeSecrets(?PaymentGateway $record): bool
+    {
+        $user = auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $record === null ? $user->can('create', PaymentGateway::class) : $user->can('viewSecrets', $record);
+    }
+
+    /**
+     * The secret (non-public) field names of a provider, per form bag.
+     *
+     * @return array{config: list<string>, wallet_config: list<string>}
+     */
+    public static function secretFields(?string $gatewayType): array
+    {
+        $type = PaymentGatewayType::tryFrom((string) $gatewayType);
+
+        if ($type === null) {
+            return ['config' => [], 'wallet_config' => []];
+        }
+
+        $wallet = [...$type->getApplePayFields(), ...$type->getGooglePayFields()];
+
+        return [
+            'config' => $type->getPrivateFields(),
+            'wallet_config' => array_keys(array_filter($wallet, fn (array $definition) => ! ($definition['public'] ?? false))),
+        ];
+    }
+
+    /** Form data with the secret values removed, for users who may not see them. */
+    public static function withoutSecrets(array $data, ?string $gatewayType): array
+    {
+        foreach (static::secretFields($gatewayType) as $bag => $names) {
+            if (is_array($data[$bag] ?? null)) {
+                $data[$bag] = array_diff_key($data[$bag], array_flip($names));
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Saved data that keeps the stored secrets: a secret the page did not send (masked for this
+     * user, or not on the form) is never wiped, and a user who may not see secrets cannot set them.
+     */
+    public static function keepStoredSecrets(PaymentGateway $record, array $data): array
+    {
+        $maySee = static::maySeeSecrets($record);
+
+        foreach (static::secretFields($record->gateway_type) as $bag => $names) {
+            if (! is_array($data[$bag] ?? null)) {
+                continue;
+            }
+
+            $stored = $record->getAttribute($bag) ?? [];
+
+            foreach ($names as $name) {
+                if ($maySee && array_key_exists($name, $data[$bag])) {
+                    continue;
+                }
+
+                if (array_key_exists($name, $stored)) {
+                    $data[$bag][$name] = $stored[$name];
+                } else {
+                    unset($data[$bag][$name]);
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    /** A secret field: masked and locked for users who may not see secrets; its value never reaches their page. */
+    private static function guardSecret(Forms\Components\Field $field, string $bag, string $name): Forms\Components\Field
+    {
+        return $field
+            ->disabled(fn (?PaymentGateway $record) => ! static::maySeeSecrets($record))
+            ->dehydrated(fn (?PaymentGateway $record) => static::maySeeSecrets($record))
+            ->formatStateUsing(fn ($state, ?PaymentGateway $record) => static::maySeeSecrets($record) ? $state : null)
+            ->placeholder(fn (?PaymentGateway $record) => match (true) {
+                static::maySeeSecrets($record) => null,
+                filled($record?->getAttribute($bag)[$name] ?? null) => 'Saved. Only the account owner can see or change it.',
+                default => 'Not added. Only the account owner can add it.',
+            });
+    }
+
     public static function form(Schema $schema): Schema
     {
         $fields = [
@@ -112,12 +205,13 @@ class PaymentGatewayResource extends Resource
 
                 $field = $field
                     ->label($definition['label'])
-                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $definition['required'])
+                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $definition['required']
+                        && ($definition['public'] || static::maySeeSecrets($record)))
                     ->helperText($definition['hint'] ?? null)
                     ->hint($visibilityBadge)
                     ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value);
 
-                $credentialFields[] = $field;
+                $credentialFields[] = $definition['public'] ? $field : static::guardSecret($field, 'config', $fieldName);
             }
         }
 
@@ -154,11 +248,11 @@ class PaymentGatewayResource extends Resource
                 $field = $field
                     ->label($definition['label'])
                     ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value &&
-                        $get('apple_pay_enabled') && $definition['required'])
+                        $get('apple_pay_enabled') && $definition['required'] && ($definition['public'] || static::maySeeSecrets($record)))
                     ->helperText($definition['hint'] ?? null)
                     ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $get('apple_pay_enabled'));
 
-                $applePayFields[] = $field;
+                $applePayFields[] = $definition['public'] ? $field : static::guardSecret($field, 'wallet_config', $fieldName);
             }
         }
 
@@ -187,11 +281,11 @@ class PaymentGatewayResource extends Resource
                 $field = Forms\Components\TextInput::make("wallet_config.{$fieldName}")
                     ->label($definition['label'])
                     ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value &&
-                        $get('google_pay_enabled') && $definition['required'])
+                        $get('google_pay_enabled') && $definition['required'] && (($definition['public'] ?? false) || static::maySeeSecrets($record)))
                     ->helperText($definition['hint'] ?? null)
                     ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $get('google_pay_enabled'));
 
-                $googlePayFields[] = $field;
+                $googlePayFields[] = ($definition['public'] ?? false) ? $field : static::guardSecret($field, 'wallet_config', $fieldName);
             }
         }
 
@@ -356,7 +450,8 @@ class PaymentGatewayResource extends Resource
     }
 
     // Gateways always belong to the creating user's client; staff have none to create for. Who may open
-    // Payments at all (not editors: PSP secrets) lives in PaymentGatewayPolicy.
+    // Payments at all (not editors: PSP secrets) and who may add a provider (owners: it needs the keys)
+    // lives in PaymentGatewayPolicy.
     public static function canCreate(): bool
     {
         return parent::canCreate() && ScopesToClient::tenantId() !== null;

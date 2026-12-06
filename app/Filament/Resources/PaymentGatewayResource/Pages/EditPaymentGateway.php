@@ -25,6 +25,19 @@ class EditPaymentGateway extends EditRecord
         return $this->getResource()::getUrl('index');
     }
 
+    /** Card 6.4: users who may not see the secret keys never get them in the page state. */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        return PaymentGatewayResource::maySeeSecrets($this->getRecord())
+            ? $data
+            : PaymentGatewayResource::withoutSecrets($data, $this->getRecord()->gateway_type);
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        return PaymentGatewayResource::keepStoredSecrets($this->getRecord(), $data);
+    }
+
     protected function afterSave(): void
     {
         // Clear payment settings cache when gateway config changes
