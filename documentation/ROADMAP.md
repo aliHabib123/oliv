@@ -289,23 +289,23 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ### Phase 4 · Launch readiness `[Portal & API]`
 **4.1 Payment and sign-out follow-ups `[API]`** — was B18
-- [ ] Server items of B18: paid-elsewhere check on every `recordPaid`; log/alert a Tamara approval dropped on an `amount_mismatch` session; 402 OpenAPI text; APS `sha_response_phrase` optional
+- [x] Server items of B18: paid-elsewhere check on every `recordPaid`; log/alert a Tamara approval dropped on an `amount_mismatch` session; 402 OpenAPI text; APS `sha_response_phrase` optional
 
 **4.2 Payment "Test connection" button `[Portal]` `[API]`** — was B19
-- [ ] "Test connection" on each payment provider (Tabby, Tamara, Tap, APS): one call with the saved keys per Test Mode, shows OK or the provider's error in plain words; no payment made; tests with faked provider answers
+- [x] "Test connection" on each payment provider (Tabby, Tamara, Tap, APS): one call with the saved keys per Test Mode, shows OK or the provider's error in plain words; no payment made; tests with faked provider answers
 
 **4.3 Launch infrastructure in code `[API]`** — code part of B24; servers/Forge stay 🔑
-- [ ] Cache, queue and locks work on Redis (config + `.env.example`), database kept as local default; scheduled tasks `onOneServer()`; `public` disk can point at S3-compatible storage (R2) by config only; tests pass on both
+- [x] Cache, queue and locks work on Redis (config + `.env.example`), database kept as local default; scheduled tasks `onOneServer()`; `public` disk can point at S3-compatible storage (R2) by config only; tests pass on both
 
 ### Phase M4 · App quality `[Mobile]`
 **M4.1 Reliable screenshot tests**
-- [ ] Golden tests load the app's bundled fonts (test config), so they render the same on every machine; CI Flutter pin raised to the local version (3.50.1); all goldens regenerated once and passing (incl. the 5 Dec even-spacing change on home and landing)
+- [x] Golden tests load the app's bundled fonts (test config), so they render the same on every machine; CI Flutter pin raised to the local version (3.50.1); all goldens regenerated once and passing (incl. the 5 Dec even-spacing change on home and landing)
 
 **M4.2 Per-client app icon and splash screen** — part of B27
-- [ ] `scripts/build_client.sh` sets each client's app icon and native splash from the client config (no `oliv_splash_1024.png` / shared `store-icon.png` in client builds); a client without its own uses a neutral YottoCode default
+- [x] `scripts/build_client.sh` sets each client's app icon and native splash from the client config (no `oliv_splash_1024.png` / shared `store-icon.png` in client builds); a client without its own uses a neutral YottoCode default
 
 **M4.3 Sign-out follow-up** — app part of B18
-- [ ] Re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts`, with a test
+- [x] Re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts`, with a test
 
 ## Backlog (after week 3)
 

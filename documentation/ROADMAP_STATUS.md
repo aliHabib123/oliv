@@ -56,12 +56,12 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M3.14 | Mobile | merged | card/M3.14-landing-pages | yottocode-app | Merged locally (4 Dec, dbb3661) with the contract synced from backend main 000d1e0 (1442 tests, 0 analyzer errors). Device checks in the Log. |
 | 3.22 | Portal | merged | card/3.22-no-template-at-signup | oliv | Merged locally (4 Dec, d01291f). QA PASS after one fix pass (1767 tests). Sign-up has 5 steps; Branding = brand section + collapsed App template (Template N, owner/admin or staff can switch). Deploy: npm run build (CSS). |
 | M3.8 | Mobile | blocked 🔑 | | yottocode-app | Store release: needs App Store / Play accounts from Ali. |
-| M4.1 | Mobile | todo | | yottocode-app | Do first: screenshot tests must be trustworthy before other app work. |
-| 4.1 | API | todo | | oliv | |
-| M4.2 | Mobile | todo | | yottocode-app | Needs M4.1. |
-| 4.2 | Portal | todo | | oliv | |
-| M4.3 | Mobile | todo | | yottocode-app | |
-| 4.3 | API | todo | | oliv | Code only; choosing servers/Forge/R2 accounts is 🔑 Ali. |
+| M4.1 | Mobile | merged | main | yottocode-app | On main (5 Dec, 543739c). QA PASS (1444 tests). Open: release workflow also on Flutter 3.50.1 OK? CI tests run on Linux, goldens made on macOS: move job to macOS or skip goldens in CI? Details: card-notes/M4.1.md |
+| 4.1 | API | merged | main | oliv | On main (5 Dec, 0ac438c). QA PASS (1893 tests). Open: remove APS `sha_response_phrase` entirely or keep optional? Paid-twice alert also fires from PSP webhooks: OK? LOW: mismatch-drop alert title says "closed checkout". Details: card-notes/4.1.md |
+| M4.2 | Mobile | merged | main | yottocode-app | On main (5 Dec, 661669c). QA PASS (1467 tests). 🔑 Default = YottoCode mark on white, or a plain tile? Client icon/splash source: by hand or portal upload + export command? Dark splash needed? Device checks + 2 LOW restore edge cases in card-notes/M4.2.md |
+| 4.2 | Portal | merged | main | oliv | On main (5 Dec, 5e437ec). QA PASS (1934 tests). 🔑 Do Tabby/Tap sandbox keys always start `sk_test_` (used for the Test Mode check)? Run Test connection once on real APS + Tamara sandbox gateways. Also test APS Apple Pay keys when set? Details: card-notes/4.2.md |
+| M4.3 | Mobile | merged | main | yottocode-app | On main (5 Dec, e594b63). QA PASS after one fix pass (1469 tests). A renewal that finishes during sign-out never puts its token in use; the token is revoked. LOW: rare sign-in-during-sign-out races need one session-write queue (backlog?). Details: card-notes/M4.3.md |
+| 4.3 | API | merged | main | oliv | On main (6 Dec, fee251c). QA PASS (1942 pass, 1 skipped: live-Redis test, no local Redis). 🔑 Which Redis (Forge local or managed shared)? R2 account/bucket + public AWS_URL? Copy existing uploads to R2 by artisan command or rclone? Before R2 switch: check an upload works (public-read ACL). Details: card-notes/4.3.md |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
@@ -289,3 +289,16 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-04 · M3.13 · re-QA PASS (iOS device check 🔑) → merged into local app main with the contract synced; app CLAUDE.md push line updated · bbc0b27
 2026-12-04 · 3.21 · QA PASS → merged into local backend main (push test ported to Firebase, dateTime dates; 1885 tests, 1 known fail) · 000d1e0
 2026-12-04 · M3.14 · merged into local app main with the contract synced from backend main (1442 tests, 0 analyzer errors) · dbb3661
+2026-12-05 23:05 · M4.1 · bundled fonts in test config, CI Flutter 3.50.1, 123 goldens regenerated (1444 pass); QA running · 543739c
+2026-12-05 23:10 · 4.1 · paid-twice check on every paid payment, Tamara amount_mismatch drop alert, 402 text, APS phrase optional (1893 tests); QA running · 0ac438c
+2026-12-05 23:20 · M4.1 · QA PASS → merged (on main) · 543739c
+2026-12-05 23:17 · 4.1 · QA PASS → merged (on main); 1 LOW wording note · 0ac438c
+2026-12-05 23:17 · M4.2 · per-client icon + splash in build_client.sh, YottoCode defaults, oliv/store-icon removed (1467 tests); QA running · 661669c
+2026-12-05 23:17 · M4.2 · QA PASS → merged (on main); 2 LOW restore edge cases noted · 661669c
+2026-12-05 23:22 · M4.3 · renewal re-checks sign-out after saveSession, late token queued for server logout, race test (1468 tests); QA running · 952c962
+2026-12-05 23:24 · M4.3 · QA FAIL: late token can stay in the header if the renewal write lands mid sign-out; fix pass running · 952c962
+2026-12-05 23:27 · M4.3 · fix pass: renewed token activated only if no sign-out started, header re-cleared after sign-out delete, mid-sign-out test (1469 tests); re-QA running · e594b63
+2026-12-05 23:28 · 4.2 · Test connection for Tabby/Tamara/Tap/APS (service + Filament action, 37 tests, 1930 pass); QA running · 9e902b3
+2026-12-05 23:29 · M4.3 · re-QA PASS → merged (on main); 1 LOW race noted · e594b63
+2026-12-05 23:39 · 4.2 · QA PASS → merged (on main); LOW fixes 5e437ec, 1934 tests · 5e437ec
+2026-12-06 00:00 · 4.3 · finished interrupted run: Redis-ready cache/queue/locks, onOneServer, public disk on R2 by config, CardBrand logo disk fix (1942 pass); QA PASS → merged (on main) · fee251c

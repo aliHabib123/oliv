@@ -42,6 +42,8 @@ Brief each agent with: card ID and title; the **next one or two unchecked checkl
 ## 6. Daily update
 Run the `daily-update` skill (it overwrites today's file, so running it every cycle is fine).
 
+Then commit the cycle's roadmap files on `main` (`ROADMAP.md`, `ROADMAP_STATUS.md`, `card-notes/`, `daily-updates/`, staged by name) as `docs: next-card cycle <date> <time>`.
+
 ## 7. Pace
 In a `/loop`, schedule the next cycle soon (60–120 s) while cards are moving. If both tracks are blocked, schedule 1800 s so a fix from Ali gets picked up.
 
