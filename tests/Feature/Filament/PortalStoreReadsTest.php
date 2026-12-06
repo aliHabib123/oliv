@@ -116,6 +116,21 @@ class PortalStoreReadsTest extends TestCase
         $this->assertSame('Menswear', $sync->menuCategories($this->tenant)[1]['title'], 'the sync refreshed the cache');
     }
 
+    /** Card 6.4: the default tab comes from the client's own home_layout only, never a JSON file. */
+    public function test_sync_builds_the_default_tab_from_the_clients_home_layout_only(): void
+    {
+        $sync = app(CategorySyncService::class);
+
+        $sync->syncCategories($this->tenant);
+        $this->assertSame([], HomeTab::where('tenant_id', $this->tenant->id)->where('is_default', true)->sole()->sections);
+
+        $other = Tenant::create(['name' => 'Beta', 'status' => 'active', 'commerce_platform' => 'fake']);
+        $other->forceFill(['home_layout' => [['type' => 'new_releases', 'data' => ['title' => 'New in', 'limit' => 4]]]])->save();
+
+        $sync->syncCategories($other);
+        $this->assertCount(1, HomeTab::where('tenant_id', $other->id)->where('is_default', true)->sole()->sections);
+    }
+
     public function test_store_details_sync_reports_each_outcome(): void
     {
         Livewire::test(StoreDetails::class)

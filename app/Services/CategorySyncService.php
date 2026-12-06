@@ -85,16 +85,8 @@ class CategorySyncService
                 ->first();
 
             if (! $defaultTab) {
-                // Load template for default layout
-                $templatePath = storage_path('app/templates/tenant_1_home_layout.json');
-                $templateLayout = [];
-
-                if (file_exists($templatePath)) {
-                    $templateLayout = json_decode(file_get_contents($templatePath), true);
-                }
-
-                // Tenant's existing home_layout or the template, as sections
-                $defaultBlocks = $tenant->home_layout ?: $templateLayout ?: [];
+                // The client's pre-tabs home_layout, as sections (empty when there is none)
+                $defaultBlocks = $tenant->home_layout ?: [];
 
                 HomeTab::create([
                     'tenant_id' => $tenant->id,
