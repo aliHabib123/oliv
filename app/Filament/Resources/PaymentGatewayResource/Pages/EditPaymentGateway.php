@@ -15,6 +15,7 @@ class EditPaymentGateway extends EditRecord
     {
         return [
             PaymentGatewayResource::testConnectionAction(),
+            PaymentGatewayResource::testPaymentAction(),
             Actions\DeleteAction::make(),
         ];
     }

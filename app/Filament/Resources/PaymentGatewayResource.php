@@ -8,6 +8,7 @@ use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentConnectionTester;
+use App\Services\Payment\PaymentTestRunner;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -248,6 +249,7 @@ class PaymentGatewayResource extends Resource
             ])
             ->actions([
                 static::testConnectionAction(),
+                static::testPaymentAction(),
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),
             ])
@@ -280,12 +282,41 @@ class PaymentGatewayResource extends Resource
             });
     }
 
+    /** Card 5.2: a small sandbox payment through the provider's hosted page; Test Mode only. */
+    public static function testPaymentAction(): Actions\Action
+    {
+        return Actions\Action::make('testPayment')
+            ->label('Test payment')
+            ->icon('heroicon-o-banknotes')
+            ->tooltip('Makes a small sandbox payment on the provider\'s payment page. No order is placed.')
+            ->visible(fn (PaymentGateway $record) => PaymentTestRunner::supports($record))
+            ->authorize('update')
+            ->modalHeading('Make a test payment')
+            ->modalDescription('Creates a small payment in the provider\'s sandbox with the saved keys. You pay it with the provider\'s test card or test account; no order is placed and it is not counted in sales.')
+            ->modalSubmitActionLabel('Create test payment')
+            ->schema(fn (PaymentGateway $record) => [
+                Forms\Components\Select::make('currency')
+                    ->label('Currency')
+                    ->options(collect(PaymentTestRunner::CURRENCIES[$record->gateway_type] ?? [])
+                        ->mapWithKeys(fn (string $currency) => [$currency => $currency.' '.PaymentTestRunner::amountFor($currency)]))
+                    ->default(PaymentTestRunner::CURRENCIES[$record->gateway_type][0] ?? null)
+                    ->required()
+                    ->selectablePlaceholder(false),
+            ])
+            ->action(function (Actions\Action $action, PaymentGateway $record, array $data) {
+                $run = app(PaymentTestRunner::class)->start($record, $data['currency'], auth()->user());
+
+                $action->redirect(static::getUrl('test-payment', ['record' => $record, 'run' => $run->uuid]));
+            });
+    }
+
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListPaymentGateways::route('/'),
             'create' => Pages\CreatePaymentGateway::route('/create'),
             'edit' => Pages\EditPaymentGateway::route('/{record}/edit'),
+            'test-payment' => Pages\TestPayment::route('/{record}/test-payment/{run}'),
         ];
     }
 

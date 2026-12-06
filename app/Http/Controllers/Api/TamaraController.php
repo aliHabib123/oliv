@@ -9,6 +9,7 @@ use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Payment\PaymentTestRunner;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TamaraService;
 use App\Services\Payment\WebhookVerificationService;
@@ -214,6 +215,11 @@ class TamaraController extends Controller
         $transaction = PaymentTransaction::where('psp_type', 'tamara')
             ->where('psp_transaction_id', $orderId)
             ->first();
+
+        // A staff test payment (card 5.2): recorded on its PaymentTestRun only, never a checkout.
+        if (! $transaction && app(PaymentTestRunner::class)->webhook('tamara', (string) $orderId, $request)) {
+            return response()->json(['ok' => true]);
+        }
 
         if (! $transaction) {
             Log::warning('Tamara webhook: transaction not found', ['order_id' => $orderId]);

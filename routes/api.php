@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\TabbyController;
 use App\Http\Controllers\Api\TamaraController;
 use App\Http\Controllers\Api\TapController;
 use App\Http\Controllers\Api\WalletPaymentController;
+use App\Http\Controllers\PaymentTestRunController;
 use App\Http\Middleware\RequireDeviceId;
 use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Middleware\ResolveCustomerToken;
@@ -155,3 +156,5 @@ Route::middleware(VerifyShopifyWebhook::class)->prefix('webhooks/shopify')->grou
 // PSP Webhook endpoints (no tenant middleware — resolved from payload)
 Route::post('webhooks/tabby', [TabbyController::class, 'webhook']);
 Route::post('webhooks/tamara', [TamaraController::class, 'webhook']);
+// Tap's webhook for a staff test payment (card 5.2): its own URL per test run, checked like a real one.
+Route::post('webhooks/tap/test-runs/{run}', [PaymentTestRunController::class, 'tapWebhook'])->name('payments.test-run.tap-webhook');

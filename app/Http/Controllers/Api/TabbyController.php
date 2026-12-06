@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Payment\PaymentTestRunner;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TabbyService;
 use App\Services\Payment\WebhookVerificationService;
@@ -136,6 +137,11 @@ class TabbyController extends Controller
         $transaction = PaymentTransaction::where('psp_type', 'tabby')
             ->where('psp_transaction_id', $paymentId)
             ->first();
+
+        // A staff test payment (card 5.2): recorded on its PaymentTestRun only, never a checkout.
+        if (! $transaction && app(PaymentTestRunner::class)->webhook('tabby', (string) $paymentId, $request)) {
+            return response()->json(['ok' => true]);
+        }
 
         if (! $transaction) {
             Log::warning('Tabby webhook: transaction not found', ['payment_id' => $paymentId]);

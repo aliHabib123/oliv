@@ -6,6 +6,7 @@ use App\Http\Controllers\Onboarding\FinishController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Http\Controllers\PaymentReturnController;
+use App\Http\Controllers\PaymentTestRunController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TenantAddonController;
 use App\Http\Middleware\EnsureOnboardingOpen;
@@ -39,6 +40,17 @@ Route::get('/payments/{psp}/{outcome}', PaymentReturnController::class)
     ->whereIn('outcome', ['success', 'cancel', 'failure', 'redirect'])
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, ValidateCsrfToken::class, AddQueuedCookiesToResponse::class, EncryptCookies::class])
     ->name('payments.return');
+
+// Staff "Test payment" (card 5.2): the hosted page returns here (APS by form POST). No session,
+// cookies or CSRF; the run is found by its unguessable id and its status comes from the provider.
+Route::match(['get', 'post'], '/payments/test-runs/{run}/{outcome}', [PaymentTestRunController::class, 'return'])
+    ->whereIn('outcome', ['success', 'cancel', 'failure', 'redirect', 'return'])
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, ValidateCsrfToken::class, AddQueuedCookiesToResponse::class, EncryptCookies::class])
+    ->middleware('throttle:30,1')
+    ->name('payments.test-run.return');
+Route::get('/payments/test-runs/{run}/open', [PaymentTestRunController::class, 'open'])
+    ->middleware('auth')
+    ->name('payments.test-run.open');
 
 // Onboarding wizard (post-payment, no auth yet). Every step and form action is a temporary
 // signed link bound to one client (OnboardingLink); completed onboarding is locked. The OAuth

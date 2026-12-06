@@ -1648,4 +1648,50 @@
             }
         }
     }
+
+    /* Payments > Test payment (card 5.2): the created / paid / webhook steps. */
+    .yc-test-payment__steps {
+        display: grid;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .yc-test-payment__step {
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: 0.75rem;
+
+        &:where(.dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+    }
+
+    .yc-test-payment__step-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .yc-test-payment__step-label {
+        font-family: var(--font-heading);
+        font-weight: 700;
+    }
+
+    .yc-test-payment__detail {
+        margin-top: 0.25rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-test-payment__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 0.5rem;
+    }
 }
