@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\AppStatus;
 use App\Filament\Widgets\ClientSalesStats;
 use App\Filament\Widgets\StaffClientsNeedingAttention;
 use App\Filament\Widgets\StaffClientStats;
@@ -13,11 +14,13 @@ use App\Models\Package;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\AppStatusChanger;
 use App\Services\Overview\StaffOverview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -356,6 +359,40 @@ class StaffOverviewTest extends TestCase
 
         $this->assertStringContainsString('href="'.url("/admin/clients/{$two->id}/edit").'"', $html);
         $this->assertStringContainsString('href="'.url("/admin/clients/{$one->id}/edit").'"', $html);
+    }
+
+    public function test_clients_whose_app_needs_their_action_are_listed_with_a_link(): void
+    {
+        Notification::fake();
+        $waiting = $this->client('Waiting', 4);
+        $this->client('Building', 4);
+        app(AppStatusChanger::class)->change($waiting, AppStatus::NeedsAction, 'Send us your App Store account details.');
+        app(AppStatusChanger::class)->change(Tenant::where('name', 'Building')->first(), AppStatus::Building);
+
+        $this->assertSame(['Waiting' => ['needs_action']], $this->attention());
+
+        $html = Livewire::test(StaffClientsNeedingAttention::class)
+            ->assertSee('App waiting on the client since 10 Dec 2026: Send us your App Store account details.')
+            ->html();
+
+        $this->assertStringContainsString('href="'.url("/admin/clients/{$waiting->id}/edit").'"', $html);
+        $this->assertSame('warning', StaffClientsNeedingAttention::reasonColor('needs_action'));
+    }
+
+    public function test_a_status_change_refreshes_the_attention_list_at_once(): void
+    {
+        Notification::fake();
+        $client = $this->client('Waiting', 4);
+        $overview = app(StaffOverview::class);
+        $this->assertSame([], $overview->needingAttention());
+
+        app(AppStatusChanger::class)->change($client, AppStatus::NeedsAction, 'Upload a new app icon.');
+        $this->app->forgetScopedInstances();
+        $this->assertSame(['needs_action'], array_column(app(StaffOverview::class)->needingAttention()[0]['reasons'], 'key'));
+
+        app(AppStatusChanger::class)->change($client->fresh(), AppStatus::Building);
+        $this->app->forgetScopedInstances();
+        $this->assertSame([], app(StaffOverview::class)->needingAttention());
     }
 
     // ---------- Caching ----------

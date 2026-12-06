@@ -8,9 +8,7 @@ use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Rules\AppImage;
-use App\Services\Overview\StaffOverview;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -101,7 +99,6 @@ class PublishChecklist
             }
 
             $this->alerts->clientReadyToPublish($tenant);
-            DB::afterCommit(fn () => Cache::forget(StaffOverview::ATTENTION_KEY));
 
             return true;
         });

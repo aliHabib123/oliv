@@ -6,6 +6,9 @@ use App\Enums\AppStatus;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\AppStatusChanged;
+use App\Services\Overview\StaffOverview;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -40,6 +43,9 @@ class AppStatusChanger
             'app_status_reason' => $reason,
             'app_status_changed_at' => now(),
         ])->save();
+
+        // The staff attention list shows Ready to publish and Needs your action clients (cards 5.4, 6.2).
+        DB::afterCommit(fn () => Cache::forget(StaffOverview::ATTENTION_KEY));
 
         $this->notifyOwners($tenant, $status, $reason);
 
