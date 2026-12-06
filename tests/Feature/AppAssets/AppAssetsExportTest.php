@@ -180,4 +180,93 @@ class AppAssetsExportTest extends TestCase
         $this->assertSame(1, $this->export('not-an-app-key')[0]);
         $this->assertDirectoryDoesNotExist($this->out);
     }
+
+    /** An earlier export in the folder, plus files of other kinds next to it and around it. */
+    private function earlierExportWithNeighbours(): void
+    {
+        File::makeDirectory($this->out.'/keep', 0755, true);
+        File::makeDirectory(dirname($this->out).'/other', 0755, true);
+
+        foreach (['icon.png', 'splash.png', 'app-assets.json'] as $name) {
+            file_put_contents($this->out.'/'.$name, 'from an earlier export');
+            file_put_contents($this->out.'/keep/'.$name, 'not ours to delete');
+            file_put_contents(dirname($this->out).'/other/'.$name, 'not ours to delete');
+            file_put_contents(dirname($this->out).'/'.$name, 'not ours to delete');
+        }
+
+        file_put_contents($this->out.'/notes.txt', 'not ours to delete');
+    }
+
+    private function assertOnlyTheEarlierExportIsGone(): void
+    {
+        foreach (['icon.png', 'splash.png', 'app-assets.json'] as $name) {
+            $this->assertFileDoesNotExist($this->out.'/'.$name);
+            $this->assertFileExists($this->out.'/keep/'.$name);
+            $this->assertFileExists(dirname($this->out).'/other/'.$name);
+            $this->assertFileExists(dirname($this->out).'/'.$name);
+        }
+
+        $this->assertFileExists($this->out.'/notes.txt');
+    }
+
+    /** Card 6.1 follow-up: every failure clears an earlier export, not only a failed image check. */
+    public function test_an_unknown_client_clears_an_earlier_export_and_nothing_else(): void
+    {
+        $this->earlierExportWithNeighbours();
+
+        [$code, $output] = $this->export('999');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('No client with id or app key "999"', $output);
+        $this->assertOnlyTheEarlierExportIsGone();
+    }
+
+    public function test_a_file_that_cannot_be_written_clears_the_export_and_nothing_else(): void
+    {
+        $this->withAssets();
+        $this->earlierExportWithNeighbours();
+        // The icon can't be written: a folder sits where icon.png goes.
+        unlink($this->out.'/icon.png');
+        File::makeDirectory($this->out.'/icon.png');
+
+        [$code, $output, $config] = $this->export();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Could not write to '.$this->out, $output);
+        $this->assertNull($config);
+        $this->assertFileDoesNotExist($this->out.'/splash.png');
+        $this->assertFileExists($this->out.'/keep/icon.png');
+        $this->assertFileExists(dirname($this->out).'/icon.png');
+        $this->assertFileExists($this->out.'/notes.txt');
+    }
+
+    public function test_a_folder_that_cannot_be_created_is_an_error_that_touches_nothing_else(): void
+    {
+        $this->withAssets();
+        File::makeDirectory(dirname($this->out), 0755, true);
+        // A file where the folder should be: it can't be created.
+        file_put_contents($this->out, 'a file, not a folder');
+        File::makeDirectory(dirname($this->out).'/other');
+        file_put_contents(dirname($this->out).'/other/icon.png', 'not ours to delete');
+
+        [$code, $output] = $this->export();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Could not create '.$this->out, $output);
+        $this->assertSame('a file, not a folder', file_get_contents($this->out));
+        $this->assertFileExists(dirname($this->out).'/other/icon.png');
+    }
+
+    public function test_a_successful_export_replaces_an_earlier_one(): void
+    {
+        $this->withAssets();
+        $this->earlierExportWithNeighbours();
+
+        [$code, $output, $config] = $this->export();
+
+        $this->assertSame(0, $code, $output);
+        $this->assertNotSame('from an earlier export', file_get_contents($this->out.'/icon.png'));
+        $this->assertSame(realpath($this->out.'/splash.png'), $config['splash']['image']);
+        $this->assertFileExists($this->out.'/notes.txt');
+    }
 }
