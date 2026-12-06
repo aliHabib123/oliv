@@ -362,6 +362,46 @@ class ClientStoreResetTest extends TestCase
         $this->assertSame(0, $this->store->webhookDeregistrations);
     }
 
+    public function test_a_skipped_run_registers_the_webhooks_again_while_the_store_is_connected(): void
+    {
+        // An earlier attempt removed the webhooks, then the request went stale.
+        $this->client->forceFill(['store_reset_requested_at' => now()->subMinutes(ClientStoreReset::PENDING_MINUTES + 1)])->save();
+
+        $this->runJob($this->client);
+
+        $this->assertSame(1, $this->store->webhookRegistrations);
+        $body = $this->staff->notifications()->latest()->first()->data['body'];
+        $this->assertStringContainsString('may already have run', $body);
+        $this->assertStringContainsString('registered again', $body);
+
+        // No store connected: nothing to register.
+        $this->other->forceFill(['shopify_shop_domain' => null])->save();
+        $this->runJob($this->other);
+        $this->assertSame(1, $this->store->webhookRegistrations);
+    }
+
+    public function test_an_unsupported_platform_without_a_store_still_resets(): void
+    {
+        $this->client->forceFill(['commerce_platform' => 'retired-platform', 'shopify_shop_domain' => null, 'store_reset_requested_at' => now()])->save();
+
+        $this->runJob($this->client);
+
+        $this->assertSame(0, array_sum($this->counts($this->client)));
+        $this->assertNull($this->client->refresh()->store_reset_requested_at);
+        $this->assertSame(0, $this->store->webhookDeregistrations);
+        $this->assertSame('Client store reset', $this->staff->notifications()->latest()->first()->data['title']);
+    }
+
+    public function test_an_unsupported_platform_with_a_store_resets_and_leaves_the_store_to_staff(): void
+    {
+        $this->client->forceFill(['commerce_platform' => 'retired-platform', 'store_reset_requested_at' => now()])->save();
+
+        $this->runJob($this->client);
+
+        $this->assertSame(0, array_sum($this->counts($this->client)));
+        $this->assertStringContainsString('Disconnect the store acme-store.myshopify.com by hand', $this->staff->notifications()->latest()->first()->data['body']);
+    }
+
     public function test_a_failed_job_registers_the_webhooks_again_while_the_store_is_connected(): void
     {
         $this->client->forceFill(['store_reset_requested_at' => now()])->save();
@@ -372,7 +412,8 @@ class ClientStoreResetTest extends TestCase
         $this->assertNotNull($this->client->refresh()->shopify_shop_domain);
         $body = $this->staff->notifications()->latest()->first()->data['body'];
         $this->assertStringContainsString('registered again', $body);
-        $this->assertStringContainsString('Nothing was deleted', $body);
+        $this->assertStringContainsString('may already have run', $body);
+        $this->assertStringNotContainsString('Nothing was deleted', $body);
     }
 
     public function test_a_failed_job_registers_nothing_for_a_store_no_longer_connected(): void

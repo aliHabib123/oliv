@@ -10,6 +10,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Commerce\CachingCommerceProvider;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Contracts\CommerceProvider;
+use App\Services\Commerce\Exceptions\UnsupportedFeatureException;
 use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
 use App\Services\Overview\ClientOverview;
@@ -149,11 +151,11 @@ class ClientStoreReset
     public function reset(Tenant $tenant, ?User $requestedBy = null): array
     {
         $problems = [];
-        $store = $this->commerce->forTenant($tenant);
+        $store = $this->storeOf($tenant, $problems);
 
         // The store first, while its credentials are still here: YottoCode's webhooks go. If the
         // reset then fails for good, ResetClientStore::failed() registers them again.
-        if (filled($tenant->shopify_shop_domain)) {
+        if ($store !== null && filled($tenant->shopify_shop_domain)) {
             try {
                 $store->deregisterWebhooks();
             } catch (\Throwable $exception) {
@@ -164,7 +166,7 @@ class ClientStoreReset
 
         $files = $this->ownSharedFiles($tenant);
         $firebaseAccount = $tenant->firebase_service_account;
-        $cleared = [...array_fill_keys($store->connectionColumns(), null), ...self::CLEARED_COLUMNS];
+        $cleared = [...array_fill_keys($store?->connectionColumns() ?? [], null), ...self::CLEARED_COLUMNS];
 
         $removed = [];
         $committed = false;
@@ -212,6 +214,27 @@ class ClientStoreReset
         }
 
         return ['removed' => $removed, 'problems' => $problems];
+    }
+
+    /**
+     * The client's commerce platform; null (and, with a store connected, a problem for staff) when
+     * YottoCode doesn't support it, so the rest of the reset still runs.
+     *
+     * @param  list<string>  $problems
+     */
+    private function storeOf(Tenant $tenant, array &$problems): ?CommerceProvider
+    {
+        try {
+            return $this->commerce->forTenant($tenant);
+        } catch (UnsupportedFeatureException $exception) {
+            Log::warning('Client store reset: commerce platform not supported', ['tenant_id' => $tenant->id, 'platform' => $tenant->commercePlatform()]);
+
+            if (filled($tenant->shopify_shop_domain)) {
+                $problems[] = sprintf('Disconnect the store %s by hand (remove YottoCode\'s webhooks and clear the connection on the Client form); its platform "%s" is not supported.', $tenant->shopify_shop_domain, $tenant->commercePlatform());
+            }
+
+            return null;
+        }
     }
 
     /** @param  list<string>  $problems */

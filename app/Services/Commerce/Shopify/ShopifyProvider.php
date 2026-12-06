@@ -83,11 +83,6 @@ class ShopifyProvider implements CommerceProvider
         'CartLine' => '~^gid://shopify/CartLine/[^\s?]+(\?[a-z]+=[^\s&]+)?$~',
     ];
 
-    /**
-     * Webhook topics YottoCode handles => their path under /api/webhooks/shopify/ (routes/api.php).
-     * The compliance topics are set in the Partner app config instead; Shopify doesn't let apps
-     * subscribe to them through the API.
-     */
     /** Card 6.6: the client columns of a Shopify connection (connectionColumns()). */
     public const CONNECTION_COLUMNS = [
         'shopify_shop_domain',
@@ -100,6 +95,11 @@ class ShopifyProvider implements CommerceProvider
         'shopify_connected_at',
     ];
 
+    /**
+     * Webhook topics YottoCode handles => their path under /api/webhooks/shopify/ (routes/api.php).
+     * The compliance topics are set in the Partner app config instead; Shopify doesn't let apps
+     * subscribe to them through the API.
+     */
     public const WEBHOOK_TOPICS = [
         'CHECKOUTS_CREATE' => 'checkouts/create',
         'CHECKOUTS_UPDATE' => 'checkouts/update',
