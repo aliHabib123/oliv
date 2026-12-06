@@ -9,15 +9,18 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Card 6.3: tenants.shopify_client_secret is cast `encrypted`. Ciphertext needs a text column;
- * values that already decrypt are left alone, so a re-run is safe.
+ * values that already decrypt are left alone, so a re-run is safe. SQLite keeps its column: it has
+ * no length limit, and rebuilding tenants there would cascade-delete every client's rows.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('tenants', function (Blueprint $table) {
-            $table->text('shopify_client_secret')->nullable()->change();
-        });
+        if (DB::getDriverName() !== 'sqlite') {
+            Schema::table('tenants', function (Blueprint $table) {
+                $table->text('shopify_client_secret')->nullable()->change();
+            });
+        }
 
         $this->rewrite(fn (string $value) => $this->decrypts($value) ? null : Crypt::encryptString($value));
     }
@@ -26,9 +29,11 @@ return new class extends Migration
     {
         $this->rewrite(fn (string $value) => $this->decrypts($value) ? Crypt::decryptString($value) : null);
 
-        Schema::table('tenants', function (Blueprint $table) {
-            $table->string('shopify_client_secret')->nullable()->change();
-        });
+        if (DB::getDriverName() !== 'sqlite') {
+            Schema::table('tenants', function (Blueprint $table) {
+                $table->string('shopify_client_secret')->nullable()->change();
+            });
+        }
     }
 
     /** @param  callable(string): ?string  $convert  the new value, or null to leave the row as it is */

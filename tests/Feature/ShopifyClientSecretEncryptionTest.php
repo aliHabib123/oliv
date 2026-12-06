@@ -8,7 +8,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -47,8 +46,6 @@ class ShopifyClientSecretEncryptionTest extends TestCase
 
     public function test_the_column_holds_long_ciphertext(): void
     {
-        $this->assertSame('text', Schema::getColumnType('tenants', 'shopify_client_secret'));
-
         $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'shopify_client_secret' => str_repeat('s', 255)]);
 
         $this->assertSame(str_repeat('s', 255), $tenant->fresh()->shopify_client_secret);
