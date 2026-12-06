@@ -48,6 +48,9 @@ class Tenant extends Model
         'app_splash_color',
     ];
 
+    /** Card 5.1: top folder on the public disk for app icons and splashes, one folder per client. */
+    public const APP_ASSETS_DIRECTORY = 'app-assets';
+
     /** Time zone for clients who haven't picked one (Store details). */
     public const DEFAULT_TIMEZONE = 'Asia/Dubai';
 
@@ -131,11 +134,12 @@ class Tenant extends Model
                 DB::afterCommit(fn () => ClientOverview::forgetLiveContent($tenant->id));
             }
 
-            // Card 5.1: a replaced or removed app icon or splash leaves no file behind.
+            // Card 5.1: a replaced or removed app icon or splash leaves no file behind. Only files in
+            // the client's own app-assets folder are deleted, never a path shared with anything else.
             foreach (['app_icon', 'app_splash'] as $field) {
                 $old = $tenant->getOriginal($field);
 
-                if ($tenant->wasChanged($field) && is_string($old) && $old !== '' && ! StoredImage::isUrl($old)) {
+                if ($tenant->wasChanged($field) && is_string($old) && $tenant->ownsAppAsset($old)) {
                     DB::afterCommit(fn () => Storage::disk(StoredImage::DISK)->delete($old));
                 }
             }
@@ -143,6 +147,11 @@ class Tenant extends Model
             if ($tenant->wasChanged('shopify_connected_at') && $tenant->shopify_connected_at !== null && ! ClientLanguages::hasStored($tenant)) {
                 SyncClientLanguages::dispatch($tenant->id)->afterCommit();
             }
+        });
+
+        // Card 5.1: a deleted client's app icon and splash go with it.
+        static::deleted(function (Tenant $tenant): void {
+            DB::afterCommit(fn () => Storage::disk(StoredImage::DISK)->deleteDirectory($tenant->appAssetsFolder()));
         });
     }
 
@@ -173,6 +182,21 @@ class Tenant extends Model
     public function defaultLanguage(): string
     {
         return ClientLanguages::defaultOf($this);
+    }
+
+    /** Card 5.1: the public-disk folder the client's app icon and splash are uploaded to. */
+    public function appAssetsFolder(): string
+    {
+        return self::APP_ASSETS_DIRECTORY.'/'.$this->id;
+    }
+
+    /** Whether the path is a file in this client's own app-assets folder (so it may be deleted). */
+    public function ownsAppAsset(string $path): bool
+    {
+        $prefix = $this->appAssetsFolder().'/';
+
+        return $this->id !== null && str_starts_with($path, $prefix) && strlen($path) > strlen($prefix)
+            && array_intersect(explode('/', $path), ['', '.', '..']) === [];
     }
 
     /** Whether pushes can be sent: the client's Firebase server key is saved (card 3.20). */

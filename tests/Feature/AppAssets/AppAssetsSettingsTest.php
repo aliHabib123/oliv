@@ -181,6 +181,49 @@ class AppAssetsSettingsTest extends TestCase
         Storage::disk('public')->assertExists($this->tenant->app_icon);
     }
 
+    public function test_only_files_in_the_clients_own_folder_are_deleted(): void
+    {
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
+        $disk = Storage::disk('public');
+        $shared = [
+            "app-assets/{$other->id}/icon.png",
+            "app-assets/{$this->tenant->id}0/icon.png",
+            'app-settings/logo.png',
+            "app-assets/{$this->tenant->id}/../{$other->id}/splash.png",
+        ];
+
+        foreach ($shared as $path) {
+            $disk->put($path, 'keep');
+            $this->tenant->forceFill(['app_icon' => $path])->save();
+            $this->tenant->forceFill(['app_icon' => null])->save();
+        }
+
+        $disk->put($own = "app-assets/{$this->tenant->id}/own.png", 'mine');
+        $this->tenant->forceFill(['app_splash' => $own])->save();
+        $this->tenant->forceFill(['app_splash' => null])->save();
+
+        foreach (array_slice($shared, 0, 3) as $path) {
+            $disk->assertExists($path);
+        }
+        $disk->assertExists("app-assets/{$other->id}/splash.png");
+        $disk->assertMissing($own);
+    }
+
+    public function test_deleting_a_client_removes_its_app_assets_folder_only(): void
+    {
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
+        $disk = Storage::disk('public');
+        $disk->put("app-assets/{$this->tenant->id}/icon.png", 'gone');
+        $disk->put("app-assets/{$this->tenant->id}/splash.png", 'gone');
+        $disk->put("app-assets/{$other->id}/icon.png", 'kept');
+
+        $this->tenant->delete();
+
+        $disk->assertMissing("app-assets/{$this->tenant->id}");
+        $this->assertSame([], $disk->allFiles("app-assets/{$this->tenant->id}"));
+        $disk->assertExists("app-assets/{$other->id}/icon.png");
+    }
+
     public function test_clients_never_see_or_set_the_icon_and_splash(): void
     {
         Storage::disk('public')->put('app-assets/1/staff-icon.png', self::png(1024, 1024));

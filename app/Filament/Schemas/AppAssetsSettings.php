@@ -18,7 +18,7 @@ use Filament\Schemas\Components\Section;
  */
 class AppAssetsSettings
 {
-    public const DIRECTORY = 'app-assets';
+    public const DIRECTORY = Tenant::APP_ASSETS_DIRECTORY;
 
     public static function make(): Section
     {
@@ -34,7 +34,7 @@ class AppAssetsSettings
                     ->acceptedFileTypes(['image/png'])
                     ->rule(AppImage::icon())
                     ->disk(StoredImage::DISK)
-                    ->directory(fn (Tenant $record): string => self::DIRECTORY.'/'.$record->id)
+                    ->directory(fn (Tenant $record): string => $record->appAssetsFolder())
                     ->maxSize(5 * 1024)
                     ->imagePreviewHeight('160'),
 
@@ -45,7 +45,7 @@ class AppAssetsSettings
                     ->acceptedFileTypes(['image/png'])
                     ->rule(AppImage::splash())
                     ->disk(StoredImage::DISK)
-                    ->directory(fn (Tenant $record): string => self::DIRECTORY.'/'.$record->id)
+                    ->directory(fn (Tenant $record): string => $record->appAssetsFolder())
                     ->maxSize(5 * 1024)
                     ->imagePreviewHeight('160'),
 
