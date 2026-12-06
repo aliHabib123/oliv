@@ -17,6 +17,6 @@ return [
     'default_language' => 'en',
 
     /* Where clients write to YottoCode: named in the app status emails and set as their reply-to. */
-    'support_email' => env('YOTTOCODE_SUPPORT_EMAIL', 'info@yottocode.com'),
+    'support_email' => env('YOTTOCODE_SUPPORT_EMAIL') ?: 'info@yottocode.com',
 
 ];

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
 
@@ -229,12 +230,41 @@ class AppStatusTest extends TestCase
         });
     }
 
-    public function test_the_support_address_defaults_to_info_at_yottocode(): void
+    /** Unset or empty (YOTTOCODE_SUPPORT_EMAIL=) both give info@yottocode.com: an empty reply-to would stop the email. */
+    #[DataProvider('supportEmailEnv')]
+    public function test_the_support_address_defaults_to_info_at_yottocode(?string $env, string $expected): void
     {
-        $config = file_get_contents(config_path('yottocode.php'));
+        $saved = [$_ENV['YOTTOCODE_SUPPORT_EMAIL'] ?? null, $_SERVER['YOTTOCODE_SUPPORT_EMAIL'] ?? null];
 
-        $this->assertStringContainsString("env('YOTTOCODE_SUPPORT_EMAIL', 'info@yottocode.com')", $config);
+        try {
+            if ($env === null) {
+                unset($_ENV['YOTTOCODE_SUPPORT_EMAIL'], $_SERVER['YOTTOCODE_SUPPORT_EMAIL']);
+            } else {
+                $_ENV['YOTTOCODE_SUPPORT_EMAIL'] = $_SERVER['YOTTOCODE_SUPPORT_EMAIL'] = $env;
+            }
+
+            $this->assertSame($expected, (require config_path('yottocode.php'))['support_email']);
+        } finally {
+            foreach (['_ENV' => $saved[0], '_SERVER' => $saved[1]] as $global => $value) {
+                if ($value === null) {
+                    unset($GLOBALS[$global]['YOTTOCODE_SUPPORT_EMAIL']);
+                } else {
+                    $GLOBALS[$global]['YOTTOCODE_SUPPORT_EMAIL'] = $value;
+                }
+            }
+        }
+
         $this->assertStringContainsString('YOTTOCODE_SUPPORT_EMAIL=info@yottocode.com', file_get_contents(base_path('.env.example')));
+    }
+
+    /** @return array<string, array{string|null, string}> */
+    public static function supportEmailEnv(): array
+    {
+        return [
+            'unset' => [null, 'info@yottocode.com'],
+            'empty' => ['', 'info@yottocode.com'],
+            'set' => ['help@example.test', 'help@example.test'],
+        ];
     }
 
     public function test_an_unsupported_or_regional_default_language_falls_back_sensibly(): void
