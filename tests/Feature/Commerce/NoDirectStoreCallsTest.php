@@ -17,8 +17,13 @@ class NoDirectStoreCallsTest extends TestCase
     private const ALLOWED = [
         // Onboarding step 1 is the Shopify app install: OAuth consent, HMAC check and token
         // exchange, plus the takeover guard (card S1). There is no platform-neutral form of it;
-        // another platform gets its own connect step.
-        'Controllers/Onboarding/ShopifyOnboardingController.php' => ['App\Services\Shopify\ShopifyOAuthService'],
+        // another platform gets its own connect step. ShopifyConnectFlow starts that install for
+        // onboarding and the portal's "Reconnect Shopify" (card 6.3).
+        'Controllers/Onboarding/ShopifyOnboardingController.php' => [
+            'App\Services\Shopify\ShopifyConnectException',
+            'App\Services\Shopify\ShopifyConnectFlow',
+            'App\Services\Shopify\ShopifyOAuthService',
+        ],
     ];
 
     /**

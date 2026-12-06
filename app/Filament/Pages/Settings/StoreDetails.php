@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Settings;
 
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Pages\HomeScreen;
+use App\Filament\Schemas\ShopifyConnection;
 use App\Models\Tenant;
 use App\Services\CategorySyncService;
 use App\Services\ClientLanguages;
@@ -128,6 +129,9 @@ class StoreDetails extends AppConfigurationPage
         return $schema
             ->statePath('data')
             ->components([
+                // Card 6.3: connection state and "Reconnect Shopify"; nothing here is saved with the form.
+                ShopifyConnection::make(fn (): Tenant => $this->tenant(), fn (): string => static::getUrl()),
+
                 Section::make('Contact')
                     ->description('How shoppers reach you from the app.')
                     ->columns(2)

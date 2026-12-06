@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AppStatus;
+use App\Enums\ShopifyConnectionState;
 use App\Jobs\SyncClientLanguages;
 use App\Services\ClientLanguages;
 use App\Services\Home\HomeTabCache;
@@ -234,6 +235,27 @@ class Tenant extends Model
     public function commercePlatform(): string
     {
         return $this->commerce_platform ?: 'shopify';
+    }
+
+    /**
+     * Card 6.3: from what is stored, no call to Shopify. A store without an admin or Storefront
+     * token, or whose expiring admin token ran out with no refresh token, needs reconnecting.
+     */
+    public function shopifyConnectionState(): ShopifyConnectionState
+    {
+        if (blank($this->shopify_shop_domain)) {
+            return ShopifyConnectionState::NotConnected;
+        }
+
+        $expired = $this->shopify_admin_token_expires_at !== null
+            && $this->shopify_admin_token_expires_at->isPast()
+            && blank($this->shopify_admin_refresh_token);
+
+        if (blank($this->shopify_admin_token) || blank($this->shopify_storefront_token) || $expired) {
+            return ShopifyConnectionState::NeedsReconnect;
+        }
+
+        return ShopifyConnectionState::Connected;
     }
 
     public function users()

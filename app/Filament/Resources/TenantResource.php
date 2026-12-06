@@ -7,6 +7,7 @@ use App\Filament\Resources\TenantResource\Pages;
 use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\AppStatusSettings;
 use App\Filament\Schemas\FirebaseSettings;
+use App\Filament\Schemas\ShopifyConnection;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
@@ -131,6 +132,11 @@ class TenantResource extends Resource
 
             ThemePicker::make(fn (?Tenant $record): ?Tenant => $record)
                 ->hiddenOn('create')
+                ->columnSpanFull(),
+
+            // Card 6.3, staff-only here (clients reconnect from Store details): state and "Reconnect Shopify".
+            ShopifyConnection::make(fn (?Tenant $record): ?Tenant => $record, fn (?Tenant $record): string => static::getUrl('edit', ['record' => $record]))
+                ->visible(fn (string $operation): bool => static::isStaff() && $operation === 'edit')
                 ->columnSpanFull(),
 
             // Card 3.20, staff-only: the client's Firebase project for push.

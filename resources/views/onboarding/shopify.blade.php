@@ -99,7 +99,7 @@
                                 </div>
                             </form>
                         @else
-                            <p class="mt-4 text-sm text-gray-500">To connect a different store, sign in to the portal as the client's owner, or contact support.</p>
+                            <p class="mt-4 text-sm text-gray-500">To connect a different store, sign in to the portal as the client's owner and use Reconnect Shopify on Store details, or contact support.</p>
                         @endif
                     </div>
                 @else
