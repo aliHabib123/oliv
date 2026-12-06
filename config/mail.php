@@ -115,4 +115,12 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    /* Markdown emails in YottoCode's colours (resources/views/vendor/mail). */
+    'markdown' => [
+        'theme' => 'yottocode',
+        'paths' => [
+            resource_path('views/vendor/mail'),
+        ],
+    ],
+
 ];

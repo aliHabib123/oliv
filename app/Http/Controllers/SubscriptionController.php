@@ -2,21 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Models\Addon;
 use App\Models\Package;
 use App\Models\Subscription;
 use App\Models\Tenant;
-use App\Models\TenantAddon;
 use App\Models\User;
+use App\Services\Billing\StripeBilling;
+use App\Services\Billing\SubscriptionActivation;
 use App\Services\CountryPricingService;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Stripe\Checkout\Session as StripeSession;
-use Stripe\Product;
 use Stripe\Stripe;
 use Stripe\Webhook;
 
@@ -286,34 +286,55 @@ class SubscriptionController extends Controller
         }
     }
 
-    public function success(Request $request)
+    /**
+     * Stripe's return page. Onboarding opens only once Stripe says the session is paid; if the
+     * webhook hasn't landed yet the sign-up is activated here (same path, runs once).
+     */
+    public function success(Request $request, StripeBilling $stripe, SubscriptionActivation $activation)
     {
         $sessionId = $request->query('session_id');
 
-        if (! $sessionId) {
+        if (! is_string($sessionId) || $sessionId === '') {
             return redirect()->route('subscriptions.index');
         }
 
-        // Resolve the tenant from the Stripe session so we can hand off to onboarding.
-        $onboardingUrl = null;
         try {
-            Stripe::setApiKey(config('services.stripe.secret'));
-            $session = StripeSession::retrieve($sessionId);
-            $tenantId = $session->metadata->tenant_id ?? null;
-
-            if ($tenantId && $tenant = Tenant::find($tenantId)) {
-                $onboardingUrl = ShopifyOnboardingController::signedShowUrl($tenant);
-            }
+            $session = $stripe->checkoutSession($sessionId);
         } catch (\Throwable $e) {
-            Log::warning('Could not resolve tenant for onboarding handoff', [
-                'session_id' => $sessionId,
-                'error' => $e->getMessage(),
+            Log::warning('Stripe success page: checkout session not found', ['error' => $e->getMessage()]);
+
+            return view('subscriptions.success', ['state' => 'unknown']);
+        }
+
+        $tenant = Tenant::find($session->metadata->tenant_id ?? null);
+
+        if (! $tenant) {
+            return view('subscriptions.success', ['state' => 'unknown']);
+        }
+
+        if (! StripeBilling::isPaid($session)) {
+            $subscription = $tenant->subscriptions()->whereKey($session->metadata->subscription_id ?? null)->first();
+
+            return view('subscriptions.success', [
+                // A completed session still being paid (e.g. a delayed method) is worth waiting for.
+                'state' => ($session->status ?? null) === 'complete' ? 'confirming' : 'unpaid',
+                'paymentUrl' => $subscription?->status === 'pending_payment'
+                    ? route('subscriptions.payment', ['tenant' => $tenant->id, 'subscription' => $subscription->id])
+                    : null,
             ]);
         }
 
+        try {
+            $activation->activate($session);
+        } catch (\Throwable $e) {
+            Log::error('Stripe success page: activation failed', ['tenant_id' => $tenant->id, 'error' => $e->getMessage()]);
+
+            return view('subscriptions.success', ['state' => 'confirming']);
+        }
+
         return view('subscriptions.success', [
-            'sessionId' => $sessionId,
-            'onboardingUrl' => $onboardingUrl,
+            'state' => 'paid',
+            'onboardingUrl' => OnboardingLink::resume($tenant->refresh()),
         ]);
     }
 
@@ -345,6 +366,7 @@ class SubscriptionController extends Controller
         // Handle the event based on type
         switch ($event->type) {
             case 'checkout.session.completed':
+                // Throws when activation fails (e.g. Stripe unreachable): the 500 makes Stripe retry.
                 $this->handleCheckoutCompleted($event);
                 break;
 
@@ -371,101 +393,17 @@ class SubscriptionController extends Controller
         return response()->json(['status' => 'success']);
     }
 
-    private function handleCheckoutCompleted($event)
+    private function handleCheckoutCompleted($event): void
     {
         $session = $event->data->object;
-        $subscriptionId = $session->metadata->subscription_id ?? null;
-        $tenantId = $session->metadata->tenant_id ?? null;
 
         Log::info('Webhook: Checkout completed', [
-            'subscription_id' => $subscriptionId,
-            'tenant_id' => $tenantId,
-            'stripe_subscription_id' => $session->subscription ?? 'NULL',
+            'subscription_id' => $session->metadata->subscription_id ?? null,
+            'tenant_id' => $session->metadata->tenant_id ?? null,
+            'stripe_subscription_id' => $session->subscription ?? null,
         ]);
 
-        if (! $subscriptionId || ! $tenantId) {
-            Log::error('Missing metadata in checkout webhook', ['metadata' => $session->metadata]);
-
-            return;
-        }
-
-        try {
-            DB::beginTransaction();
-
-            $subscription = Subscription::findOrFail($subscriptionId);
-            $subscription->update([
-                'status' => 'active',
-                'stripe_subscription_id' => $session->subscription,
-            ]);
-
-            $tenant = Tenant::findOrFail($tenantId);
-            $tenant->update(['status' => 'active']);
-
-            // Fetch Stripe subscription to get all subscription items with their IDs
-            Stripe::setApiKey(config('services.stripe.secret'));
-            $stripeSubscription = \Stripe\Subscription::retrieve($session->subscription);
-
-            // Create tenant_addon records for selected addons
-            $selectedAddons = json_decode($subscription->selected_addons, true) ?? [];
-            if (! empty($selectedAddons)) {
-                // Get addon details to match with Stripe items
-                $addons = Addon::whereIn('id', $selectedAddons)->get()->keyBy('id');
-
-                foreach ($selectedAddons as $addonId) {
-                    $addon = $addons[$addonId] ?? null;
-                    if (! $addon) {
-                        continue;
-                    }
-
-                    // Find matching Stripe subscription item by product name
-                    $stripeItemId = null;
-                    foreach ($stripeSubscription->items->data as $item) {
-                        // Stripe item name should match addon name
-                        if (isset($item->price->product) && is_string($item->price->product)) {
-                            $product = Product::retrieve($item->price->product);
-                            if ($product->name === $addon->name) {
-                                $stripeItemId = $item->id;
-                                break;
-                            }
-                        }
-                    }
-
-                    TenantAddon::create([
-                        'tenant_id' => $tenantId,
-                        'addon_id' => $addonId,
-                        'stripe_subscription_item_id' => $stripeItemId,
-                        'status' => 'active',
-                        'subscribed_at' => now(),
-                        'expires_at' => null,
-                    ]);
-                }
-
-                Log::info('Tenant addons created with Stripe item IDs', [
-                    'tenant_id' => $tenantId,
-                    'addon_ids' => $selectedAddons,
-                ]);
-            }
-
-            DB::commit();
-
-            Log::info('Subscription activated', [
-                'subscription_id' => $subscriptionId,
-                'stripe_subscription_id' => $session->subscription,
-            ]);
-
-            // TODO: Send welcome email
-            $user = User::where('tenant_id', $tenantId)->where('email', $tenant->email)->first();
-            if ($user) {
-                // Mail::to($user->email)->send(new WelcomeEmail($user, $tenant));
-            }
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Checkout webhook failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-        }
+        app(SubscriptionActivation::class)->activate($session);
     }
 
     private function handlePaymentSucceeded($event)

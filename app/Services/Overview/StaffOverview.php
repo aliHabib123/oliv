@@ -4,7 +4,7 @@ namespace App\Services\Overview;
 
 use App\Enums\AppStatus;
 use App\Models\CheckoutSession;
-use Illuminate\Support\Arr;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -250,31 +250,13 @@ class StaffOverview
                     'token_expires_at' => $row->shopify_admin_token_expires_at ? Carbon::parse($row->shopify_admin_token_expires_at) : null,
                     'has_refresh_token' => (bool) $row->has_refresh_token,
                     'active_subscription' => isset($activeSubscriptions[(int) $row->id]),
-                    'done' => $this->stepsDone($config, $connected),
+                    'done' => OnboardingLink::stepsDone($config, $connected),
                     'app_status' => (string) $row->app_status,
                     'app_status_reason' => $row->app_status_reason !== null ? (string) $row->app_status_reason : null,
                     'app_status_changed_at' => $row->app_status_changed_at ? Carbon::parse($row->app_status_changed_at) : null,
                 ];
             })
             ->values();
-    }
-
-    /**
-     * Steps finished, read from what each step saves. A later step implies the earlier ones.
-     *
-     * 4 complete (onboarding.completed_at; saving store info completes onboarding),
-     * 3 categories (categories.collection_ids), 2 branding (basic.app_name),
-     * 1 store connected (Shopify domain + admin token). Sign-up has no template step (card 3.22).
-     */
-    private function stepsDone(array $config, bool $connected): int
-    {
-        return match (true) {
-            filled(Arr::get($config, 'onboarding.completed_at')) => self::complete(),
-            filled(Arr::get($config, 'categories.collection_ids')) => 3,
-            filled(Arr::get($config, 'basic.app_name')) => 2,
-            $connected => 1,
-            default => 0,
-        };
     }
 
     /** `done` of a client whose onboarding is complete: the last step, "Complete". */

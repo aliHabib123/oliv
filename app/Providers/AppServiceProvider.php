@@ -4,12 +4,14 @@ namespace App\Providers;
 
 use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Responses\CustomerError;
+use App\Http\Responses\PortalLoginResponse;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Overview\StaffOverview;
 use App\Services\PublishChecklist;
 use BladeUI\Icons\Factory as IconFactory;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -37,6 +39,9 @@ class AppServiceProvider extends ServiceProvider
 
             return $app->make(CommerceManager::class)->forTenant($tenant, $app['request']->attributes->get(ResolveCommerceContext::ATTRIBUTE));
         });
+
+        // Card 6.8: owners who haven't finished onboarding sign in to the step they stopped at.
+        $this->app->bind(LoginResponse::class, PortalLoginResponse::class);
 
         // Icons heroicons doesn't have (resources/svg), used as "yc-<name>", e.g. the welcome
         // screens' leaf icon.

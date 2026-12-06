@@ -30,6 +30,9 @@ class Tenant extends Model
      */
     protected $fillable = [
         'name',
+        'email',
+        'phone',
+        'website',
         'app_key',
         'shopify_shop_domain',
         'shopify_storefront_token',
@@ -293,5 +296,10 @@ class Tenant extends Model
     public function paymentGateways()
     {
         return $this->hasMany(PaymentGateway::class);
+    }
+
+    public function subscriptions()
+    {
+        return $this->hasMany(Subscription::class);
     }
 }

@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Services\Billing;
+
+use Stripe\Checkout\Session as StripeSession;
+use Stripe\Product;
+use Stripe\Stripe;
+use Stripe\Subscription as StripeSubscription;
+
+/**
+ * The Stripe calls of the platform subscription (sign-up and its webhook), in one place so tests
+ * can swap them for a fake. Unrelated to the shoppers' checkout payment providers.
+ */
+class StripeBilling
+{
+    public function checkoutSession(string $id): StripeSession
+    {
+        $this->authenticate();
+
+        return StripeSession::retrieve($id);
+    }
+
+    public function subscription(string $id): StripeSubscription
+    {
+        $this->authenticate();
+
+        return StripeSubscription::retrieve($id);
+    }
+
+    public function productName(string $id): ?string
+    {
+        $this->authenticate();
+
+        return Product::retrieve($id)->name;
+    }
+
+    /** Paid per Stripe: completed and paid (or nothing to pay, e.g. a 100% coupon). */
+    public static function isPaid(object $session): bool
+    {
+        return ($session->status ?? null) === 'complete'
+            && in_array($session->payment_status ?? null, ['paid', 'no_payment_required'], true);
+    }
+
+    private function authenticate(): void
+    {
+        Stripe::setApiKey(config('services.stripe.secret'));
+    }
+}

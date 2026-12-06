@@ -5,6 +5,7 @@ namespace App\Support\Onboarding;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -14,6 +15,14 @@ use Illuminate\Support\Facades\URL;
  */
 final class OnboardingLink
 {
+    /** Each step's page, in order: the page of a client that finished N steps is STEPS[N]. */
+    public const STEPS = [
+        'onboarding.shopify.show',
+        'onboarding.branding.show',
+        'onboarding.categories.show',
+        'onboarding.store-info.show',
+    ];
+
     public static function to(string $route, Tenant $tenant): string
     {
         return URL::temporarySignedRoute(
@@ -29,11 +38,45 @@ final class OnboardingLink
         return self::to('onboarding.shopify.show', $tenant);
     }
 
+    /** The step the client stopped at (card 6.8), or null once onboarding is complete. */
+    public static function resume(Tenant $tenant): ?string
+    {
+        $connected = filled($tenant->shopify_shop_domain) && filled($tenant->shopify_admin_token);
+        $route = self::STEPS[self::stepsDone(self::config($tenant), $connected)] ?? null;
+
+        return $route ? self::to($route, $tenant) : null;
+    }
+
+    /**
+     * Steps finished, read from what each step saves. A later step implies the earlier ones.
+     *
+     * 4 complete (onboarding.completed_at; saving store info completes onboarding),
+     * 3 categories (categories.collection_ids), 2 branding (basic.app_name),
+     * 1 store connected (Shopify domain + admin token). Sign-up has no template step (card 3.22).
+     */
+    public static function stepsDone(array $config, bool $connected): int
+    {
+        return match (true) {
+            filled(Arr::get($config, 'onboarding.completed_at')) => count(self::STEPS),
+            filled(Arr::get($config, 'categories.collection_ids')) => 3,
+            filled(Arr::get($config, 'basic.app_name')) => 2,
+            $connected => 1,
+            default => 0,
+        };
+    }
+
     public static function isCompleted(Tenant $tenant): bool
     {
-        $config = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config ?? [];
+        return filled(Arr::get(self::config($tenant), 'onboarding.completed_at'));
+    }
 
-        return filled($config['onboarding']['completed_at'] ?? null);
+    /**
+     * Signed up but Stripe hasn't confirmed the payment yet (card 6.8). Staff-created clients
+     * never have this status, so they onboard without a subscription.
+     */
+    public static function awaitingPayment(Tenant $tenant): bool
+    {
+        return $tenant->status === 'pending_payment';
     }
 
     /** May replace the client's connected Shopify store: its owner, or staff. */
@@ -49,5 +92,10 @@ final class OnboardingLink
             && $user->hasRole('owner')
             && $user->tenant_id !== null
             && (int) $user->tenant_id === (int) $tenant->id;
+    }
+
+    private static function config(Tenant $tenant): array
+    {
+        return AppConfiguration::where('tenant_id', $tenant->id)->first()?->config ?? [];
     }
 }

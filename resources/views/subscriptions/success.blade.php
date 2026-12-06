@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Payment Successful - YottoCode</title>
+    {{-- Card 6.8: $state is paid, confirming (checks again until Stripe confirms), unpaid or unknown. --}}
+    @if ($state === 'confirming')
+        <meta http-equiv="refresh" content="5">
+    @endif
+    <title>{{ $state === 'paid' ? 'Payment Successful' : 'Payment' }} - YottoCode</title>
     @include('partials.yottocode-head')
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -17,6 +21,7 @@
     <div class="flex-1 px-4 sm:px-6 lg:px-8" style="padding-top: 5rem; display: flex; flex-direction: column;">
         <div class="max-w-2xl mx-auto pt-8 flex-grow w-full">
             <div class="bg-white rounded-lg shadow-lg p-8 mb-8">
+                @if ($state === 'paid')
                 <div class="text-center mb-8">
                     <div class="mx-auto flex items-center justify-center h-20 w-20 rounded-full mb-6" style="background-color: rgba(42, 171, 238, 0.1);">
                         <svg class="h-12 w-12" style="color: #2aabee;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -25,7 +30,7 @@
                     </div>
                     <h1 class="text-3xl font-bold text-gray-900 mb-3">Payment Successful!</h1>
                     <p class="text-lg text-gray-600 mb-2">Your subscription is now active</p>
-                    <p class="text-sm text-gray-500">A confirmation email has been sent to your email address</p>
+                    <p class="text-sm text-gray-500">We've emailed you a link to set up your app, so you can continue later</p>
                 </div>
 
                 <div class="rounded-lg p-6 mb-6" style="background-color: rgba(42, 171, 238, 0.05); border: 1px solid rgba(42, 171, 238, 0.2);">
@@ -53,9 +58,38 @@
                 <div class="text-center">
                     <a href="{{ $onboardingUrl ?? '/admin/login' }}"
                         class="yc-btn inline-block w-full text-center py-4 px-6 transition font-semibold text-lg shadow-lg">
-                        {{ isset($onboardingUrl) && $onboardingUrl ? 'Start setting up your app' : 'Login to Dashboard' }}
+                        {{ $onboardingUrl ? 'Start setting up your app' : 'Login to Dashboard' }}
                     </a>
                 </div>
+
+                @elseif ($state === 'confirming')
+                <div class="text-center mb-8">
+                    <svg class="animate-spin h-12 w-12 mx-auto mb-6" style="color: #2aabee;" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <h1 class="text-3xl font-bold text-gray-900 mb-3">We're confirming your payment</h1>
+                    <p class="text-lg text-gray-600">This usually takes a few seconds. This page opens setup as soon as your payment is confirmed.</p>
+                </div>
+                @elseif ($state === 'unpaid')
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-bold text-gray-900 mb-3">Your payment isn't complete</h1>
+                    <p class="text-lg text-gray-600">We haven't received your payment, so your subscription isn't active yet.</p>
+                </div>
+                @if (! empty($paymentUrl))
+                <div class="text-center">
+                    <a href="{{ $paymentUrl }}" class="yc-btn inline-block w-full text-center py-4 px-6 transition font-semibold text-lg shadow-lg">Return to payment</a>
+                </div>
+                @endif
+                @else
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-bold text-gray-900 mb-3">We couldn't find this payment</h1>
+                    <p class="text-lg text-gray-600">If you've paid, sign in to your dashboard with your email and password to continue setting up your app.</p>
+                </div>
+                <div class="text-center">
+                    <a href="/admin/login" class="yc-btn inline-block w-full text-center py-4 px-6 transition font-semibold text-lg shadow-lg">Login to Dashboard</a>
+                </div>
+                @endif
 
                 <div class="mt-8 text-center text-sm text-gray-600">
                     <p>Need help? Contact our support team at <a href="mailto:support@yottocode.com" class="transition" style="color: #2aabee;" onmouseover="this.style.color='#b3e6ff'" onmouseout="this.style.color='#2aabee'">support@yottocode.com</a></p>
