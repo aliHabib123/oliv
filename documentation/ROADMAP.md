@@ -328,7 +328,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] When every line is ticked, the status moves from Setting up to Ready to publish (5.3) and staff are notified
 
 **5.5 Setup guides in the portal `[Portal]`** — was B21 (text first)
-- [ ] Short written guides linked next to the form they explain: each payment provider (where its keys are and which portal field each goes in), the home screen editor, creating a Firebase project and adding YottoCode as Owner, opening Apple and Google developer accounts and inviting YottoCode; Shopify step help (products must be published to the app's sales channel). Places for screenshots marked; screenshots and videos later 🔑
+- [x] Short written guides linked next to the form they explain: each payment provider (where its keys are and which portal field each goes in), the home screen editor, creating a Firebase project and adding YottoCode as Owner, opening Apple and Google developer accounts and inviting YottoCode; Shopify step help (products must be published to the app's sales channel). Places for screenshots marked; screenshots and videos later 🔑
 
 ### Phase M5 · Build pipeline `[Mobile]`
 **M5.1 CI skips the screenshot tests** — Ali, 6 Dec
