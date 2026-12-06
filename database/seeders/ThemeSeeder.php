@@ -7,18 +7,51 @@ use Illuminate\Database\Seeder;
 
 class ThemeSeeder extends Seeder
 {
+    /**
+     * Creates missing built-in themes and adds keys they lack (e.g. a new token), never replacing
+     * an existing value: staff edit themes on the Design system page (card 6.5), and changing
+     * shipped values is the job of a data migration. Only a real change saves (and bumps every
+     * client's cache); MySQL reorders JSON object keys, so comparison ignores key order.
+     */
     public function run(): void
     {
         foreach (self::themes() as $attributes) {
             $theme = Theme::firstOrNew(['key' => $attributes['key']]);
 
-            // MySQL reorders JSON object keys; only a real change may save (and bump every client's cache)
-            if ($theme->exists && self::normalize($theme->only(array_keys($attributes))) === self::normalize($attributes)) {
+            if (! $theme->exists) {
+                $theme->fill($attributes)->save();
+
                 continue;
             }
 
-            $theme->fill($attributes)->save();
+            $filled = [];
+
+            foreach ($attributes as $name => $value) {
+                $filled[$name] = self::addMissing($theme->getAttribute($name), $value);
+            }
+
+            if (self::normalize($theme->only(array_keys($attributes))) !== self::normalize($filled)) {
+                $theme->fill($filled)->save();
+            }
         }
+    }
+
+    /** The existing value, with any object keys of $default it lacks added (recursively). */
+    private static function addMissing(mixed $existing, mixed $default): mixed
+    {
+        if ($existing === null) {
+            return $default;
+        }
+
+        if (! is_array($existing) || ! is_array($default) || array_is_list($existing) || array_is_list($default)) {
+            return $existing;
+        }
+
+        foreach ($default as $key => $value) {
+            $existing[$key] = array_key_exists($key, $existing) ? self::addMissing($existing[$key], $value) : $value;
+        }
+
+        return $existing;
     }
 
     private static function normalize(mixed $value): mixed

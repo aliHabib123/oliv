@@ -74,12 +74,35 @@ class ThemeTest extends TestCase
         $this->assertSame('2026-01-01 00:00:00', DB::table('themes')->where('id', $theme->id)->value('updated_at'));
         $this->assertSame($key, HomeTabCache::key($tenant->id, 'v2'));
 
-        DB::table('themes')->where('id', $theme->id)->update(['name' => 'Old name']);
+        // A missing token key is added back (and the cache bumped).
+        DB::table('themes')->where('id', $theme->id)->update([
+            'tokens' => json_encode(array_diff_key($theme->tokens, ['font_weights' => true])),
+        ]);
 
         $this->seed(ThemeSeeder::class);
 
-        $this->assertSame('Fashion', $theme->fresh()->name);
+        $this->assertSame(['heading' => 600, 'price' => 600, 'button' => 500], $theme->fresh()->tokens['font_weights']);
         $this->assertNotSame($key, HomeTabCache::key($tenant->id, 'v2'));
+    }
+
+    public function test_seeder_keeps_values_staff_changed_and_creates_missing_themes(): void
+    {
+        $fashion = Theme::where('key', 'fashion')->firstOrFail();
+        $fashion->applyDesignSystem([
+            'spacing' => ['md' => 20],
+            'section_gap' => 'lg',
+            'font_weights' => ['heading' => 700, 'price' => 800, 'button' => 600],
+            'color_roles' => ['selected_tab' => 'primary', 'price' => 'text_primary', 'button' => 'secondary'],
+        ]);
+        $fashion->name = 'Fashion (edited)';
+        $fashion->save();
+        $edited = $fashion->fresh()->only(['name', 'tokens', 'image_ratios', 'allowed_sections', 'default_order']);
+        Theme::where('key', 'grocery')->delete();
+
+        $this->seed(ThemeSeeder::class);
+
+        $this->assertSame($edited, $fashion->fresh()->only(['name', 'tokens', 'image_ratios', 'allowed_sections', 'default_order']));
+        $this->assertSame(self::fixtureTheme('grocery'), Theme::where('key', 'grocery')->firstOrFail()->toContract());
     }
 
     #[DataProvider('seededThemes')]

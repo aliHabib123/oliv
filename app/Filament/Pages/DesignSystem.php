@@ -152,6 +152,8 @@ class DesignSystem extends Page implements HasForms
 
     public function save(): void
     {
+        abort_unless(static::canAccess(), 403);
+
         $state = $this->form->getState();
         $theme = Theme::findOrFail($state['theme_id']);
 

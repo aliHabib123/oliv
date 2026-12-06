@@ -160,6 +160,46 @@ class DesignSystemPageTest extends TestCase
         $this->assertSame($tokens, $this->theme('fashion')->tokens);
     }
 
+    public function test_save_is_refused_once_the_user_is_no_longer_staff(): void
+    {
+        $staff = $this->makeStaff();
+        $tokens = $this->theme('fashion')->tokens;
+
+        $page = Livewire::actingAs($staff)
+            ->test(DesignSystem::class)
+            ->set('data.section_gap', 'xl');
+
+        $staff->removeRole('super_admin');
+        $staff->assignRole('owner');
+
+        $page->call('save')->assertForbidden();
+
+        $this->assertSame($tokens, $this->theme('fashion')->tokens);
+    }
+
+    public function test_migration_forgets_the_cached_home_of_the_themes_clients(): void
+    {
+        $migration = require database_path(self::MIGRATION);
+        $grocery = Tenant::create(['name' => 'Fresh Mart', 'status' => 'active', 'theme_id' => $this->theme('grocery')->id]);
+        $noTheme = Tenant::create(['name' => 'Legacy', 'status' => 'active']);
+        DB::table('tenants')->where('id', $noTheme->id)->update(['theme_id' => null]);
+
+        $migration->down();
+        foreach ([$grocery, $noTheme] as $tenant) {
+            $home = $this->getJson('/api/v1/home', ['X-App-Key' => $tenant->app_key])->assertOk();
+            $this->assertNull($home->json('theme.tokens.section_gap'), 'cached without the keys');
+        }
+
+        $migration->up();
+
+        $this->assertSame('xl', $this->getJson('/api/v1/home', ['X-App-Key' => $grocery->app_key])->json('theme.tokens.section_gap'));
+        $this->assertSame('md', $this->getJson('/api/v1/home', ['X-App-Key' => $noTheme->app_key])->json('theme.tokens.section_gap'));
+
+        $migration->down();
+
+        $this->assertNull($this->getJson('/api/v1/home', ['X-App-Key' => $grocery->app_key])->json('theme.tokens.section_gap'));
+    }
+
     public function test_migration_fills_defaults_by_theme_keeps_staff_values_and_rolls_back(): void
     {
         $migration = require database_path(self::MIGRATION);

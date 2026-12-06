@@ -44,17 +44,24 @@ class Theme extends Model
     protected static function booted(): void
     {
         static::updated(function (Theme $theme): void {
-            DB::afterCommit(function () use ($theme): void {
-                $tenantIds = Tenant::where('theme_id', $theme->id)
-                    ->when($theme->key === self::DEFAULT_KEY, fn ($query) => $query->orWhereNull('theme_id'))
-                    ->pluck('id');
-
-                foreach ($tenantIds as $tenantId) {
-                    HomeTabCache::forgetTenant($tenantId);
-                    LandingPageCache::forgetTenant($tenantId);
-                }
-            });
+            DB::afterCommit(fn () => self::forgetClientCaches($theme->id, $theme->key));
         });
+    }
+
+    /**
+     * Forget the cached Home and landing pages of every client on this theme (clients with no
+     * theme use the default one). Also used by data migrations that write themes directly.
+     */
+    public static function forgetClientCaches(int $themeId, string $key): void
+    {
+        $tenantIds = Tenant::where('theme_id', $themeId)
+            ->when($key === self::DEFAULT_KEY, fn ($query) => $query->orWhereNull('theme_id'))
+            ->pluck('id');
+
+        foreach ($tenantIds as $tenantId) {
+            HomeTabCache::forgetTenant($tenantId);
+            LandingPageCache::forgetTenant($tenantId);
+        }
     }
 
     public function tenants(): HasMany

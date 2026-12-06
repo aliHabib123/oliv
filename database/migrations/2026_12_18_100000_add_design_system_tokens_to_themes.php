@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Theme;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,8 +10,8 @@ use Illuminate\Support\Facades\DB;
  * other theme gets the Fashion-style standard (gap "md", weights 600/600/500, accent tabs and
  * prices, primary buttons). Only missing keys are added, so a re-run never overwrites values
  * staff set on the Design system page. The keys go right after tokens.spacing, where the
- * contract fixtures have them. down() removes the three keys. Cached /v1/home answers pick the
- * change up within HomeTabCache::TTL (5 minutes).
+ * contract fixtures have them. down() removes the three keys. Each changed theme's clients get
+ * their cached Home and landing pages forgotten, so /v1/home serves the keys straight away.
  */
 return new class extends Migration
 {
@@ -65,6 +66,8 @@ return new class extends Migration
                     'tokens' => json_encode($changed),
                     'updated_at' => now(),
                 ]);
+
+                Theme::forgetClientCaches($row->id, $row->key);
             }
         }
     }
