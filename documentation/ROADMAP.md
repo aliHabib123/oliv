@@ -320,8 +320,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] In Test Mode only, a "Test payment" button per provider (Tabby, Tamara, Tap, Amazon Payment Services) creates a small sandbox payment through the provider's hosted payment page and opens it for staff; the page then shows whether the payment and its webhook/confirmation came back. Server side only; tests with faked provider answers
 
 **5.3 App status on the dashboard + emails `[Portal]` `[API]`** — was B22
-- [ ] App status on the client: Setting up → Ready to publish → Building → In review → Needs your action (reason in plain words) → Live; staff change it on the Client form; shown as a section on the client's dashboard
-- [ ] The client's owner gets an email on every status change (queued, in the client's default language)
+- [x] App status on the client: Setting up → Ready to publish → Building → In review → Needs your action (reason in plain words) → Live; staff change it on the Client form; shown as a section on the client's dashboard
+- [x] The client's owner gets an email on every status change (queued, in the client's default language)
 
 **5.4 "Ready to publish" checklist `[Portal]`** — was B23; needs 5.1, 5.3
 - [ ] Client dashboard checklist of what is done and missing: Shopify connected, a payment provider that passed "Test connection" (4.2), home screen published, branding and store details filled in, app icon and splash uploaded (5.1); each line links to its page. Store listing and Apple/Google invites are added when B28/B21 exist
