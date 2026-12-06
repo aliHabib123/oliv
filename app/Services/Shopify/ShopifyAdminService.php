@@ -489,13 +489,52 @@ class ShopifyAdminService
         return $result;
     }
 
+    /**
+     * Card 6.6: delete the app's subscriptions for these topics. Lists only this app's
+     * subscriptions, so other apps on the shop are untouched. A subscription already gone counts
+     * as deleted.
+     *
+     * @param  list<string>  $topics  e.g. ['ORDERS_CREATE']
+     * @return list<string> the topics that had a subscription
+     *
+     * @throws \RuntimeException
+     */
+    public function deleteWebhookSubscriptions(Tenant $tenant, array $topics): array
+    {
+        $query = <<<'GRAPHQL'
+            query webhookSubscriptions($topics: [WebhookSubscriptionTopic!]) {
+                webhookSubscriptions(first: 100, topics: $topics) {
+                    nodes { id topic uri }
+                }
+            }
+        GRAPHQL;
+
+        $existing = collect($this->adminGraphql($tenant, $query, ['topics' => $topics])['webhookSubscriptions']['nodes'] ?? [])
+            ->filter(fn ($node) => is_array($node) && in_array($node['topic'] ?? null, $topics, true));
+
+        foreach ($existing as $subscription) {
+            $this->webhookMutation($tenant, 'webhookSubscriptionDelete', <<<'GRAPHQL'
+                mutation webhookSubscriptionDelete($id: ID!) {
+                    webhookSubscriptionDelete(id: $id) {
+                        deletedWebhookSubscriptionId
+                        userErrors { field message }
+                    }
+                }
+            GRAPHQL, ['id' => $subscription['id']]);
+        }
+
+        return $existing->pluck('topic')->unique()->values()->all();
+    }
+
     private function webhookMutation(Tenant $tenant, string $root, string $mutation, array $variables): void
     {
         $payload = $this->adminGraphql($tenant, $mutation, $variables)[$root] ?? null;
 
-        // Shopify answers a concurrent duplicate with "Address for this topic has already been taken".
+        // Shopify answers a concurrent duplicate with "Address for this topic has already been taken",
+        // and a subscription deleted meanwhile with "Webhook subscription does not exist".
         $errors = collect($payload['userErrors'] ?? [])
-            ->reject(fn ($error) => str_contains(strtolower((string) ($error['message'] ?? '')), 'already been taken'));
+            ->reject(fn ($error) => str_contains(strtolower((string) ($error['message'] ?? '')), 'already been taken')
+                || ($root === 'webhookSubscriptionDelete' && str_contains(strtolower((string) ($error['message'] ?? '')), 'does not exist')));
 
         if (! is_array($payload) || $errors->isNotEmpty()) {
             throw new \RuntimeException("Shopify {$root} failed: ".($errors->pluck('message')->implode(', ') ?: 'no result'));

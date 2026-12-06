@@ -6,6 +6,7 @@ use App\Enums\AppStatus;
 use App\Enums\ShopifyConnectionState;
 use App\Jobs\SyncClientLanguages;
 use App\Services\ClientLanguages;
+use App\Services\ClientStoreReset;
 use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
 use App\Services\Overview\ClientOverview;
@@ -67,6 +68,7 @@ class Tenant extends Model
     protected $casts = [
         'app_status' => AppStatus::class,
         'app_status_changed_at' => 'datetime',
+        'store_reset_requested_at' => 'datetime',
         'home_layout' => 'array',
         'intro_config' => 'array',
         'welcome_screens' => 'array',
@@ -216,6 +218,16 @@ class Tenant extends Model
     public function appStatus(): AppStatus
     {
         return $this->app_status instanceof AppStatus ? $this->app_status : AppStatus::DEFAULT;
+    }
+
+    /**
+     * Card 6.6: a store reset was asked for and hasn't run yet. A request older than
+     * ClientStoreReset::PENDING_MINUTES is treated as lost, so the client is never stuck.
+     */
+    public function storeResetPending(): bool
+    {
+        return $this->store_reset_requested_at !== null
+            && $this->store_reset_requested_at->gt(now()->subMinutes(ClientStoreReset::PENDING_MINUTES));
     }
 
     /** Whether pushes can be sent: the client's Firebase server key is saved (card 3.20). */

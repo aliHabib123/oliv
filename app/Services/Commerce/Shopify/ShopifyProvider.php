@@ -730,6 +730,13 @@ class ShopifyProvider implements CommerceProvider
         return array_values(self::WEBHOOK_TOPICS);
     }
 
+    public function deregisterWebhooks(): array
+    {
+        $deleted = $this->admin(fn () => $this->admin->deleteWebhookSubscriptions($this->tenant, array_keys(self::WEBHOOK_TOPICS)));
+
+        return array_values(array_intersect_key(self::WEBHOOK_TOPICS, array_flip($deleted)));
+    }
+
     /**
      * No collection: Shopify's root product list only takes a search-syntax string,
      * which can't express option or facet filters. Those go through a search for

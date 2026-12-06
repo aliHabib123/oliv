@@ -72,6 +72,12 @@ class FakeCommerceProvider implements CommerceProvider
     /** Number of registerWebhooks() calls. */
     public int $webhookRegistrations = 0;
 
+    /** Number of deregisterWebhooks() calls. */
+    public int $webhookDeregistrations = 0;
+
+    /** When true, deregisterWebhooks() fails as if the store refused the request. */
+    public bool $webhooksDown = false;
+
     /** @var list<string> catalog method calls, to assert caching */
     public array $calls = [];
 
@@ -627,6 +633,17 @@ class FakeCommerceProvider implements CommerceProvider
     public function registerWebhooks(): array
     {
         $this->webhookRegistrations++;
+
+        return ['fake/event'];
+    }
+
+    public function deregisterWebhooks(): array
+    {
+        $this->webhookDeregistrations++;
+
+        if ($this->webhooksDown) {
+            throw new UnavailableException('Store unavailable.');
+        }
 
         return ['fake/event'];
     }

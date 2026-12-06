@@ -280,6 +280,11 @@ class CachingCommerceProvider implements CommerceProvider
         return $this->inner->registerWebhooks();
     }
 
+    public function deregisterWebhooks(): array
+    {
+        return $this->inner->deregisterWebhooks();
+    }
+
     public function key(string $method, array $args): string
     {
         return sprintf(

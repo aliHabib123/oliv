@@ -52,6 +52,25 @@ class AppStatusChanger
         return true;
     }
 
+    /**
+     * Card 6.6: a store reset puts the app back to "Setting up". No email: the client's owner or
+     * staff asked for the reset, and staff get their own entry about it.
+     */
+    public function restart(Tenant $tenant): void
+    {
+        if ($tenant->appStatus() === AppStatus::DEFAULT && $tenant->app_status_reason === null) {
+            return;
+        }
+
+        $tenant->forceFill([
+            'app_status' => AppStatus::DEFAULT,
+            'app_status_reason' => null,
+            'app_status_changed_at' => now(),
+        ])->save();
+
+        DB::afterCommit(fn () => Cache::forget(StaffOverview::ATTENTION_KEY));
+    }
+
     /** The language the client's emails are written in: its default language when we have the words, else English. */
     public static function emailLocale(Tenant $tenant): string
     {

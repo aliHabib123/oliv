@@ -1,0 +1,319 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AppStatus;
+use App\Jobs\ResetClientStore;
+use App\Models\AppConfiguration;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Services\AppStatusChanger;
+use App\Services\ClientStoreReset;
+use App\Services\Commerce\CommerceManager;
+use App\Support\Onboarding\OnboardingLink;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
+use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\TestCase;
+
+/**
+ * Card 6.6: "Reset store" deletes everything of one client and nothing of any other, keeps its
+ * login, team and plan, and sends it back to step 1 of onboarding.
+ */
+class ClientStoreResetTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** Tables with a tenant_id that a reset keeps: the team's logins and the plan. */
+    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons'];
+
+    private FakeCommerceProvider $store;
+
+    private Tenant $client;
+
+    private Tenant $other;
+
+    private User $owner;
+
+    private User $staff;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('public');
+        Mail::fake();
+        $this->store = FakeCommerceProvider::withSampleCatalog();
+        app(CommerceManager::class)->extend('fake', fn () => $this->store);
+
+        foreach (['super_admin', 'owner', 'admin'] as $role) {
+            Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        }
+
+        $this->client = $this->seedClient('Acme Store');
+        $this->other = $this->seedClient('Other Store');
+
+        $this->owner = User::factory()->create(['tenant_id' => $this->client->id]);
+        $this->owner->assignRole('owner');
+        $this->staff = User::factory()->create();
+        $this->staff->assignRole('super_admin');
+    }
+
+    private function seedClient(string $name): Tenant
+    {
+        $tenant = Tenant::create([
+            'name' => $name,
+            'status' => 'active',
+            'commerce_platform' => 'fake',
+            'shopify_shop_domain' => str($name)->slug().'.myshopify.com',
+            'shopify_admin_token' => 'shpat_'.$name,
+            'home_layout' => ['sections' => []],
+            'timezone' => 'Europe/London',
+            'languages' => [['code' => 'en', 'name' => 'English']],
+            'default_language' => 'en',
+        ]);
+
+        $tenant->forceFill([
+            'shopify_connected_at' => now(),
+            'welcome_screens' => [['title' => 'Hi']],
+            'intro_config' => ['enabled' => true],
+            'firebase_service_account' => ['project_id' => 'p-'.$tenant->id],
+            'firebase_android_config' => '{"android": true}',
+            'firebase_ios_config' => '<plist/>',
+            'app_icon' => Tenant::APP_ASSETS_DIRECTORY."/{$tenant->id}/icon.png",
+        ])->save();
+        app(AppStatusChanger::class)->change($tenant, AppStatus::ReadyToPublish);
+
+        $this->seedEveryTable($tenant);
+
+        $disk = Storage::disk('public');
+        foreach (ClientStoreReset::CLIENT_FOLDERS as $folder) {
+            $disk->put("{$folder}/{$tenant->id}/file.png", 'x');
+        }
+        $disk->put("app-settings/logo-{$tenant->id}.png", 'x');
+        $disk->put("card-brands/visa-{$tenant->id}.png", 'x');
+
+        DB::table('app_configurations')->where('tenant_id', $tenant->id)->update(['config' => json_encode([
+            'basic' => ['logo' => "app-settings/logo-{$tenant->id}.png"],
+            'onboarding' => ['completed_at' => now()->toIso8601String()],
+        ])]);
+        DB::table('card_brands')->where('tenant_id', $tenant->id)->update(['image' => "card-brands/visa-{$tenant->id}.png"]);
+
+        return $tenant->refresh();
+    }
+
+    /**
+     * One row in every client table the reset clears, parents before children, with every
+     * required column filled from the schema so a new column or table can't slip through.
+     */
+    private function seedEveryTable(Tenant $tenant): void
+    {
+        $ids = [];
+
+        foreach (array_reverse(ClientStoreReset::TABLES) as $table) {
+            $foreign = collect(Schema::getForeignKeys($table))
+                ->mapWithKeys(fn (array $key) => [$key['columns'][0] => $key['foreign_table']]);
+            $row = [];
+
+            foreach (Schema::getColumns($table) as $column) {
+                $name = $column['name'];
+
+                if ($column['auto_increment'] || $name === 'id') {
+                    continue;
+                }
+
+                if ($name === 'tenant_id') {
+                    $row[$name] = $tenant->id;
+                } elseif ($foreign->has($name)) {
+                    $row[$name] = $ids[$foreign[$name]] ?? null;
+                } elseif (! $column['nullable'] && $column['default'] === null) {
+                    $type = strtolower((string) $column['type_name']);
+                    $row[$name] = match (true) {
+                        str_contains($type, 'int'), str_contains($type, 'numeric'), str_contains($type, 'decimal'), str_contains($type, 'real'), str_contains($type, 'float') => 1,
+                        str_contains($type, 'date'), str_contains($type, 'time') => now()->toDateTimeString(),
+                        default => "{$table}-{$name}-{$tenant->id}",
+                    };
+                }
+            }
+
+            $ids[$table] = DB::table($table)->insertGetId($row);
+        }
+    }
+
+    /** @return array<string, int> rows per client table */
+    private function counts(Tenant $tenant): array
+    {
+        return collect(ClientStoreReset::TABLES)
+            ->mapWithKeys(fn (string $table) => [$table => DB::table($table)->where('tenant_id', $tenant->id)->count()])
+            ->all();
+    }
+
+    public function test_every_client_table_is_cleared_or_kept_on_purpose(): void
+    {
+        $withTenant = collect(Schema::getTableListing(schemaQualified: false))
+            ->filter(fn (string $table) => Schema::hasColumn($table, 'tenant_id'))
+            ->sort()->values()->all();
+
+        $handled = collect([...ClientStoreReset::TABLES, ...self::KEPT_TABLES])->sort()->values()->all();
+
+        $this->assertSame($handled, $withTenant, 'A table with tenant_id must be cleared by ClientStoreReset::TABLES or kept on purpose.');
+    }
+
+    public function test_reset_removes_everything_of_the_client_and_nothing_of_another(): void
+    {
+        $otherBefore = $this->counts($this->other);
+        $otherTenant = $this->other->getAttributes();
+        $this->assertSame(array_fill_keys(ClientStoreReset::TABLES, 1), $this->counts($this->client));
+
+        $this->assertTrue(app(ClientStoreReset::class)->request($this->client, $this->owner));
+
+        // Every client table is empty for this client.
+        $this->assertSame(array_fill_keys(ClientStoreReset::TABLES, 0), $this->counts($this->client));
+
+        $client = $this->client->refresh();
+        $this->assertNull($client->shopify_shop_domain);
+        $this->assertNull($client->shopify_admin_token);
+        $this->assertNull($client->shopify_connected_at);
+        $this->assertNull($client->home_layout);
+        $this->assertNull($client->welcome_screens);
+        $this->assertNull($client->intro_config);
+        $this->assertNull($client->languages);
+        $this->assertNull($client->firebase_service_account);
+        $this->assertNull($client->firebase_android_config);
+        $this->assertNull($client->firebase_ios_config);
+        $this->assertNull($client->app_icon);
+        $this->assertSame(Tenant::DEFAULT_TIMEZONE, $client->timezone);
+        $this->assertSame(AppStatus::DEFAULT, $client->appStatus());
+        $this->assertNull($client->app_status_reason);
+        $this->assertNull($client->store_reset_requested_at);
+        $this->assertFalse(OnboardingLink::isCompleted($client));
+        $this->assertSame(1, $this->store->webhookDeregistrations);
+
+        // The client, its owner and its team stay.
+        $this->assertSame('Acme Store', $client->name);
+        $this->assertTrue($this->owner->fresh()->hasRole('owner'));
+        $this->assertSame($client->id, $this->owner->fresh()->tenant_id);
+
+        // Files: the client's folders and own shared files go; the other client's stay.
+        $disk = Storage::disk('public');
+        foreach (ClientStoreReset::CLIENT_FOLDERS as $folder) {
+            $disk->assertMissing("{$folder}/{$client->id}/file.png");
+            $disk->assertExists("{$folder}/{$this->other->id}/file.png");
+        }
+        $disk->assertMissing("app-settings/logo-{$client->id}.png");
+        $disk->assertMissing("card-brands/visa-{$client->id}.png");
+        $disk->assertExists("app-settings/logo-{$this->other->id}.png");
+        $disk->assertExists("card-brands/visa-{$this->other->id}.png");
+
+        // The other client is untouched.
+        $this->assertSame($otherBefore, $this->counts($this->other));
+        $this->assertEquals($otherTenant, $this->other->refresh()->getAttributes());
+        $this->assertTrue(OnboardingLink::isCompleted($this->other));
+
+        // Staff are told who reset it.
+        $notification = $this->staff->notifications()->latest()->first();
+        $this->assertNotNull($notification);
+        $this->assertStringContainsString('Acme Store', $notification->data['body']);
+        $this->assertStringContainsString($this->owner->email, $notification->data['body']);
+    }
+
+    public function test_a_file_another_client_still_uses_stays(): void
+    {
+        DB::table('card_brands')->where('tenant_id', $this->other->id)->update(['image' => "card-brands/visa-{$this->client->id}.png"]);
+
+        app(ClientStoreReset::class)->reset($this->client, $this->staff);
+
+        Storage::disk('public')->assertExists("card-brands/visa-{$this->client->id}.png");
+    }
+
+    public function test_store_refusing_to_remove_webhooks_does_not_stop_the_reset(): void
+    {
+        $this->store->webhooksDown = true;
+
+        $result = app(ClientStoreReset::class)->reset($this->client, $this->staff);
+
+        $this->assertSame(array_fill_keys(ClientStoreReset::TABLES, 0), $this->counts($this->client));
+        $this->assertNull($this->client->refresh()->shopify_shop_domain);
+        $this->assertCount(1, $result['problems']);
+        $this->assertStringContainsString('acme-store.myshopify.com', $result['problems'][0]);
+
+        $notification = $this->staff->notifications()->latest()->first();
+        $this->assertSame('warning', $notification->data['status']);
+        $this->assertStringContainsString('acme-store.myshopify.com', $notification->data['body']);
+    }
+
+    public function test_running_twice_is_safe(): void
+    {
+        app(ClientStoreReset::class)->reset($this->client, $this->staff);
+        $result = app(ClientStoreReset::class)->reset($this->client->refresh(), $this->staff);
+
+        $this->assertSame([], $result['removed']);
+        $this->assertSame(1, $this->store->webhookDeregistrations, 'No store connected any more: nothing to remove.');
+    }
+
+    public function test_reset_runs_as_one_queued_job_and_blocks_a_second_request(): void
+    {
+        Bus::fake();
+
+        $this->assertTrue(app(ClientStoreReset::class)->request($this->client, $this->owner));
+        $this->assertFalse(app(ClientStoreReset::class)->request($this->client, $this->owner));
+
+        Bus::assertDispatchedTimes(ResetClientStore::class, 1);
+        Bus::assertDispatched(ResetClientStore::class, fn (ResetClientStore $job) => $job->tenantId === $this->client->id && $job->requestedById === $this->owner->id);
+        $this->assertTrue($this->client->refresh()->storeResetPending());
+        $this->assertSame(1, $this->counts($this->client)['home_tabs'], 'Nothing is deleted until the job runs.');
+
+        // A request that never ran stops blocking after a while.
+        $this->travel(ClientStoreReset::PENDING_MINUTES + 1)->minutes();
+        $this->assertFalse($this->client->refresh()->storeResetPending());
+    }
+
+    public function test_owner_may_not_reset_a_live_app_but_staff_may(): void
+    {
+        Bus::fake();
+        app(AppStatusChanger::class)->change($this->client, AppStatus::Live);
+
+        $this->assertFalse(ClientStoreReset::mayRequest($this->owner, $this->client->refresh()));
+        $this->assertFalse(app(ClientStoreReset::class)->request($this->client, $this->owner));
+        $this->assertTrue(ClientStoreReset::mayRequest($this->staff, $this->client));
+        $this->assertTrue(app(ClientStoreReset::class)->request($this->client, $this->staff));
+    }
+
+    public function test_only_the_owner_of_this_client_may_ask(): void
+    {
+        $admin = User::factory()->create(['tenant_id' => $this->client->id]);
+        $admin->assignRole('admin');
+        $otherOwner = User::factory()->create(['tenant_id' => $this->other->id]);
+        $otherOwner->assignRole('owner');
+
+        $this->assertFalse(ClientStoreReset::mayRequest($admin, $this->client));
+        $this->assertFalse(ClientStoreReset::mayRequest($otherOwner, $this->client));
+        $this->assertFalse(ClientStoreReset::mayRequest(null, $this->client));
+        $this->assertTrue(ClientStoreReset::mayRequest($this->owner, $this->client));
+    }
+
+    public function test_a_failed_job_frees_the_client_to_ask_again_and_alerts_staff(): void
+    {
+        $this->client->forceFill(['store_reset_requested_at' => now()])->save();
+
+        (new ResetClientStore($this->client->id, $this->owner->id))->failed(new \RuntimeException('database went away'));
+
+        $this->assertNull($this->client->refresh()->store_reset_requested_at);
+        $notification = $this->staff->notifications()->latest()->first();
+        $this->assertStringContainsString('database went away', $notification->data['body']);
+    }
+
+    public function test_reset_leaves_a_missing_configuration_alone(): void
+    {
+        AppConfiguration::where('tenant_id', $this->client->id)->delete();
+
+        $result = app(ClientStoreReset::class)->reset($this->client, null);
+
+        $this->assertArrayNotHasKey('app_configurations', $result['removed']);
+    }
+}

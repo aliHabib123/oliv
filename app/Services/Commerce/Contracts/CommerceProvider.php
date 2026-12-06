@@ -300,4 +300,13 @@ interface CommerceProvider
      * @return list<string> the platform's event names now subscribed
      */
     public function registerWebhooks(): array;
+
+    /**
+     * Card 6.6: remove the subscriptions registerWebhooks() made, when the client resets their
+     * store. Only YottoCode's own subscriptions go; anything else on the store is untouched.
+     * Platforms that push no events do nothing.
+     *
+     * @return list<string> the platform's event names unsubscribed
+     */
+    public function deregisterWebhooks(): array;
 }

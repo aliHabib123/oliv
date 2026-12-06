@@ -60,6 +60,42 @@ class StaffAlerts
             ]));
     }
 
+    /**
+     * Card 6.6: a client's store was reset (by its owner or by staff). Logged and sent to every staff
+     * user, once per reset, with who asked for it and what was removed.
+     *
+     * @param  array<string, int>  $removed  rows removed per table
+     * @param  list<string>  $problems  what could not be cleaned up, for staff to finish by hand
+     */
+    public function clientStoreReset(Tenant $tenant, ?User $requestedBy, array $removed, array $problems = []): void
+    {
+        $by = $requestedBy === null ? 'unknown user' : ($requestedBy->hasRole('super_admin') ? "staff ({$requestedBy->email})" : "their owner ({$requestedBy->email})");
+
+        Log::info('Client store reset', [
+            'tenant_id' => $tenant->id,
+            'requested_by' => $requestedBy?->id,
+            'removed' => $removed,
+            'problems' => $problems,
+        ]);
+
+        $body = sprintf('Client "%s" was reset by %s and is back on step 1 of onboarding. Removed %d records.', $tenant->name, $by, array_sum($removed));
+
+        if ($problems !== []) {
+            $body .= ' To finish by hand: '.implode(' ', $problems);
+        }
+
+        $this->notifyStaff("store-reset:{$tenant->id}", Notification::make()
+            ->title('Client store reset')
+            ->body($body)
+            ->status($problems === [] ? 'info' : 'warning')
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
     /** Every staff user (super_admin) gets it in the admin panel's notifications. */
     private function notifyStaff(string $key, Notification $notification): void
     {
