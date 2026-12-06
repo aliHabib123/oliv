@@ -339,6 +339,54 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ---
 
+## Week 6 — 21–27 Dec (Ali, 6 Dec decisions)
+
+### Phase 6 · Client control and design system `[Portal & API]`
+**6.1 Icon and splash from the client's own branding `[Portal]` `[API]`** — Ali, 6 Dec; app side is M6.1
+- [ ] Client users (owner, admin) upload the app icon and splash image on their Branding page (staff keep it on the Client form); the separate icon background colour from 5.1 is removed: the icon background is the client's brand **accent** colour
+- [ ] A splash or icon that is too small, not square or otherwise invalid is refused on upload; without a valid icon and splash the client is not "Ready to publish" (5.4 lines updated)
+- [ ] `client:app-assets` exports the icon, the splash, the splash colour and the accent colour as the icon background; the portal's data always wins over anything in `clients/<client>.json`
+
+**6.2 Status, checklist and payment-provider rules `[Portal]` `[API]`** — Ali, 6 Dec (5.3/5.4 questions)
+- [ ] App status stays out of the mobile API; clients in "Needs your action" appear on the staff attention list
+- [ ] Status emails name a support address from config (`YOTTOCODE_SUPPORT_EMAIL`, default info@yottocode.com) and set it as reply-to
+- [ ] "Ready to publish" needs a payment provider that passed "Test connection" with **live** keys, and store details name, contact email and phone
+- [ ] Stripe, PayPal and Telr are hidden from new clients (no Test connection for them); existing gateways keep working
+
+**6.3 Payment and Shopify clean-ups `[API]` `[Portal]`** — Ali, 6 Dec (recommendations accepted)
+- [ ] Remove APS `sha_response_phrase` completely (field, config, docs, tests)
+- [ ] `shopify_client_secret` stored encrypted (cast + migration that encrypts existing values)
+- [ ] Clients can reconnect Shopify from a portal page (Store details or Integrations), not only from the sign-up link
+- [ ] Recorded as accepted, no code change: paid-twice alert also from webhooks; late Tamara approval not charged + staff alert; shop/redact keeps the client with emptied financial records; text only in a removed language dropped on next save
+
+**6.4 Portal clean-ups `[Portal]`** — Ali, 6 Dec (2.3 questions)
+- [ ] Delete the old JSON home layouts in `storage/app/templates` and any code that reads them
+- [ ] Payment provider secret keys visible only to client owners and staff, not editors (masked + not sent to the page)
+- [ ] Sidebar "Users" renamed "Team"; the onboarding Theme page's old inline navy styles moved to the portal styling
+
+**6.5 Design system page `[Portal]` `[API]`** — Ali, 6 Dec; app side is M6.2
+- [ ] Staff-only "Design system" page per theme: spacing scale and section gap (one gap used everywhere on Home, also above the first section), font weights for heading/price/button, and colour roles (which brand colour is used for selected tabs, prices, buttons); served in the theme in `/v1/home` (contract updated)
+- [ ] Defaults: Fashion selected tabs and prices use the accent colour; Grocery keeps its current weights; every theme uses its standard section gap
+
+**6.6 Reset my store `[Portal]` `[API]`** — Ali, 6 Dec
+- [ ] "Reset store" for the client owner (in Store details, danger zone): typed confirmation with the store name, then every piece of the client's data is deleted (home tabs, welcome screens, landing pages, branding and uploaded files, categories, payment providers, Firebase files, Shopify connection and webhooks, devices, carts and checkouts, app status) and the owner lands on step 1 of onboarding; the owner's login and team stay
+- [ ] Not offered once the app status is Live (staff can still reset from the Client form); runs as one queued job, logged for staff; tests prove nothing of the client is left and other clients are untouched
+
+**6.7 Launch checklist document `[Ops]`**
+- [ ] `documentation/LAUNCH_CHECKLIST.md`: every pre-deploy and pre-launch 🔑 from ROADMAP_STATUS and card-notes in one place, grouped: security (rotate the Storefront token, Tamara tokens, APS access codes; clear the APS Transaction Feedback URL), sandbox checks per payment provider, Shopify app settings (scopes, protected customer data, compliance URLs), deploy steps (migrations, commands, workers), and one real-phone test pass (iPhone + Android) built from the device checks in card-notes
+
+### Phase M6 · App follows the client's design `[Mobile]`
+**M6.1 Client builds always use the client's icon and splash** — needs 6.1
+- [ ] `scripts/build_client.sh` stops when the client has no valid icon or splash (no YottoCode fallback in client builds; the default stays only for dev/demo builds); icon background is the exported accent colour; portal data wins over `clients/<client>.json`
+
+**M6.2 Design system values from the theme** — needs 6.5
+- [ ] The app reads spacing, section gap, font weights and colour roles from the served theme (contract synced); selected tabs and prices use the role colour; goldens updated
+
+**M6.3 Remove the OneSignal leftovers from Xcode**
+- [ ] OneSignal notification extension target, Podfile block and app group removed from the iOS project; build still works on the simulator
+
+---
+
 ## Backlog (after week 3)
 
 | Card | Track | Contents |

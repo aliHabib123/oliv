@@ -69,6 +69,16 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 5.3 | Portal | merged | main | oliv | On main (6 Dec, 114bd68). QA PASS (1999 pass). Deploy: migrate, queue worker for mail. 🔑 Return app status in the mobile API? List "Needs your action" clients on the staff attention list? Email support line: name an address or "reply to this email"? Details: card-notes/5.3.md |
 | 5.4 | Portal | merged | | oliv | On main (6 Dec, aa44540 + QA LOW fix 2ba5359). QA PASS (2024 pass). Deploy: migrate (payment_gateways.connection_tested_at). 🔑 Client upload/contact for icon+splash? Require a live-mode test? Store details minimum? Stripe/PayPal/Telr can't tick the payment line. Details: card-notes/5.4.md |
 | 5.5 | Portal | merged | | oliv | On main (6 Dec, f9e4b0c + QA LOW fix 34f92d9). QA PASS (2056 pass). 8 guides at /admin/guides, linked from their forms; screenshot boxes for Ali 🔑. 🔑 Invite email (GUIDES_INVITE_EMAIL), .csr to support@?, Shopify sales channel name, provider menu paths, Tap Apple Pay merchant id: we create it or Tap provides? Details: card-notes/5.5.md |
+| 6.1 | Portal | todo | | oliv | Ali 6 Dec: icon/splash always the client's own; icon background = brand accent; invalid refused. |
+| M6.1 | Mobile | todo | | yottocode-app | Needs 6.1. |
+| 6.2 | Portal | todo | | oliv | |
+| 6.3 | API | todo | | oliv | |
+| 6.4 | Portal | todo | | oliv | |
+| 6.5 | Portal | todo | | oliv | Contract change: contract-keeper first. |
+| M6.2 | Mobile | todo | | yottocode-app | Needs 6.5. |
+| 6.6 | Portal | todo | | oliv | Ali 6 Dec: client can reset the store and restart onboarding. |
+| M6.3 | Mobile | todo | | yottocode-app | |
+| 6.7 | API | todo | | oliv | Docs only. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
