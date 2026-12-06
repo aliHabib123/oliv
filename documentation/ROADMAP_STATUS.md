@@ -62,6 +62,13 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 4.2 | Portal | merged | main | oliv | On main (5 Dec, 5e437ec). QA PASS (1934 tests). 🔑 Do Tabby/Tap sandbox keys always start `sk_test_` (used for the Test Mode check)? Run Test connection once on real APS + Tamara sandbox gateways. Also test APS Apple Pay keys when set? Details: card-notes/4.2.md |
 | M4.3 | Mobile | merged | main | yottocode-app | On main (5 Dec, e594b63). QA PASS after one fix pass (1469 tests). A renewal that finishes during sign-out never puts its token in use; the token is revoked. LOW: rare sign-in-during-sign-out races need one session-write queue (backlog?). Details: card-notes/M4.3.md |
 | 4.3 | API | merged | main | oliv | On main (6 Dec, fee251c). QA PASS (1942 pass, 1 skipped: live-Redis test, no local Redis). 🔑 Which Redis (Forge local or managed shared)? R2 account/bucket + public AWS_URL? Copy existing uploads to R2 by artisan command or rclone? Before R2 switch: check an upload works (public-read ACL). Details: card-notes/4.3.md |
+| M5.1 | Mobile | todo | | yottocode-app | Ali: CI runs on Linux, so it skips the screenshot tests. |
+| 5.1 | Portal | todo | | oliv | Ali: icon/splash uploaded in the portal, fetched by a command before building. |
+| M5.2 | Mobile | todo | | yottocode-app | Needs 5.1. |
+| 5.2 | Portal | todo | | oliv | Real sandbox run later (Ali). |
+| 5.3 | Portal | todo | | oliv | |
+| 5.4 | Portal | todo | | oliv | Needs 5.1, 5.3. |
+| 5.5 | Portal | todo | | oliv | Text first; screenshots/videos later 🔑. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 

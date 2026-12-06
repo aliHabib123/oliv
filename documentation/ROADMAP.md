@@ -307,6 +307,38 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **M4.3 Sign-out follow-up** — app part of B18
 - [x] Re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts`, with a test
 
+---
+
+## Week 5 — 14–20 Dec (Ali, 6 Dec)
+
+### Phase 5 · Client self-service `[Portal & API]`
+**5.1 App icon and splash upload `[Portal]` `[API]`** — Ali, 6 Dec; app side is M5.2; part of B27
+- [ ] Staff-only "App icon and splash" section on the Client form, next to Firebase: app icon (square PNG, at least 1024 px, no transparency), splash image and splash background colour; checked on upload, stored as paths (as 3.19), preview shown
+- [ ] `php artisan client:app-assets <client> <folder>` exports the icon and splash files plus their colours in the shape `scripts/build_client.sh` reads (M4.2's client config `icon {image, background}` / `splash {image, color}`), like `client:firebase-files`; a client without its own gets no entry, so the build uses the YottoCode default
+
+**5.2 Payment "Test payment" button `[Portal]` `[API]`** — was B20; needs 4.2
+- [ ] In Test Mode only, a "Test payment" button per provider (Tabby, Tamara, Tap, Amazon Payment Services) creates a small sandbox payment through the provider's hosted payment page and opens it for staff; the page then shows whether the payment and its webhook/confirmation came back. Server side only; tests with faked provider answers
+
+**5.3 App status on the dashboard + emails `[Portal]` `[API]`** — was B22
+- [ ] App status on the client: Setting up → Ready to publish → Building → In review → Needs your action (reason in plain words) → Live; staff change it on the Client form; shown as a section on the client's dashboard
+- [ ] The client's owner gets an email on every status change (queued, in the client's default language)
+
+**5.4 "Ready to publish" checklist `[Portal]`** — was B23; needs 5.1, 5.3
+- [ ] Client dashboard checklist of what is done and missing: Shopify connected, a payment provider that passed "Test connection" (4.2), home screen published, branding and store details filled in, app icon and splash uploaded (5.1); each line links to its page. Store listing and Apple/Google invites are added when B28/B21 exist
+- [ ] When every line is ticked, the status moves from Setting up to Ready to publish (5.3) and staff are notified
+
+**5.5 Setup guides in the portal `[Portal]`** — was B21 (text first)
+- [ ] Short written guides linked next to the form they explain: each payment provider (where its keys are and which portal field each goes in), the home screen editor, creating a Firebase project and adding YottoCode as Owner, opening Apple and Google developer accounts and inviting YottoCode; Shopify step help (products must be published to the app's sales channel). Places for screenshots marked; screenshots and videos later 🔑
+
+### Phase M5 · Build pipeline `[Mobile]`
+**M5.1 CI skips the screenshot tests** — Ali, 6 Dec
+- [ ] Screenshot (golden) tests are tagged `golden`; the CI test job on Linux runs `flutter test --exclude-tags golden`, so CI is green while the reference images are made on macOS; how to run and update the screenshot tests locally is written in the app's CLAUDE.md/README
+
+**M5.2 Build uses the portal's icon and splash** — needs 5.1
+- [ ] `scripts/build_client.sh` (or the step before it) runs `client:app-assets` for the client and uses its files; documented in the build guide. Fixes the M4.2 QA LOWs: wait for the generator child to exit on Ctrl-C; after a hard kill, restore only files the build itself recorded
+
+---
+
 ## Backlog (after week 3)
 
 | Card | Track | Contents |
@@ -324,10 +356,10 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 | B17 → 3.16 + M3.11 Payment and push follow-ups | API + Mobile | Moved into Week 3 (Ali, 27 Nov). The `contracts/devices/v1` sync was done when 3.15 was merged |
 | B18 → 4.1 + M4.3 Payment and sign-out follow-ups (from 3.16 + M3.11 QA) | API + Mobile | Alert staff when a second provider's payment is recorded paid on an already-paid session (run the paid-elsewhere check on every `recordPaid`, not only after Tamara authorise); log/alert when a Tamara approval is dropped on an `amount_mismatch` session; confirm 402 OpenAPI text: "the server still places the order" except Tamara; make APS `sha_response_phrase` optional (unused since the callback was removed); app: re-check the sign-out counter after the `saveSession` write in `_renew` and hand a late token to `PendingServerLogouts` |
 | B19 → 4.2 Payment "Test connection" button | Portal + API | On each payment provider in the portal, a "Test connection" button sends one call to the provider with the saved keys (sandbox or live, per Test Mode) and shows OK or the provider's error (wrong key, wrong environment, inactive account). No payment is made. Covers Tabby, Tamara, Tap, Amazon Payment Services. Replaces our manual key check before building a client's app |
-| B20 Payment "Test payment" button | Portal + API | After B19. In Test Mode only: a "Test payment" button creates a small sandbox payment through the provider's hosted payment page, opens it for staff to pay with the provider's test card, then shows that the payment and its webhook/confirmation came back. Tests the server side only (not the app's payment screen or Apple Pay); one hosted-page flow per provider |
-| B21 Setup guides in the portal | Portal | Short written guides with screenshots, linked next to the form they explain: each payment provider (where to find the keys in Tabby, Tamara, Tap, Amazon Payment Services and which portal field each goes in; for Apple Pay, how to get the provider's certificate request file to us), the home screen editor, opening Apple and Google developer accounts (incl. D-U-N-S), inviting YottoCode as Admin in Apple Developer / App Store Connect and Google Play Console (organization account, not personal), and creating a Firebase project (or using an existing one) and adding YottoCode as Owner. Help text on the onboarding Shopify step for common issues (products not published to the app's sales channel). Videos later |
-| B22 App status on the dashboard + emails | Portal + API | A status section on the client's dashboard for their app: Setting up → Ready to publish → Building → In review → Needs your action (rejection reason in plain words) → Live. Staff move the status (later automated from the build/store tools); the client gets an email on every change |
-| B23 "Ready to publish" checklist | Portal | Client dashboard checklist of what is done and missing before we build: Shopify connected, a payment provider passing "Test connection" (B19), home screen published, branding and store details filled in, store listing filled in, Apple and Google accounts with YottoCode invited. All ticked → status "Ready to publish" (B22) |
+| B20 → 5.2 Payment "Test payment" button | Portal + API | After B19. In Test Mode only: a "Test payment" button creates a small sandbox payment through the provider's hosted payment page, opens it for staff to pay with the provider's test card, then shows that the payment and its webhook/confirmation came back. Tests the server side only (not the app's payment screen or Apple Pay); one hosted-page flow per provider |
+| B21 → 5.5 Setup guides in the portal | Portal | Short written guides with screenshots, linked next to the form they explain: each payment provider (where to find the keys in Tabby, Tamara, Tap, Amazon Payment Services and which portal field each goes in; for Apple Pay, how to get the provider's certificate request file to us), the home screen editor, opening Apple and Google developer accounts (incl. D-U-N-S), inviting YottoCode as Admin in Apple Developer / App Store Connect and Google Play Console (organization account, not personal), and creating a Firebase project (or using an existing one) and adding YottoCode as Owner. Help text on the onboarding Shopify step for common issues (products not published to the app's sales channel). Videos later |
+| B22 → 5.3 App status on the dashboard + emails | Portal + API | A status section on the client's dashboard for their app: Setting up → Ready to publish → Building → In review → Needs your action (rejection reason in plain words) → Live. Staff move the status (later automated from the build/store tools); the client gets an email on every change |
+| B23 → 5.4 "Ready to publish" checklist | Portal | Client dashboard checklist of what is done and missing before we build: Shopify connected, a payment provider passing "Test connection" (B19), home screen published, branding and store details filled in, store listing filled in, Apple and Google accounts with YottoCode invited. All ticked → status "Ready to publish" (B22) |
 | B24 Launch infrastructure | Ops + API | Before the first live client: Redis for cache, queue and locks (today `.env.example` uses the database for all three); uploaded images on shared file storage (point the `public` disk at Cloudflare R2) so a second server sees them; queue workers able to run on their own server; scheduled tasks `onOneServer()`; Laravel Forge on DigitalOcean (Frankfurt) for servers, deploys to every server from `release`, queue workers and scheduler, replacing the single-server SSH `git reset` in `.github/workflows/deploy.yml`; Premium AMD droplets; load balancer from the second app server. Dedicated-server option for a client: same code on their own app server(s) via the per-build `YOTTOCODE_API_BASE_URL` (shared DB), or a fully separate install (own DB, e.g. AWS in KSA/UAE) |
 | B25 Own API address per client | Ops + Mobile + API | Every client's app is built with its own API host, `<client>.api.yottocode.com` (build script default for `api_base_url`), all pointing at the shared servers via a Cloudflare wildcard record and certificate. Moving one client to a dedicated server is then one DNS change, with no app release. Tenant stays resolved by `X-App-Key`, so no routing code; check trusted hosts, storage URLs and Shopify/PSP webhook URLs still work |
 | B26 Firebase setup command | Ops + API | The client creates the Firebase project in their own Google account (or reuses an existing one, keeping the existing app registration if the bundle id matches) and adds us as Owner; fallback: we create it and make the client owner. Artisan command that, through the Firebase Management API (our Google Cloud service account invited on their project), adds the iOS and Android apps with the client's bundle ids, downloads `GoogleService-Info.plist` / `google-services.json` and saves them on the client (Firebase section), ready for `client:firebase-files`. The Apple push key stays manual (no Apple API). Cuts setup step 2 from 0.5 h to 0.25 h |
