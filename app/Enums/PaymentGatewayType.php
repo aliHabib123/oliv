@@ -79,11 +79,11 @@ enum PaymentGatewayType: string
                     'hint' => 'Optional merchant website URL',
                 ],
                 'notification_webhook_id' => [
-                    'label' => 'Notification Webhook ID',
+                    'label' => 'Notification Token',
                     'type' => 'text',
                     'required' => false,
                     'public' => false,
-                    'hint' => 'Webhook ID for payment notifications',
+                    'hint' => 'Notification token from the Tamara Partner Portal, used to verify webhook signatures',
                 ],
             ],
 
