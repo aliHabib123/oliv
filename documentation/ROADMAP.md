@@ -313,8 +313,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ### Phase 5 · Client self-service `[Portal & API]`
 **5.1 App icon and splash upload `[Portal]` `[API]`** — Ali, 6 Dec; app side is M5.2; part of B27
-- [ ] Staff-only "App icon and splash" section on the Client form, next to Firebase: app icon (square PNG, at least 1024 px, no transparency), splash image and splash background colour; checked on upload, stored as paths (as 3.19), preview shown
-- [ ] `php artisan client:app-assets <client> <folder>` exports the icon and splash files plus their colours in the shape `scripts/build_client.sh` reads (M4.2's client config `icon {image, background}` / `splash {image, color}`), like `client:firebase-files`; a client without its own gets no entry, so the build uses the YottoCode default
+- [x] Staff-only "App icon and splash" section on the Client form, next to Firebase: app icon (square PNG, at least 1024 px, no transparency), splash image and splash background colour; checked on upload, stored as paths (as 3.19), preview shown
+- [x] `php artisan client:app-assets <client> <folder>` exports the icon and splash files plus their colours in the shape `scripts/build_client.sh` reads (M4.2's client config `icon {image, background}` / `splash {image, color}`), like `client:firebase-files`; a client without its own gets no entry, so the build uses the YottoCode default
 
 **5.2 Payment "Test payment" button `[Portal]` `[API]`** — was B20; needs 4.2
 - [ ] In Test Mode only, a "Test payment" button per provider (Tabby, Tamara, Tap, Amazon Payment Services) creates a small sandbox payment through the provider's hosted payment page and opens it for staff; the page then shows whether the payment and its webhook/confirmation came back. Server side only; tests with faked provider answers
@@ -332,10 +332,10 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ### Phase M5 · Build pipeline `[Mobile]`
 **M5.1 CI skips the screenshot tests** — Ali, 6 Dec
-- [ ] Screenshot (golden) tests are tagged `golden`; the CI test job on Linux runs `flutter test --exclude-tags golden`, so CI is green while the reference images are made on macOS; how to run and update the screenshot tests locally is written in the app's CLAUDE.md/README
+- [x] Screenshot (golden) tests are tagged `golden`; the CI test job on Linux runs `flutter test --exclude-tags golden`, so CI is green while the reference images are made on macOS; how to run and update the screenshot tests locally is written in the app's CLAUDE.md/README
 
 **M5.2 Build uses the portal's icon and splash** — needs 5.1
-- [ ] `scripts/build_client.sh` (or the step before it) runs `client:app-assets` for the client and uses its files; documented in the build guide. Fixes the M4.2 QA LOWs: wait for the generator child to exit on Ctrl-C; after a hard kill, restore only files the build itself recorded
+- [x] `scripts/build_client.sh` (or the step before it) runs `client:app-assets` for the client and uses its files; documented in the build guide. Fixes the M4.2 QA LOWs: wait for the generator child to exit on Ctrl-C; after a hard kill, restore only files the build itself recorded
 
 ---
 

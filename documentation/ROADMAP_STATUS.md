@@ -62,10 +62,10 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 4.2 | Portal | merged | main | oliv | On main (5 Dec, 5e437ec). QA PASS (1934 tests). 🔑 Do Tabby/Tap sandbox keys always start `sk_test_` (used for the Test Mode check)? Run Test connection once on real APS + Tamara sandbox gateways. Also test APS Apple Pay keys when set? Details: card-notes/4.2.md |
 | M4.3 | Mobile | merged | main | yottocode-app | On main (5 Dec, e594b63). QA PASS after one fix pass (1469 tests). A renewal that finishes during sign-out never puts its token in use; the token is revoked. LOW: rare sign-in-during-sign-out races need one session-write queue (backlog?). Details: card-notes/M4.3.md |
 | 4.3 | API | merged | main | oliv | On main (6 Dec, fee251c). QA PASS (1942 pass, 1 skipped: live-Redis test, no local Redis). 🔑 Which Redis (Forge local or managed shared)? R2 account/bucket + public AWS_URL? Copy existing uploads to R2 by artisan command or rclone? Before R2 switch: check an upload works (public-read ACL). Details: card-notes/4.3.md |
-| M5.1 | Mobile | todo | | yottocode-app | Ali: CI runs on Linux, so it skips the screenshot tests. |
-| 5.1 | Portal | todo | | oliv | Ali: icon/splash uploaded in the portal, fetched by a command before building. |
-| M5.2 | Mobile | todo | | yottocode-app | Needs 5.1. |
-| 5.2 | Portal | todo | | oliv | Real sandbox run later (Ali). |
+| M5.1 | Mobile | merged | main | yottocode-app | On main (6 Dec, ef2c23b). QA PASS (1339 pass + 130 golden on macOS). 🔑 CI test job and step have `continue-on-error: true`, so failing tests never turn CI red or stop the builds: remove both? Details: card-notes/M5.1.md |
+| 5.1 | Portal | merged | main | oliv | On main (6 Dec, 31735e3). QA PASS; LOW fixes e8f663c (1960 tests). Deploy: migrate. 🔑 Separate icon background colour, or keep the splash colour? Reject non-square/small splash, or only guide? Details: card-notes/5.1.md |
+| M5.2 | Mobile | merged | main | yottocode-app | On main (6 Dec, f7118f8 + QA fixes 3d043fb; 1364 tests). QA PASS; the fix commit gets a second look with 5.2's QA. 🔑 Should an icon/splash in clients/<client>.json win over the portal's (current), or the portal first? Device checks: real Ctrl-C during generators, `--backend` build for a client with uploads. Details: card-notes/M5.2.md |
+| 5.2 | Portal | in-progress | | oliv | Real sandbox run later (Ali). |
 | 5.3 | Portal | todo | | oliv | |
 | 5.4 | Portal | todo | | oliv | Needs 5.1, 5.3. |
 | 5.5 | Portal | todo | | oliv | Text first; screenshots/videos later 🔑. |
@@ -309,3 +309,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-05 23:29 · M4.3 · re-QA PASS → merged (on main); 1 LOW race noted · e594b63
 2026-12-05 23:39 · 4.2 · QA PASS → merged (on main); LOW fixes 5e437ec, 1934 tests · 5e437ec
 2026-12-06 00:00 · 4.3 · finished interrupted run: Redis-ready cache/queue/locks, onOneServer, public disk on R2 by config, CardBrand logo disk fix (1942 pass); QA PASS → merged (on main) · fee251c
+2026-12-06 09:50 · M5.1 · CI test job runs `--exclude-tags golden`; golden run documented in CLAUDE.md (goldens were already tagged); QA PASS → merged (on main) · ef2c23b
+2026-12-06 10:15 · 5.1 · staff-only App icon and splash section (PNG checks, paths on public disk) + client:app-assets export (1958 pass); QA PASS → merged (on main) · 7c70a67, 31735e3
+2026-12-06 10:25 · 5.1 · LOW fixes: cleanup deletes only the client's own app-assets files; folder removed when the client is deleted (1960 pass) · e8f663c
+2026-12-06 11:05 · M5.2 · build exports/uses portal icon+splash (--backend / app_assets), waits for child on stop, safe killed-build recovery; QA PASS + fix pass (1364 pass) → merged (on main) · f7118f8, 3d043fb
