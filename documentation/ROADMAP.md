@@ -356,8 +356,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **6.3 Payment and Shopify clean-ups `[API]` `[Portal]`** — Ali, 6 Dec (recommendations accepted)
 - [x] Remove APS `sha_response_phrase` completely (field, config, docs, tests)
 - [x] `shopify_client_secret` stored encrypted (cast + migration that encrypts existing values)
-- [ ] Clients can reconnect Shopify from a portal page (Store details or Integrations), not only from the sign-up link
-- [ ] Recorded as accepted, no code change: paid-twice alert also from webhooks; late Tamara approval not charged + staff alert; shop/redact keeps the client with emptied financial records; text only in a removed language dropped on next save
+- [x] Clients can reconnect Shopify from a portal page (Store details or Integrations), not only from the sign-up link
+- [x] Recorded as accepted, no code change: paid-twice alert also from webhooks; late Tamara approval not charged + staff alert; shop/redact keeps the client with emptied financial records; text only in a removed language dropped on next save
 
 **6.4 Portal clean-ups `[Portal]`** — Ali, 6 Dec (2.3 questions)
 - [ ] Delete the old JSON home layouts in `storage/app/templates` and any code that reads them
