@@ -317,7 +317,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] `php artisan client:app-assets <client> <folder>` exports the icon and splash files plus their colours in the shape `scripts/build_client.sh` reads (M4.2's client config `icon {image, background}` / `splash {image, color}`), like `client:firebase-files`; a client without its own gets no entry, so the build uses the YottoCode default
 
 **5.2 Payment "Test payment" button `[Portal]` `[API]`** — was B20; needs 4.2
-- [ ] In Test Mode only, a "Test payment" button per provider (Tabby, Tamara, Tap, Amazon Payment Services) creates a small sandbox payment through the provider's hosted payment page and opens it for staff; the page then shows whether the payment and its webhook/confirmation came back. Server side only; tests with faked provider answers
+- [x] In Test Mode only, a "Test payment" button per provider (Tabby, Tamara, Tap, Amazon Payment Services) creates a small sandbox payment through the provider's hosted payment page and opens it for staff; the page then shows whether the payment and its webhook/confirmation came back. Server side only; tests with faked provider answers
 
 **5.3 App status on the dashboard + emails `[Portal]` `[API]`** — was B22
 - [ ] App status on the client: Setting up → Ready to publish → Building → In review → Needs your action (reason in plain words) → Live; staff change it on the Client form; shown as a section on the client's dashboard
