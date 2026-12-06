@@ -135,6 +135,8 @@ class ThemeTest extends TestCase
         $figma = self::fixtureTheme('grocery');
         // The welcome ratio is added by a later migration (card 3.2), not by the Figma values.
         unset($figma['image_ratios']['welcome']);
+        // So are the design system tokens (card 6.5).
+        unset($figma['tokens']['section_gap'], $figma['tokens']['font_weights'], $figma['tokens']['color_roles']);
 
         $migration->down();
 
@@ -144,8 +146,11 @@ class ThemeTest extends TestCase
         $this->assertSame('#1B8A4B', $v1->tokens['colors']['primary']);
         $this->assertArrayNotHasKey('elevation', $v1->tokens);
         $this->assertNotContains('tile_rail', array_column($v1->allowed_sections, 'type'));
+        // v1.3 (card 6.5) requires the design system tokens, which a later migration adds.
+        $v1Contract = $v1->toContract();
+        $v1Contract['tokens'] += array_intersect_key(self::fixtureTheme('grocery')['tokens'], array_flip(['section_gap', 'font_weights', 'color_roles']));
         $this->assertSame([], (new JsonSchemaValidator(self::BASE_URI, self::contractsDir()))
-            ->validate(json_decode(json_encode($v1->toContract()), false), self::THEME_SCHEMA), 'v1 values are valid v1.1');
+            ->validate(json_decode(json_encode($v1Contract), false), self::THEME_SCHEMA), 'v1 values are valid v1.1');
 
         $migration->up();
         $migration->up();

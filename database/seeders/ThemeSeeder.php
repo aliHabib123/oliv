@@ -90,6 +90,10 @@ class ThemeSeeder extends Seeder
                         'lg' => 24,
                         'xl' => 32,
                     ],
+                    // Card 6.5 (themes v1.3): edited on the staff Design system page.
+                    'section_gap' => 'md',
+                    'font_weights' => ['heading' => 600, 'price' => 600, 'button' => 500],
+                    'color_roles' => ['selected_tab' => 'accent', 'price' => 'accent', 'button' => 'primary'],
                 ],
                 'image_ratios' => [
                     'hero' => '4:5',
@@ -173,6 +177,9 @@ class ThemeSeeder extends Seeder
                         'lg' => 16,
                         'xl' => 24,
                     ],
+                    'section_gap' => 'xl',
+                    'font_weights' => ['heading' => 800, 'price' => 800, 'button' => 800],
+                    'color_roles' => ['selected_tab' => 'primary', 'price' => 'text_primary', 'button' => 'primary'],
                     'elevation' => [
                         'card' => ['x' => 0, 'y' => 4, 'blur' => 7, 'spread' => -1, 'color' => '#6363630A'],
                         'bar' => ['x' => 0, 'y' => -4, 'blur' => 7, 'spread' => -1, 'color' => '#6363630A'],

@@ -12,6 +12,17 @@ class Theme extends Model
 {
     public const DEFAULT_KEY = 'fashion';
 
+    /** Card 6.5 (themes v1.3): steps of tokens.spacing; tokens.section_gap names one of them. */
+    public const SPACING_STEPS = ['xs', 'sm', 'md', 'lg', 'xl'];
+
+    /** Keys of tokens.font_weights. */
+    public const FONT_WEIGHT_ROLES = ['heading', 'price', 'button'];
+
+    /** Keys of tokens.color_roles; each names one of COLOR_ROLE_KEYS of tokens.colors. */
+    public const COLOR_ROLES = ['selected_tab', 'price', 'button'];
+
+    public const COLOR_ROLE_KEYS = ['primary', 'secondary', 'accent', 'text_primary'];
+
     protected $fillable = [
         'key',
         'version',
@@ -79,6 +90,36 @@ class Theme extends Model
             ->values()
             ->mapWithKeys(fn (int $id, int $index): array => [$id => 'Template '.($index + 1)])
             ->all());
+    }
+
+    /**
+     * Card 6.5: the Design system values (spacing scale, section gap, font weights, colour roles)
+     * written into the tokens. The three v1.3 keys sit right after spacing, where the contract
+     * fixtures have them; every other token is kept as it was.
+     *
+     * @param  array{spacing: array<string, int|float>, section_gap: string, font_weights: array<string, int>, color_roles: array<string, string>}  $values
+     */
+    public function applyDesignSystem(array $values): void
+    {
+        $tokens = $this->tokens ?? [];
+        $tokens['spacing'] = [...($tokens['spacing'] ?? []), ...$values['spacing']];
+        unset($tokens['section_gap'], $tokens['font_weights'], $tokens['color_roles']);
+
+        $designSystem = [
+            'section_gap' => $values['section_gap'],
+            'font_weights' => array_map('intval', array_intersect_key(
+                array_replace(array_flip(self::FONT_WEIGHT_ROLES), $values['font_weights']),
+                array_flip(self::FONT_WEIGHT_ROLES),
+            )),
+            'color_roles' => array_intersect_key(
+                array_replace(array_flip(self::COLOR_ROLES), $values['color_roles']),
+                array_flip(self::COLOR_ROLES),
+            ),
+        ];
+
+        $at = array_search('spacing', array_keys($tokens), true) + 1;
+
+        $this->tokens = array_slice($tokens, 0, $at, true) + $designSystem + array_slice($tokens, $at, null, true);
     }
 
     /**

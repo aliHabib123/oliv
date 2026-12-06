@@ -41,6 +41,7 @@ class PortalSidebarTest extends TestCase
         'Clients',
         '# Content library',
         'Presets',
+        'Design system',
         '# Billing',
         'Plans',
         'Add-ons',
@@ -104,7 +105,7 @@ class PortalSidebarTest extends TestCase
 
         $sidebar = $this->sidebar($response);
 
-        foreach (['Clients', '# Content library', 'Presets', '# Billing', 'Plans', 'Plan pricing', 'Add-on pricing', '# System', 'Privacy requests', 'Reset clients', 'APS logs'] as $staffItem) {
+        foreach (['Clients', '# Content library', 'Presets', 'Design system', '# Billing', 'Plans', 'Plan pricing', 'Add-on pricing', '# System', 'Privacy requests', 'Reset clients', 'APS logs'] as $staffItem) {
             $this->assertNotContains($staffItem, $sidebar);
         }
     }
@@ -114,7 +115,7 @@ class PortalSidebarTest extends TestCase
         $this->actingAs($this->makeClient());
 
         // /admin/clients stays open to owners: it lists only their own Client record (unchanged).
-        foreach (['/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/presets', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
+        foreach (['/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/presets', '/admin/design-system', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
             $this->get($url)->assertForbidden();
         }
     }
@@ -132,7 +133,7 @@ class PortalSidebarTest extends TestCase
     {
         $this->actingAs($this->makeStaff());
 
-        foreach (['/admin', '/admin/clients', '/admin/presets', '/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/users', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
+        foreach (['/admin', '/admin/clients', '/admin/presets', '/admin/design-system', '/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/users', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
             $this->get($url)->assertOk();
         }
     }

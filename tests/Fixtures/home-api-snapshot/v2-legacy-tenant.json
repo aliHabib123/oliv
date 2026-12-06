@@ -89,6 +89,17 @@
                 "lg": 16,
                 "xl": 24
             },
+            "section_gap": "xl",
+            "font_weights": {
+                "heading": 800,
+                "price": 800,
+                "button": 800
+            },
+            "color_roles": {
+                "selected_tab": "primary",
+                "price": "text_primary",
+                "button": "primary"
+            },
             "elevation": {
                 "card": {
                     "x": 0,

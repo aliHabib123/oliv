@@ -7,8 +7,9 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 ## 2026-12-06 — theme v1.3: section gap, font weights and colour roles (card 6.5)
 
 Additive, so themes stay v1 (and `/v1/home` stays v2). The staff Design system page edits these per theme; the server
-always sends them (it fills each theme's defaults), so all three are required in `tokens`. Not served by the API yet:
-the backend seeder, data migration and portal page come next in card 6.5. The app gets them with the next sync.
+always sends them (it fills each theme's defaults), so all three are required in `tokens`. Served by `/v1/home` since
+the card 6.5 seeder and data migration (`2026_12_18_100000_add_design_system_tokens_to_themes`; themes other than
+Fashion and Grocery get the Fashion values). The app gets them with the next sync.
 
 - `themes/v1/theme.schema.json` `tokens.section_gap`: a `tokens.spacing` step name (`xs` | `sm` | `md` | `lg` | `xl`).
   The one gap between Home sections, also above the first section (below the header). The spacing scale itself stays

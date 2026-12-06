@@ -22,6 +22,7 @@ use Tests\TestCase;
  * theme moved to the Figma values); every other file and all sections are as recorded before.
  * Re-recorded on card 3.2: only the theme image_ratios gained `welcome` (3:4) in all four v2 files.
  * Card 3.7 removed /v1/home-layout (its v1-* files) and home_tabs.layout_data; the v2 files are unchanged.
+ * Re-recorded on card 6.5: only theme tokens gained section_gap, font_weights and color_roles in all four v2 files.
  */
 class HomeApiSnapshotTest extends TestCase
 {
