@@ -33,7 +33,7 @@ class PortalSidebarTest extends TestCase
         'Payments',
         'Card brands',
         'Add-ons',
-        'Users',
+        'Team',
     ];
 
     private const STAFF_SIDEBAR = [
@@ -78,7 +78,7 @@ class PortalSidebarTest extends TestCase
         $this->assertSame(self::CLIENT_SIDEBAR, $this->sidebar($response));
     }
 
-    public function test_admin_role_gets_the_client_sidebar_without_users(): void
+    public function test_admin_role_gets_the_client_sidebar_without_team(): void
     {
         $user = $this->makeClient();
         $user->syncRoles(['admin']);
@@ -86,7 +86,7 @@ class PortalSidebarTest extends TestCase
         $response = $this->actingAs($user)->get('/admin')->assertOk();
 
         $this->assertSame(
-            array_values(array_diff(self::CLIENT_SIDEBAR, ['Users'])),
+            array_values(array_diff(self::CLIENT_SIDEBAR, ['Team'])),
             $this->sidebar($response),
         );
     }
@@ -148,6 +148,24 @@ class PortalSidebarTest extends TestCase
         // Push notifications and Add-ons were already closed to staff; unchanged.
         $this->get('/admin/send-notification')->assertForbidden();
         $this->get('/admin/manage-addons')->assertForbidden();
+    }
+
+    public function test_client_team_pages_say_team(): void
+    {
+        $this->actingAs($this->makeClient());
+
+        $this->get('/admin/users')->assertOk()
+            ->assertSeeInOrder(['<title>', 'Team', '</title>'], false)
+            ->assertSee('New team member')
+            ->assertDontSee('New user');
+        $this->get('/admin/users/create')->assertOk()->assertSee('Create Team Member');
+    }
+
+    public function test_staff_keep_users(): void
+    {
+        $this->actingAs($this->makeStaff());
+
+        $this->get('/admin/users')->assertOk()->assertSeeInOrder(['<title>', 'Users', '</title>'], false)->assertSee('New user');
     }
 
     public function test_old_app_settings_url_redirects_to_branding(): void

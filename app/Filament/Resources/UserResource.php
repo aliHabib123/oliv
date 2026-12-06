@@ -34,6 +34,22 @@ class UserResource extends Resource
         return NavigationGroups::isStaff() ? 1 : 7;
     }
 
+    /** Clients see their people as "Team"; staff keep "Users" since they see everyone's. */
+    public static function getModelLabel(): string
+    {
+        return NavigationGroups::isStaff() ? 'user' : 'team member';
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return NavigationGroups::isStaff() ? 'users' : 'team';
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return NavigationGroups::isStaff() ? 'Users' : 'Team';
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->schema([
