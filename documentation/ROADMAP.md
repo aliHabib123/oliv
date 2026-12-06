@@ -373,8 +373,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Not offered once the app status is Live (staff can still reset from the Client form); runs as one queued job, logged for staff; tests prove nothing of the client is left and other clients are untouched
 
 **6.8 Sign-up and payment flow, end to end `[Portal]` `[API]`** — Ali, 7 Dec; runs before 6.7 so its 🔑 items land in the launch checklist
-- [ ] Onboarding opens only after Stripe confirms payment: the success page checks the Checkout session is paid, and the onboarding steps refuse a client whose subscription isn't active (a "payment being confirmed" page that refreshes, not an error)
-- [ ] A paid client can't lose their way in: the welcome email carries a fresh onboarding link, and an owner who signs in to the portal before finishing onboarding is sent to the step they stopped at (no dead end when the success tab is closed or the link has expired)
+- [x] Onboarding opens only after Stripe confirms payment: the success page checks the Checkout session is paid, and the onboarding steps refuse a client whose subscription isn't active (a "payment being confirmed" page that refreshes, not an error)
+- [x] A paid client can't lose their way in: the welcome email carries a fresh onboarding link, and an owner who signs in to the portal before finishing onboarding is sent to the step they stopped at (no dead end when the success tab is closed or the link has expired)
 - [ ] Emails sent in YottoCode styling, replacing the commented-out TODOs in `SubscriptionController`: welcome (with the onboarding link), payment receipt, payment failed, subscription cancelled; queued; each sent once per Stripe event (webhook retries don't send twice)
 - [ ] Tests: registration validation, Stripe webhook events (checkout completed, invoice paid / failed, subscription updated / deleted) with signature checks and idempotency, and one feature test from registration → paid → every onboarding step → Finish → portal login. 🔑 One full run in Stripe test mode in the browser (card 4242…, plus a declined card)
 
