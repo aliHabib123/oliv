@@ -114,7 +114,14 @@ class PublishChecklist
         $check = function (?int $tenantId): void {
             if ($tenantId !== null) {
                 DB::afterCommit(function () use ($tenantId): void {
-                    app(self::class)->promoteIfReady($tenantId);
+                    // Runs inside whatever request saved (Shopify sign-in, a token refresh, a test
+                    // button): its own save already succeeded, so a failure here is reported, not
+                    // thrown. The next watched save tries again.
+                    try {
+                        app(self::class)->promoteIfReady($tenantId);
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
                 });
             }
         };

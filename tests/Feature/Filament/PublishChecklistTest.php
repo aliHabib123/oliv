@@ -21,6 +21,7 @@ use App\Services\Overview\StaffOverview;
 use App\Services\PublishChecklist;
 use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -368,6 +369,35 @@ class PublishChecklistTest extends TestCase
             ->call('save')
             ->assertHasNoFormErrors();
 
+        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
+        Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
+    }
+
+    public function test_a_failing_check_does_not_break_the_save_and_the_next_save_retries(): void
+    {
+        Notification::fake();
+        $this->allButAppAssets($this->tenant);
+        $real = app(PublishChecklist::class);
+        $this->app->instance(PublishChecklist::class, new class($real) extends PublishChecklist
+        {
+            public function __construct(private PublishChecklist $real) {}
+
+            public function promoteIfReady(int $tenantId): bool
+            {
+                throw new \RuntimeException('Mail server down');
+            }
+        });
+        Exceptions::fake();
+
+        $this->appAssets($this->tenant);
+
+        Exceptions::assertReported(fn (\RuntimeException $e): bool => $e->getMessage() === 'Mail server down');
+        $this->assertNotNull($this->tenant->fresh()->app_icon, 'the save itself went through');
+        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+
+        // The next watched save runs the check again.
+        $this->app->instance(PublishChecklist::class, $real);
+        $this->settings($this->tenant, ['basic' => ['app_name' => 'Acme Store']]);
         $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
         Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
     }
