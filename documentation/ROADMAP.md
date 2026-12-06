@@ -348,8 +348,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] `client:app-assets` exports the icon, the splash, the splash colour and the accent colour as the icon background; the portal's data always wins over anything in `clients/<client>.json`
 
 **6.2 Status, checklist and payment-provider rules `[Portal]` `[API]`** — Ali, 6 Dec (5.3/5.4 questions)
-- [ ] App status stays out of the mobile API; clients in "Needs your action" appear on the staff attention list
-- [ ] Status emails name a support address from config (`YOTTOCODE_SUPPORT_EMAIL`, default info@yottocode.com) and set it as reply-to
+- [x] App status stays out of the mobile API; clients in "Needs your action" appear on the staff attention list
+- [x] Status emails name a support address from config (`YOTTOCODE_SUPPORT_EMAIL`, default info@yottocode.com) and set it as reply-to
 - [ ] "Ready to publish" needs a payment provider that passed "Test connection" with **live** keys, and store details name, contact email and phone
 - [ ] Stripe, PayPal and Telr are hidden from new clients (no Test connection for them); existing gateways keep working
 
@@ -377,7 +377,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 
 ### Phase M6 · App follows the client's design `[Mobile]`
 **M6.1 Client builds always use the client's icon and splash** — needs 6.1
-- [ ] `scripts/build_client.sh` stops when the client has no valid icon or splash (no YottoCode fallback in client builds; the default stays only for dev/demo builds); icon background is the exported accent colour; portal data wins over `clients/<client>.json`
+- [x] `scripts/build_client.sh` stops when the client has no valid icon or splash (no YottoCode fallback in client builds; the default stays only for dev/demo builds); icon background is the exported accent colour; portal data wins over `clients/<client>.json`
 
 **M6.2 Design system values from the theme** — needs 6.5
 - [ ] The app reads spacing, section gap, font weights and colour roles from the served theme (contract synced); selected tabs and prices use the role colour; goldens updated

@@ -70,8 +70,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 5.4 | Portal | merged | | oliv | On main (6 Dec, aa44540 + QA LOW fix 2ba5359). QA PASS (2024 pass). Deploy: migrate (payment_gateways.connection_tested_at). 🔑 Client upload/contact for icon+splash? Require a live-mode test? Store details minimum? Stripe/PayPal/Telr can't tick the payment line. Details: card-notes/5.4.md |
 | 5.5 | Portal | merged | | oliv | On main (6 Dec, f9e4b0c + QA LOW fix 34f92d9). QA PASS (2056 pass). 8 guides at /admin/guides, linked from their forms; screenshot boxes for Ali 🔑. 🔑 Invite email (GUIDES_INVITE_EMAIL), .csr to support@?, Shopify sales channel name, provider menu paths, Tap Apple Pay merchant id: we create it or Tap provides? Details: card-notes/5.5.md |
 | 6.1 | Portal | merged | main | oliv | On main (6 Dec, dd7aae3, 9c94450 + QA fix 9c254b5). QA PASS after one fix pass (2085 pass). 🔑 Clients set the splash colour too, or staff only? Demo build marker for M6.1 (`--demo` flag or `demo: true`)? Reject or ignore icon/splash in clients/<client>.json? Browser check of Branding. Details: card-notes/6.1.md |
-| M6.1 | Mobile | todo | | yottocode-app | Needs 6.1. |
-| 6.2 | Portal | todo | | oliv | |
+| M6.1 | Mobile | merged | main | yottocode-app | On main (6 Dec, 2f5ca9f). QA PASS (1377 pass + tool 110). `--demo` keeps YottoCode defaults; config icon/splash ignored with a warning. 🔑 Refuse config icon/splash instead? `--demo` OK? White icon background with no theme? Device check: real `--backend` build iOS + Android. Backend LOW (export leaves old files on early failure) → after 6.2. Details: card-notes/M6.1.md |
+| 6.2 | Portal | in-progress | main | oliv | Items 1–2 done (3c57822, 237b0cc; 2096 pass); items 3–4 next. 🔑 Attention badge: full reason or first 80 chars? Browser check: amber badge on /admin, status email en/ar in Mailcatcher. Details: card-notes/6.2.md |
 | 6.3 | API | todo | | oliv | |
 | 6.4 | Portal | todo | | oliv | |
 | 6.5 | Portal | todo | | oliv | Contract change: contract-keeper first. |
@@ -334,3 +334,6 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-06 18:42 · 6.1 · item 3: client:app-assets always complete (accent as icon background) or fails with reasons (2075 pass); QA running · 9c94450
 2026-12-06 18:47 · 6.1 · QA FAIL: Branding save accepts a crafted path to another client's file; fix pass running · 9c94450
 2026-12-06 18:59 · 6.1 · fix: icon/splash paths must be the client's own (save, checklist, export; 2085 pass); re-QA PASS → merged (on main) · 9c254b5
+2026-12-06 19:20 · 6.2 · items 1–2: needs-your-action clients on staff attention list, app status kept out of API (test); status emails name YOTTOCODE_SUPPORT_EMAIL + reply-to · 3c57822, 237b0cc
+2026-12-06 19:20 · M6.1 · client builds stop without portal icon/splash; portal wins over client config; `--demo` keeps defaults; QA running · 2f5ca9f (app)
+2026-12-06 19:35 · M6.1 · QA PASS → merged; backend LOW: client:app-assets keeps the earlier export when the client is missing / folder can't be made · 2f5ca9f (app)
