@@ -137,6 +137,11 @@ class TabbyService
             return ConnectionTestResult::wrongMode('Tabby', 'secret key', $gateway->is_test_mode, 'sk_test_');
         }
 
+        // Card 6.2: both keys must match Test Mode, or a live secret key with a sandbox public key would pass live.
+        if (str_starts_with((string) ($gateway->getServerConfig()['public_key'] ?? ''), 'pk_test_') !== $gateway->is_test_mode) {
+            return ConnectionTestResult::wrongMode('Tabby', 'public key', $gateway->is_test_mode, 'pk_test_');
+        }
+
         $response = Http::withHeaders(['Authorization' => "Bearer {$secretKey}"])
             ->timeout(15)
             ->get(PaymentGatewayType::TABBY->getApiUrl($gateway->is_test_mode).'/api/v2/payments', ['limit' => 1]);

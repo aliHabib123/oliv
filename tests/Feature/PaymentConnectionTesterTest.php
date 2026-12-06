@@ -106,6 +106,32 @@ class PaymentConnectionTesterTest extends TestCase
         Http::assertNothingSent();
     }
 
+    /** @return array<string, array{string, bool, array<string, string>, string}> */
+    public static function mismatchedPublicKeys(): array
+    {
+        return [
+            'tabby live secret, sandbox public' => ['tabby', false, ['public_key' => 'pk_test_1', 'secret_key' => 'sk_live_tabby'], 'Test Mode is off, but the public key is a sandbox Tabby key (pk_test_)'],
+            'tabby sandbox secret, live public' => ['tabby', true, ['public_key' => 'pk_live_1', 'secret_key' => 'sk_test_tabby'], 'Test Mode is on, but the public key is a live Tabby key'],
+            'tap live secret, sandbox public' => ['tap', false, ['public_key' => 'pk_test_1', 'secret_key' => 'sk_live_tap'], 'Test Mode is off, but the public key is a sandbox Tap key (pk_test_)'],
+            'tap sandbox secret, live public' => ['tap', true, ['public_key' => 'pk_live_1', 'secret_key' => 'sk_test_tap'], 'Test Mode is on, but the public key is a live Tap key'],
+        ];
+    }
+
+    /** Card 6.2: the public key must match Test Mode too, so a pass with Test Mode off means live keys. */
+    #[DataProvider('mismatchedPublicKeys')]
+    public function test_a_public_key_for_the_other_mode_is_refused_without_a_call(string $type, bool $testMode, array $config, string $message): void
+    {
+        Http::fake();
+
+        $gateway = $this->gateway($type, $config, testMode: $testMode);
+        $result = $this->test($gateway);
+
+        $this->assertFalse($result->ok);
+        $this->assertStringContainsString($message, $result->message);
+        $this->assertNull($gateway->fresh()->connection_tested_at);
+        Http::assertNothingSent();
+    }
+
     public function test_tamara_ok_when_the_made_up_order_is_not_found_on_sandbox(): void
     {
         Http::fake(['api-sandbox.tamara.co/*' => Http::response(['message' => 'Order not found'], 404)]);
