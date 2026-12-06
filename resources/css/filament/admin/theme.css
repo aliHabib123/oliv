@@ -2165,4 +2165,23 @@
         gap: 0.75rem;
         margin-bottom: 0.5rem;
     }
+
+    /* ---------- Danger zone (card 6.6: Reset store on Store details) ---------- */
+
+    /* Beats Filament's .fi-section:not(.fi-section-not-contained):not(.fi-aside) ring. */
+    .fi-section.yc-danger-zone:not(.fi-section-not-contained):not(.fi-aside) {
+        --tw-ring-color: var(--color-danger-300);
+
+        & .fi-section-header-heading {
+            color: var(--color-danger-700);
+        }
+
+        &:where(.dark, .dark *) {
+            --tw-ring-color: color-mix(in oklab, var(--color-danger-500) 40%, transparent);
+
+            & .fi-section-header-heading {
+                color: var(--color-danger-400);
+            }
+        }
+    }
 }

@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Settings;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Schemas\ShopifyConnection;
+use App\Filament\Schemas\StoreReset;
 use App\Models\Tenant;
 use App\Services\CategorySyncService;
 use App\Services\ClientLanguages;
@@ -266,6 +267,9 @@ class StoreDetails extends AppConfigurationPage
                                 ->action(fn () => $this->syncMainCategories()),
                         ]),
                     ]),
+
+                // Card 6.6: danger zone. Only the owner may reset, and not once the app is Live.
+                StoreReset::section(fn (): Tenant => $this->tenant()),
             ]);
     }
 

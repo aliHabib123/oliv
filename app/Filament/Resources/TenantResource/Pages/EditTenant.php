@@ -6,6 +6,7 @@ use App\Enums\AppStatus;
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\AppAssetsSettings;
+use App\Filament\Schemas\StoreReset;
 use App\Models\Tenant;
 use App\Services\AppStatusChanger;
 use App\Services\ClientLanguages;
@@ -71,6 +72,11 @@ class EditTenant extends EditRecord
                         ->persistent()
                         ->send();
                 }),
+
+            // Card 6.6: staff may reset a client's store at any time, Live included.
+            // Reloads the page afterwards, so the form shows what's left and no stale state is saved back.
+            StoreReset::action(fn (?Tenant $record): ?Tenant => $record, staffOnly: true)
+                ->after(fn () => $this->redirect(TenantResource::getUrl('edit', ['record' => $this->record]))),
         ];
     }
 
@@ -93,6 +99,13 @@ class EditTenant extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        // Card 6.6: a save during a store reset would write back the data the reset is deleting.
+        if ($this->record->fresh()?->storeResetPending()) {
+            Notification::make()->danger()->title('Not saved')
+                ->body('This client\'s store is being reset. Reload the page once it has finished.')->send();
+            $this->halt();
+        }
+
         // Defence in depth: never trust posted state for staff-only fields.
         if (! TenantResource::isStaff()) {
             $data = array_diff_key($data, array_flip(self::STAFF_ONLY_FIELDS));

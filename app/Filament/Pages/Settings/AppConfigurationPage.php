@@ -120,6 +120,14 @@ abstract class AppConfigurationPage extends Page implements HasForms
 
     public function save(): void
     {
+        // Card 6.6: nothing is saved into data a store reset is about to delete.
+        if ($this->tenant()->storeResetPending()) {
+            Notification::make()->danger()->title('Not saved')
+                ->body('Your store is being reset. Reload the page once it has finished.')->send();
+
+            return;
+        }
+
         $state = $this->prepareForStorage($this->form->getState());
 
         $configuration = $this->configuration();
