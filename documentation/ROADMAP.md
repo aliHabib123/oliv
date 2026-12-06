@@ -369,8 +369,14 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Defaults: Fashion selected tabs and prices use the accent colour; Grocery keeps its current weights; every theme uses its standard section gap
 
 **6.6 Reset my store `[Portal]` `[API]`** — Ali, 6 Dec
-- [ ] "Reset store" for the client owner (in Store details, danger zone): typed confirmation with the store name, then every piece of the client's data is deleted (home tabs, welcome screens, landing pages, branding and uploaded files, categories, payment providers, Firebase files, Shopify connection and webhooks, devices, carts and checkouts, app status) and the owner lands on step 1 of onboarding; the owner's login and team stay
-- [ ] Not offered once the app status is Live (staff can still reset from the Client form); runs as one queued job, logged for staff; tests prove nothing of the client is left and other clients are untouched
+- [x] "Reset store" for the client owner (in Store details, danger zone): typed confirmation with the store name, then every piece of the client's data is deleted (home tabs, welcome screens, landing pages, branding and uploaded files, categories, payment providers, Firebase files, Shopify connection and webhooks, devices, carts and checkouts, app status) and the owner lands on step 1 of onboarding; the owner's login and team stay
+- [x] Not offered once the app status is Live (staff can still reset from the Client form); runs as one queued job, logged for staff; tests prove nothing of the client is left and other clients are untouched
+
+**6.8 Sign-up and payment flow, end to end `[Portal]` `[API]`** — Ali, 7 Dec; runs before 6.7 so its 🔑 items land in the launch checklist
+- [ ] Onboarding opens only after Stripe confirms payment: the success page checks the Checkout session is paid, and the onboarding steps refuse a client whose subscription isn't active (a "payment being confirmed" page that refreshes, not an error)
+- [ ] A paid client can't lose their way in: the welcome email carries a fresh onboarding link, and an owner who signs in to the portal before finishing onboarding is sent to the step they stopped at (no dead end when the success tab is closed or the link has expired)
+- [ ] Emails sent in YottoCode styling, replacing the commented-out TODOs in `SubscriptionController`: welcome (with the onboarding link), payment receipt, payment failed, subscription cancelled; queued; each sent once per Stripe event (webhook retries don't send twice)
+- [ ] Tests: registration validation, Stripe webhook events (checkout completed, invoice paid / failed, subscription updated / deleted) with signature checks and idempotency, and one feature test from registration → paid → every onboarding step → Finish → portal login. 🔑 One full run in Stripe test mode in the browser (card 4242…, plus a declined card)
 
 **6.7 Launch checklist document `[Ops]`**
 - [ ] `documentation/LAUNCH_CHECKLIST.md`: every pre-deploy and pre-launch 🔑 from ROADMAP_STATUS and card-notes in one place, grouped: security (rotate the Storefront token, Tamara tokens, APS access codes; clear the APS Transaction Feedback URL), sandbox checks per payment provider, Shopify app settings (scopes, protected customer data, compliance URLs), deploy steps (migrations, commands, workers), and one real-phone test pass (iPhone + Android) built from the device checks in card-notes
@@ -380,7 +386,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] `scripts/build_client.sh` stops when the client has no valid icon or splash (no YottoCode fallback in client builds; the default stays only for dev/demo builds); icon background is the exported accent colour; portal data wins over `clients/<client>.json`
 
 **M6.2 Design system values from the theme** — needs 6.5
-- [ ] The app reads spacing, section gap, font weights and colour roles from the served theme (contract synced); selected tabs and prices use the role colour; goldens updated
+- [x] The app reads spacing, section gap, font weights and colour roles from the served theme (contract synced); selected tabs and prices use the role colour; goldens updated
 
 **M6.3 Remove the OneSignal leftovers from Xcode**
 - [x] OneSignal notification extension target, Podfile block and app group removed from the iOS project; build still works on the simulator
