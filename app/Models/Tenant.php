@@ -74,6 +74,7 @@ class Tenant extends Model
         'welcome_screens_published_at' => 'datetime',
         'shopify_admin_token_expires_at' => 'datetime',
         'shopify_connected_at' => 'datetime',
+        'shopify_client_secret' => 'encrypted',
         'languages' => 'array',
         'firebase_service_account' => 'encrypted:array',
         'firebase_android_config' => 'encrypted',

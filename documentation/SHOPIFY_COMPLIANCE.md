@@ -95,7 +95,7 @@ Scopes: `orders/create` and the `checkouts/*` topics need `read_orders`, which i
 
 The secret that signed a webhook decides which clients it applies to (every Shopify webhook route, not only compliance):
 
-- a client with its own custom app secret (`tenants.shopify_client_secret`) gets only webhooks signed with that secret;
+- a client with its own custom app secret (`tenants.shopify_client_secret`, stored encrypted) gets only webhooks signed with that secret;
 - the platform app's secret (`SHOPIFY_APP_CLIENT_SECRET`) applies only to clients on the shop with no secret of their own;
 - anything else is a 401.
 
