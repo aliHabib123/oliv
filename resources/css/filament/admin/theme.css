@@ -1542,6 +1542,145 @@
         gap: 0.375rem;
     }
 
+    /* ---------- App status on the client's Overview (card 5.3: App\Filament\Widgets\ClientAppStatus) ---------- */
+
+    .yc-app-status-current {
+        display: grid;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .yc-app-status-current-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+    }
+
+    .yc-app-status-current-text {
+        font-size: 0.9375rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    /* "Needs your action": what staff asked the client to do. */
+    .yc-app-status-reason {
+        padding: 0.75rem 1rem;
+        border-inline-start: 3px solid var(--color-warning-500);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-warning-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.04);
+            border-color: var(--color-warning-400);
+        }
+    }
+
+    .yc-app-status-reason-heading {
+        font-family: var(--font-heading);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: var(--color-warning-800);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-warning-300);
+        }
+    }
+
+    .yc-app-status-reason-text {
+        margin-top: 0.25rem;
+        font-size: 0.875rem;
+        white-space: pre-line;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    /* Setting up → Ready to publish → Building → In review → Live */
+    .yc-app-status-steps {
+        display: grid;
+        gap: 0.75rem;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+    }
+
+    .yc-app-status-step {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.03);
+        }
+
+        &[data-state='current'] {
+            background-color: var(--color-primary-50);
+            box-shadow: inset 0 0 0 1px var(--yc-blue);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(91 195 245 / 0.1);
+            }
+        }
+    }
+
+    .yc-app-status-step-dot {
+        width: 0.625rem;
+        height: 0.625rem;
+        border-radius: 9999px;
+        border: 2px solid var(--color-gray-300);
+
+        [data-state='done'] > & {
+            border-color: var(--yc-blue-strong);
+            background-color: var(--yc-blue-strong);
+        }
+
+        [data-state='current'] > & {
+            border-color: var(--yc-blue);
+            background-color: var(--yc-blue);
+            box-shadow: var(--yc-glow);
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: var(--color-gray-600);
+        }
+    }
+
+    .yc-app-status-step-label {
+        font-family: var(--font-heading);
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+
+        [data-state='upcoming'] > & {
+            color: var(--color-gray-500);
+        }
+    }
+
+    .yc-app-status-step-text {
+        grid-column: 2;
+        font-size: 0.75rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
     /* Onboarding funnel: one bar per step, width = share of clients who reached it. */
     .yc-overview-funnel-steps {
         display: grid;

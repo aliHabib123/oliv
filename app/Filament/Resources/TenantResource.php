@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\AppStatus;
 use App\Filament\Resources\TenantResource\Pages;
 use App\Filament\Schemas\AppAssetsSettings;
+use App\Filament\Schemas\AppStatusSettings;
 use App\Filament\Schemas\FirebaseSettings;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
@@ -137,6 +139,9 @@ class TenantResource extends Resource
             // Card 5.1, staff-only: the client's app icon and splash for its app build.
             AppAssetsSettings::make(),
 
+            // Card 5.3, staff-only: where the client's app is on its way to the stores.
+            AppStatusSettings::make(),
+
             Forms\Components\Repeater::make('home_layout')
                 ->label('Home screen banners')
                 ->hiddenLabel()
@@ -215,6 +220,12 @@ class TenantResource extends Resource
                         'success' => 'active',
                         'danger' => 'suspended',
                     ]),
+
+                Tables\Columns\TextColumn::make('app_status')
+                    ->label('App')
+                    ->badge()
+                    ->formatStateUsing(fn (AppStatus $state): string => $state->label())
+                    ->color(fn (AppStatus $state): string => $state->color()),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()

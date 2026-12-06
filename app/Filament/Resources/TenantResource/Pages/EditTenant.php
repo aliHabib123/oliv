@@ -2,14 +2,17 @@
 
 namespace App\Filament\Resources\TenantResource\Pages;
 
+use App\Enums\AppStatus;
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Resources\TenantResource;
 use App\Models\Tenant;
+use App\Services\AppStatusChanger;
 use App\Services\ClientLanguages;
 use App\Support\Onboarding\OnboardingLink;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class EditTenant extends EditRecord
 {
@@ -32,6 +35,8 @@ class EditTenant extends EditRecord
         'app_icon',
         'app_splash',
         'app_splash_color',
+        'app_status',
+        'app_status_reason',
     ];
 
     /** What a client's own users may see of their record; nothing else reaches the browser. */
@@ -74,6 +79,7 @@ class EditTenant extends EditRecord
         // The form edits codes; the record keeps {code, name} (English when nothing is stored).
         $data['languages'] = ClientLanguages::codesOf($this->record);
         $data['default_language'] = $this->record->defaultLanguage();
+        $data['app_status'] = $this->record->appStatus()->value;
 
         return $data;
     }
@@ -96,5 +102,24 @@ class EditTenant extends EditRecord
         }
 
         return $data;
+    }
+
+    /**
+     * Card 5.3: the app status goes through AppStatusChanger (never mass assigned), which emails the
+     * client's owner when it changes. Staff only: mutateFormDataBeforeSave() drops it for clients.
+     */
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $status = array_key_exists('app_status', $data) ? AppStatus::tryFrom((string) $data['app_status']) : null;
+        $reason = $data['app_status_reason'] ?? null;
+        unset($data['app_status'], $data['app_status_reason']);
+
+        $record = parent::handleRecordUpdate($record, $data);
+
+        if ($status !== null && TenantResource::isStaff()) {
+            app(AppStatusChanger::class)->change($record, $status, is_string($reason) ? $reason : null);
+        }
+
+        return $record;
     }
 }

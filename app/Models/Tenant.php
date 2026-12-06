@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AppStatus;
 use App\Jobs\SyncClientLanguages;
 use App\Services\ClientLanguages;
 use App\Services\Home\HomeTabCache;
@@ -54,7 +55,17 @@ class Tenant extends Model
     /** Time zone for clients who haven't picked one (Store details). */
     public const DEFAULT_TIMEZONE = 'Asia/Dubai';
 
+    /**
+     * Card 5.3: app_status, app_status_reason and app_status_changed_at are not mass assignable;
+     * they change only through App\Services\AppStatusChanger (which emails the client's owner).
+     */
+    protected $attributes = [
+        'app_status' => 'setting_up',
+    ];
+
     protected $casts = [
+        'app_status' => AppStatus::class,
+        'app_status_changed_at' => 'datetime',
         'home_layout' => 'array',
         'intro_config' => 'array',
         'welcome_screens' => 'array',
@@ -197,6 +208,12 @@ class Tenant extends Model
 
         return $this->id !== null && str_starts_with($path, $prefix) && strlen($path) > strlen($prefix)
             && array_intersect(explode('/', $path), ['', '.', '..']) === [];
+    }
+
+    /** Card 5.3: the app's status, "Setting up" when unknown. */
+    public function appStatus(): AppStatus
+    {
+        return $this->app_status instanceof AppStatus ? $this->app_status : AppStatus::DEFAULT;
     }
 
     /** Whether pushes can be sent: the client's Firebase server key is saved (card 3.20). */
