@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Tenant;
+use App\Console\Commands\Concerns\ExportsClientFiles;
 use App\Services\Push\Firebase\FirebaseFiles;
 use Illuminate\Console\Command;
 
@@ -13,6 +13,8 @@ use Illuminate\Console\Command;
  */
 class ExportClientFirebaseFiles extends Command
 {
+    use ExportsClientFiles;
+
     protected $signature = 'client:firebase-files
         {client : The client\'s id or app key}
         {--out= : Folder to write the files to, outside any git repository}';
@@ -21,12 +23,9 @@ class ExportClientFirebaseFiles extends Command
 
     public function handle(): int
     {
-        $client = (string) $this->argument('client');
-        $tenant = ctype_digit($client) ? Tenant::find((int) $client) : Tenant::where('app_key', $client)->first();
+        $tenant = $this->findClient((string) $this->argument('client'));
 
         if (! $tenant) {
-            $this->error("No client with id or app key \"{$client}\".");
-
             return self::FAILURE;
         }
 
@@ -93,26 +92,6 @@ class ExportClientFirebaseFiles extends Command
         chmod($path, 0600);
 
         return realpath($path) ?: $path;
-    }
-
-    private static function absolute(string $path): string
-    {
-        if (str_starts_with($path, '~/')) {
-            $path = rtrim((string) getenv('HOME'), '/').substr($path, 1);
-        }
-
-        $path = str_starts_with($path, DIRECTORY_SEPARATOR) ? $path : getcwd().DIRECTORY_SEPARATOR.$path;
-        $parts = [];
-
-        foreach (explode(DIRECTORY_SEPARATOR, $path) as $part) {
-            match ($part) {
-                '', '.' => null,
-                '..' => array_pop($parts),
-                default => $parts[] = $part,
-            };
-        }
-
-        return DIRECTORY_SEPARATOR.implode(DIRECTORY_SEPARATOR, $parts);
     }
 
     /**
