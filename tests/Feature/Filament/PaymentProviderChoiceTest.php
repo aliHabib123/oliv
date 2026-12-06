@@ -113,6 +113,35 @@ class PaymentProviderChoiceTest extends TestCase
         Http::assertNothingSent();
     }
 
+    /** @return array<string, array{string, array<string, string>, string}> */
+    public static function providerSwaps(): array
+    {
+        return [
+            'stripe posted as tabby' => ['stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_1'], 'tabby'],
+            'tabby posted as stripe' => ['tabby', ['public_key' => 'pk_test_1', 'secret_key' => 'sk_test_1'], 'stripe'],
+            'tap posted as tamara' => ['tap', ['public_key' => 'pk_test_1', 'secret_key' => 'sk_test_1'], 'tamara'],
+        ];
+    }
+
+    #[DataProvider('providerSwaps')]
+    public function test_editing_a_gateway_never_changes_its_provider(string $type, array $config, string $posted): void
+    {
+        $gateway = $this->existing($type, $config);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(EditPaymentGateway::class, ['record' => $gateway->getRouteKey()])
+            ->assertFormFieldIsDisabled('gateway_type')
+            ->set('data.gateway_type', $posted)
+            ->set('data.display_name', 'Renamed')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $gateway->refresh();
+        $this->assertSame('Renamed', $gateway->display_name, 'the rest of the form saved');
+        $this->assertSame($type, $gateway->gateway_type);
+        $this->assertSame($config, array_filter($gateway->config));
+    }
+
     #[DataProvider('hiddenProviders')]
     public function test_an_existing_hidden_provider_still_reaches_the_app(string $type, array $config): void
     {

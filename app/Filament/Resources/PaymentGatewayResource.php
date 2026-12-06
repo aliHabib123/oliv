@@ -39,6 +39,15 @@ class PaymentGatewayResource extends Resource
         return NavigationGroups::isClient() && static::canAccess();
     }
 
+    /**
+     * Card 6.2: the provider the form is for. A saved gateway keeps its own provider whatever the
+     * page posts (the field is disabled, so it is never saved); only a new one follows the choice.
+     */
+    public static function chosenType(callable $get, ?PaymentGateway $record): ?string
+    {
+        return $record?->gateway_type ?? $get('gateway_type');
+    }
+
     public static function form(Schema $schema): Schema
     {
         $fields = [
@@ -87,7 +96,7 @@ class PaymentGatewayResource extends Resource
 
         // Build API credentials fields for the section, under the chosen provider's setup guide (card 5.5).
         $credentialFields = [
-            GuideLink::inForm(fn ($get): ?Guide => Guide::forGateway($get('gateway_type')), 'guide-credentials'),
+            GuideLink::inForm(fn ($get, ?PaymentGateway $record): ?Guide => Guide::forGateway(static::chosenType($get, $record)), 'guide-credentials'),
         ];
         foreach (PaymentGatewayType::cases() as $gatewayType) {
             foreach ($gatewayType->getFieldDefinitions() as $fieldName => $definition) {
@@ -103,10 +112,10 @@ class PaymentGatewayResource extends Resource
 
                 $field = $field
                     ->label($definition['label'])
-                    ->required(fn ($get) => $get('gateway_type') === $gatewayType->value && $definition['required'])
+                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $definition['required'])
                     ->helperText($definition['hint'] ?? null)
                     ->hint($visibilityBadge)
-                    ->visible(fn ($get) => $get('gateway_type') === $gatewayType->value);
+                    ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value);
 
                 $credentialFields[] = $field;
             }
@@ -120,7 +129,7 @@ class PaymentGatewayResource extends Resource
             ->columns(2)
             ->collapsible()
             ->columnSpanFull()
-            ->visible(fn ($get) => $get('gateway_type') !== null);
+            ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) !== null);
 
         // Apple Pay Section
         $applePayFields = [
@@ -132,7 +141,7 @@ class PaymentGatewayResource extends Resource
                 ->inline(false)
                 ->columnSpanFull(),
 
-            GuideLink::inForm(fn ($get): ?Guide => Guide::forGateway($get('gateway_type')), 'guide-apple-pay', 'apple-pay', 'How to set up Apple Pay'),
+            GuideLink::inForm(fn ($get, ?PaymentGateway $record): ?Guide => Guide::forGateway(static::chosenType($get, $record)), 'guide-apple-pay', 'apple-pay', 'How to set up Apple Pay'),
         ];
 
         foreach (PaymentGatewayType::cases() as $gatewayType) {
@@ -144,10 +153,10 @@ class PaymentGatewayResource extends Resource
 
                 $field = $field
                     ->label($definition['label'])
-                    ->required(fn ($get) => $get('gateway_type') === $gatewayType->value &&
+                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value &&
                         $get('apple_pay_enabled') && $definition['required'])
                     ->helperText($definition['hint'] ?? null)
-                    ->visible(fn ($get) => $get('gateway_type') === $gatewayType->value && $get('apple_pay_enabled'));
+                    ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $get('apple_pay_enabled'));
 
                 $applePayFields[] = $field;
             }
@@ -160,7 +169,7 @@ class PaymentGatewayResource extends Resource
             ->columns(2)
             ->collapsible()
             ->columnSpanFull()
-            ->visible(fn ($get) => PaymentGatewayType::tryFrom($get('gateway_type'))?->supportsApplePay() ?? false);
+            ->visible(fn ($get, ?PaymentGateway $record) => PaymentGatewayType::tryFrom(static::chosenType($get, $record))?->supportsApplePay() ?? false);
 
         // Google Pay Section
         $googlePayFields = [
@@ -177,10 +186,10 @@ class PaymentGatewayResource extends Resource
             foreach ($gatewayType->getGooglePayFields() as $fieldName => $definition) {
                 $field = Forms\Components\TextInput::make("wallet_config.{$fieldName}")
                     ->label($definition['label'])
-                    ->required(fn ($get) => $get('gateway_type') === $gatewayType->value &&
+                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value &&
                         $get('google_pay_enabled') && $definition['required'])
                     ->helperText($definition['hint'] ?? null)
-                    ->visible(fn ($get) => $get('gateway_type') === $gatewayType->value && $get('google_pay_enabled'));
+                    ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $get('google_pay_enabled'));
 
                 $googlePayFields[] = $field;
             }
@@ -193,7 +202,7 @@ class PaymentGatewayResource extends Resource
             ->columns(2)
             ->collapsible()
             ->columnSpanFull()
-            ->visible(fn ($get) => PaymentGatewayType::tryFrom($get('gateway_type'))?->supportsGooglePay() ?? false);
+            ->visible(fn ($get, ?PaymentGateway $record) => PaymentGatewayType::tryFrom(static::chosenType($get, $record))?->supportsGooglePay() ?? false);
 
         return $schema->schema($fields);
     }
