@@ -39,8 +39,10 @@ class AppStatusChanged extends Notification implements ShouldQueue
     {
         $locale = $this->locale ?? app()->getLocale();
         $status = $this->status->label($locale);
+        $supportEmail = (string) config('yottocode.support_email');
 
         return (new MailMessage)
+            ->replyTo($supportEmail)
             ->subject(__('app_status.email.subject', ['status' => $status], $locale))
             ->markdown('mail.app-status-changed', [
                 'locale' => $locale,
@@ -50,6 +52,7 @@ class AppStatusChanged extends Notification implements ShouldQueue
                 'status' => $this->status,
                 'reason' => $this->reason,
                 'url' => Dashboard::getUrl(panel: 'admin'),
+                'supportEmail' => $supportEmail,
             ]);
     }
 }

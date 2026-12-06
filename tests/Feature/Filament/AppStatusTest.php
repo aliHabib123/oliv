@@ -190,6 +190,53 @@ class AppStatusTest extends TestCase
         });
     }
 
+    public function test_the_email_names_the_support_address_and_replies_go_to_it(): void
+    {
+        Notification::fake();
+        config(['yottocode.support_email' => 'help@example.test']);
+
+        app(AppStatusChanger::class)->change($this->tenant, AppStatus::Building);
+
+        Notification::assertSentTo($this->owner, AppStatusChanged::class, function (AppStatusChanged $mail) {
+            $message = $mail->toMail($this->owner);
+            $html = (string) $message->render();
+
+            $this->assertSame([['help@example.test', null]], $message->replyTo);
+            // The mail theme inlines styles into the link, so match around them.
+            $this->assertMatchesRegularExpression('~If you have any questions, email us at <a href="mailto:help@example\\.test"[^>]*>help@example\\.test</a> or reply to this email\\.~', $html);
+            $this->assertStringNotContainsString(':email', $html);
+
+            return true;
+        });
+    }
+
+    public function test_the_arabic_email_names_the_support_address_too(): void
+    {
+        Notification::fake();
+        $this->arabicClient();
+        config(['yottocode.support_email' => 'help@example.test']);
+
+        app(AppStatusChanger::class)->change($this->tenant->fresh(), AppStatus::Building);
+
+        Notification::assertSentTo($this->owner, AppStatusChanged::class, function (AppStatusChanged $mail) {
+            $message = $mail->toMail($this->owner);
+            $html = (string) $message->render();
+
+            $this->assertSame([['help@example.test', null]], $message->replyTo);
+            $this->assertMatchesRegularExpression('~فراسلنا على <a href="mailto:help@example\\.test"[^>]*>help@example\\.test</a> أو ردّ على هذه الرسالة\\.~u', $html);
+
+            return true;
+        });
+    }
+
+    public function test_the_support_address_defaults_to_info_at_yottocode(): void
+    {
+        $config = file_get_contents(config_path('yottocode.php'));
+
+        $this->assertStringContainsString("env('YOTTOCODE_SUPPORT_EMAIL', 'info@yottocode.com')", $config);
+        $this->assertStringContainsString('YOTTOCODE_SUPPORT_EMAIL=info@yottocode.com', file_get_contents(base_path('.env.example')));
+    }
+
     public function test_an_unsupported_or_regional_default_language_falls_back_sensibly(): void
     {
         $this->tenant->update(['languages' => [['code' => 'ar-AE', 'name' => 'العربية']], 'default_language' => 'ar-AE']);

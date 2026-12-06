@@ -33,7 +33,7 @@ return [
         'intro' => 'Your :client app has a new status: :status.',
         'reason_heading' => 'What we need from you:',
         'button' => 'Open your dashboard',
-        'outro' => 'If you have any questions, contact YottoCode support.',
+        'outro' => 'If you have any questions, email us at :email or reply to this email.',
         'signoff' => 'The YottoCode team',
     ],
 ];

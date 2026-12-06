@@ -1,5 +1,6 @@
 {{-- Card 5.3: App\Notifications\AppStatusChanged. Rendered in the client's language; Arabic reads right to left.
-     Keep each HTML block free of blank lines: the mail layout parses the body as Markdown. --}}
+     Keep each HTML block free of blank lines: the mail layout parses the body as Markdown.
+     Card 6.2: the outro names the support address (config yottocode.support_email) as a mailto link; the words are escaped first. --}}
 @php($align = $direction === 'rtl' ? 'right' : 'left')
 <x-mail::message>
 <div dir="{{ $direction }}" lang="{{ $locale }}" style="text-align: {{ $align }};">
@@ -16,7 +17,7 @@
 </x-mail::button>
 
 <div dir="{{ $direction }}" lang="{{ $locale }}" style="text-align: {{ $align }};">
-<p>{{ __('app_status.email.outro', [], $locale) }}</p>
+<p>{!! str_replace(':email', '<a href="mailto:'.e($supportEmail).'">'.e($supportEmail).'</a>', e(__('app_status.email.outro', [], $locale))) !!}</p>
 <p>{{ __('app_status.email.signoff', [], $locale) }}</p>
 </div>
 </x-mail::message>

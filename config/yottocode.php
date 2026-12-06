@@ -16,4 +16,7 @@ return [
     /* A client whose languages are not known yet (or whose store lists none of the above). */
     'default_language' => 'en',
 
+    /* Where clients write to YottoCode: named in the app status emails and set as their reply-to. */
+    'support_email' => env('YOTTOCODE_SUPPORT_EMAIL', 'info@yottocode.com'),
+
 ];
