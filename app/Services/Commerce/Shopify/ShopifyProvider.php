@@ -88,6 +88,18 @@ class ShopifyProvider implements CommerceProvider
      * The compliance topics are set in the Partner app config instead; Shopify doesn't let apps
      * subscribe to them through the API.
      */
+    /** Card 6.6: the client columns of a Shopify connection (connectionColumns()). */
+    public const CONNECTION_COLUMNS = [
+        'shopify_shop_domain',
+        'shopify_storefront_token',
+        'shopify_admin_token',
+        'shopify_client_id',
+        'shopify_client_secret',
+        'shopify_admin_token_expires_at',
+        'shopify_admin_refresh_token',
+        'shopify_connected_at',
+    ];
+
     public const WEBHOOK_TOPICS = [
         'CHECKOUTS_CREATE' => 'checkouts/create',
         'CHECKOUTS_UPDATE' => 'checkouts/update',
@@ -735,6 +747,11 @@ class ShopifyProvider implements CommerceProvider
         $deleted = $this->admin(fn () => $this->admin->deleteWebhookSubscriptions($this->tenant, array_keys(self::WEBHOOK_TOPICS)));
 
         return array_values(array_intersect_key(self::WEBHOOK_TOPICS, array_flip($deleted)));
+    }
+
+    public function connectionColumns(): array
+    {
+        return self::CONNECTION_COLUMNS;
     }
 
     /**

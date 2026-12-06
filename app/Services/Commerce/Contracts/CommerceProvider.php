@@ -309,4 +309,12 @@ interface CommerceProvider
      * @return list<string> the platform's event names unsubscribed
      */
     public function deregisterWebhooks(): array;
+
+    /**
+     * Card 6.6: the client (Tenant) columns that hold this platform's store connection: its
+     * address, tokens and when it was connected. A store reset empties them.
+     *
+     * @return list<string>
+     */
+    public function connectionColumns(): array;
 }

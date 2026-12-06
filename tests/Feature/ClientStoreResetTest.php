@@ -11,12 +11,14 @@ use App\Services\AppStatusChanger;
 use App\Services\ClientStoreReset;
 use App\Services\Commerce\CommerceManager;
 use App\Support\Onboarding\OnboardingLink;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
@@ -315,5 +317,86 @@ class ClientStoreResetTest extends TestCase
         $result = app(ClientStoreReset::class)->reset($this->client, null);
 
         $this->assertArrayNotHasKey('app_configurations', $result['removed']);
+    }
+
+    /** Runs the queued job as the worker would. */
+    private function runJob(Tenant $tenant, ?User $by = null): void
+    {
+        app()->call([new ResetClientStore($tenant->id, ($by ?? $this->owner)->id), 'handle']);
+    }
+
+    public function test_a_failing_clean_up_step_never_runs_the_reset_again(): void
+    {
+        $this->client->forceFill(['store_reset_requested_at' => now()])->save();
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('deleteDirectory')->andThrow(new \RuntimeException('disk full'));
+        Storage::shouldReceive('disk')->andReturn($disk);
+
+        $this->runJob($this->client);
+
+        $this->assertSame(0, array_sum($this->counts($this->client)));
+        $this->assertNull($this->client->refresh()->store_reset_requested_at);
+        $this->assertStringContainsString('disk full', $this->staff->notifications()->latest()->first()->data['body']);
+
+        // The owner starts again; a repeat of the job (a retry, a duplicate) deletes none of it.
+        AppConfiguration::create(['tenant_id' => $this->client->id, 'config' => ['basic' => ['app_name' => 'Fresh start']]]);
+        $this->runJob($this->client);
+
+        $this->assertSame('Fresh start', AppConfiguration::where('tenant_id', $this->client->id)->value('config')['basic']['app_name']);
+    }
+
+    public function test_the_job_skips_a_reset_that_is_not_pending_and_tells_staff(): void
+    {
+        $before = $this->counts($this->client);
+
+        // Never asked for.
+        $this->runJob($this->client);
+        $this->assertSame($before, $this->counts($this->client));
+        $this->assertSame('Client store reset skipped', $this->staff->notifications()->latest()->first()->data['title']);
+
+        // Asked for too long ago: the client may be setting up again by now.
+        $this->client->forceFill(['store_reset_requested_at' => now()->subMinutes(ClientStoreReset::PENDING_MINUTES + 1)])->save();
+        $this->runJob($this->client);
+        $this->assertSame($before, $this->counts($this->client));
+        $this->assertNotNull($this->client->refresh()->shopify_shop_domain);
+        $this->assertSame(0, $this->store->webhookDeregistrations);
+    }
+
+    public function test_a_failed_job_registers_the_webhooks_again_while_the_store_is_connected(): void
+    {
+        $this->client->forceFill(['store_reset_requested_at' => now()])->save();
+
+        (new ResetClientStore($this->client->id, $this->owner->id))->failed(new \RuntimeException('deadlock'));
+
+        $this->assertSame(1, $this->store->webhookRegistrations);
+        $this->assertNotNull($this->client->refresh()->shopify_shop_domain);
+        $body = $this->staff->notifications()->latest()->first()->data['body'];
+        $this->assertStringContainsString('registered again', $body);
+        $this->assertStringContainsString('Nothing was deleted', $body);
+    }
+
+    public function test_a_failed_job_registers_nothing_for_a_store_no_longer_connected(): void
+    {
+        $this->client->forceFill(['shopify_shop_domain' => null])->save();
+
+        (new ResetClientStore($this->client->id, $this->owner->id))->failed(new \RuntimeException('deadlock'));
+
+        $this->assertSame(0, $this->store->webhookRegistrations);
+        $this->assertStringNotContainsString('registered again', $this->staff->notifications()->latest()->first()->data['body']);
+    }
+
+    public function test_the_job_stays_unique_while_the_request_is_pending(): void
+    {
+        $this->assertSame(ClientStoreReset::PENDING_MINUTES * 60, (new ResetClientStore($this->client->id))->uniqueFor);
+    }
+
+    public function test_the_store_connection_columns_come_from_the_commerce_platform(): void
+    {
+        app(ClientStoreReset::class)->reset($this->client, $this->staff);
+
+        foreach (app(CommerceManager::class)->forTenant($this->client)->connectionColumns() as $column) {
+            $this->assertNull($this->client->refresh()->getAttribute($column), $column);
+        }
+        $this->assertNotNull($this->other->refresh()->shopify_shop_domain);
     }
 }

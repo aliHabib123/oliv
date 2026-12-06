@@ -18,6 +18,7 @@ use App\Services\Push\Firebase\FirebaseMessaging;
 use App\Services\Welcome\WelcomeScreens;
 use App\Support\Onboarding\OnboardingLink;
 use App\Support\StoredImage;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -71,16 +72,11 @@ class ClientStoreReset
     /** Shared upload folders a client's own file may sit in directly (logo, payment image, card logos). */
     private const SHARED_FOLDERS = ['app-settings', 'card-brands'];
 
-    /** Client columns emptied; the app status goes through AppStatusChanger. */
+    /**
+     * Client columns emptied, besides the store connection (CommerceProvider::connectionColumns());
+     * the app status goes through AppStatusChanger.
+     */
     private const CLEARED_COLUMNS = [
-        'shopify_shop_domain' => null,
-        'shopify_storefront_token' => null,
-        'shopify_admin_token' => null,
-        'shopify_client_id' => null,
-        'shopify_client_secret' => null,
-        'shopify_admin_token_expires_at' => null,
-        'shopify_admin_refresh_token' => null,
-        'shopify_connected_at' => null,
         'home_layout' => null,
         'intro_config' => null,
         'welcome_screens' => null,
@@ -153,43 +149,80 @@ class ClientStoreReset
     public function reset(Tenant $tenant, ?User $requestedBy = null): array
     {
         $problems = [];
+        $store = $this->commerce->forTenant($tenant);
 
-        // The store first, while its credentials are still here: YottoCode's webhooks go.
+        // The store first, while its credentials are still here: YottoCode's webhooks go. If the
+        // reset then fails for good, ResetClientStore::failed() registers them again.
         if (filled($tenant->shopify_shop_domain)) {
             try {
-                $this->commerce->forTenant($tenant)->deregisterWebhooks();
+                $store->deregisterWebhooks();
             } catch (\Throwable $exception) {
                 Log::warning('Client store reset: webhooks not removed from the store', ['tenant_id' => $tenant->id, 'error' => $exception->getMessage()]);
-                $problems[] = sprintf('Remove YottoCode\'s webhooks (orders, checkouts) from the Shopify store %s; the store did not accept the request.', $tenant->shopify_shop_domain);
+                $problems[] = sprintf('Remove YottoCode\'s webhooks (orders, checkouts) from the store %s; the store did not accept the request.', $tenant->shopify_shop_domain);
             }
         }
 
         $files = $this->ownSharedFiles($tenant);
         $firebaseAccount = $tenant->firebase_service_account;
+        $cleared = [...array_fill_keys($store->connectionColumns(), null), ...self::CLEARED_COLUMNS];
 
-        $removed = DB::transaction(function () use ($tenant): array {
-            $removed = [];
+        $removed = [];
+        $committed = false;
 
-            foreach (self::TABLES as $table) {
-                $count = DB::table($table)->where('tenant_id', $tenant->id)->delete();
+        try {
+            DB::transaction(function () use ($tenant, $cleared, &$removed, &$committed): void {
+                // First of the after-commit callbacks, so it runs even when a later one (e.g. the
+                // client's model deleting its old app icon) throws once the data is already gone.
+                DB::afterCommit(function () use (&$committed): void {
+                    $committed = true;
+                });
 
-                if ($count > 0) {
-                    $removed[$table] = $count;
+                foreach (self::TABLES as $table) {
+                    $count = DB::table($table)->where('tenant_id', $tenant->id)->delete();
+
+                    if ($count > 0) {
+                        $removed[$table] = $count;
+                    }
                 }
+
+                $tenant->forceFill([...$cleared, 'store_reset_requested_at' => null])->save();
+                $this->appStatus->restart($tenant);
+            });
+        } catch (\Throwable $exception) {
+            if (! $committed) {
+                throw $exception;
             }
 
-            $tenant->forceFill([...self::CLEARED_COLUMNS, 'store_reset_requested_at' => null])->save();
-            $this->appStatus->restart($tenant);
+            Log::error('Client store reset: after-commit step failed', ['tenant_id' => $tenant->id, 'error' => $exception->getMessage()]);
+            $problems[] = "A step that runs once the data is deleted failed ({$exception->getMessage()}); check that the client's uploaded files are gone.";
+        }
 
-            return $removed;
-        });
+        // Committed, and the client is free to start onboarding again: nothing below may throw, or
+        // the job would retry and run the reset again over what they set up since. A step that
+        // fails is left to staff in the alert.
+        $this->cleanUp($tenant, $problems, fn () => $this->deleteFiles($tenant, $files),
+            sprintf('Delete the client\'s uploaded files by hand (folders %s, each with /%d); removing them failed', implode(', ', self::CLIENT_FOLDERS), $tenant->id));
+        $this->cleanUp($tenant, $problems, fn () => $this->forgetCaches($tenant, is_array($firebaseAccount) ? $firebaseAccount : null),
+            'Clear the application cache (php artisan cache:clear) so the app stops showing the old content; clearing it failed');
 
-        $this->deleteFiles($tenant, $files);
-        $this->forgetCaches($tenant, is_array($firebaseAccount) ? $firebaseAccount : null);
-
-        $this->staffAlerts->clientStoreReset($tenant, $requestedBy, $removed, $problems);
+        try {
+            $this->staffAlerts->clientStoreReset($tenant, $requestedBy, $removed, $problems);
+        } catch (\Throwable $exception) {
+            Log::error('Client store reset: staff not told', ['tenant_id' => $tenant->id, 'removed' => $removed, 'problems' => $problems, 'error' => $exception->getMessage()]);
+        }
 
         return ['removed' => $removed, 'problems' => $problems];
+    }
+
+    /** @param  list<string>  $problems */
+    private function cleanUp(Tenant $tenant, array &$problems, Closure $step, string $problem): void
+    {
+        try {
+            $step();
+        } catch (\Throwable $exception) {
+            Log::error('Client store reset: clean-up step failed', ['tenant_id' => $tenant->id, 'error' => $exception->getMessage()]);
+            $problems[] = "{$problem}: {$exception->getMessage()}.";
+        }
     }
 
     /** Lets the client ask again after a reset that could not run. */

@@ -39,6 +39,7 @@ use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\Exceptions\UnavailableException;
+use App\Services\Commerce\Shopify\ShopifyProvider;
 use Carbon\CarbonImmutable;
 use Closure;
 
@@ -646,6 +647,12 @@ class FakeCommerceProvider implements CommerceProvider
         }
 
         return ['fake/event'];
+    }
+
+    /** The fake reads the same client columns a Shopify connection uses. */
+    public function connectionColumns(): array
+    {
+        return ShopifyProvider::CONNECTION_COLUMNS;
     }
 
     private function assertUp(): void

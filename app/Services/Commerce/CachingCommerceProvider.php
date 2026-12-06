@@ -285,6 +285,11 @@ class CachingCommerceProvider implements CommerceProvider
         return $this->inner->deregisterWebhooks();
     }
 
+    public function connectionColumns(): array
+    {
+        return $this->inner->connectionColumns();
+    }
+
     public function key(string $method, array $args): string
     {
         return sprintf(
