@@ -324,8 +324,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] The client's owner gets an email on every status change (queued, in the client's default language)
 
 **5.4 "Ready to publish" checklist `[Portal]`** — was B23; needs 5.1, 5.3
-- [ ] Client dashboard checklist of what is done and missing: Shopify connected, a payment provider that passed "Test connection" (4.2), home screen published, branding and store details filled in, app icon and splash uploaded (5.1); each line links to its page. Store listing and Apple/Google invites are added when B28/B21 exist
-- [ ] When every line is ticked, the status moves from Setting up to Ready to publish (5.3) and staff are notified
+- [x] Client dashboard checklist of what is done and missing: Shopify connected, a payment provider that passed "Test connection" (4.2), home screen published, branding and store details filled in, app icon and splash uploaded (5.1); each line links to its page. Store listing and Apple/Google invites are added when B28/B21 exist
+- [x] When every line is ticked, the status moves from Setting up to Ready to publish (5.3) and staff are notified
 
 **5.5 Setup guides in the portal `[Portal]`** — was B21 (text first)
 - [ ] Short written guides linked next to the form they explain: each payment provider (where its keys are and which portal field each goes in), the home screen editor, creating a Firebase project and adding YottoCode as Owner, opening Apple and Google developer accounts and inviting YottoCode; Shopify step help (products must be published to the app's sales channel). Places for screenshots marked; screenshots and videos later 🔑

@@ -67,7 +67,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M5.2 | Mobile | merged | main | yottocode-app | On main (6 Dec, f7118f8 + QA fixes 3d043fb, 0a9d736). QA PASS, fix commit re-reviewed PASS. 🔑 Should an icon/splash in clients/<client>.json win over the portal's (current), or the portal first? Device checks: real Ctrl-C during generators, `--backend` build for a client with uploads. Details: card-notes/M5.2.md |
 | 5.2 | Portal | merged | main | oliv | On main (6 Dec, eb0230f + QA fixes e15d550; 1987 tests). Deploy: migrate (payment_test_runs). 🔑 Sandbox checks: Tamara/Tabby test buyer + KWD; Tamara webhook signature (HMAC vs tamaraToken JWT, affects real webhooks too); Tabby webhook URL registered in the account; APS hosted-page fields + return signature. Details: card-notes/5.2.md |
 | 5.3 | Portal | merged | main | oliv | On main (6 Dec, 114bd68). QA PASS (1999 pass). Deploy: migrate, queue worker for mail. 🔑 Return app status in the mobile API? List "Needs your action" clients on the staff attention list? Email support line: name an address or "reply to this email"? Details: card-notes/5.3.md |
-| 5.4 | Portal | todo | | oliv | Needs 5.1, 5.3. |
+| 5.4 | Portal | merged | | oliv | On main (6 Dec, aa44540 + QA LOW fix 2ba5359). QA PASS (2024 pass). Deploy: migrate (payment_gateways.connection_tested_at). 🔑 Client upload/contact for icon+splash? Require a live-mode test? Store details minimum? Stripe/PayPal/Telr can't tick the payment line. Details: card-notes/5.4.md |
 | 5.5 | Portal | todo | | oliv | Text first; screenshots/videos later 🔑. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -316,3 +316,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-06 11:40 · M5.2 · re-review PASS of 3d043fb; MEDIUM follow-up: a pre-build hand edit is kept aside when a killed build's file is at HEAD (98 tool tests) · 0a9d736
 2026-12-06 11:55 · 5.2 · Test payment for Tabby/Tamara/Tap/APS (payment_test_runs, status page); QA FAIL (live Tabby key not refused) → fix pass, checked by the orchestrator (27 tests, 1987 pass) → merged (on main) · eb0230f, e15d550
 2026-12-06 10:19 · 5.3 · app status (enum, AppStatusChanger, staff-only Client form section, "Your app" on client Overview) + queued owner email in client language (1999 pass); QA PASS → merged (on main) · 114bd68
+2026-12-06 10:55 · 5.4 · Ready to publish checklist on client Overview + staff Client form (PublishChecklist, connection_tested_at), auto Setting up → Ready to publish after watched saves, staff notified once; QA PASS, LOW fix (errors reported, never break the save) (2024 pass) → merged (on main) · aa44540, 2ba5359
