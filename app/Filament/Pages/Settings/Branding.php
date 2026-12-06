@@ -48,6 +48,14 @@ class Branding extends AppConfigurationPage
         return [...$config, ...$this->tenant()->only(self::APP_ASSET_FIELDS)];
     }
 
+    /** Card 6.1: only a new upload or the client's own stored image is accepted (no other path). */
+    protected function prepareForStorage(array $state): array
+    {
+        AppAssetsSettings::assertOwnPaths($this->tenant(), $state);
+
+        return $state;
+    }
+
     protected function afterSave(array $state): void
     {
         $values = [];

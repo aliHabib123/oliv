@@ -55,8 +55,8 @@ class ExportClientAppAssets extends Command
 
         $out = self::absolute((string) $this->argument('folder'));
         $problems = array_filter([
-            AppImage::icon()->storedProblem($tenant->app_icon),
-            AppImage::splash()->storedProblem($tenant->app_splash),
+            AppImage::icon()->storedProblem($tenant, $tenant->app_icon),
+            AppImage::splash()->storedProblem($tenant, $tenant->app_splash),
         ]);
 
         if ($problems !== []) {

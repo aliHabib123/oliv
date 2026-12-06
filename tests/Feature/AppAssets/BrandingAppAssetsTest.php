@@ -3,6 +3,7 @@
 namespace Tests\Feature\AppAssets;
 
 use App\Filament\Pages\Settings\Branding;
+use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Models\User;
@@ -179,19 +180,110 @@ class BrandingAppAssetsTest extends TestCase
     public function test_the_rule_checks_stored_files_too(): void
     {
         $disk = Storage::disk('public');
-        $disk->put('app-assets/1/icon.png', AppAssetsSettingsTest::png(1024, 1024));
-        $disk->put('app-assets/1/small.png', AppAssetsSettingsTest::png(512, 512));
-        $disk->put('app-assets/1/splash.png', AppAssetsSettingsTest::png(960, 960, 'alpha'));
+        $folder = $this->tenant->appAssetsFolder();
+        $disk->put("{$folder}/icon.png", AppAssetsSettingsTest::png(1024, 1024));
+        $disk->put("{$folder}/small.png", AppAssetsSettingsTest::png(512, 512));
+        $disk->put("{$folder}/splash.png", AppAssetsSettingsTest::png(960, 960, 'alpha'));
+        $valid = fn (AppImage $rule, ?string $path): bool => $rule->isValidStored($this->tenant, $path);
 
-        $this->assertTrue(AppImage::icon()->isValidStored('app-assets/1/icon.png'));
-        $this->assertFalse(AppImage::icon()->isValidStored('app-assets/1/small.png'));
-        $this->assertFalse(AppImage::icon()->isValidStored('app-assets/1/splash.png'), 'transparent');
-        $this->assertFalse(AppImage::icon()->isValidStored('app-assets/1/gone.png'));
-        $this->assertFalse(AppImage::icon()->isValidStored('https://example.com/icon.png'));
-        $this->assertFalse(AppImage::icon()->isValidStored(null));
-        $this->assertTrue(AppImage::splash()->isValidStored('app-assets/1/splash.png'));
-        $this->assertTrue(AppImage::splash()->isValidStored('app-assets/1/icon.png'));
-        $this->assertFalse(AppImage::splash()->isValidStored('app-assets/1/small.png'));
+        $this->assertTrue($valid(AppImage::icon(), "{$folder}/icon.png"));
+        $this->assertFalse($valid(AppImage::icon(), "{$folder}/small.png"));
+        $this->assertFalse($valid(AppImage::icon(), "{$folder}/splash.png"), 'transparent');
+        $this->assertFalse($valid(AppImage::icon(), "{$folder}/gone.png"));
+        $this->assertFalse($valid(AppImage::icon(), 'https://example.com/icon.png'));
+        $this->assertFalse($valid(AppImage::icon(), null));
+        $this->assertTrue($valid(AppImage::splash(), "{$folder}/splash.png"));
+        $this->assertTrue($valid(AppImage::splash(), "{$folder}/icon.png"));
+        $this->assertFalse($valid(AppImage::splash(), "{$folder}/small.png"));
         $this->assertNull(AppImage::splash()->problem(PngImage::fromBytes(AppAssetsSettingsTest::png(960, 960))));
+    }
+
+    public function test_another_clients_valid_image_never_counts_for_this_client(): void
+    {
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
+        Storage::disk('public')->put($path = $other->appAssetsFolder().'/icon.png', AppAssetsSettingsTest::png(1024, 1024));
+        Storage::disk('public')->put('app-settings/icon.png', AppAssetsSettingsTest::png(1024, 1024));
+
+        $this->assertTrue(AppImage::icon()->isValidStored($other, $path));
+        $this->assertFalse(AppImage::icon()->isValidStored($this->tenant, $path));
+        $this->assertSame('The app icon file is missing. Upload it again.', AppImage::icon()->storedProblem($this->tenant, $path));
+        $this->assertFalse(AppImage::icon()->isValidStored($this->tenant, 'app-settings/icon.png'));
+    }
+
+    /**
+     * QA regression: Filament checks and stores only new uploads, so a path put straight into the
+     * form state was saved unchecked. Another client's image or any other file is refused.
+     *
+     * @return array<string, array{0: string, 1: \Closure(Tenant): string}>
+     */
+    public static function foreignPaths(): array
+    {
+        $other = fn (string $file) => function (Tenant $mine) use ($file): string {
+            $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
+            Storage::disk('public')->put($path = $other->appAssetsFolder().'/'.$file, AppAssetsSettingsTest::png(1024, 1024));
+
+            return $path;
+        };
+
+        return [
+            'other client\'s icon' => ['app_icon', $other('icon.png')],
+            'other client\'s splash' => ['app_splash', $other('splash.png')],
+            'another folder' => ['app_icon', function (Tenant $mine): string {
+                Storage::disk('public')->put('app-settings/logo.png', AppAssetsSettingsTest::png(1024, 1024));
+
+                return 'app-settings/logo.png';
+            }],
+            'escaping the folder' => ['app_splash', fn (Tenant $mine): string => $mine->appAssetsFolder().'/../2/splash.png'],
+        ];
+    }
+
+    /** @param  \Closure(Tenant): string  $path */
+    #[DataProvider('foreignPaths')]
+    public function test_a_crafted_path_is_refused_on_branding(string $field, \Closure $path): void
+    {
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => ['app_name' => 'Acme']]]);
+        $foreign = $path($this->tenant);
+        $this->actingAs($this->clientUser('owner'));
+
+        Livewire::test(Branding::class)
+            ->set("data.{$field}", ['x' => $foreign])
+            ->call('save')
+            ->assertHasErrors(["data.{$field}"]);
+
+        $this->assertNull($this->tenant->refresh()->{$field});
+    }
+
+    /** @param  \Closure(Tenant): string  $path */
+    #[DataProvider('foreignPaths')]
+    public function test_a_crafted_path_is_refused_on_the_client_form(string $field, \Closure $path): void
+    {
+        $foreign = $path($this->tenant);
+        $this->actingAs($this->makeStaff());
+
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->set("data.{$field}", ['x' => $foreign])
+            ->call('save')
+            ->assertHasErrors(["data.{$field}"]);
+
+        $this->assertNull($this->tenant->refresh()->{$field});
+    }
+
+    public function test_the_clients_own_stored_images_save_unchanged(): void
+    {
+        $disk = Storage::disk('public');
+        $disk->put($icon = $this->tenant->appAssetsFolder().'/icon.png', AppAssetsSettingsTest::png(1024, 1024));
+        $disk->put($splash = $this->tenant->appAssetsFolder().'/splash.png', AppAssetsSettingsTest::png(960, 960));
+        $this->tenant->forceFill(['app_icon' => $icon, 'app_splash' => $splash])->save();
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => ['app_name' => 'Acme']]]);
+        $this->actingAs($this->clientUser('owner'));
+
+        Livewire::test(Branding::class)->call('save')->assertHasNoErrors();
+
+        $this->tenant->refresh();
+        $this->assertSame([$icon, $splash], [$this->tenant->app_icon, $this->tenant->app_splash]);
+
+        $this->actingAs($this->makeStaff());
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])->call('save')->assertHasNoErrors();
+        $this->assertSame($icon, $this->tenant->refresh()->app_icon);
     }
 }

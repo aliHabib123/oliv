@@ -5,6 +5,7 @@ namespace App\Filament\Resources\TenantResource\Pages;
 use App\Enums\AppStatus;
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\AppAssetsSettings;
 use App\Models\Tenant;
 use App\Services\AppStatusChanger;
 use App\Services\ClientLanguages;
@@ -96,6 +97,9 @@ class EditTenant extends EditRecord
         if (! TenantResource::isStaff()) {
             $data = array_diff_key($data, array_flip(self::STAFF_ONLY_FIELDS));
         }
+
+        // Card 6.1: an icon or splash path must be a new upload or the client's own stored image.
+        AppAssetsSettings::assertOwnPaths($this->record, $data);
 
         if (isset($data['languages'])) {
             // Saving the form as it opened keeps "nothing stored", so the store's languages are still read later.

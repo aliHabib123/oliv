@@ -59,7 +59,7 @@ class PublishChecklist
             'branding' => $filled('basic.app_name') && $filled('basic.logo'),
             'store_details' => $filled('contact.email') && $filled('static_pages.privacy_policy'),
             // Card 6.1: the stored files themselves must pass the upload checks, not just be named.
-            'app_assets' => AppImage::icon()->isValidStored($tenant->app_icon) && AppImage::splash()->isValidStored($tenant->app_splash),
+            'app_assets' => AppImage::icon()->isValidStored($tenant, $tenant->app_icon) && AppImage::splash()->isValidStored($tenant, $tenant->app_splash),
         ];
 
         return array_map(fn (string $key): array => [

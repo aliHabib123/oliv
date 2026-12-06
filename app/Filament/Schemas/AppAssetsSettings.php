@@ -13,6 +13,7 @@ use Filament\Forms\Components\Field;
 use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The app icon, splash image and splash colour the client's app build uses (exported by
@@ -38,6 +39,36 @@ class AppAssetsSettings
             ->schema(self::fields($folder))
             ->columns(2)
             ->columnSpanFull();
+    }
+
+    /** Image fields whose saved value is a path on the public disk. */
+    public const IMAGE_FIELDS = ['app_icon', 'app_splash'];
+
+    /**
+     * Filament checks and stores only new uploads; a path already in the form state is saved as it
+     * is. So a path is accepted only when it is the client's current one or a file in the client's
+     * own app-assets folder (a new upload lands there), never another client's or any other file.
+     *
+     * @param  array<string, mixed>  $state  form state with app_icon / app_splash at the top
+     * @param  string  $errorPath  state path the errors are reported under, e.g. "data."
+     *
+     * @throws ValidationException
+     */
+    public static function assertOwnPaths(Tenant $tenant, array $state, string $errorPath = 'data.'): void
+    {
+        $errors = [];
+
+        foreach (self::IMAGE_FIELDS as $field) {
+            foreach (array_filter((array) ($state[$field] ?? null), fn ($value): bool => $value !== null && $value !== '') as $value) {
+                if (! is_string($value) || ($value !== $tenant->getOriginal($field) && ! $tenant->ownsAppAsset($value))) {
+                    $errors[$errorPath.$field] = 'Upload the image again.';
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**

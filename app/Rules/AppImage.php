@@ -2,6 +2,7 @@
 
 namespace App\Rules;
 
+use App\Models\Tenant;
 use App\Support\PngImage;
 use App\Support\StoredImage;
 use Closure;
@@ -46,23 +47,24 @@ class AppImage implements ValidationRule
         }
     }
 
-    /** Whether a path stored on the public disk is a file that passes the same checks. */
-    public function isValidStored(?string $path): bool
+    /** Whether a path stored for the client is its own file and passes the same checks. */
+    public function isValidStored(Tenant $tenant, ?string $path): bool
     {
-        return $this->storedProblem($path) === null;
+        return $this->storedProblem($tenant, $path) === null;
     }
 
     /**
-     * What is wrong with an image stored on the public disk, in plain words (not uploaded, file
-     * gone, or failing the upload checks), or null when it is fine.
+     * What is wrong with an image stored for the client, in plain words (not uploaded, file gone
+     * or not in the client's own folder, or failing the upload checks), or null when it is fine.
+     * Only a file in the client's own app-assets folder counts: never another client's image.
      */
-    public function storedProblem(?string $path): ?string
+    public function storedProblem(Tenant $tenant, ?string $path): ?string
     {
         if (! is_string($path) || blank($path)) {
             return "{$this->what()} hasn't been uploaded.";
         }
 
-        $bytes = StoredImage::isUrl($path) || ! StoredImage::exists($path) ? null : Storage::disk(StoredImage::DISK)->get($path);
+        $bytes = ! $tenant->ownsAppAsset($path) || ! StoredImage::exists($path) ? null : Storage::disk(StoredImage::DISK)->get($path);
 
         if (! is_string($bytes)) {
             return "{$this->what()} file is missing. Upload it again.";
