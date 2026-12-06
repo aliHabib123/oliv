@@ -26,5 +26,19 @@
                 </li>
             @endforeach
         </ol>
+
+        @if ($guides !== [])
+            {{-- Card 5.5: accounts the client opens for their app, with the guide for each. --}}
+            <div class="yc-app-status-guides">
+                <p class="yc-app-status-guides-heading">Before we can publish your app</p>
+                <ul role="list">
+                    @foreach ($guides as $guide)
+                        <li data-guide="{{ $guide->value }}">
+                            <x-filament::link :href="$guide->url()" target="_blank" icon="heroicon-o-question-mark-circle">{{ $guide->title() }}</x-filament::link>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     </x-filament::section>
 </x-filament-widgets::widget>

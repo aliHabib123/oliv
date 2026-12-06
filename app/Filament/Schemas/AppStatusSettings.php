@@ -3,6 +3,8 @@
 namespace App\Filament\Schemas;
 
 use App\Enums\AppStatus;
+use App\Filament\Guides\Guide;
+use App\Filament\Guides\GuideLink;
 use App\Filament\Resources\TenantResource;
 use App\Models\Tenant;
 use App\Services\PublishChecklist;
@@ -30,7 +32,13 @@ class AppStatusSettings
                 // Card 5.4: what the client has done; all ticked moves Setting up to Ready to publish.
                 View::make('filament.partials.publish-checklist')
                     ->key('publish-checklist')
-                    ->viewData(fn (Tenant $record): array => ['lines' => app(PublishChecklist::class)->lines($record)]),
+                    ->viewData(fn (Tenant $record): array => ['lines' => array_map(
+                        fn (array $line): array => [...$line, 'guide' => GuideLink::forChecklistLine($line['key'])],
+                        app(PublishChecklist::class)->lines($record),
+                    )]),
+
+                // Card 5.5: what the client follows to open their store accounts and invite us.
+                GuideLink::inForm(Guide::DeveloperAccounts, 'guide-developer-accounts', label: 'Guide for the client'),
 
                 Select::make('app_status')
                     ->label('Status')

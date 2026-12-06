@@ -1746,14 +1746,271 @@
         }
     }
 
-    .yc-publish-checklist-link {
+    /* The line's guide (card 5.5) and its "Go to" link, under the text on phones, at the end on wider screens. */
+    .yc-publish-checklist-links {
         grid-column: 2;
         justify-self: start;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1rem;
 
         @media (min-width: 40rem) {
             grid-column: 3;
             justify-self: end;
         }
+    }
+
+    /* ---------- Setup guides (card 5.5) ---------- */
+
+    /* "Your app": the guides for the accounts the client opens before we publish. */
+    .yc-app-status-guides {
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--color-gray-200);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+
+        & ul {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1.5rem;
+            margin-top: 0.5rem;
+        }
+    }
+
+    .yc-app-status-guides-heading {
+        font-family: var(--font-heading);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-guide-link {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        font-size: 0.875rem;
+    }
+
+    .yc-guide-link-title {
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-guide-intro,
+    .yc-guide-list-summary,
+    .yc-guide-footer {
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-guide-footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+    }
+
+    .yc-guide-list {
+        display: grid;
+        gap: 1rem;
+
+        @media (min-width: 48rem) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .yc-guide-list-item {
+        display: grid;
+        gap: 0.25rem;
+    }
+
+    .yc-guide-list-title {
+        font-family: var(--font-heading);
+        font-weight: 700;
+    }
+
+    /* A guide's text: short steps, readable line length. */
+    .yc-guide {
+        max-width: 46rem;
+        font-size: 0.9375rem;
+        line-height: 1.65;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+
+        & h2,
+        & h3 {
+            margin-top: 2rem;
+            margin-bottom: 0.5rem;
+            font-family: var(--font-heading);
+            font-weight: 700;
+            color: var(--color-gray-950);
+            scroll-margin-top: 5rem;
+
+            &:where(.dark, .dark *) {
+                color: var(--color-white);
+            }
+        }
+
+        & h2 {
+            font-size: 1.125rem;
+        }
+
+        & h3 {
+            font-size: 1rem;
+        }
+
+        & > :first-child {
+            margin-top: 0;
+        }
+
+        & p,
+        & ol,
+        & ul,
+        & table {
+            margin-bottom: 0.75rem;
+        }
+
+        & ol,
+        & ul {
+            padding-inline-start: 1.25rem;
+        }
+
+        & ol {
+            list-style: decimal;
+        }
+
+        & ul {
+            list-style: disc;
+        }
+
+        & li + li {
+            margin-top: 0.375rem;
+        }
+
+        & strong {
+            font-weight: 600;
+            color: var(--color-gray-950);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-white);
+            }
+        }
+
+        & a:not(.fi-link) {
+            color: var(--color-primary-600);
+            text-decoration: underline;
+
+            &:where(.dark, .dark *) {
+                color: var(--color-primary-400);
+            }
+        }
+
+        & code {
+            padding: 0.0625rem 0.3125rem;
+            border-radius: var(--radius-md);
+            font-size: 0.8125rem;
+            background-color: var(--color-gray-100);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(255 255 255 / 0.08);
+            }
+        }
+    }
+
+    .yc-guide-lead {
+        font-size: 1rem;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-guide-note {
+        padding: 0.75rem 1rem;
+        border-radius: var(--radius-lg);
+        border-inline-start: 3px solid var(--yc-blue-strong);
+        background-color: var(--color-primary-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(91 195 245 / 0.08);
+        }
+    }
+
+    .yc-guide-table {
+        width: 100%;
+        font-size: 0.875rem;
+        border-collapse: collapse;
+
+        & th,
+        & td {
+            padding: 0.5rem 0.75rem 0.5rem 0;
+            text-align: start;
+            vertical-align: top;
+            border-bottom: 1px solid var(--color-gray-200);
+
+            &:where(.dark, .dark *) {
+                border-color: rgb(255 255 255 / 0.1);
+            }
+        }
+
+        & th {
+            font-weight: 600;
+            color: var(--color-gray-500);
+        }
+
+        & td:first-child {
+            white-space: nowrap;
+        }
+    }
+
+    /* Where a screenshot goes until Ali adds it. */
+    .yc-guide-shot {
+        display: grid;
+        place-items: center;
+        gap: 0.25rem;
+        min-height: 9rem;
+        margin: 0.75rem 0 1.25rem;
+        padding: 1rem;
+        border: 2px dashed var(--color-gray-300);
+        border-radius: var(--radius-lg);
+        text-align: center;
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.15);
+            color: var(--color-gray-400);
+            background-color: rgb(255 255 255 / 0.03);
+        }
+    }
+
+    .yc-guide-shot-tag {
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--yc-blue-strong);
     }
 
     /* Onboarding funnel: one bar per step, width = share of clients who reached it. */

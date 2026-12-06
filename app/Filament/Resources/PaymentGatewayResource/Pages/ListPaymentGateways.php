@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PaymentGatewayResource\Pages;
 
+use App\Filament\Guides\GuideLink;
 use App\Filament\Resources\PaymentGatewayResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
@@ -13,6 +14,7 @@ class ListPaymentGateways extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            GuideLink::allGuidesAction('payments'),
             Actions\CreateAction::make(),
         ];
     }

@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\AppStatus;
+use App\Filament\Guides\GuideLink;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Pages\Settings\Branding;
 use App\Filament\Pages\Settings\StoreDetails;
@@ -64,7 +65,7 @@ class ClientPublishChecklist extends Widget
     {
         $tenant = OverviewAccess::tenant();
         $lines = array_map(
-            fn (array $line): array => [...$line, 'link' => self::link($line['key'], $tenant)],
+            fn (array $line): array => [...$line, 'link' => self::link($line['key'], $tenant), 'guide' => GuideLink::forChecklistLine($line['key'])],
             app(PublishChecklist::class)->lines($tenant),
         );
 

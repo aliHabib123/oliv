@@ -2,6 +2,8 @@
 
 namespace App\Filament\Schemas;
 
+use App\Filament\Guides\Guide;
+use App\Filament\Guides\GuideLink;
 use App\Filament\Resources\TenantResource;
 use App\Models\DeviceToken;
 use App\Models\Tenant;
@@ -37,6 +39,8 @@ class FirebaseSettings
             ->description('Push notifications go through the client\'s own Firebase project. Only YottoCode staff see this.')
             ->visible(fn (string $operation): bool => TenantResource::isStaff() && $operation === 'edit')
             ->schema([
+                // Card 5.5: the steps the client follows to create the project and add us as Owner.
+                GuideLink::inForm(Guide::Firebase, 'guide-firebase', label: 'Guide for the client'),
                 Text::make(fn (?Tenant $record): string => self::serverKeySummary($record)),
                 Text::make(fn (?Tenant $record): string => self::androidSummary($record)),
                 Text::make(fn (?Tenant $record): string => self::iosSummary($record)),

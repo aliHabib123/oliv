@@ -3,6 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\RemembersMissingUploads;
+use App\Filament\Guides\Guide;
+use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Pages\Concerns\EditsSections;
 use App\Filament\Pages\Concerns\ManagesHomeTabs;
@@ -106,6 +108,14 @@ class HomeScreen extends Page
         }
 
         return false;
+    }
+
+    /** Card 5.5: the Home screen guide, next to the editor. */
+    protected function getHeaderActions(): array
+    {
+        return [
+            GuideLink::action(Guide::HomeScreen),
+        ];
     }
 
     public function mount(): void

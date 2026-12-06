@@ -4,6 +4,8 @@ namespace App\Filament\Resources;
 
 use App\Enums\PaymentGatewayType;
 use App\Filament\Concerns\ScopesToClient;
+use App\Filament\Guides\Guide;
+use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Models\PaymentGateway;
@@ -81,8 +83,10 @@ class PaymentGatewayResource extends Resource
                 ->columnSpanFull(),
         ];
 
-        // Build API credentials fields for the section
-        $credentialFields = [];
+        // Build API credentials fields for the section, under the chosen provider's setup guide (card 5.5).
+        $credentialFields = [
+            GuideLink::inForm(fn ($get): ?Guide => Guide::forGateway($get('gateway_type')), 'guide-credentials'),
+        ];
         foreach (PaymentGatewayType::cases() as $gatewayType) {
             foreach ($gatewayType->getFieldDefinitions() as $fieldName => $definition) {
                 $field = $definition['type'] === 'password'
@@ -125,6 +129,8 @@ class PaymentGatewayResource extends Resource
                 ->helperText('Allow customers to pay with Apple Pay')
                 ->inline(false)
                 ->columnSpanFull(),
+
+            GuideLink::inForm(fn ($get): ?Guide => Guide::forGateway($get('gateway_type')), 'guide-apple-pay', 'apple-pay', 'How to set up Apple Pay'),
         ];
 
         foreach (PaymentGatewayType::cases() as $gatewayType) {

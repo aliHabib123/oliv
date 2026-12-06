@@ -15,8 +15,16 @@
                     <p class="yc-publish-checklist-missing">{{ $line['missing'] }}</p>
                 @endunless
             </div>
-            @if ($line['link'] ?? null)
-                <x-filament::link :href="$line['link']['url']" size="sm" class="yc-publish-checklist-link">{{ $line['link']['label'] }}</x-filament::link>
+            @if (($line['link'] ?? null) || ($line['guide'] ?? null))
+                <div class="yc-publish-checklist-links">
+                    @if ($line['guide'] ?? null)
+                        {{-- Card 5.5: the setup guide for this line, in a new tab. --}}
+                        <x-filament::link :href="$line['guide']['url']" target="_blank" size="sm" color="gray" icon="heroicon-o-question-mark-circle" class="yc-publish-checklist-guide">{{ $line['guide']['label'] }}</x-filament::link>
+                    @endif
+                    @if ($line['link'] ?? null)
+                        <x-filament::link :href="$line['link']['url']" size="sm" class="yc-publish-checklist-link">{{ $line['link']['label'] }}</x-filament::link>
+                    @endif
+                </div>
             @endif
         </li>
     @endforeach

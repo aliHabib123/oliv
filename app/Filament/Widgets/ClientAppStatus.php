@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\AppStatus;
+use App\Filament\Guides\Guide;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Support\ClientTime;
@@ -46,6 +47,11 @@ class ClientAppStatus extends Widget
                 'state' => $position === false ? 'upcoming' : ($index < $position ? 'done' : ($index === $position ? 'current' : 'upcoming')),
             ], AppStatus::STEPS, array_keys(AppStatus::STEPS)),
             'changedAt' => ClientTime::format($tenant->app_status_changed_at, $tenant->timezoneName(), 'j M Y'),
+            // Card 5.5: what the client sets up outside YottoCode before we can publish, until the app is live.
+            'guides' => $status === AppStatus::Live ? [] : array_values(array_filter(
+                [Guide::DeveloperAccounts, Guide::Firebase],
+                fn (Guide $guide): bool => $guide->canRead(),
+            )),
         ];
     }
 }
