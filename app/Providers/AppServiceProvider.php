@@ -8,6 +8,7 @@ use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Overview\StaffOverview;
+use App\Services\PublishChecklist;
 use BladeUI\Icons\Factory as IconFactory;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -66,6 +67,9 @@ class AppServiceProvider extends ServiceProvider
             ->by(self::clientKey($request).'|'.$request->ip()));
 
         $this->customerRateLimits();
+
+        // Card 5.4: Setting up → Ready to publish once the client's checklist is done.
+        PublishChecklist::watch();
 
         RateLimiter::for('commerce-scoped-search', fn (Request $request) => $request->filled('collection_id') || $request->filled('collection_slug')
             ? Limit::perMinute(config('commerce.rate_limits.scoped_search'))->by(self::clientKey($request).'|'.$request->ip())

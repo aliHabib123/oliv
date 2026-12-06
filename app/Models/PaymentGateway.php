@@ -33,6 +33,7 @@ class PaymentGateway extends Model
         'apple_pay_enabled' => 'boolean',
         'google_pay_enabled' => 'boolean',
         'wallet_config' => 'encrypted:array',
+        'connection_tested_at' => 'datetime',
     ];
 
     protected $attributes = [
@@ -44,6 +45,37 @@ class PaymentGateway extends Model
         'apple_pay_enabled' => false,
         'google_pay_enabled' => false,
     ];
+
+    protected static function booted(): void
+    {
+        // Card 5.4: a passed "Test connection" only vouches for the keys and Test Mode it was run
+        // with. Not mass assignable: PaymentConnectionTester sets it.
+        static::saving(function (PaymentGateway $gateway): void {
+            if (! $gateway->exists || $gateway->isDirty('connection_tested_at')) {
+                return;
+            }
+
+            if ($gateway->isDirty(['gateway_type', 'is_test_mode'])
+                || self::filledConfig($gateway->getOriginal('config')) !== self::filledConfig($gateway->config)) {
+                $gateway->connection_tested_at = null;
+            }
+        });
+    }
+
+    /** The keys that hold a value, in a fixed order: saving a form with an empty optional field is no change. */
+    private static function filledConfig(mixed $config): array
+    {
+        $config = array_filter(is_array($config) ? $config : [], fn (mixed $value): bool => filled($value));
+        ksort($config);
+
+        return $config;
+    }
+
+    /** Card 5.4: "Test connection" passed with the keys and Test Mode saved now. */
+    public function passedConnectionTest(): bool
+    {
+        return $this->connection_tested_at !== null;
+    }
 
     public function tenant(): BelongsTo
     {

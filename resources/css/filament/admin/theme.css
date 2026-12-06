@@ -1681,6 +1681,81 @@
         }
     }
 
+    /* ---------- Ready to publish checklist (card 5.4: ClientPublishChecklist, staff Client form) ---------- */
+
+    .yc-publish-checklist {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    .yc-publish-checklist-line {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        gap: 0.25rem 0.75rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.03);
+        }
+
+        @media (min-width: 40rem) {
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+        }
+    }
+
+    .yc-publish-checklist-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        color: var(--color-gray-400);
+
+        [data-state='done'] > & {
+            color: var(--yc-blue-strong);
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-500);
+        }
+
+        [data-state='done'] > &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    .yc-publish-checklist-label {
+        font-family: var(--font-heading);
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-publish-checklist-missing {
+        margin-top: 0.125rem;
+        font-size: 0.8125rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-publish-checklist-link {
+        grid-column: 2;
+        justify-self: start;
+
+        @media (min-width: 40rem) {
+            grid-column: 3;
+            justify-self: end;
+        }
+    }
+
     /* Onboarding funnel: one bar per step, width = share of clients who reached it. */
     .yc-overview-funnel-steps {
         display: grid;

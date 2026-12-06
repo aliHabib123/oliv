@@ -62,6 +62,11 @@ class PaymentConnectionTester
             'ok' => $result->ok,
         ]);
 
+        // Card 5.4: the Ready to publish checklist counts a gateway whose last test passed.
+        if ($gateway->exists) {
+            $gateway->forceFill(['connection_tested_at' => $result->ok ? now() : null])->save();
+        }
+
         return $result;
     }
 }

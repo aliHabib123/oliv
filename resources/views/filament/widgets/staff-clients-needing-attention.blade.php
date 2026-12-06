@@ -11,7 +11,7 @@
                     <ul class="yc-overview-reasons" role="list">
                         @foreach ($client['reasons'] as $reason)
                             <li data-reason="{{ $reason['key'] }}">
-                                <x-filament::badge :color="in_array($reason['key'], ['orders', 'checkout', 'past_due', 'shopify']) ? 'danger' : 'warning'">
+                                <x-filament::badge :color="StaffClientsNeedingAttention::reasonColor($reason['key'])">
                                     {{ $reason['text'] }}
                                 </x-filament::badge>
                             </li>

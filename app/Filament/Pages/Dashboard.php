@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Widgets\ClientAppStatus;
 use App\Filament\Widgets\ClientLiveContent;
 use App\Filament\Widgets\ClientOrdersChart;
+use App\Filament\Widgets\ClientPublishChecklist;
 use App\Filament\Widgets\ClientSalesStats;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Filament\Widgets\StaffClientsNeedingAttention;
@@ -21,7 +22,7 @@ use Filament\Schemas\Schema;
 /**
  * "Overview" in both sidebars (the brief's name for the landing page), card 3.3.
  *
- * Clients: their app's status (card 5.3), sales tiles with a 7 / 30 day switch, app orders per day,
+ * Clients: their app's status (card 5.3) and Ready to publish checklist (card 5.4), sales tiles with a 7 / 30 day switch, app orders per day,
  * live content.
  * Staff: client tiles, onboarding funnel, clients needing attention.
  *
@@ -70,9 +71,9 @@ class Dashboard extends BaseDashboard
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            // The app's status comes first, above the period switch.
+            // The app's status and its Ready to publish checklist come first, above the period switch.
             Grid::make($this->getColumns())
-                ->schema(fn (): array => $this->getWidgetsSchemaComponents([ClientAppStatus::class])),
+                ->schema(fn (): array => $this->getWidgetsSchemaComponents([ClientAppStatus::class, ClientPublishChecklist::class])),
             // The period switch only drives the sales tiles.
             ...(OverviewAccess::canSeeSales() ? [$this->getFiltersFormContentComponent()] : []),
             $this->getWidgetsContentComponent(),

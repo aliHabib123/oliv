@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Filament\Resources\TenantResource;
+use App\Models\Tenant;
 use App\Models\User;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -32,19 +35,41 @@ class StaffAlerts
 
         Log::critical("Staff alert: {$title}", ['key' => $key, 'body' => $body, ...$context]);
 
+        $this->notifyStaff($key, Notification::make()->title($title)->body($body)->danger());
+
+        return true;
+    }
+
+    /**
+     * Card 5.4: the client finished the Ready to publish checklist, so their app can be built. Sent
+     * once per move to Ready to publish (PublishChecklist decides that under a lock), not per window.
+     */
+    public function clientReadyToPublish(Tenant $tenant): void
+    {
+        Log::info('Client ready to publish', ['tenant_id' => $tenant->id]);
+
+        $this->notifyStaff("ready-to-publish:{$tenant->id}", Notification::make()
+            ->title('App ready to publish')
+            ->body(sprintf('Client "%s" finished the Ready to publish checklist. Build their app, then set its status to Building on the client.', $tenant->name))
+            ->success()
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
+    /** Every staff user (super_admin) gets it in the admin panel's notifications. */
+    private function notifyStaff(string $key, Notification $notification): void
+    {
         try {
             $staff = User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get();
 
-            Notification::make()
-                ->title($title)
-                ->body($body)
-                ->danger()
-                ->sendToDatabase($staff);
+            $notification->sendToDatabase($staff);
         } catch (\Throwable $e) {
             Log::error('Staff alert: could not notify staff in the admin panel', ['key' => $key, 'error' => $e->getMessage()]);
         }
-
-        return true;
     }
 
     public function pspCredentialsRejected(int $tenantId, int $gatewayId, string $gatewayType, ?string $clientName): bool

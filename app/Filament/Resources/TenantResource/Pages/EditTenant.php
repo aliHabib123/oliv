@@ -13,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\Locked;
 
 class EditTenant extends EditRecord
 {
@@ -48,6 +49,10 @@ class EditTenant extends EditRecord
         'home_layout',
     ];
 
+    /** Card 5.4: [status, reason] the App status section opened with (staff only). */
+    #[Locked]
+    public ?array $appStatusOnOpen = null;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -80,6 +85,7 @@ class EditTenant extends EditRecord
         $data['languages'] = ClientLanguages::codesOf($this->record);
         $data['default_language'] = $this->record->defaultLanguage();
         $data['app_status'] = $this->record->appStatus()->value;
+        $this->appStatusOnOpen = [$data['app_status'], $this->record->app_status_reason];
 
         return $data;
     }
@@ -114,10 +120,21 @@ class EditTenant extends EditRecord
         $reason = $data['app_status_reason'] ?? null;
         unset($data['app_status'], $data['app_status_reason']);
 
+        // Left as the form opened: the status may have moved on its own since (card 5.4: e.g. this
+        // save's app icon completes the Ready to publish checklist), and an untouched picker must
+        // not move it back.
+        $untouched = $status !== null && $this->appStatusOnOpen !== null
+            && $this->appStatusOnOpen[0] === $status->value
+            && (! $status->needsReason() || $this->appStatusOnOpen[1] === $reason);
+
         $record = parent::handleRecordUpdate($record, $data);
 
-        if ($status !== null && TenantResource::isStaff()) {
+        if ($status !== null && ! $untouched && TenantResource::isStaff()) {
             app(AppStatusChanger::class)->change($record, $status, is_string($reason) ? $reason : null);
+        }
+
+        if ($status !== null) {
+            $this->appStatusOnOpen = [$status->value, $status->needsReason() ? $reason : null];
         }
 
         return $record;

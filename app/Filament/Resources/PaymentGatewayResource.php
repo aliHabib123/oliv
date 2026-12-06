@@ -227,6 +227,15 @@ class PaymentGatewayResource extends Resource
                         ? 'All required fields configured'
                         : 'Missing required credentials'),
 
+                // Card 5.4: the Ready to publish checklist needs one switched-on provider that passed.
+                Tables\Columns\IconColumn::make('connection_tested')
+                    ->label('Test connection')
+                    ->boolean()
+                    ->getStateUsing(fn (PaymentGateway $record) => $record->passedConnectionTest())
+                    ->tooltip(fn (PaymentGateway $record) => $record->passedConnectionTest()
+                        ? 'Passed on '.$record->connection_tested_at->format('j M Y')
+                        : 'Not passed with the saved keys yet'),
+
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label('Last Updated')
                     ->dateTime()

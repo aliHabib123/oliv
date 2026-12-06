@@ -2,6 +2,7 @@
 
 namespace App\Services\Overview;
 
+use App\Enums\AppStatus;
 use App\Models\CheckoutSession;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -179,6 +180,11 @@ class StaffOverview
                     }
                 }
 
+                // Card 5.4: the client finished their checklist; staff build the app next.
+                if ($client['app_status'] === AppStatus::ReadyToPublish->value) {
+                    $reasons[] = ['key' => 'ready', 'text' => 'App ready to publish'.($client['app_status_changed_at'] ? ' since '.$client['app_status_changed_at']->format('j M Y') : '')];
+                }
+
                 if ($client['status'] === 'past_due' || isset($pastDue[$client['id']])) {
                     $reasons[] = ['key' => 'past_due', 'text' => 'Subscription payment past due'];
                 }
@@ -200,7 +206,7 @@ class StaffOverview
      *
      * `done` = number of funnel steps finished, 0..complete() (complete() = onboarding complete).
      *
-     * @return Collection<int, array{id: int, name: string, status: string, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int}>
+     * @return Collection<int, array{id: int, name: string, status: string, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int, app_status: string, app_status_changed_at: Carbon|null}>
      */
     private function clients(): Collection
     {
@@ -217,7 +223,7 @@ class StaffOverview
             ->orderBy('t.id')
             ->select([
                 't.id', 't.name', 't.status', 't.created_at',
-                't.shopify_shop_domain', 't.shopify_admin_token_expires_at', 'c.config',
+                't.shopify_shop_domain', 't.shopify_admin_token_expires_at', 't.app_status', 't.app_status_changed_at', 'c.config',
             ])
             ->selectRaw("(t.shopify_admin_token IS NOT NULL AND t.shopify_admin_token <> '') as has_token")
             ->selectRaw("(t.shopify_admin_refresh_token IS NOT NULL AND t.shopify_admin_refresh_token <> '') as has_refresh_token")
@@ -238,6 +244,8 @@ class StaffOverview
                     'has_refresh_token' => (bool) $row->has_refresh_token,
                     'active_subscription' => isset($activeSubscriptions[(int) $row->id]),
                     'done' => $this->stepsDone($config, $connected),
+                    'app_status' => (string) $row->app_status,
+                    'app_status_changed_at' => $row->app_status_changed_at ? Carbon::parse($row->app_status_changed_at) : null,
                 ];
             })
             ->values();
