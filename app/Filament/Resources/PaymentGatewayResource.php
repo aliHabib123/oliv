@@ -48,7 +48,9 @@ class PaymentGatewayResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('gateway_type')
                         ->label('Payment Gateway')
-                        ->options(PaymentGatewayType::options())
+                        // Card 6.2: a saved gateway keeps its provider (shown, not changeable); new ones only offer addable providers.
+                        ->options(fn (?PaymentGateway $record) => $record !== null ? PaymentGatewayType::options() : PaymentGatewayType::addableOptions())
+                        ->in(fn (?PaymentGateway $record) => array_keys($record !== null ? PaymentGatewayType::options() : PaymentGatewayType::addableOptions()))
                         ->required()
                         ->live()
                         ->disabled(fn (?PaymentGateway $record) => $record !== null)

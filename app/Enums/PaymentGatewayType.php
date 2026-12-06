@@ -278,6 +278,24 @@ enum PaymentGatewayType: string
     }
 
     /**
+     * Card 6.2: providers a client can add now. Stripe, PayPal and Telr have no "Test connection",
+     * so they can't count towards Ready to publish; gateways already saved with them keep working.
+     */
+    public function canBeAdded(): bool
+    {
+        return ! in_array($this, [self::STRIPE, self::PAYPAL, self::TELR], true);
+    }
+
+    /** options() limited to the providers a client can add (canBeAdded()). */
+    public static function addableOptions(): array
+    {
+        return collect(self::cases())
+            ->filter(fn (self $type) => $type->canBeAdded())
+            ->mapWithKeys(fn (self $type) => [$type->value => $type->getLabel()])
+            ->all();
+    }
+
+    /**
      * Check if this gateway supports Apple Pay.
      */
     public function supportsApplePay(): bool
