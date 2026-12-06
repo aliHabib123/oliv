@@ -350,8 +350,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **6.2 Status, checklist and payment-provider rules `[Portal]` `[API]`** — Ali, 6 Dec (5.3/5.4 questions)
 - [x] App status stays out of the mobile API; clients in "Needs your action" appear on the staff attention list
 - [x] Status emails name a support address from config (`YOTTOCODE_SUPPORT_EMAIL`, default info@yottocode.com) and set it as reply-to
-- [ ] "Ready to publish" needs a payment provider that passed "Test connection" with **live** keys, and store details name, contact email and phone
-- [ ] Stripe, PayPal and Telr are hidden from new clients (no Test connection for them); existing gateways keep working
+- [x] "Ready to publish" needs a payment provider that passed "Test connection" with **live** keys, and store details name, contact email and phone
+- [x] Stripe, PayPal and Telr are hidden from new clients (no Test connection for them); existing gateways keep working
 
 **6.3 Payment and Shopify clean-ups `[API]` `[Portal]`** — Ali, 6 Dec (recommendations accepted)
 - [ ] Remove APS `sha_response_phrase` completely (field, config, docs, tests)
