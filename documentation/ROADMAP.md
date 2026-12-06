@@ -360,8 +360,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Recorded as accepted, no code change: paid-twice alert also from webhooks; late Tamara approval not charged + staff alert; shop/redact keeps the client with emptied financial records; text only in a removed language dropped on next save
 
 **6.4 Portal clean-ups `[Portal]`** — Ali, 6 Dec (2.3 questions)
-- [ ] Delete the old JSON home layouts in `storage/app/templates` and any code that reads them
-- [ ] Payment provider secret keys visible only to client owners and staff, not editors (masked + not sent to the page)
+- [x] Delete the old JSON home layouts in `storage/app/templates` and any code that reads them
+- [x] Payment provider secret keys visible only to client owners and staff, not editors (masked + not sent to the page)
 - [ ] Sidebar "Users" renamed "Team"; the onboarding Theme page's old inline navy styles moved to the portal styling
 
 **6.5 Design system page `[Portal]` `[API]`** — Ali, 6 Dec; app side is M6.2
