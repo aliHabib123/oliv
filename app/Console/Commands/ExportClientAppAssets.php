@@ -4,22 +4,27 @@ namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\ExportsClientFiles;
 use App\Models\Tenant;
+use App\Rules\AppImage;
 use App\Services\Home\ThemeBranding;
 use App\Support\StoredImage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Card 5.1: writes a client's app icon and splash for its app build, with the `icon` / `splash`
- * entries of the app repo's client config (scripts/build_client.sh, card M4.2):
+ * Writes a client's app icon and splash for its app build (cards 5.1, 6.1), with the `icon` /
+ * `splash` entries of the app repo's client config (scripts/build_client.sh, tool/src/app_assets.dart):
  *
  *   {"icon": {"image": "<folder>/icon.png", "background": "#RRGGBB"},
  *    "splash": {"image": "<folder>/splash.png", "color": "#RRGGBB"}}
  *
- * printed and saved as <folder>/app-assets.json. A client without its own icon or splash gets no
- * entry for it, so the build uses the YottoCode default. The icon background is the client's accent
- * colour (its theme's accent with its brand colours applied, card 6.1); the splash colour is left
- * out when not set (the build then uses white).
+ * printed and saved as <folder>/app-assets.json. Always complete: both images and both colours.
+ * The icon background is the client's accent colour (its theme's accent with its brand colours
+ * applied); the splash colour is the one set in the portal, white when none is.
+ *
+ * A client build needs the client's own icon and splash, so a client without a valid one of each
+ * (uploaded, on the disk and passing the upload checks) is an error: nothing is written and files
+ * from an earlier export are removed, so a build can't pick up stale images. What the portal
+ * exports is the client's branding: it is meant to win over anything in clients/<client>.json.
  */
 class ExportClientAppAssets extends Command
 {
@@ -30,6 +35,9 @@ class ExportClientAppAssets extends Command
     public const SPLASH_FILE = 'splash.png';
 
     public const CONFIG_FILE = 'app-assets.json';
+
+    /** Splash background when the client set none, and icon background when there is no theme. */
+    public const DEFAULT_COLOR = '#FFFFFF';
 
     protected $signature = 'client:app-assets
         {client : The client\'s id or app key}
@@ -46,6 +54,23 @@ class ExportClientAppAssets extends Command
         }
 
         $out = self::absolute((string) $this->argument('folder'));
+        $problems = array_filter([
+            AppImage::icon()->storedProblem($tenant->app_icon),
+            AppImage::splash()->storedProblem($tenant->app_splash),
+        ]);
+
+        if ($problems !== []) {
+            self::removeEarlierExport($out);
+            $this->error("{$tenant->name} can't have an app built yet:");
+
+            foreach ($problems as $problem) {
+                $this->line("  - {$problem}");
+            }
+
+            $this->line('The client uploads them on Branding (staff: the Client form, "App icon and splash").');
+
+            return self::FAILURE;
+        }
 
         if (! is_dir($out) && ! @mkdir($out, 0755, true)) {
             $this->error("Could not create {$out}.");
@@ -53,61 +78,52 @@ class ExportClientAppAssets extends Command
             return self::FAILURE;
         }
 
-        $color = ThemeBranding::normalize($tenant->app_splash_color);
-        $config = [];
+        $config = [
+            'icon' => [
+                'image' => $this->copy($tenant->app_icon, $out, self::ICON_FILE),
+                'background' => self::accentColor($tenant) ?? self::DEFAULT_COLOR,
+            ],
+            'splash' => [
+                'image' => $this->copy($tenant->app_splash, $out, self::SPLASH_FILE),
+                'color' => ThemeBranding::normalize($tenant->app_splash_color) ?? self::DEFAULT_COLOR,
+            ],
+        ];
 
-        if ($icon = $this->export($tenant, $tenant->app_icon, 'app icon', $out, self::ICON_FILE)) {
-            $config['icon'] = array_filter(['image' => $icon, 'background' => self::accentColor($tenant)]);
-        }
-
-        if ($splash = $this->export($tenant, $tenant->app_splash, 'splash image', $out, self::SPLASH_FILE)) {
-            $config['splash'] = array_filter(['image' => $splash, 'color' => $color]);
-        }
-
-        $json = json_encode((object) $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         file_put_contents($out.DIRECTORY_SEPARATOR.self::CONFIG_FILE, $json."\n");
 
         $this->newLine();
-        $this->line('Add to the client config (also saved as '.$out.DIRECTORY_SEPARATOR.self::CONFIG_FILE.'):');
+        $this->line('The client\'s icon and splash from the portal (saved as '.$out.DIRECTORY_SEPARATOR.self::CONFIG_FILE.'); they replace any "icon" or "splash" in clients/<client>.json:');
         $this->line($json);
 
         return self::SUCCESS;
     }
 
-    /** Card 6.1: the client's accent colour (theme accent with brand colours applied), or null. */
+    /** The client's accent colour (theme accent with brand colours applied), or null without a theme. */
     private static function accentColor(Tenant $tenant): ?string
     {
         return ThemeBranding::normalize(ThemeBranding::themeFor($tenant)['tokens']['colors']['accent'] ?? null);
     }
 
-    /**
-     * Copies the stored image to $out/$name and returns its path; null (and no file left from an
-     * earlier export) when the client has none, so the build uses the YottoCode default.
-     */
-    private function export(Tenant $tenant, ?string $stored, string $label, string $out, string $name): ?string
+    /** Copies a stored image (already checked) to $out/$name and returns its absolute path. */
+    private function copy(string $stored, string $out, string $name): string
     {
         $path = $out.DIRECTORY_SEPARATOR.$name;
-        $contents = null;
-
-        if (blank($stored)) {
-            $this->warn("{$tenant->name} has no {$label} of its own: the build uses the YottoCode default.");
-        } elseif (StoredImage::isUrl($stored) || ! StoredImage::exists($stored)) {
-            $this->warn("{$tenant->name}'s {$label} file is missing. Upload it again on Branding (or the Client form); until then the build uses the YottoCode default.");
-        } else {
-            $contents = Storage::disk(StoredImage::DISK)->get($stored);
-        }
-
-        if (! is_string($contents)) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-
-            return null;
-        }
-
-        file_put_contents($path, $contents);
+        file_put_contents($path, (string) Storage::disk(StoredImage::DISK)->get($stored));
         $this->info("Wrote {$path}");
 
         return realpath($path) ?: $path;
+    }
+
+    /** Files from an earlier export of this folder, so a failed export leaves nothing to build with. */
+    private static function removeEarlierExport(string $out): void
+    {
+        foreach ([self::ICON_FILE, self::SPLASH_FILE, self::CONFIG_FILE] as $name) {
+            $path = $out.DIRECTORY_SEPARATOR.$name;
+
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
     }
 }

@@ -49,19 +49,32 @@ class AppImage implements ValidationRule
     /** Whether a path stored on the public disk is a file that passes the same checks. */
     public function isValidStored(?string $path): bool
     {
-        if (! is_string($path) || blank($path) || StoredImage::isUrl($path) || ! StoredImage::exists($path)) {
-            return false;
+        return $this->storedProblem($path) === null;
+    }
+
+    /**
+     * What is wrong with an image stored on the public disk, in plain words (not uploaded, file
+     * gone, or failing the upload checks), or null when it is fine.
+     */
+    public function storedProblem(?string $path): ?string
+    {
+        if (! is_string($path) || blank($path)) {
+            return "{$this->what()} hasn't been uploaded.";
         }
 
-        $bytes = Storage::disk(StoredImage::DISK)->get($path);
+        $bytes = StoredImage::isUrl($path) || ! StoredImage::exists($path) ? null : Storage::disk(StoredImage::DISK)->get($path);
 
-        return is_string($bytes) && $this->problem(PngImage::fromBytes($bytes)) === null;
+        if (! is_string($bytes)) {
+            return "{$this->what()} file is missing. Upload it again.";
+        }
+
+        return $this->problem(PngImage::fromBytes($bytes));
     }
 
     /** What is wrong with the image, in plain words, or null when it is fine. */
     public function problem(?PngImage $png): ?string
     {
-        $what = $this->icon ? 'The app icon' : 'The splash image';
+        $what = $this->what();
 
         if ($png === null) {
             return "{$what} must be a PNG file.";
@@ -83,5 +96,10 @@ class AppImage implements ValidationRule
         }
 
         return null;
+    }
+
+    private function what(): string
+    {
+        return $this->icon ? 'The app icon' : 'The splash image';
     }
 }

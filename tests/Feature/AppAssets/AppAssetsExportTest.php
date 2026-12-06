@@ -9,17 +9,19 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Card 5.1 item 2: `client:app-assets` writes the client's icon and splash with the `icon` /
- * `splash` entries the app build's client config takes (scripts/build_client.sh, card M4.2).
+ * Cards 5.1 and 6.1: `client:app-assets` writes the client's icon and splash with the `icon` /
+ * `splash` entries the app build's client config takes (scripts/build_client.sh, card M4.2):
+ * always both images and both colours, or an error when the client has no valid icon or splash.
  */
 class AppAssetsExportTest extends TestCase
 {
     use RefreshDatabase;
 
-    private Tenant $tenant;
+    public Tenant $tenant;
 
     private string $out;
 
@@ -51,7 +53,7 @@ class AppAssetsExportTest extends TestCase
         return [$code, $output, $config];
     }
 
-    private function withAssets(bool $icon = true, bool $splash = true, ?string $color = '#0f1626'): void
+    public function withAssets(bool $icon = true, bool $splash = true, ?string $color = '#0f1626'): void
     {
         $fields = ['app_splash_color' => $color];
 
@@ -87,42 +89,76 @@ class AppAssetsExportTest extends TestCase
         $this->assertStringContainsString(json_encode($expected, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), $output);
     }
 
-    public function test_a_client_without_its_own_gets_no_entry_so_the_build_uses_the_default(): void
+    public function test_colours_are_always_written_white_splash_when_none_is_set(): void
     {
+        $this->withAssets(color: null);
+
         [$code, $output, $config] = $this->export($this->tenant->app_key);
 
         $this->assertSame(0, $code, $output);
-        $this->assertSame([], $config);
-        $this->assertSame("{}\n", file_get_contents($this->out.'/app-assets.json'));
-        $this->assertFileDoesNotExist($this->out.'/icon.png');
-        $this->assertFileDoesNotExist($this->out.'/splash.png');
-        $this->assertStringContainsString('Acme Store has no app icon of its own: the build uses the YottoCode default.', $output);
-        $this->assertStringContainsString('Acme Store has no splash image of its own', $output);
+        $this->assertSame('#B98B69', $config['icon']['background']);
+        $this->assertSame('#FFFFFF', $config['splash']['color']);
+        $this->assertStringContainsString('they replace any "icon" or "splash" in clients/<client>.json', $output);
     }
 
-    public function test_only_what_the_client_has_is_exported_and_colours_are_optional(): void
+    /**
+     * @return array<string, array{0: \Closure(self): void, 1: list<string>}>
+     */
+    public static function unbuildable(): array
     {
-        $this->withAssets(splash: false, color: null);
+        return [
+            'neither uploaded' => [fn (self $test) => null, ['The app icon hasn\'t been uploaded.', 'The splash image hasn\'t been uploaded.']],
+            'no splash' => [fn (self $test) => $test->withAssets(splash: false), ['The splash image hasn\'t been uploaded.']],
+            'icon file gone' => [function (self $test): void {
+                $test->withAssets();
+                Storage::disk('public')->delete($test->tenant->app_icon);
+            }, ['The app icon file is missing. Upload it again.']],
+            'splash not square' => [function (self $test): void {
+                $test->withAssets();
+                Storage::disk('public')->put($test->tenant->app_splash, AppAssetsSettingsTest::png(1080, 1920));
+            }, ['The splash image must be square. This one is 1080 × 1920 px.']],
+            'icon with transparency' => [function (self $test): void {
+                $test->withAssets();
+                Storage::disk('public')->put($test->tenant->app_icon, AppAssetsSettingsTest::png(1024, 1024, 'alpha'));
+            }, ['The app icon can\'t have transparency.']],
+        ];
+    }
+
+    /**
+     * Card 6.1: a client build needs the client's own icon and splash, so the export fails with the
+     * reasons and removes files from an earlier export instead of leaving the build a default.
+     *
+     * @param  \Closure(self): void  $setUp
+     * @param  list<string>  $reasons
+     */
+    #[DataProvider('unbuildable')]
+    public function test_without_a_valid_icon_and_splash_the_export_fails_and_leaves_nothing(\Closure $setUp, array $reasons): void
+    {
+        $setUp($this);
         File::makeDirectory($this->out, 0755, true);
-        file_put_contents($this->out.'/splash.png', 'from an earlier export');
 
-        [$code, , $config] = $this->export();
-
-        $this->assertSame(0, $code);
-        $this->assertSame(['icon' => ['image' => realpath($this->out.'/icon.png'), 'background' => '#B98B69']], $config);
-        $this->assertFileDoesNotExist($this->out.'/splash.png');
-    }
-
-    public function test_a_stored_image_whose_file_is_gone_is_reported_and_left_out(): void
-    {
-        $this->withAssets();
-        Storage::disk('public')->delete($this->tenant->app_icon);
+        foreach (['icon.png', 'splash.png', 'app-assets.json'] as $name) {
+            file_put_contents($this->out.'/'.$name, 'from an earlier export');
+        }
 
         [$code, $output, $config] = $this->export();
 
-        $this->assertSame(0, $code);
-        $this->assertSame(['splash'], array_keys($config));
-        $this->assertStringContainsString('Acme Store\'s app icon file is missing. Upload it again on Branding (or the Client form)', $output);
+        $this->assertSame(1, $code);
+        $this->assertNull($config);
+        $this->assertFileDoesNotExist($this->out.'/icon.png');
+        $this->assertFileDoesNotExist($this->out.'/splash.png');
+        $this->assertStringContainsString('Acme Store can\'t have an app built yet', $output);
+        $this->assertStringContainsString('uploads them on Branding', $output);
+
+        foreach ($reasons as $reason) {
+            $this->assertStringContainsString($reason, $output);
+        }
+    }
+
+    public function test_a_failed_export_does_not_create_the_folder(): void
+    {
+        $this->assertSame(1, $this->export()[0]);
+        $this->assertDirectoryDoesNotExist($this->out);
     }
 
     public function test_the_icon_background_is_the_clients_accent_colour_not_the_splash_colour(): void
