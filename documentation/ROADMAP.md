@@ -362,7 +362,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **6.4 Portal clean-ups `[Portal]`** — Ali, 6 Dec (2.3 questions)
 - [x] Delete the old JSON home layouts in `storage/app/templates` and any code that reads them
 - [x] Payment provider secret keys visible only to client owners and staff, not editors (masked + not sent to the page)
-- [ ] Sidebar "Users" renamed "Team"; the onboarding Theme page's old inline navy styles moved to the portal styling
+- [x] Sidebar "Users" renamed "Team"; the onboarding Theme page's old inline navy styles moved to the portal styling
 
 **6.5 Design system page `[Portal]` `[API]`** — Ali, 6 Dec; app side is M6.2
 - [ ] Staff-only "Design system" page per theme: spacing scale and section gap (one gap used everywhere on Home, also above the first section), font weights for heading/price/button, and colour roles (which brand colour is used for selected tabs, prices, buttons); served in the theme in `/v1/home` (contract updated)
