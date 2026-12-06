@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\AppAssets;
 
+use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -77,8 +78,9 @@ class AppAssetsExportTest extends TestCase
         $this->assertSame(Storage::disk('public')->get($this->tenant->app_icon), file_get_contents($icon));
         $this->assertSame(Storage::disk('public')->get($this->tenant->app_splash), file_get_contents($splash));
 
+        // Card 6.1: the icon sits on the accent colour (the default theme's, no brand colours set).
         $expected = [
-            'icon' => ['image' => $icon, 'background' => '#0F1626'],
+            'icon' => ['image' => $icon, 'background' => '#B98B69'],
             'splash' => ['image' => $splash, 'color' => '#0F1626'],
         ];
         $this->assertSame($expected, $config);
@@ -107,7 +109,7 @@ class AppAssetsExportTest extends TestCase
         [$code, , $config] = $this->export();
 
         $this->assertSame(0, $code);
-        $this->assertSame(['icon' => ['image' => realpath($this->out.'/icon.png')]], $config);
+        $this->assertSame(['icon' => ['image' => realpath($this->out.'/icon.png'), 'background' => '#B98B69']], $config);
         $this->assertFileDoesNotExist($this->out.'/splash.png');
     }
 
@@ -120,7 +122,20 @@ class AppAssetsExportTest extends TestCase
 
         $this->assertSame(0, $code);
         $this->assertSame(['splash'], array_keys($config));
-        $this->assertStringContainsString('Acme Store\'s app icon file is missing. Upload it again on the Client form', $output);
+        $this->assertStringContainsString('Acme Store\'s app icon file is missing. Upload it again on Branding (or the Client form)', $output);
+    }
+
+    public function test_the_icon_background_is_the_clients_accent_colour_not_the_splash_colour(): void
+    {
+        $this->withAssets(color: '#0f1626');
+        // Fashion's accent follows its secondary colour, so the client's secondary becomes the accent.
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => ['secondary_color' => '#5bc3f5']]]);
+
+        [$code, $output, $config] = $this->export();
+
+        $this->assertSame(0, $code, $output);
+        $this->assertSame('#5BC3F5', $config['icon']['background']);
+        $this->assertSame('#0F1626', $config['splash']['color']);
     }
 
     public function test_an_unknown_client_is_an_error(): void

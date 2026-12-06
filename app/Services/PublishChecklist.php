@@ -7,6 +7,7 @@ use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
+use App\Rules\AppImage;
 use App\Services\Overview\StaffOverview;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
@@ -57,7 +58,8 @@ class PublishChecklist
                 ->exists(),
             'branding' => $filled('basic.app_name') && $filled('basic.logo'),
             'store_details' => $filled('contact.email') && $filled('static_pages.privacy_policy'),
-            'app_assets' => filled($tenant->app_icon) && filled($tenant->app_splash),
+            // Card 6.1: the stored files themselves must pass the upload checks, not just be named.
+            'app_assets' => AppImage::icon()->isValidStored($tenant->app_icon) && AppImage::splash()->isValidStored($tenant->app_splash),
         ];
 
         return array_map(fn (string $key): array => [
@@ -157,6 +159,6 @@ class PublishChecklist
         'home_screen' => 'Publish your home screen so shoppers see it when they open the app.',
         'branding' => 'Add your app name and logo on Branding.',
         'store_details' => 'Add your contact email and a link to your privacy policy on Store details.',
-        'app_assets' => 'Send us your app icon (a square PNG, 1024 px) and splash image, and we add them for you.',
+        'app_assets' => 'Upload your app icon (a square PNG, at least 1024 px) and splash image (a square PNG, at least 960 px) on Branding.',
     ];
 }

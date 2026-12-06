@@ -3,18 +3,26 @@
 namespace App\Rules;
 
 use App\Support\PngImage;
+use App\Support\StoredImage;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /**
- * An app icon or splash image uploaded on the Client form (card 5.1), checked from the file's bytes.
- * The icon must be what the App Store and Play Store take: a square PNG of at least 1024 px with
- * no transparency. The splash must be a PNG (the app build reads only PNGs).
+ * An app icon or splash image (cards 5.1, 6.1), checked from the file's bytes, on upload (Client
+ * form, Branding) and again by the "Ready to publish" checklist on the stored file.
+ *
+ *  - icon: what the App Store and Play Store take, a square PNG of at least 1024 px with no
+ *    transparency;
+ *  - splash: a square PNG of at least 960 px (Android 12+ shows the splash icon in a circle on a
+ *    960 px canvas); transparency is fine, the splash colour shows through.
  */
 class AppImage implements ValidationRule
 {
     public const ICON_MIN_SIZE = 1024;
+
+    public const SPLASH_MIN_SIZE = 960;
 
     private function __construct(private readonly bool $icon) {}
 
@@ -30,27 +38,50 @@ class AppImage implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $what = $this->icon ? 'The app icon' : 'The splash image';
         $png = $value instanceof UploadedFile ? PngImage::fromFile((string) $value->getRealPath()) : null;
+        $problem = $this->problem($png);
+
+        if ($problem !== null) {
+            $fail($problem);
+        }
+    }
+
+    /** Whether a path stored on the public disk is a file that passes the same checks. */
+    public function isValidStored(?string $path): bool
+    {
+        if (! is_string($path) || blank($path) || StoredImage::isUrl($path) || ! StoredImage::exists($path)) {
+            return false;
+        }
+
+        $bytes = Storage::disk(StoredImage::DISK)->get($path);
+
+        return is_string($bytes) && $this->problem(PngImage::fromBytes($bytes)) === null;
+    }
+
+    /** What is wrong with the image, in plain words, or null when it is fine. */
+    public function problem(?PngImage $png): ?string
+    {
+        $what = $this->icon ? 'The app icon' : 'The splash image';
 
         if ($png === null) {
-            $fail("{$what} must be a PNG file.");
-
-            return;
+            return "{$what} must be a PNG file.";
         }
 
-        if (! $this->icon) {
-            return;
-        }
-
+        $min = $this->icon ? self::ICON_MIN_SIZE : self::SPLASH_MIN_SIZE;
         $size = "This one is {$png->width} × {$png->height} px.";
 
         if (! $png->isSquare()) {
-            $fail("{$what} must be square. {$size}");
-        } elseif ($png->width < self::ICON_MIN_SIZE) {
-            $fail("{$what} must be at least 1024 × 1024 px. {$size}");
-        } elseif ($png->hasTransparency) {
-            $fail("{$what} can't have transparency. Save it as a PNG without an alpha channel: Apple rejects icons with one.");
+            return "{$what} must be square. {$size}";
         }
+
+        if ($png->width < $min) {
+            return "{$what} must be at least {$min} × {$min} px. {$size}";
+        }
+
+        if ($this->icon && $png->hasTransparency) {
+            return "{$what} can't have transparency. Save it as a PNG without an alpha channel: Apple rejects icons with one.";
+        }
+
+        return null;
     }
 }

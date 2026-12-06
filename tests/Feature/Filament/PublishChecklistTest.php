@@ -24,7 +24,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Feature\AppAssets\AppAssetsSettingsTest;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
 
@@ -47,6 +49,7 @@ class PublishChecklistTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('public');
         $this->setUpPortal();
         $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
         $this->owner = $this->makeClient($this->tenant);
@@ -97,12 +100,13 @@ class PublishChecklistTest extends TestCase
         ]);
     }
 
+    /** A valid icon and splash stored on the disk (card 6.1: the files themselves are checked). */
     private function appAssets(Tenant $tenant): void
     {
-        $tenant->forceFill([
-            'app_icon' => $tenant->appAssetsFolder().'/icon.png',
-            'app_splash' => $tenant->appAssetsFolder().'/splash.png',
-        ])->save();
+        Storage::disk('public')->put($icon = $tenant->appAssetsFolder().'/icon.png', AppAssetsSettingsTest::png(1024, 1024));
+        Storage::disk('public')->put($splash = $tenant->appAssetsFolder().'/splash.png', AppAssetsSettingsTest::png(960, 960, 'alpha'));
+
+        $tenant->forceFill(['app_icon' => $icon, 'app_splash' => $splash])->save();
     }
 
     /** Every line but the app icon and splash. */
@@ -222,11 +226,49 @@ class PublishChecklistTest extends TestCase
 
     public function test_app_assets_need_the_icon_and_the_splash(): void
     {
-        $this->tenant->forceFill(['app_icon' => $this->tenant->appAssetsFolder().'/icon.png'])->save();
+        Storage::disk('public')->put($icon = $this->tenant->appAssetsFolder().'/icon.png', AppAssetsSettingsTest::png(1024, 1024));
+        $this->tenant->forceFill(['app_icon' => $icon])->save();
         $this->assertFalse($this->states()['app_assets']);
 
         $this->appAssets($this->tenant);
         $this->assertTrue($this->states()['app_assets']);
+    }
+
+    /** Card 6.1: a named file that is gone or fails the upload checks doesn't count. */
+    public function test_app_assets_need_a_valid_icon_and_splash_on_the_disk(): void
+    {
+        $this->appAssets($this->tenant);
+        $disk = Storage::disk('public');
+
+        $disk->put($this->tenant->app_splash, AppAssetsSettingsTest::png(1080, 1920));
+        $this->assertFalse($this->states()['app_assets'], 'splash not square');
+
+        $disk->put($this->tenant->app_splash, AppAssetsSettingsTest::png(960, 960));
+        $disk->put($this->tenant->app_icon, AppAssetsSettingsTest::png(512, 512));
+        $this->assertFalse($this->states()['app_assets'], 'icon too small');
+
+        $disk->put($this->tenant->app_icon, AppAssetsSettingsTest::png(1024, 1024, 'alpha'));
+        $this->assertFalse($this->states()['app_assets'], 'icon with transparency');
+
+        $disk->delete($this->tenant->app_icon);
+        $this->assertFalse($this->states()['app_assets'], 'icon file gone');
+
+        $disk->put($this->tenant->app_icon, AppAssetsSettingsTest::png(1024, 1024));
+        $this->assertTrue($this->states()['app_assets']);
+    }
+
+    public function test_a_client_with_an_invalid_splash_is_not_moved_to_ready_to_publish(): void
+    {
+        $this->allButAppAssets($this->tenant);
+        Storage::disk('public')->put($icon = $this->tenant->appAssetsFolder().'/icon.png', AppAssetsSettingsTest::png(1024, 1024));
+        Storage::disk('public')->put($splash = $this->tenant->appAssetsFolder().'/small-splash.png', AppAssetsSettingsTest::png(400, 400));
+        $this->tenant->forceFill(['app_icon' => $icon, 'app_splash' => $splash])->save();
+
+        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+
+        // A new upload always gets a new file name, so the save re-runs the check.
+        $this->appAssets($this->tenant->fresh());
+        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
     }
 
     public function test_the_owner_sees_the_checklist_with_a_link_to_each_page(): void
@@ -238,7 +280,7 @@ class PublishChecklistTest extends TestCase
 
         Livewire::test(ClientPublishChecklist::class)
             ->assertSee('Home screen published')
-            ->assertSee('Send us your app icon')
+            ->assertSee('Upload your app icon')
             ->assertSee('Connect Shopify')
             ->assertSee(PaymentGatewayResource::getUrl('index'))
             ->assertSee(HomeScreen::getUrl())
@@ -246,6 +288,9 @@ class PublishChecklistTest extends TestCase
             ->assertSee(StoreDetails::getUrl())
             ->assertSee('/onboarding/'.$this->tenant->id.'/shopify', false)
             ->assertDontSee('Publish your home screen');
+
+        // Card 6.1: the icon and splash line leads to Branding, where the client uploads them.
+        $this->assertSame(Branding::getUrl(), ClientPublishChecklist::link('app_assets', $this->tenant)['url']);
     }
 
     public function test_an_editor_sees_the_checklist_without_links_to_pages_they_cannot_open(): void
@@ -260,6 +305,8 @@ class PublishChecklistTest extends TestCase
             ->assertDontSee(Branding::getUrl())
             ->assertDontSee(PaymentGatewayResource::getUrl('index'))
             ->assertDontSee('/onboarding/', false);
+
+        $this->assertNull(ClientPublishChecklist::link('app_assets', $this->tenant));
     }
 
     public function test_once_onboarding_is_complete_only_the_owner_gets_the_shopify_link(): void

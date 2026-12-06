@@ -39,8 +39,7 @@ class ClientPublishChecklist extends Widget
     }
 
     /**
-     * Where the signed-in client user fixes a line, or null when there is no page they may open
-     * (the app icon and splash are added by staff).
+     * Where the signed-in client user fixes a line, or null when there is no page they may open.
      *
      * @return array{url: string, label: string}|null
      */
@@ -55,7 +54,7 @@ class ClientPublishChecklist extends Widget
                 : null,
             'payments' => PaymentGatewayResource::canViewAny() ? ['url' => PaymentGatewayResource::getUrl('index'), 'label' => 'Go to Payments'] : null,
             'home_screen' => HomeScreen::canAccess() ? ['url' => HomeScreen::getUrl(), 'label' => 'Go to Home screen'] : null,
-            'branding' => Branding::canAccess() ? ['url' => Branding::getUrl(), 'label' => 'Go to Branding'] : null,
+            'branding', 'app_assets' => Branding::canAccess() ? ['url' => Branding::getUrl(), 'label' => 'Go to Branding'] : null,
             'store_details' => StoreDetails::canAccess() ? ['url' => StoreDetails::getUrl(), 'label' => 'Go to Store details'] : null,
             default => null,
         };

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Settings;
 
 use App\Filament\Forms\Components\MissingUpload;
+use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
 use BackedEnum;
@@ -13,8 +14,9 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 /**
- * The client's Branding page: one Branding section (name, logo, colors), then a collapsed
- * "App template" section to see and, optionally, change the template (card 3.22).
+ * The client's Branding page: one Branding section (name, logo, colors), the app icon and splash
+ * (card 6.1), then a collapsed "App template" section to see and, optionally, change the template
+ * (card 3.22). Owners and admins only, like every settings page; editors don't see it.
  */
 class Branding extends AppConfigurationPage
 {
@@ -36,6 +38,26 @@ class Branding extends AppConfigurationPage
             'basic.primary_color',
             'basic.secondary_color',
         ];
+    }
+
+    /** Card 6.1: the icon and splash live on the client, not in the app config the app reads. */
+    private const APP_ASSET_FIELDS = ['app_icon', 'app_splash', 'app_splash_color'];
+
+    protected function prepareForForm(array $config): array
+    {
+        return [...$config, ...$this->tenant()->only(self::APP_ASSET_FIELDS)];
+    }
+
+    protected function afterSave(array $state): void
+    {
+        $values = [];
+
+        foreach (self::APP_ASSET_FIELDS as $field) {
+            $value = $state[$field] ?? null;
+            $values[$field] = is_string($value) && $value !== '' ? $value : null;
+        }
+
+        $this->tenant()->forceFill($values)->save();
     }
 
     protected function savedMessage(): string
@@ -73,6 +95,12 @@ class Branding extends AppConfigurationPage
                             ->label('Secondary color')
                             ->placeholder('#ffffff'),
                     ]),
+
+                Section::make('App icon and splash screen')
+                    ->key('app-assets')
+                    ->description('The icon on the phone\'s home screen and the image shown while your app opens. We use them when we build your app.')
+                    ->columns(2)
+                    ->schema(AppAssetsSettings::fields(fn (): string => $this->tenant()->appAssetsFolder())),
 
                 // Resolved from the session on every call, never from component state.
                 ThemePicker::forClient(fn (): ?Tenant => auth()->user()?->tenant),

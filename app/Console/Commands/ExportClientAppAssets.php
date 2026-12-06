@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\ExportsClientFiles;
 use App\Models\Tenant;
+use App\Services\Home\ThemeBranding;
 use App\Support\StoredImage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -16,8 +17,9 @@ use Illuminate\Support\Facades\Storage;
  *    "splash": {"image": "<folder>/splash.png", "color": "#RRGGBB"}}
  *
  * printed and saved as <folder>/app-assets.json. A client without its own icon or splash gets no
- * entry for it, so the build uses the YottoCode default. Colours are left out when not set (the
- * build then uses white); the icon background is the splash background colour.
+ * entry for it, so the build uses the YottoCode default. The icon background is the client's accent
+ * colour (its theme's accent with its brand colours applied, card 6.1); the splash colour is left
+ * out when not set (the build then uses white).
  */
 class ExportClientAppAssets extends Command
 {
@@ -51,11 +53,11 @@ class ExportClientAppAssets extends Command
             return self::FAILURE;
         }
 
-        $color = filled($tenant->app_splash_color) ? strtoupper($tenant->app_splash_color) : null;
+        $color = ThemeBranding::normalize($tenant->app_splash_color);
         $config = [];
 
         if ($icon = $this->export($tenant, $tenant->app_icon, 'app icon', $out, self::ICON_FILE)) {
-            $config['icon'] = array_filter(['image' => $icon, 'background' => $color]);
+            $config['icon'] = array_filter(['image' => $icon, 'background' => self::accentColor($tenant)]);
         }
 
         if ($splash = $this->export($tenant, $tenant->app_splash, 'splash image', $out, self::SPLASH_FILE)) {
@@ -72,6 +74,12 @@ class ExportClientAppAssets extends Command
         return self::SUCCESS;
     }
 
+    /** Card 6.1: the client's accent colour (theme accent with brand colours applied), or null. */
+    private static function accentColor(Tenant $tenant): ?string
+    {
+        return ThemeBranding::normalize(ThemeBranding::themeFor($tenant)['tokens']['colors']['accent'] ?? null);
+    }
+
     /**
      * Copies the stored image to $out/$name and returns its path; null (and no file left from an
      * earlier export) when the client has none, so the build uses the YottoCode default.
@@ -84,7 +92,7 @@ class ExportClientAppAssets extends Command
         if (blank($stored)) {
             $this->warn("{$tenant->name} has no {$label} of its own: the build uses the YottoCode default.");
         } elseif (StoredImage::isUrl($stored) || ! StoredImage::exists($stored)) {
-            $this->warn("{$tenant->name}'s {$label} file is missing. Upload it again on the Client form; until then the build uses the YottoCode default.");
+            $this->warn("{$tenant->name}'s {$label} file is missing. Upload it again on Branding (or the Client form); until then the build uses the YottoCode default.");
         } else {
             $contents = Storage::disk(StoredImage::DISK)->get($stored);
         }

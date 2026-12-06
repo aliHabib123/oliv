@@ -149,6 +149,17 @@ class AppAssetsSettingsTest extends TestCase
         $this->assertNull($this->tenant->app_splash);
     }
 
+    public function test_staff_get_the_same_splash_checks(): void
+    {
+        $this->asStaff()
+            ->set('data.app_splash', [$this->file('splash.png', self::png(1242, 2688))])
+            ->call('save')
+            ->assertHasFormErrors(['app_splash'])
+            ->assertSee('The splash image must be square. This one is 1242 × 2688 px.');
+
+        $this->assertNull($this->tenant->refresh()->app_splash);
+    }
+
     public function test_the_splash_colour_must_be_a_hex_colour(): void
     {
         $this->asStaff()
