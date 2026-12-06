@@ -8,10 +8,12 @@ use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
 use App\Services\Overview\ClientOverview;
 use App\Services\Welcome\WelcomeScreens;
+use App\Support\StoredImage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Tenant extends Model
@@ -40,6 +42,10 @@ class Tenant extends Model
         'timezone',
         'languages',
         'default_language',
+        // Card 5.1, staff only (EditTenant::STAFF_ONLY_FIELDS): paths on the public disk and a #RRGGBB colour.
+        'app_icon',
+        'app_splash',
+        'app_splash_color',
     ];
 
     /** Time zone for clients who haven't picked one (Store details). */
@@ -123,6 +129,15 @@ class Tenant extends Model
 
             if ($tenant->wasChanged('theme_id')) {
                 DB::afterCommit(fn () => ClientOverview::forgetLiveContent($tenant->id));
+            }
+
+            // Card 5.1: a replaced or removed app icon or splash leaves no file behind.
+            foreach (['app_icon', 'app_splash'] as $field) {
+                $old = $tenant->getOriginal($field);
+
+                if ($tenant->wasChanged($field) && is_string($old) && $old !== '' && ! StoredImage::isUrl($old)) {
+                    DB::afterCommit(fn () => Storage::disk(StoredImage::DISK)->delete($old));
+                }
             }
 
             if ($tenant->wasChanged('shopify_connected_at') && $tenant->shopify_connected_at !== null && ! ClientLanguages::hasStored($tenant)) {

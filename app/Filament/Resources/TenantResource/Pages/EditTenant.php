@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TenantResource\Pages;
 
+use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Resources\TenantResource;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
@@ -12,6 +13,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditTenant extends EditRecord
 {
+    use RemembersMissingUploads;
+
     protected static string $resource = TenantResource::class;
 
     /** Fields only staff may change; the form hides them from everyone else. */
@@ -26,6 +29,9 @@ class EditTenant extends EditRecord
         'firebase_service_account',
         'firebase_android_config',
         'firebase_ios_config',
+        'app_icon',
+        'app_splash',
+        'app_splash_color',
     ];
 
     /** What a client's own users may see of their record; nothing else reaches the browser. */

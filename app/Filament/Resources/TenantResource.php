@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\TenantResource\Pages;
+use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\FirebaseSettings;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
@@ -132,6 +133,9 @@ class TenantResource extends Resource
 
             // Card 3.20, staff-only: the client's Firebase project for push.
             FirebaseSettings::make(),
+
+            // Card 5.1, staff-only: the client's app icon and splash for its app build.
+            AppAssetsSettings::make(),
 
             Forms\Components\Repeater::make('home_layout')
                 ->label('Home screen banners')
