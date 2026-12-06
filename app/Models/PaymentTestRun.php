@@ -70,7 +70,7 @@ class PaymentTestRun extends Model
         return PaymentGatewayType::from($this->gateway_type);
     }
 
-    /** Amazon Payment Services sends no webhook to YottoCode: its check is the signed return plus a status check. */
+    /** Amazon Payment Services sends no webhook to YottoCode: its check is a status check when the browser returns. */
     public function expectsWebhook(): bool
     {
         return $this->type() !== PaymentGatewayType::AMAZON_PAYMENT_SERVICES;

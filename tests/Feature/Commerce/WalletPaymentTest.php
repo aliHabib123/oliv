@@ -94,7 +94,6 @@ class WalletPaymentTest extends TestCase
                 'merchant_identifier' => 'aps-merchant',
                 'access_code' => 'aps-access',
                 'sha_request_phrase' => 'aps-request-phrase',
-                'sha_response_phrase' => 'aps-response-phrase',
             ],
             'apple_pay_enabled' => true,
             'google_pay_enabled' => true,

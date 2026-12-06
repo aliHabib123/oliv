@@ -116,7 +116,7 @@ class NoSecretsInLogsTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
         $gateway = PaymentGateway::create(['tenant_id' => $tenant->id, 'gateway_type' => 'amazon_payment_services', 'is_enabled' => true, 'is_test_mode' => true, 'config' => [
-            'merchant_identifier' => 'merchant-id', 'access_code' => 'accesscode0123456789', 'sha_request_phrase' => 'reqphrase012345', 'sha_response_phrase' => 'respphrase012345',
+            'merchant_identifier' => 'merchant-id', 'access_code' => 'accesscode0123456789', 'sha_request_phrase' => 'reqphrase012345',
         ]]);
         Http::fake(['*' => Http::response(['response_code' => '00016', 'response_message' => 'Invalid card number', 'access_code' => 'accesscode0123456789', 'signature' => 'signature0123456789abcdef', 'sdk_token' => 'sdktoken0123456789'])]);
 

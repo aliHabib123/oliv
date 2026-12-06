@@ -32,7 +32,7 @@ class PaymentReplayTest extends TestCase
         'tabby' => ['tabby', ['public_key' => 'pk_test', 'secret_key' => 'sk_tabby']],
         'tamara' => ['tamara', ['api_token' => 'tamara_token', 'notification_webhook_id' => 'tamara-secret']],
         'tap' => ['tap', ['public_key' => 'pk_test', 'secret_key' => 'sk_tap']],
-        'aps' => ['amazon_payment_services', ['merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp']],
+        'aps' => ['amazon_payment_services', ['merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'req']],
     ];
 
     private Tenant $tenant;

@@ -29,7 +29,7 @@ class PspCaptureStatusTest extends TestCase
 
     private const TAP_CONFIG = ['secret_key' => 'sk_test_tap', 'public_key' => 'pk_test_tap'];
 
-    private const APS_CONFIG = ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp'];
+    private const APS_CONFIG = ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req'];
 
     private Tenant $tenant;
 

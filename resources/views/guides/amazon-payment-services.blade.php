@@ -6,7 +6,7 @@
 <ol>
     <li>Sign in to your APS back office (the test one for testing, the live one for real payments).</li>
     <li>Open the integration settings, then the security settings.</li>
-    <li>Copy your merchant identifier, access code, SHA type and both SHA phrases.</li>
+    <li>Copy your merchant identifier, access code, SHA type and SHA request phrase.</li>
 </ol>
 <x-guide.screenshot label="APS back office: the security settings page" />
 
@@ -17,7 +17,6 @@
         <tr><td><x-guide.field :gateway="$gateway" name="merchant_identifier" /></td><td>Your APS merchant identifier.</td></tr>
         <tr><td><x-guide.field :gateway="$gateway" name="access_code" /></td><td>Your APS access code. Keep it private.</td></tr>
         <tr><td><x-guide.field :gateway="$gateway" name="sha_request_phrase" /></td><td>Your SHA request phrase. Keep it private.</td></tr>
-        <tr><td><x-guide.field :gateway="$gateway" name="sha_response_phrase" /></td><td>Optional. Your SHA response phrase.</td></tr>
         <tr><td><x-guide.field :gateway="$gateway" name="sha_type" /></td><td>The SHA type set in APS, e.g. <code>SHA-256</code> or <code>SHA-512</code>. Leave it empty for SHA-256.</td></tr>
     </tbody>
 </table>

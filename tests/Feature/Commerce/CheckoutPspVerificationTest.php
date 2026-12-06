@@ -88,7 +88,7 @@ class CheckoutPspVerificationTest extends TestCase
         'tabby' => ['tabby', ['public_key' => 'pk_test', 'secret_key' => 'sk_test_secret']],
         'tamara' => ['tamara', ['api_token' => 'tamara_test_token']],
         'tap' => ['tap', ['public_key' => 'pk_test', 'secret_key' => 'sk_test_secret']],
-        'aps' => ['amazon_payment_services', ['merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'request-phrase', 'sha_response_phrase' => 'response-phrase']],
+        'aps' => ['amazon_payment_services', ['merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'request-phrase']],
     ];
 
     private function pspSession(string $psp): CheckoutSession
@@ -171,7 +171,6 @@ class CheckoutPspVerificationTest extends TestCase
             'merchant_identifier' => 'merchant',
             'access_code' => 'access',
             'sha_request_phrase' => 'request-phrase',
-            'sha_response_phrase' => 'response-phrase',
         ]);
         $session = $this->checkoutSession('aps');
 

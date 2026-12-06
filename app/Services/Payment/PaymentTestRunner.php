@@ -216,15 +216,6 @@ class PaymentTestRunner
         ];
     }
 
-    /** Whether APS's signed answer on the return page matches (only when the SHA response phrase is saved). */
-    public function apsReturnSigned(PaymentTestRun $run, array $params): ?bool
-    {
-        $signature = $params['signature'] ?? null;
-        $expected = app(AmazonPaymentService::class)->signFor($params, $run->gateway, response: true);
-
-        return $expected === null ? null : (is_string($signature) && hash_equals($expected, $signature));
-    }
-
     /** @return array{reference: string, url: string}|ConnectionTestResult */
     private function createTabby(PaymentTestRun $run, PaymentGateway $gateway): array|ConnectionTestResult
     {

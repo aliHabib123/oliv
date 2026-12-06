@@ -34,7 +34,6 @@ class PaymentTestRunTest extends TestCase
         'merchant_identifier' => 'merchant123',
         'access_code' => 'aps-access-secret-0001',
         'sha_request_phrase' => 'aps-request-phrase-0001',
-        'sha_response_phrase' => 'aps-response-phrase-0001',
         'sha_type' => 'SHA-256',
     ];
 
@@ -260,7 +259,7 @@ class PaymentTestRunTest extends TestCase
         $this->assertNoCheckoutTouched();
     }
 
-    public function test_aps_form_is_signed_and_its_signed_return_is_confirmed_with_a_status_check(): void
+    public function test_aps_form_is_signed_and_its_return_is_confirmed_with_a_status_check(): void
     {
         $gateway = $this->gateway('amazon_payment_services', self::APS_CONFIG);
         $run = app(PaymentTestRunner::class)->start($gateway, 'AED');
@@ -275,10 +274,8 @@ class PaymentTestRunTest extends TestCase
         Http::fake(['sbcheckout.payfort.com/FortAPI/paymentApi' => Http::response([
             'response_code' => '12000', 'transaction_status' => '14', 'merchant_reference' => $run->merchant_reference, 'fort_id' => '1690000000001',
         ])]);
-        $answer = ['command' => 'PURCHASE', 'merchant_reference' => $run->merchant_reference, 'response_message' => 'Success', 'status' => '14'];
-        $answer['signature'] = hash('sha256', 'aps-response-phrase-0001'.collect($answer)->sortKeys()->map(fn ($v, $k) => "{$k}={$v}")->implode('').'aps-response-phrase-0001');
 
-        $this->post(route('payments.test-run.return', ['run' => $run, 'outcome' => 'return']), $answer)
+        $this->post(route('payments.test-run.return', ['run' => $run, 'outcome' => 'return']), ['command' => 'PURCHASE', 'merchant_reference' => $run->merchant_reference, 'status' => '14'])
             ->assertOk()
             ->assertSee('Test payment went through');
 
@@ -288,15 +285,22 @@ class PaymentTestRunTest extends TestCase
         $this->assertTrue($run->isFinished(), 'APS sends no webhook');
     }
 
-    public function test_aps_return_with_a_bad_signature_is_not_noted(): void
+    public function test_an_aps_return_claiming_success_is_not_believed_and_none_of_it_is_kept(): void
     {
         $run = app(PaymentTestRunner::class)->start($this->gateway('amazon_payment_services', self::APS_CONFIG), 'AED');
+        Http::fake(['sbcheckout.payfort.com/FortAPI/paymentApi' => Http::response([
+            'response_code' => '12000', 'transaction_status' => '20', 'merchant_reference' => $run->merchant_reference,
+        ])]);
 
-        $this->post(route('payments.test-run.return', ['run' => $run, 'outcome' => 'return']), ['merchant_reference' => $run->merchant_reference, 'signature' => 'forged'])
-            ->assertOk();
+        $this->post(route('payments.test-run.return', ['run' => $run, 'outcome' => 'return']), [
+            'merchant_reference' => $run->merchant_reference, 'status' => '14', 'response_message' => str_repeat('x', 500), 'signature' => 'forged',
+        ])->assertOk();
 
-        $this->assertNull($run->fresh()->returned_at);
-        Http::assertNothingSent();
+        $run->refresh();
+        $this->assertSame(PaymentTestRun::STATUS_WAITING, $run->status);
+        $this->assertSame('return', $run->return_outcome);
+        $this->assertNotNull($run->returned_at);
+        Http::assertSentCount(1);
     }
 
     public function test_an_unknown_test_run_is_not_found(): void
@@ -325,20 +329,6 @@ class PaymentTestRunTest extends TestCase
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/api/v2/payments/'));
         $this->assertSame(PaymentTestRun::STATUS_WAITING, $run->fresh()->status);
         $this->assertNull($run->fresh()->returned_at);
-    }
-
-    public function test_an_unsigned_aps_return_is_not_noted_when_no_response_phrase_is_saved(): void
-    {
-        $config = self::APS_CONFIG;
-        unset($config['sha_response_phrase']);
-        $run = app(PaymentTestRunner::class)->start($this->gateway('amazon_payment_services', $config), 'AED');
-
-        $this->post(route('payments.test-run.return', ['run' => $run, 'outcome' => 'return']), ['response_message' => str_repeat('x', 500)])
-            ->assertOk();
-
-        $this->assertNull($run->fresh()->returned_at);
-        $this->assertNull($run->fresh()->return_outcome);
-        Http::assertNothingSent();
     }
 
     public function test_a_long_return_outcome_is_cut_to_100_characters(): void

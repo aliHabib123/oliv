@@ -276,7 +276,7 @@ class PspWebhookSignatureTest extends TestCase
 
     public function test_the_aps_callback_is_removed_and_changes_nothing(): void
     {
-        $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp']);
+        $transaction = $this->transaction('amazon_payment_services', ['merchant_identifier' => 'm', 'access_code' => 'a', 'sha_request_phrase' => 'req']);
         $uuid = $transaction->checkoutSession->session_uuid;
 
         $this->postJson("/api/v1/payments/aps/callback?session={$uuid}", ['merchant_reference' => 'psp-tx-1', 'response_code' => '14000', 'status' => '14', 'fort_id' => 'fort-1', 'signature' => 'x'])

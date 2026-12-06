@@ -29,7 +29,7 @@ class PspErrorHandlingTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const APS_CONFIG = ['merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'resp'];
+    private const APS_CONFIG = ['merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'req'];
 
     private Tenant $tenant;
 

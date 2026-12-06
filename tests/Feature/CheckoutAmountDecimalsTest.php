@@ -163,7 +163,7 @@ class CheckoutAmountDecimalsTest extends TestCase
     {
         Http::fake(['*' => Http::response(self::PSP_RESPONSE)]);
         $gateway = $this->gateway('amazon_payment_services', [
-            'merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'req', 'sha_response_phrase' => 'res',
+            'merchant_identifier' => 'merchant', 'access_code' => 'access', 'sha_request_phrase' => 'req',
         ]);
 
         app(AmazonPaymentService::class)->chargeApplePay($this->checkoutSession($amount, $currency), $gateway, [

@@ -546,20 +546,17 @@ class AmazonPaymentService
         return [$config, $accessCode, $shaRequestPhrase];
     }
 
-    /**
-     * The gateway's signature over $params with its SHA request phrase, or with the response phrase
-     * to check a signed answer from APS (test payments, card 5.2). Null when that phrase is not saved.
-     */
-    public function signFor(array $params, PaymentGateway $gateway, bool $response = false): ?string
+    /** The gateway's signature over $params with its SHA request phrase; null when that phrase is not saved. */
+    public function signFor(array $params, PaymentGateway $gateway): ?string
     {
         $config = $gateway->getServerConfig();
-        $phrase = (string) ($config[$response ? 'sha_response_phrase' : 'sha_request_phrase'] ?? '');
+        $phrase = (string) ($config['sha_request_phrase'] ?? '');
 
         return $phrase === '' ? null : $this->generateSignature($params, $phrase, $config['sha_type'] ?? 'SHA-256');
     }
 
     /**
-     * Generate SHA signature for APS request/response.
+     * Generate SHA signature for an APS request.
      */
     private function generateSignature(array $params, string $shaPhrase, string $shaType = 'SHA-256'): string
     {

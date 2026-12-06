@@ -23,9 +23,9 @@ class PaymentTestRunController extends Controller
         if (! $run->gateway || ! PaymentTestRunner::supports($run->gateway)) {
             // The gateway left Test Mode since: nothing is noted or asked of the provider.
         } elseif ($run->type() === PaymentGatewayType::AMAZON_PAYMENT_SERVICES && $request->isMethod('post')) {
-            // Only an answer signed with the saved SHA response phrase is noted; the status check decides the result.
-            if ($this->runner->apsReturnSigned($run, $request->post()) === true) {
-                $this->runner->returned($run, (string) $request->post('response_message', 'return'));
+            // YottoCode can't check APS's posted answer: none of it is kept; the status check decides the result.
+            if ($run->status !== PaymentTestRun::STATUS_CREATE_FAILED) {
+                $this->runner->returned($run, 'return');
             }
         } elseif ($run->status !== PaymentTestRun::STATUS_CREATE_FAILED) {
             $this->runner->returned($run, $outcome);
