@@ -13,6 +13,13 @@ use Stripe\Subscription as StripeSubscription;
  */
 class StripeBilling
 {
+    public function createCheckoutSession(array $params): StripeSession
+    {
+        $this->authenticate();
+
+        return StripeSession::create($params);
+    }
+
     public function checkoutSession(string $id): StripeSession
     {
         $this->authenticate();

@@ -24,6 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Stripe\Checkout\Session as StripeSession;
 use Stripe\Subscription as StripeSubscription;
+use Tests\Support\SignsStripeWebhooks;
 use Tests\TestCase;
 
 /**
@@ -34,6 +35,7 @@ use Tests\TestCase;
 class SignupPaymentFlowTest extends TestCase
 {
     use RefreshDatabase;
+    use SignsStripeWebhooks;
 
     private const WEBHOOK_SECRET = 'whsec_test';
 
@@ -147,8 +149,10 @@ class SignupPaymentFlowTest extends TestCase
         $session = $this->checkoutSession();
         $this->stripeReturns($session);
 
-        $this->postWebhook('checkout.session.completed', $session->toArray())->assertOk();
-        $this->postWebhook('checkout.session.completed', $session->toArray())->assertOk();
+        $this->postStripeWebhook('checkout.session.completed', $session->toArray())->assertOk();
+        $this->postStripeWebhook('checkout.session.completed', $session->toArray())->assertOk();
+        // A second event for the same session (not just a retry) doesn't activate twice either.
+        $this->postStripeWebhook('checkout.session.completed', $session->toArray(), 'evt_2')->assertOk();
         $this->get(route('subscriptions.success', ['session_id' => 'cs_test_1']))
             ->assertOk()
             ->assertSee('/onboarding/'.$this->tenant->id.'/shopify?expires=', false);
@@ -159,7 +163,7 @@ class SignupPaymentFlowTest extends TestCase
 
     public function test_webhook_for_an_unpaid_session_activates_nothing(): void
     {
-        $this->postWebhook('checkout.session.completed', $this->checkoutSession(['payment_status' => 'unpaid'])->toArray())->assertOk();
+        $this->postStripeWebhook('checkout.session.completed', $this->checkoutSession(['payment_status' => 'unpaid'])->toArray())->assertOk();
 
         $this->assertSame('pending_payment', $this->tenant->fresh()->status);
         Mail::assertNothingQueued();
@@ -167,7 +171,7 @@ class SignupPaymentFlowTest extends TestCase
 
     public function test_webhook_with_a_bad_signature_is_refused(): void
     {
-        $this->postWebhook('checkout.session.completed', $this->checkoutSession()->toArray(), 'whsec_wrong')->assertStatus(400);
+        $this->postStripeWebhook('checkout.session.completed', $this->checkoutSession()->toArray(), secret: 'whsec_wrong')->assertStatus(400);
 
         $this->assertSame('pending_payment', $this->tenant->fresh()->status);
     }
@@ -189,8 +193,8 @@ class SignupPaymentFlowTest extends TestCase
             $mock->shouldReceive('productName')->with('prod_loyalty')->andReturn('Loyalty');
         });
 
-        $this->postWebhook('checkout.session.completed', $this->checkoutSession()->toArray())->assertOk();
-        $this->postWebhook('checkout.session.completed', $this->checkoutSession()->toArray())->assertOk();
+        $this->postStripeWebhook('checkout.session.completed', $this->checkoutSession()->toArray())->assertOk();
+        $this->postStripeWebhook('checkout.session.completed', $this->checkoutSession()->toArray(), 'evt_2')->assertOk();
 
         $this->assertSame(['si_loyalty'], TenantAddon::where('tenant_id', $this->tenant->id)->pluck('stripe_subscription_item_id')->all());
     }
@@ -333,18 +337,6 @@ class SignupPaymentFlowTest extends TestCase
     {
         $this->subscription->update(['status' => 'active', 'stripe_subscription_id' => 'sub_1']);
         $this->tenant->update(['status' => 'active']);
-    }
-
-    private function postWebhook(string $type, array $object, string $secret = self::WEBHOOK_SECRET)
-    {
-        $payload = json_encode(['id' => 'evt_1', 'object' => 'event', 'type' => $type, 'data' => ['object' => $object]]);
-        $timestamp = time();
-        $signature = 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
-
-        return $this->call('POST', route('webhooks.stripe'), [], [], [], [
-            'HTTP_STRIPE_SIGNATURE' => $signature,
-            'CONTENT_TYPE' => 'application/json',
-        ], $payload);
     }
 
     private function signIn(string $email)

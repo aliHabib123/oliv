@@ -302,4 +302,10 @@ class Tenant extends Model
     {
         return $this->hasMany(Subscription::class);
     }
+
+    /** The client's owners: who the subscription emails go to. */
+    public function owners()
+    {
+        return $this->users()->whereHas('roles', fn ($query) => $query->where('name', 'owner'));
+    }
 }

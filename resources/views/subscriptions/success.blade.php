@@ -92,7 +92,7 @@
                 @endif
 
                 <div class="mt-8 text-center text-sm text-gray-600">
-                    <p>Need help? Contact our support team at <a href="mailto:support@yottocode.com" class="transition" style="color: #2aabee;" onmouseover="this.style.color='#b3e6ff'" onmouseout="this.style.color='#2aabee'">support@yottocode.com</a></p>
+                    <p>Need help? Contact our support team at <a href="mailto:{{ config('yottocode.support_email') }}" class="transition" style="color: #2aabee;" onmouseover="this.style.color='#b3e6ff'" onmouseout="this.style.color='#2aabee'">{{ config('yottocode.support_email') }}</a></p>
                 </div>
             </div>
         </div>

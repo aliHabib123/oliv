@@ -6,7 +6,6 @@ use App\Mail\WelcomeEmail;
 use App\Models\Addon;
 use App\Models\Subscription;
 use App\Models\TenantAddon;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -123,9 +122,7 @@ class SubscriptionActivation
 
     private function sendWelcome(Subscription $subscription): void
     {
-        $owners = User::where('tenant_id', $subscription->tenant_id)
-            ->whereHas('roles', fn ($query) => $query->where('name', 'owner'))
-            ->get();
+        $owners = $subscription->tenant->owners()->get();
 
         if ($owners->isEmpty()) {
             Log::warning('Subscription activated; the client has no owner to welcome', ['tenant_id' => $subscription->tenant_id]);

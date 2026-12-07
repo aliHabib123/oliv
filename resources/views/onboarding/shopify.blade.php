@@ -182,7 +182,7 @@
             </details>
 
             <p class="text-center text-sm text-gray-500 mt-6">
-                Need help? <a href="mailto:support@yottocode.com" class="font-medium" style="color: var(--yc-blue-strong);">Contact support</a>
+                Need help? <a href="mailto:{{ config('yottocode.support_email') }}" class="font-medium" style="color: var(--yc-blue-strong);">Contact support</a>
             </p>
         </div>
     </main>

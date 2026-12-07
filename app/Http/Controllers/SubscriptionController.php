@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Addon;
 use App\Models\Package;
+use App\Models\StripeWebhookEvent;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Billing\StripeBilling;
+use App\Services\Billing\StripeWebhookHandler;
 use App\Services\Billing\SubscriptionActivation;
 use App\Services\CountryPricingService;
 use App\Support\Onboarding\OnboardingLink;
@@ -15,15 +17,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Stripe\Checkout\Session as StripeSession;
-use Stripe\Stripe;
 use Stripe\Webhook;
 
 class SubscriptionController extends Controller
 {
     public function __construct(
-        private CountryPricingService $pricingService
+        private CountryPricingService $pricingService,
+        private StripeBilling $stripe,
     ) {}
 
     public function index()
@@ -168,8 +168,6 @@ class SubscriptionController extends Controller
         }
 
         try {
-            Stripe::setApiKey(config('services.stripe.secret'));
-
             // Get country-specific pricing
             $countryCode = $subscription->country_code ?? 'US';
             $packagePricing = $this->pricingService->getPackagePricing($countryCode, $subscription->billing_period);
@@ -247,7 +245,7 @@ class SubscriptionController extends Controller
             }
 
             // Create Stripe Checkout Session
-            $checkoutSession = StripeSession::create([
+            $checkoutSession = $this->stripe->createCheckoutSession([
                 'payment_method_types' => ['card'],
                 'line_items' => $lineItems,
                 'mode' => 'subscription',
@@ -259,6 +257,14 @@ class SubscriptionController extends Controller
                     'subscription_id' => $subscription->id,
                     'tenant_id' => $tenant->id,
                     'billing_period' => $subscription->billing_period,
+                ],
+                // Copied onto the Stripe subscription and its invoices, so their webhooks find the
+                // sign-up even when they arrive before checkout.session.completed.
+                'subscription_data' => [
+                    'metadata' => [
+                        'subscription_id' => $subscription->id,
+                        'tenant_id' => $tenant->id,
+                    ],
                 ],
             ]);
 
@@ -290,7 +296,7 @@ class SubscriptionController extends Controller
      * Stripe's return page. Onboarding opens only once Stripe says the session is paid; if the
      * webhook hasn't landed yet the sign-up is activated here (same path, runs once).
      */
-    public function success(Request $request, StripeBilling $stripe, SubscriptionActivation $activation)
+    public function success(Request $request, SubscriptionActivation $activation)
     {
         $sessionId = $request->query('session_id');
 
@@ -299,7 +305,7 @@ class SubscriptionController extends Controller
         }
 
         try {
-            $session = $stripe->checkoutSession($sessionId);
+            $session = $this->stripe->checkoutSession($sessionId);
         } catch (\Throwable $e) {
             Log::warning('Stripe success page: checkout session not found', ['error' => $e->getMessage()]);
 
@@ -338,13 +344,9 @@ class SubscriptionController extends Controller
         ]);
     }
 
-    public function webhook(Request $request)
+    public function webhook(Request $request, StripeWebhookHandler $handler)
     {
-        Stripe::setApiKey(config('services.stripe.secret'));
         $endpointSecret = config('services.stripe.webhook_secret');
-
-        $payload = $request->getContent();
-        $sigHeader = $request->header('Stripe-Signature');
 
         // Fails closed: with no signing secret anyone could sign an event.
         if (blank($endpointSecret)) {
@@ -354,212 +356,32 @@ class SubscriptionController extends Controller
         }
 
         try {
-            $event = Webhook::constructEvent(
-                $payload, $sigHeader, $endpointSecret
-            );
+            $event = Webhook::constructEvent($request->getContent(), (string) $request->header('Stripe-Signature'), $endpointSecret);
         } catch (\Exception $e) {
             Log::warning('Stripe webhook: signature verification failed');
 
             return response()->json(['error' => 'Webhook signature verification failed'], 400);
         }
 
-        // Handle the event based on type
-        switch ($event->type) {
-            case 'checkout.session.completed':
-                // Throws when activation fails (e.g. Stripe unreachable): the 500 makes Stripe retry.
-                $this->handleCheckoutCompleted($event);
-                break;
+        // Recorded with its handling: a retry of a handled event is skipped (no second email), and
+        // an event whose handling failed is rolled back, so Stripe's retry runs it again.
+        DB::transaction(function () use ($event, $handler): void {
+            $recorded = StripeWebhookEvent::query()->insertOrIgnore([
+                'stripe_event_id' => $event->id,
+                'type' => $event->type,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
 
-            case 'invoice.payment_succeeded':
-                $this->handlePaymentSucceeded($event);
-                break;
+            if ($recorded === 0) {
+                Log::info('Stripe webhook: event already handled', ['event_id' => $event->id, 'type' => $event->type]);
 
-            case 'invoice.payment_failed':
-                $this->handlePaymentFailed($event);
-                break;
+                return;
+            }
 
-            case 'customer.subscription.updated':
-                $this->handleSubscriptionUpdated($event);
-                break;
-
-            case 'customer.subscription.deleted':
-                $this->handleSubscriptionDeleted($event);
-                break;
-
-            default:
-                Log::info('Unhandled webhook event', ['type' => $event->type]);
-        }
+            $handler->handle($event);
+        });
 
         return response()->json(['status' => 'success']);
-    }
-
-    private function handleCheckoutCompleted($event): void
-    {
-        $session = $event->data->object;
-
-        Log::info('Webhook: Checkout completed', [
-            'subscription_id' => $session->metadata->subscription_id ?? null,
-            'tenant_id' => $session->metadata->tenant_id ?? null,
-            'stripe_subscription_id' => $session->subscription ?? null,
-        ]);
-
-        app(SubscriptionActivation::class)->activate($session);
-    }
-
-    private function handlePaymentSucceeded($event)
-    {
-        $invoice = $event->data->object;
-        $stripeSubscriptionId = $invoice->subscription;
-
-        Log::info('Webhook: Payment succeeded', ['stripe_subscription_id' => $stripeSubscriptionId]);
-
-        try {
-            $subscription = Subscription::where('stripe_subscription_id', $stripeSubscriptionId)->first();
-
-            if (! $subscription) {
-                Log::warning('Subscription not found for payment success', ['stripe_subscription_id' => $stripeSubscriptionId]);
-
-                return;
-            }
-
-            // Reset any failed payment attempts and ensure subscription is active
-            $subscription->update(['status' => 'active']);
-            $subscription->tenant->update(['status' => 'active']);
-
-            Log::info('Subscription payment successful', ['subscription_id' => $subscription->id]);
-
-            // TODO: Send receipt email
-            // Mail::to($subscription->tenant->email)->send(new PaymentReceiptEmail($subscription, $invoice));
-
-        } catch (\Exception $e) {
-            Log::error('Payment success webhook failed', ['error' => $e->getMessage()]);
-        }
-    }
-
-    private function handlePaymentFailed($event)
-    {
-        $invoice = $event->data->object;
-        $stripeSubscriptionId = $invoice->subscription;
-        $attemptCount = $invoice->attempt_count;
-
-        Log::warning('Webhook: Payment failed', [
-            'stripe_subscription_id' => $stripeSubscriptionId,
-            'attempt_count' => $attemptCount,
-        ]);
-
-        try {
-            $subscription = Subscription::where('stripe_subscription_id', $stripeSubscriptionId)->first();
-
-            if (! $subscription) {
-                Log::warning('Subscription not found for payment failure', ['stripe_subscription_id' => $stripeSubscriptionId]);
-
-                return;
-            }
-
-            // Update subscription status to past_due
-            $subscription->update(['status' => 'past_due']);
-            $subscription->tenant->update(['status' => 'past_due']);
-
-            Log::info('Subscription marked as past_due', [
-                'subscription_id' => $subscription->id,
-                'attempt_count' => $attemptCount,
-            ]);
-
-            // Send payment failure email to customer
-            $user = User::where('tenant_id', $subscription->tenant_id)
-                ->where('email', $subscription->tenant->email)
-                ->first();
-
-            if ($user) {
-                // TODO: Send payment failure email
-                // Mail::to($user->email)->send(new PaymentFailedEmail($subscription, $attemptCount));
-                Log::info('Payment failure email should be sent', [
-                    'email' => $user->email,
-                    'attempt' => $attemptCount,
-                ]);
-            }
-
-        } catch (\Exception $e) {
-            Log::error('Payment failure webhook failed', ['error' => $e->getMessage()]);
-        }
-    }
-
-    private function handleSubscriptionUpdated($event)
-    {
-        $stripeSubscription = $event->data->object;
-        $stripeSubscriptionId = $stripeSubscription->id;
-        $status = $stripeSubscription->status;
-
-        Log::info('Webhook: Subscription updated', [
-            'stripe_subscription_id' => $stripeSubscriptionId,
-            'status' => $status,
-        ]);
-
-        try {
-            $subscription = Subscription::where('stripe_subscription_id', $stripeSubscriptionId)->first();
-
-            if (! $subscription) {
-                Log::warning('Subscription not found for update', ['stripe_subscription_id' => $stripeSubscriptionId]);
-
-                return;
-            }
-
-            // Map Stripe status to our status
-            $ourStatus = match ($status) {
-                'active' => 'active',
-                'past_due' => 'past_due',
-                'canceled' => 'cancelled',
-                'unpaid' => 'cancelled',
-                default => $subscription->status,
-            };
-
-            $subscription->update(['status' => $ourStatus]);
-            $subscription->tenant->update(['status' => $ourStatus]);
-
-            Log::info('Subscription status updated', [
-                'subscription_id' => $subscription->id,
-                'new_status' => $ourStatus,
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('Subscription update webhook failed', ['error' => $e->getMessage()]);
-        }
-    }
-
-    private function handleSubscriptionDeleted($event)
-    {
-        $stripeSubscription = $event->data->object;
-        $stripeSubscriptionId = $stripeSubscription->id;
-
-        Log::warning('Webhook: Subscription deleted/cancelled', ['stripe_subscription_id' => $stripeSubscriptionId]);
-
-        try {
-            $subscription = Subscription::where('stripe_subscription_id', $stripeSubscriptionId)->first();
-
-            if (! $subscription) {
-                Log::warning('Subscription not found for deletion', ['stripe_subscription_id' => $stripeSubscriptionId]);
-
-                return;
-            }
-
-            // Mark subscription as cancelled
-            $subscription->update(['status' => 'cancelled']);
-            $subscription->tenant->update(['status' => 'cancelled']);
-
-            Log::info('Subscription cancelled', ['subscription_id' => $subscription->id]);
-
-            // TODO: Send cancellation confirmation email
-            $user = User::where('tenant_id', $subscription->tenant_id)
-                ->where('email', $subscription->tenant->email)
-                ->first();
-
-            if ($user) {
-                // Mail::to($user->email)->send(new SubscriptionCancelledEmail($subscription));
-                Log::info('Cancellation email should be sent', ['email' => $user->email]);
-            }
-
-        } catch (\Exception $e) {
-            Log::error('Subscription deletion webhook failed', ['error' => $e->getMessage()]);
-        }
     }
 }
