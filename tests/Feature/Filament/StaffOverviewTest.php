@@ -346,6 +346,25 @@ class StaffOverviewTest extends TestCase
         Livewire::test(StaffClientsNeedingAttention::class)->assertSee('Subscription payment past due');
     }
 
+    public function test_past_due_reason_shows_the_days_left_in_the_billing_grace(): void
+    {
+        config(['yottocode.billing_grace_days' => 7]);
+        $this->client('Late payer', 4, status: 'past_due', subscription: 'past_due');
+
+        $text = fn (): string => collect(app(StaffOverview::class)->needingAttention())->firstWhere('name', 'Late payer')['reasons'][0]['text'];
+
+        Cache::forget(StaffOverview::ATTENTION_KEY);
+        $this->assertSame('Subscription payment past due, app stops in 7 days', $text());
+
+        Carbon::setTestNow(now()->addDays(6));
+        Cache::forget(StaffOverview::ATTENTION_KEY);
+        $this->assertSame('Subscription payment past due, app stops in 1 day', $text());
+
+        Carbon::setTestNow(now()->addDays(2));
+        Cache::forget(StaffOverview::ATTENTION_KEY);
+        $this->assertSame('Subscription payment past due, app stopped on 17 Dec 2026', $text());
+    }
+
     public function test_rows_link_to_the_client_and_put_most_reasons_first(): void
     {
         $one = $this->client('One reason', 4, publishedHome: false);

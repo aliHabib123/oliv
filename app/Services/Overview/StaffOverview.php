@@ -4,6 +4,7 @@ namespace App\Services\Overview;
 
 use App\Enums\AppStatus;
 use App\Models\CheckoutSession;
+use App\Models\Tenant;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -193,7 +194,7 @@ class StaffOverview
                 }
 
                 if ($client['status'] === 'past_due' || isset($pastDue[$client['id']])) {
-                    $reasons[] = ['key' => 'past_due', 'text' => 'Subscription payment past due'];
+                    $reasons[] = ['key' => 'past_due', 'text' => 'Subscription payment past due'.self::graceLeft($client, $now)];
                 }
 
                 if ($reasons !== []) {
@@ -213,7 +214,7 @@ class StaffOverview
      *
      * `done` = number of funnel steps finished, 0..complete() (complete() = onboarding complete).
      *
-     * @return Collection<int, array{id: int, name: string, status: string, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int, app_status: string, app_status_reason: string|null, app_status_changed_at: Carbon|null}>
+     * @return Collection<int, array{id: int, name: string, status: string, past_due_since: Carbon|null, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int, app_status: string, app_status_reason: string|null, app_status_changed_at: Carbon|null}>
      */
     private function clients(): Collection
     {
@@ -229,7 +230,7 @@ class StaffOverview
             ->leftJoin('app_configurations as c', 'c.tenant_id', '=', 't.id')
             ->orderBy('t.id')
             ->select([
-                't.id', 't.name', 't.status', 't.created_at',
+                't.id', 't.name', 't.status', 't.past_due_since', 't.created_at',
                 't.shopify_shop_domain', 't.shopify_admin_token_expires_at', 't.app_status', 't.app_status_reason', 't.app_status_changed_at', 'c.config',
             ])
             ->selectRaw("(t.shopify_admin_token IS NOT NULL AND t.shopify_admin_token <> '') as has_token")
@@ -245,6 +246,7 @@ class StaffOverview
                     'id' => (int) $row->id,
                     'name' => (string) $row->name,
                     'status' => (string) $row->status,
+                    'past_due_since' => $row->past_due_since ? Carbon::parse($row->past_due_since) : null,
                     'created_at' => Carbon::parse($row->created_at),
                     'connected' => $connected,
                     'token_expires_at' => $row->shopify_admin_token_expires_at ? Carbon::parse($row->shopify_admin_token_expires_at) : null,
@@ -257,6 +259,24 @@ class StaffOverview
                 ];
             })
             ->values();
+    }
+
+    /** Card 6.9: how long a past-due client's app keeps working (Tenant::billingGraceEnd()). */
+    private static function graceLeft(array $client, Carbon $now): string
+    {
+        if ($client['status'] !== 'past_due' || $client['past_due_since'] === null) {
+            return '';
+        }
+
+        $end = Tenant::billingGraceEnd($client['past_due_since']);
+
+        if ($end->lte($now)) {
+            return ', app stopped on '.$end->format('j M Y');
+        }
+
+        $days = (int) ceil($now->diffInDays($end));
+
+        return $days === 1 ? ', app stops in 1 day' : ", app stops in {$days} days";
     }
 
     /** `done` of a client whose onboarding is complete: the last step, "Complete". */

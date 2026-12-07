@@ -19,4 +19,10 @@ return [
     /* Where clients write to YottoCode: named in the app status emails and set as their reply-to. */
     'support_email' => env('YOTTOCODE_SUPPORT_EMAIL') ?: 'info@yottocode.com',
 
+    /*
+    | Days a client's app keeps working after their first failed subscription renewal (status
+    | past_due). Paying ends the grace; after it the app API answers 404 until they pay.
+    */
+    'billing_grace_days' => (int) env('YOTTOCODE_BILLING_GRACE_DAYS', 7),
+
 ];

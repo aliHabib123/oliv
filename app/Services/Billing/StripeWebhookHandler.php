@@ -88,10 +88,14 @@ class StripeWebhookHandler
 
         $this->setStatus($subscription, 'past_due');
 
-        $this->emailOwners($subscription, fn (string $name) => new PaymentFailedEmail($subscription->tenant, $name, [
+        $tenant = $subscription->tenant;
+        $appStopsAt = $tenant->billingGraceEndsAt();
+
+        $this->emailOwners($subscription, fn (string $name) => new PaymentFailedEmail($tenant, $name, [
             'amount' => self::money($invoice->amount_due ?? 0, $invoice->currency ?? ''),
             'attempt_count' => $attemptCount,
             'next_attempt_at' => $nextAttempt ? Carbon::createFromTimestamp($nextAttempt)->toFormattedDateString() : null,
+            'app_stops_at' => $appStopsAt?->isFuture() ? self::clientTime($appStopsAt, $tenant->validTimezone()) : null,
             'invoice_url' => $invoice->hosted_invoice_url ?? null,
         ]));
     }
@@ -185,6 +189,14 @@ class StripeWebhookHandler
         foreach ($subscription->tenant->owners()->get() as $owner) {
             Mail::to($owner)->queue($mail($owner->name));
         }
+    }
+
+    /** A moment in the client's time zone (UTC when theirs isn't valid), naming the zone. */
+    private static function clientTime(Carbon $moment, ?string $timezone): string
+    {
+        $timezone ??= 'UTC';
+
+        return $moment->copy()->setTimezone($timezone)->format('j F Y \a\t H:i').' ('.($timezone === 'UTC' ? 'UTC' : $timezone.' time').')';
     }
 
     /** Stripe amounts are in minor units; the platform's currencies all have two decimals. */

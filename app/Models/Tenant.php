@@ -15,6 +15,7 @@ use App\Support\StoredImage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -72,6 +73,7 @@ class Tenant extends Model
         'app_status' => AppStatus::class,
         'app_status_changed_at' => 'datetime',
         'store_reset_requested_at' => 'datetime',
+        'past_due_since' => 'datetime',
         'home_layout' => 'array',
         'intro_config' => 'array',
         'welcome_screens' => 'array',
@@ -112,6 +114,13 @@ class Tenant extends Model
 
             if (empty($tenant->theme_id)) {
                 $tenant->theme_id = Theme::default()?->id;
+            }
+        });
+
+        // Card 6.9: the billing grace runs from the first move to past_due; any other status ends it.
+        static::saving(function (Tenant $tenant): void {
+            if ($tenant->isDirty('status')) {
+                $tenant->past_due_since = $tenant->status === 'past_due' ? ($tenant->past_due_since ?? now()) : null;
             }
         });
 
@@ -179,11 +188,15 @@ class Tenant extends Model
      */
     public function timezoneName(): string
     {
+        return $this->validTimezone() ?? self::DEFAULT_TIMEZONE;
+    }
+
+    /** The stored time zone when it is a valid identifier. */
+    public function validTimezone(): ?string
+    {
         $timezone = $this->timezone;
 
-        return is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(), true)
-            ? $timezone
-            : self::DEFAULT_TIMEZONE;
+        return is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(), true) ? $timezone : null;
     }
 
     /**
@@ -324,6 +337,36 @@ class Tenant extends Model
     public function mayOnboard(): bool
     {
         return ! $this->signedUp() || $this->subscriptions()->where('status', 'active')->exists();
+    }
+
+    /**
+     * Card 6.9: when a past-due client's app stops, `yottocode.billing_grace_days` after the first
+     * failed renewal. Null when not past due (or past due with no recorded start: no grace).
+     */
+    public function billingGraceEndsAt(): ?Carbon
+    {
+        if ($this->status !== 'past_due' || $this->past_due_since === null) {
+            return null;
+        }
+
+        return self::billingGraceEnd($this->past_due_since);
+    }
+
+    public static function billingGraceEnd(Carbon $pastDueSince): Carbon
+    {
+        return $pastDueSince->copy()->addDays(max(0, (int) config('yottocode.billing_grace_days')));
+    }
+
+    /** Card 6.9: the mobile API serves the client: active, or past due within the grace period. */
+    public function servesApp(): bool
+    {
+        if ($this->status === 'active') {
+            return true;
+        }
+
+        $graceEndsAt = $this->billingGraceEndsAt();
+
+        return $graceEndsAt !== null && now()->lt($graceEndsAt);
     }
 
     /** The client's owners: who the subscription emails go to. */

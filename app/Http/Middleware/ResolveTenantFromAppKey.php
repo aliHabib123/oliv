@@ -33,7 +33,7 @@ class ResolveTenantFromAppKey
         $appKey = strtolower(trim($appKey));
         $tenant = preg_match(self::KEY_PATTERN, $appKey) ? Tenant::where('app_key', $appKey)->first() : null;
 
-        if (! $tenant || $tenant->status !== 'active') {
+        if (! $tenant || ! $tenant->servesApp()) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Invalid or inactive tenant.',
