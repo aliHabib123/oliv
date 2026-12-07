@@ -14,7 +14,7 @@ Sections run roughly in this order: security, Shopify app, payment sandboxes, St
 - [ ] Production `.env`: `APP_ENV=production` and `APP_DEBUG=false` (production also gets the stricter sign-up password rules) [6.8]
 - [ ] Production `.env`: leave `TRACKING_OVERRIDE_SECRET` empty (the tracking-status override stays off) [S1]
 - [ ] Production `.env`: remove every `ONESIGNAL_*` line [3.20]
-- [ ] Production DB: check that every client's `app_key` is a lowercase UUID (`SELECT id, app_key FROM tenants WHERE app_key NOT REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'` returns nothing) [S1]
+- [ ] Production DB: check that every client's `app_key` is a lowercase UUID (`SELECT id, app_key FROM tenants WHERE app_key <> LOWER(app_key) OR app_key NOT REGEXP '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'` returns nothing; the `LOWER` check is needed because the case-insensitive collation lets `REGEXP` pass uppercase keys) [S1]
 - [ ] Production DB: check that no two active clients share a Shopify shop domain [3.14]
 - [ ] Every switched-on payment provider has its webhook secret filled in the portal (Tamara Notification Token, Tabby and Tap Secret Key), because PSP webhooks now fail closed and are refused without one [3.5]
 
@@ -23,7 +23,7 @@ Sections run roughly in this order: security, Shopify app, payment sandboxes, St
 - [ ] Shopify Partner dashboard → YottoCode app → Configuration → Compliance webhooks: `{APP_URL}/api/webhooks/shopify/customers/data_request`, `.../customers/redact`, `.../shop/redact` (see `SHOPIFY_COMPLIANCE.md`) [3.14]
 - [ ] Partner dashboard → API access → Protected customer data: request access for name, email, phone and address (order status 404s without it; push customer search needs it) [S1, 3.15]
 - [ ] Partner dashboard → app scopes: add `read_customers` and `write_customers` (needed for push customer search and `customerRequestDataErasure` on account delete) [2.4, 3.14, 3.15]
-- [ ] Production `.env`: `SHOPIFY_APP_SCOPES` includes `read_customers,write_customers` (note: `.env.example` lacks `read_customers`, the config default has it) [2.4, 3.15]
+- [ ] Production `.env`: `SHOPIFY_APP_SCOPES` includes `read_customers,write_customers` (note: `.env.example` has neither; the config default in `config/services.php` has `read_customers` but not `write_customers`) [2.4, 3.15]
 - [ ] Storefront API token per store has `unauthenticated_read_customers` and `unauthenticated_write_customers` (shopper sign-up, login, addresses) [2.4]
 - [ ] After the scope change, each connected store re-approves the app (reconnect from Store details or the staff Client form) [3.15, 6.3]
 - [ ] Production `.env`: `SHOPIFY_APP_CLIENT_ID`, `SHOPIFY_APP_CLIENT_SECRET` (signs every Shopify webhook), `SHOPIFY_API_VERSION` (2025-10, same as the compliance webhook version) [3.8, 3.14]
@@ -110,7 +110,7 @@ CI deploys when `release` is pushed (`.github/workflows/deploy.yml`). Ali merges
 
 ### Before the deploy
 - [ ] Take a full database backup (the 3.18 text conversion and 3.19 image-path conversion can't be undone) [3.18, 3.19, 6.3]
-- [ ] On a MySQL copy of production: `php artisan migrate`, then `php artisan migrate:rollback --step=4` and migrate again (table/index renames were only tested on SQLite); run `SHOW CREATE TABLE home_layouts` / `templates` on production first [2.3]
+- [ ] On a MySQL copy of production: run `SHOW CREATE TABLE home_layouts` / `templates`, then check that `php artisan migrate` succeeds (covers 2.3's FK/index renames, which were only tested on SQLite) [2.3]
 - [ ] Run the two DB checks in section 1 (lowercase-UUID app keys, no shared shop domains) [S1, 3.14]
 - [ ] `deploy.yml`: uncomment `php artisan queue:restart` (needed after this deploy so workers load the new code) [3.18, 3.20]
 - [ ] Production `.env`: `APP_URL` = the final domain (`https://portal.yottocode.com`); PSP return pages, PSP webhooks and Shopify webhook URLs are built from it [3.5, 3.14]
@@ -140,10 +140,12 @@ CI deploys when `release` is pushed (`.github/workflows/deploy.yml`). Ali merges
 
 ### Portal browser pass (staff and a client owner, light and dark)
 - [ ] `/admin/home-screen`: schedule box, badges, Preview at, preview language switch [3.4, 3.18]
+- [ ] Overview in client time (staff and owner) [3.4]
 - [ ] `/admin/branding` app icon and splash section; `/admin/store-details` time zone, Shopify section, danger zone (owner/admin/Live) [3.4, 6.1, 6.3, 6.6]
 - [ ] `/admin/payment-gateways`: create shows 4 providers, Test connection column and tooltip, edit as admin (secrets locked) and owner, Test payment modal + status page + return page [5.2, 5.4, 6.2, 6.4]
 - [ ] `/admin` as owner: "Your app", Needs your action, Ready to publish; staff attention list + amber badge [5.3, 5.4, 6.2]
 - [ ] `/admin/guides`, `/admin/design-system`, `/admin/users` as owner (Team) and staff, onboarding holding page [5.5, 6.4, 6.5, 6.6]
+- [ ] Staff: Client form Reset store button (works when Live); saves refused while a reset is pending [6.6]
 
 ## 7. Apple and Google store accounts (M3.8)
 
@@ -155,6 +157,7 @@ CI deploys when `release` is pushed (`.github/workflows/deploy.yml`). Ali merges
 - [ ] Android: upload key + `key.properties` per client (release builds stop without it) [M3.3]
 - [ ] Real signed build per client: `scripts/build_client.sh clients/<client>.json both --backend=<backend checkout>` exported against production data (not a local DB); check launcher label, URL scheme, Info.plist values, icon background = accent, splash [M3.3, M5.2, M6.1]
 - [ ] Crashlytics dSYM upload step runs in release builds [M3.3]
+- [ ] On the build Mac: press Ctrl-C during flutter_launcher_icons / native_splash in build_client.sh; the next run restores cleanly [M5.2, M4.2]
 - [ ] TestFlight + Play internal track pipeline [M3.8]
 - [ ] Infrastructure rename (old domain, demo bundle id, Firebase project, Apple Pay ids) [B4]
 
@@ -168,6 +171,7 @@ One pass on a physical iPhone and an Android phone (Android 12+; also an older A
 - [ ] Fresh install on a slow network: splash waits up to ~2.5 s for the client's languages [M3.12]
 - [ ] Switch en ↔ ar in Settings: direction, tabs, Home and welcome screens rebuild; Arabic product titles [M2.1, M3.12]
 - [ ] Arabic-only client on an English phone opens in Arabic/RTL; installed offline → switches once online or on resume [M3.12]
+- [ ] Text falling back to another language uses the screen's direction and looks right (e.g. English text on an Arabic screen) [M3.12]
 - [ ] Welcome screens, hero autoplay, announcement bar, rails [M2.2, M3.2]
 
 ### Browse
@@ -187,6 +191,8 @@ One pass on a physical iPhone and an Android phone (Android 12+; also an older A
 - [ ] Apple Pay (sheet closes before the server charges) and Google Pay, incl. KWD on Google Pay [M3.6]
 - [ ] Sign out with a kept wallet session; account switch with a pending payment; new basket after "payment received" [M3.4, M3.6]
 - [ ] PSP down (503) → order appears on resume; decline (402) message [M3.4]
+- [ ] Bag note in Fashion and Grocery, en and ar [M3.4]
+- [ ] After the "basket was not charged" notice the server cart comes back in the bag [M3.6]
 - [ ] "Payment received / store is completing your order" and "We're checking your payment" screens in en and ar; "still being confirmed" block [M3.10]
 - [ ] Guest → sign in → pay on a merged cart (notice shows); country switch with a kept wallet session [M3.10]
 - [ ] Track a shipped order; bag with a real cart [M3.5]
@@ -233,6 +239,7 @@ One pass on a physical iPhone and an Android phone (Android 12+; also an older A
 - [ ] Grocery heading/price/button weights 800 or 700? [M3.1, 6.5]
 - [ ] Fashion button weight 500 (6.5 default) or 600? Fallback-theme wishlist price bold or 600? [M6.2]
 - [ ] Grocery selected tab = primary (chips) or text_primary (bottom nav)? Section gap as a step name rather than px? New themes default to Fashion values? [6.5]
+- [ ] Design system: allow a "none" section gap, or keep the minimum? [6.5]
 - [ ] Clients set the splash colour too, or staff only? [6.1]
 - [ ] Client config icon/splash: refuse instead of ignore with a warning? `--demo` flag OK as the demo-build marker? White icon background for a client with no theme? [6.1, M6.1]
 - [ ] Separate dark-mode splash needed? [M4.2]
