@@ -333,8 +333,6 @@ class ClientStoreReset
             Cache::forget(FirebaseMessaging::tokenCacheKey($tenant->id, $firebaseAccount));
         }
 
-        foreach ([StaffOverview::CLIENTS_KEY, StaffOverview::FUNNEL_KEY, StaffOverview::ATTENTION_KEY] as $key) {
-            Cache::forget($key);
-        }
+        StaffOverview::forget();
     }
 }

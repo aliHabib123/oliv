@@ -2,7 +2,9 @@
 <x-mail::message>
 <p>Hi {{ $name }},</p>
 <p>We couldn't take your payment of {{ $details['amount'] }} for {{ $clientName }}'s YottoCode subscription (attempt {{ $details['attempt_count'] }}).</p>
-@if (filled($details['app_stops_at'] ?? null))
+@if ($details['app_suspended'] ?? false)
+<p>Your app is paused. Please pay the invoice, then contact us to talk about resuming it.</p>
+@elseif (filled($details['app_stops_at'] ?? null))
 <p>Your app keeps working until {{ $details['app_stops_at'] }}. If the invoice isn't paid by then, the app stops and shoppers can't use it until it's paid.</p>
 @else
 <p>Until it's paid, your app is paused and shoppers can't use it.</p>

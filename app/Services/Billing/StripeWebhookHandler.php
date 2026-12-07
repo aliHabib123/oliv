@@ -20,6 +20,21 @@ use Illuminate\Support\Facades\Mail;
  */
 class StripeWebhookHandler
 {
+    /**
+     * Card 6.9: client status => the statuses a Stripe event may move the client to. A staff
+     * suspension is never lifted or replaced; only an active client goes past due (a late failure
+     * never restarts the grace of a cancelled client); paying restores past-due and cancelled
+     * (Stripe's unpaid) clients. Anything else keeps the client's status; the subscription
+     * always follows Stripe.
+     */
+    public const CLIENT_TRANSITIONS = [
+        'pending_payment' => ['cancelled'],
+        'active' => ['past_due', 'cancelled'],
+        'past_due' => ['active', 'cancelled'],
+        'cancelled' => ['active'],
+        'suspended' => [],
+    ];
+
     public function __construct(private SubscriptionActivation $activation) {}
 
     public function handle(object $event): void
@@ -96,6 +111,7 @@ class StripeWebhookHandler
             'attempt_count' => $attemptCount,
             'next_attempt_at' => $nextAttempt ? Carbon::createFromTimestamp($nextAttempt)->toFormattedDateString() : null,
             'app_stops_at' => $appStopsAt?->isFuture() ? self::clientTime($appStopsAt, $tenant->validTimezone()) : null,
+            'app_suspended' => $tenant->status === 'suspended',
             'invoice_url' => $invoice->hosted_invoice_url ?? null,
         ]));
     }
@@ -144,7 +160,12 @@ class StripeWebhookHandler
     private function setStatus(Subscription $subscription, string $status): void
     {
         $subscription->update(['status' => $status]);
-        $subscription->tenant->update(['status' => $status]);
+
+        $tenant = $subscription->tenant;
+
+        if (in_array($status, self::CLIENT_TRANSITIONS[$tenant->status] ?? [], true)) {
+            $tenant->update(['status' => $status]);
+        }
     }
 
     /**

@@ -8,8 +8,10 @@ use App\Models\Package;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Overview\StaffOverview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
@@ -195,6 +197,80 @@ class BillingGracePeriodTest extends TestCase
         Mail::assertQueued(PaymentFailedEmail::class, fn (PaymentFailedEmail $mail): bool => $mail->details['attempt_count'] === 4
             && $mail->details['app_stops_at'] === null
             && str_contains($mail->render(), 'your app is paused'));
+    }
+
+    public function test_stripe_events_never_lift_or_replace_a_staff_suspension(): void
+    {
+        $this->tenant->update(['status' => 'suspended']);
+
+        $this->failPayment();
+
+        $this->assertSame('past_due', $this->subscription->fresh()->status);
+        $this->assertSame('suspended', $this->tenant->fresh()->status);
+        $this->assertNull($this->tenant->fresh()->past_due_since);
+        $this->ping()->assertNotFound();
+        Mail::assertQueued(PaymentFailedEmail::class, function (PaymentFailedEmail $mail): bool {
+            $html = $mail->render();
+
+            return $mail->details['app_suspended'] === true
+                && str_contains($html, 'Your app is paused. Please pay the invoice, then contact us')
+                && ! str_contains($html, 'keeps working');
+        });
+
+        $this->postStripeWebhook('invoice.payment_succeeded', $this->invoice(), 'evt_2')->assertOk();
+        $this->postStripeWebhook('customer.subscription.updated', $this->stripeSubscription('active'), 'evt_3')->assertOk();
+        $this->postStripeWebhook('customer.subscription.deleted', $this->stripeSubscription('canceled'), 'evt_4')->assertOk();
+
+        $this->assertSame('cancelled', $this->subscription->fresh()->status);
+        $this->assertSame('suspended', $this->tenant->fresh()->status);
+    }
+
+    public function test_a_late_failure_does_not_restart_the_grace_of_a_cancelled_client(): void
+    {
+        $this->postStripeWebhook('customer.subscription.updated', $this->stripeSubscription('unpaid'))->assertOk();
+        $this->assertSame('cancelled', $this->tenant->fresh()->status);
+
+        $this->failPayment('evt_2');
+        $this->postStripeWebhook('customer.subscription.updated', $this->stripeSubscription('past_due'), 'evt_3')->assertOk();
+
+        $this->assertSame('cancelled', $this->tenant->fresh()->status);
+        $this->assertNull($this->tenant->fresh()->past_due_since);
+        $this->ping()->assertNotFound();
+
+        // Paying an unpaid subscription brings the client back.
+        $this->postStripeWebhook('invoice.payment_succeeded', $this->invoice(), 'evt_4')->assertOk();
+        $this->assertSame('active', $this->tenant->fresh()->status);
+    }
+
+    public function test_active_goes_past_due_and_back_to_active(): void
+    {
+        $this->failPayment();
+        $this->assertSame('past_due', $this->tenant->fresh()->status);
+
+        $this->postStripeWebhook('invoice.payment_succeeded', $this->invoice(), 'evt_2')->assertOk();
+        $this->assertSame('active', $this->tenant->fresh()->status);
+
+        $this->postStripeWebhook('customer.subscription.updated', $this->stripeSubscription('past_due'), 'evt_3')->assertOk();
+        $this->assertSame('past_due', $this->tenant->fresh()->status);
+        $this->postStripeWebhook('customer.subscription.updated', $this->stripeSubscription('active'), 'evt_4')->assertOk();
+        $this->assertSame('active', $this->tenant->fresh()->status);
+    }
+
+    public function test_a_status_change_refreshes_the_staff_overview(): void
+    {
+        foreach ([StaffOverview::CLIENTS_KEY, StaffOverview::FUNNEL_KEY, StaffOverview::ATTENTION_KEY] as $key) {
+            Cache::put($key, ['stale'], 300);
+        }
+
+        $this->failPayment();
+
+        $this->assertFalse(Cache::has(StaffOverview::ATTENTION_KEY));
+        $this->assertFalse(Cache::has(StaffOverview::CLIENTS_KEY));
+        $this->assertFalse(Cache::has(StaffOverview::FUNNEL_KEY));
+
+        Cache::put(StaffOverview::ATTENTION_KEY, ['stale'], 300);
+        $this->failPayment('evt_2', attempt: 2); // already past due: no change
+        $this->assertTrue(Cache::has(StaffOverview::ATTENTION_KEY));
     }
 
     private function ping()

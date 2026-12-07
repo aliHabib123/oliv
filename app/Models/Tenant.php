@@ -10,6 +10,7 @@ use App\Services\ClientStoreReset;
 use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
 use App\Services\Overview\ClientOverview;
+use App\Services\Overview\StaffOverview;
 use App\Services\Welcome\WelcomeScreens;
 use App\Support\StoredImage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -141,6 +142,11 @@ class Tenant extends Model
         });
 
         static::updated(function (Tenant $tenant): void {
+            // Card 6.9: counts and "needing attention" (past due, days left) follow the status.
+            if ($tenant->wasChanged('status')) {
+                DB::afterCommit(fn () => StaffOverview::forget());
+            }
+
             if ($tenant->wasChanged(['theme_id', 'home_layout'])) {
                 DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));
             }

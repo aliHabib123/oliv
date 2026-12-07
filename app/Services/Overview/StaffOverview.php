@@ -49,6 +49,14 @@ class StaffOverview
     /** A token whose refresh should have happened more than this long ago has stopped renewing. */
     public const STALE_REFRESH_HOURS = 24;
 
+    /** Every cached part: a client's status, onboarding or app status changed. */
+    public static function forget(): void
+    {
+        foreach ([self::CLIENTS_KEY, self::FUNNEL_KEY, self::ATTENTION_KEY] as $key) {
+            Cache::forget($key);
+        }
+    }
+
     /** clients(), read once per request (the class is bound scoped). */
     private ?Collection $clients = null;
 
