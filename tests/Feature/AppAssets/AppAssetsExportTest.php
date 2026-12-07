@@ -4,12 +4,15 @@ namespace Tests\Feature\AppAssets;
 
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Models\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\JsonSchemaValidator;
 use Tests\TestCase;
 
 /**
@@ -137,7 +140,7 @@ class AppAssetsExportTest extends TestCase
         $setUp($this);
         File::makeDirectory($this->out, 0755, true);
 
-        foreach (['icon.png', 'splash.png', 'app-assets.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json'] as $name) {
             file_put_contents($this->out.'/'.$name, 'from an earlier export');
         }
 
@@ -147,6 +150,7 @@ class AppAssetsExportTest extends TestCase
         $this->assertNull($config);
         $this->assertFileDoesNotExist($this->out.'/icon.png');
         $this->assertFileDoesNotExist($this->out.'/splash.png');
+        $this->assertFileDoesNotExist($this->out.'/theme.json');
         $this->assertStringContainsString('Acme Store can\'t have an app built yet', $output);
         $this->assertStringContainsString('uploads them on Branding', $output);
 
@@ -187,7 +191,7 @@ class AppAssetsExportTest extends TestCase
         File::makeDirectory($this->out.'/keep', 0755, true);
         File::makeDirectory(dirname($this->out).'/other', 0755, true);
 
-        foreach (['icon.png', 'splash.png', 'app-assets.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json'] as $name) {
             file_put_contents($this->out.'/'.$name, 'from an earlier export');
             file_put_contents($this->out.'/keep/'.$name, 'not ours to delete');
             file_put_contents(dirname($this->out).'/other/'.$name, 'not ours to delete');
@@ -199,7 +203,7 @@ class AppAssetsExportTest extends TestCase
 
     private function assertOnlyTheEarlierExportIsGone(): void
     {
-        foreach (['icon.png', 'splash.png', 'app-assets.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json'] as $name) {
             $this->assertFileDoesNotExist($this->out.'/'.$name);
             $this->assertFileExists($this->out.'/keep/'.$name);
             $this->assertFileExists(dirname($this->out).'/other/'.$name);
@@ -268,5 +272,109 @@ class AppAssetsExportTest extends TestCase
         $this->assertNotSame('from an earlier export', file_get_contents($this->out.'/icon.png'));
         $this->assertSame(realpath($this->out.'/splash.png'), $config['splash']['image']);
         $this->assertFileExists($this->out.'/notes.txt');
+    }
+
+    /** @return array{0: int, 1: string, 2: array<string, mixed>|null} exit code, output, theme.json */
+    private function exportTheme(): array
+    {
+        [$code, $output] = $this->export();
+        $theme = is_file($this->out.'/theme.json') ? json_decode(file_get_contents($this->out.'/theme.json'), true) : null;
+
+        return [$code, $output, $theme];
+    }
+
+    private function servedTheme(): array
+    {
+        return $this->getJson('/api/v1/home', ['X-App-Key' => $this->tenant->app_key])->assertOk()->json('theme');
+    }
+
+    /** @return array<string, array{string, array<string, mixed>}> */
+    public static function themes(): array
+    {
+        return [
+            'fashion' => ['fashion', []],
+            'fashion with brand colours' => ['fashion', ['primary_color' => '#112233', 'secondary_color' => '#5bc3f5']],
+            'grocery' => ['grocery', []],
+            'grocery with brand colours' => ['grocery', ['primary_color' => '#0b5fff', 'secondary_color' => '#FF6B00']],
+        ];
+    }
+
+    /**
+     * Card 6.9: theme.json is the client's theme exactly as /v1/home serves it (brand colours
+     * applied, the design system values in tokens), valid against contracts/themes/v1.
+     */
+    #[DataProvider('themes')]
+    public function test_theme_json_is_the_theme_v1_home_serves(string $key, array $brand): void
+    {
+        $this->tenant->update(['theme_id' => Theme::where('key', $key)->value('id')]);
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => $brand]]);
+        $this->withAssets();
+
+        [$code, $output, $theme] = $this->exportTheme();
+
+        $this->assertSame(0, $code, $output);
+        $this->assertSame($this->servedTheme(), $theme);
+        $this->assertSame($key, $theme['key']);
+        $this->assertSame(['section_gap', 'font_weights', 'color_roles'], array_values(array_intersect(array_keys($theme['tokens']), ['section_gap', 'font_weights', 'color_roles'])));
+        $this->assertSame($theme['tokens']['colors']['accent'], $this->export()[2]['icon']['background']);
+        $this->assertStringContainsString("Wrote {$this->out}/theme.json (the client's {$key} theme as /v1/home serves it)", $output);
+
+        $contracts = dirname(__DIR__, 3).'/contracts';
+        $validator = new JsonSchemaValidator('https://contracts.yottocode.com/', $contracts);
+        $this->assertSame([], $validator->validate(json_decode(file_get_contents($this->out.'/theme.json')), 'https://contracts.yottocode.com/themes/v1/theme.schema.json'));
+    }
+
+    public function test_the_grocery_and_fashion_exports_carry_their_own_design_values(): void
+    {
+        $this->withAssets();
+
+        $this->tenant->update(['theme_id' => Theme::where('key', 'grocery')->value('id')]);
+        $grocery = $this->exportTheme()[2]['tokens'];
+        $this->tenant->update(['theme_id' => Theme::where('key', 'fashion')->value('id')]);
+        $fashion = $this->exportTheme()[2]['tokens'];
+
+        $this->assertSame(['xl', ['heading' => 800, 'price' => 800, 'button' => 800], ['selected_tab' => 'primary', 'price' => 'text_primary', 'button' => 'primary']],
+            [$grocery['section_gap'], $grocery['font_weights'], $grocery['color_roles']]);
+        $this->assertSame(['md', ['heading' => 600, 'price' => 600, 'button' => 500], ['selected_tab' => 'accent', 'price' => 'accent', 'button' => 'primary']],
+            [$fashion['section_gap'], $fashion['font_weights'], $fashion['color_roles']]);
+    }
+
+    public function test_staff_design_system_edits_show_up_in_the_export(): void
+    {
+        $this->withAssets();
+        $theme = Theme::where('key', 'fashion')->firstOrFail();
+        $this->tenant->update(['theme_id' => $theme->id]);
+        $this->servedTheme(); // cached before the edit
+
+        $theme->applyDesignSystem([
+            'spacing' => ['md' => 20],
+            'section_gap' => 'lg',
+            'font_weights' => ['heading' => 700, 'price' => 800, 'button' => 600],
+            'color_roles' => ['selected_tab' => 'primary', 'price' => 'text_primary', 'button' => 'secondary'],
+        ]);
+        $theme->save();
+
+        $tokens = $this->exportTheme()[2]['tokens'];
+
+        $this->assertSame(20, $tokens['spacing']['md']);
+        $this->assertSame('lg', $tokens['section_gap']);
+        $this->assertSame(['heading' => 700, 'price' => 800, 'button' => 600], $tokens['font_weights']);
+        $this->assertSame(['selected_tab' => 'primary', 'price' => 'text_primary', 'button' => 'secondary'], $tokens['color_roles']);
+        $this->assertSame($this->servedTheme()['tokens'], $tokens);
+    }
+
+    public function test_without_a_theme_the_export_fails_and_leaves_nothing(): void
+    {
+        $this->withAssets();
+        $this->earlierExportWithNeighbours();
+        $this->tenant->update(['theme_id' => null]);
+        DB::table('themes')->delete();
+
+        [$code, $output, $config] = $this->export();
+
+        $this->assertSame(1, $code);
+        $this->assertNull($config);
+        $this->assertStringContainsString('Acme Store can\'t have an app built yet: the client has no theme and there is no default theme.', $output);
+        $this->assertOnlyTheEarlierExportIsGone();
     }
 }

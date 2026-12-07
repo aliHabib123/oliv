@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\ExportsClientFiles;
-use App\Models\Tenant;
 use App\Rules\AppImage;
 use App\Services\Home\ThemeBranding;
 use App\Support\StoredImage;
@@ -11,8 +10,9 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Writes a client's app icon and splash for its app build (cards 5.1, 6.1), with the `icon` /
- * `splash` entries of the app repo's client config (scripts/build_client.sh, tool/src/app_assets.dart):
+ * Writes a client's app icon, splash and theme for its app build (cards 5.1, 6.1, 6.9), with the
+ * `icon` / `splash` entries of the app repo's client config (scripts/build_client.sh,
+ * tool/src/app_assets.dart):
  *
  *   {"icon": {"image": "<folder>/icon.png", "background": "#RRGGBB"},
  *    "splash": {"image": "<folder>/splash.png", "color": "#RRGGBB"}}
@@ -21,10 +21,14 @@ use Illuminate\Support\Facades\Storage;
  * The icon background is the client's accent colour (its theme's accent with its brand colours
  * applied); the splash colour is the one set in the portal, white when none is.
  *
- * A client build needs the client's own icon and splash, so a client without a valid one of each
- * (uploaded, on the disk and passing the upload checks) is an error: nothing is written and files
- * from an earlier export are removed, so a build can't pick up stale images. The same goes for
- * every other failure (unknown client, a folder or file that can't be written). What the portal
+ * Card 6.9: <folder>/theme.json is the client's theme exactly as /v1/home serves it as `theme`
+ * (contracts/themes/v1, brand colours applied, the staff Design system values in `tokens`), the
+ * build's starting theme until /v1/home loads. There is no app-wide default: no theme is an error.
+ *
+ * A client build needs the client's own icon, splash and theme, so a client without a valid one
+ * of each (uploaded, on the disk and passing the upload checks) is an error: nothing is written
+ * and files from an earlier export are removed, so a build can't pick up stale ones. The same goes
+ * for every other failure (unknown client, a folder or file that can't be written). What the portal
  * exports is the client's branding: it is meant to win over anything in clients/<client>.json.
  */
 class ExportClientAppAssets extends Command
@@ -37,14 +41,16 @@ class ExportClientAppAssets extends Command
 
     public const CONFIG_FILE = 'app-assets.json';
 
-    /** Splash background when the client set none, and icon background when there is no theme. */
+    public const THEME_FILE = 'theme.json';
+
+    /** Splash background when the client set none. */
     public const DEFAULT_COLOR = '#FFFFFF';
 
     protected $signature = 'client:app-assets
         {client : The client\'s id or app key}
-        {folder : Folder to write icon.png, splash.png and app-assets.json to}';
+        {folder : Folder to write icon.png, splash.png, app-assets.json and theme.json to}';
 
-    protected $description = 'Export a client\'s app icon and splash (with their colours) for its app build';
+    protected $description = 'Export a client\'s app icon and splash (with their colours) and theme (theme.json: /v1/home\'s theme, contracts/themes/v1) for its app build';
 
     public function handle(): int
     {
@@ -77,6 +83,15 @@ class ExportClientAppAssets extends Command
             return self::FAILURE;
         }
 
+        $theme = ThemeBranding::themeFor($tenant);
+
+        if ($theme === null) {
+            $this->error("{$tenant->name} can't have an app built yet: the client has no theme and there is no default theme.");
+            $this->line('Staff pick the client\'s theme on the Client form.');
+
+            return self::FAILURE;
+        }
+
         if (! is_dir($out) && ! @mkdir($out, 0755, true)) {
             $this->error("Could not create {$out}.");
 
@@ -89,7 +104,7 @@ class ExportClientAppAssets extends Command
         $config = [
             'icon' => [
                 'image' => $icon,
-                'background' => self::accentColor($tenant) ?? self::DEFAULT_COLOR,
+                'background' => ThemeBranding::normalize($theme['tokens']['colors']['accent'] ?? null) ?? self::DEFAULT_COLOR,
             ],
             'splash' => [
                 'image' => $splash,
@@ -98,8 +113,11 @@ class ExportClientAppAssets extends Command
         ];
 
         $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $themeJson = json_encode($theme, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        if ($splash === null || @file_put_contents($out.DIRECTORY_SEPARATOR.self::CONFIG_FILE, $json."\n") === false) {
+        if ($splash === null
+            || @file_put_contents($out.DIRECTORY_SEPARATOR.self::THEME_FILE, $themeJson."\n") === false
+            || @file_put_contents($out.DIRECTORY_SEPARATOR.self::CONFIG_FILE, $json."\n") === false) {
             self::removeEarlierExport($out);
             $this->error("Could not write to {$out}.");
 
@@ -109,14 +127,9 @@ class ExportClientAppAssets extends Command
         $this->newLine();
         $this->line('The client\'s icon and splash from the portal (saved as '.$out.DIRECTORY_SEPARATOR.self::CONFIG_FILE.'); they replace any "icon" or "splash" in clients/<client>.json:');
         $this->line($json);
+        $this->info('Wrote '.$out.DIRECTORY_SEPARATOR.self::THEME_FILE." (the client's {$theme['key']} theme as /v1/home serves it)");
 
         return self::SUCCESS;
-    }
-
-    /** The client's accent colour (theme accent with brand colours applied), or null without a theme. */
-    private static function accentColor(Tenant $tenant): ?string
-    {
-        return ThemeBranding::normalize(ThemeBranding::themeFor($tenant)['tokens']['colors']['accent'] ?? null);
     }
 
     /** Copies a stored image (already checked) to $out/$name and returns its absolute path, or null when it can't be written. */
@@ -133,10 +146,10 @@ class ExportClientAppAssets extends Command
         return realpath($path) ?: $path;
     }
 
-    /** Files from an earlier export of this folder, so a failed export leaves nothing to build with. Only these three names, only in $out. */
+    /** Files from an earlier export of this folder, so a failed export leaves nothing to build with. Only these four names, only in $out. */
     private static function removeEarlierExport(string $out): void
     {
-        foreach ([self::ICON_FILE, self::SPLASH_FILE, self::CONFIG_FILE] as $name) {
+        foreach ([self::ICON_FILE, self::SPLASH_FILE, self::CONFIG_FILE, self::THEME_FILE] as $name) {
             $path = $out.DIRECTORY_SEPARATOR.$name;
 
             if (is_file($path)) {

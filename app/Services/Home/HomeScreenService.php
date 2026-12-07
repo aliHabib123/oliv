@@ -67,7 +67,7 @@ class HomeScreenService
 
         return [
             // Brand colour changes drop this cache (AppConfiguration::booted).
-            'theme' => ThemeBranding::apply($theme->toContract(), ThemeBranding::brandColors($tenant)),
+            'theme' => ThemeBranding::themeFor($tenant),
             'layout_id' => $layout?->id,
             'sections' => $this->served->withImages(
                 $this->storedSections($tenant, $layout),

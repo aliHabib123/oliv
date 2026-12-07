@@ -4,6 +4,20 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php` and `LandingPagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-07 — theme v1 as a build file: `theme.json` from `client:app-assets` (card 6.9)
+
+No schema change (themes stay v1, `/v1/home` stays v2). For client app builds (card M6.4), `php artisan client:app-assets
+<client id or app key> <folder>` now also writes `<folder>/theme.json`: the client's theme exactly as `/v1/home` serves it
+as `theme` (same code: `ThemeBranding::themeFor()`), so the app parses it with the same model. It validates against
+`themes/v1/theme.schema.json` and has the same shape as `theme` in the `home-v2` fixtures (`fashion-default.json`,
+`grocery-default.json`).
+
+- Brand colours are applied as in `/v1/home` (and on-colours recomputed); `tokens` carries the staff Design system values
+  (`spacing`, `section_gap`, `font_weights`, `color_roles`) as currently saved. Pretty-printed UTF-8 JSON, one object.
+- No app-wide default: a client without a theme (and no default theme) is an export error, and like a missing icon or
+  splash it removes `theme.json` (with `icon.png`, `splash.png`, `app-assets.json`) from an earlier export.
+- `app-assets.json` is unchanged (no new keys); `icon.background` is still `tokens.colors.accent` of this theme.
+
 ## 2026-12-06 — theme v1.3: section gap, font weights and colour roles (card 6.5)
 
 Additive, so themes stay v1 (and `/v1/home` stays v2). The staff Design system page edits these per theme; the server
