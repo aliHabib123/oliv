@@ -301,6 +301,20 @@ class SignupPaymentFlowTest extends TestCase
             ->assertSee('http-equiv="refresh"', false);
     }
 
+    public function test_never_paid_owner_can_sign_out(): void
+    {
+        $this->get(OnboardingLink::start($this->tenant))->assertDontSee('Sign out');
+
+        $this->actingAs($this->owner)->get(OnboardingLink::start($this->tenant))
+            ->assertSee('Sign out')
+            ->assertSee(route('filament.admin.auth.logout'), false);
+
+        $this->post(route('filament.admin.auth.logout'))->assertRedirect();
+
+        $this->assertGuest();
+        $this->get(Filament::getPanel('admin')->getLoginUrl())->assertOk();
+    }
+
     public function test_abandoned_sign_up_can_neither_onboard_nor_use_the_portal(): void
     {
         // Stripe gives up on the unpaid subscription: the sign-up is cancelled, never activated.

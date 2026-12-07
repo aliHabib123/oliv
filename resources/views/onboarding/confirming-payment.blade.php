@@ -42,6 +42,12 @@
                 and we'll help you get going.
             </p>
             @endif
+            @auth
+                <form method="POST" action="{{ route('filament.admin.auth.logout') }}" class="mt-6">
+                    @csrf
+                    <button type="submit" class="text-sm text-gray-500 underline">Sign out</button>
+                </form>
+            @endauth
         </div>
     </main>
 </body>
