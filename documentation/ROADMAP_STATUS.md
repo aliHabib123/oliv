@@ -81,7 +81,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M6.4 | Mobile | todo | | yottocode-app | Needs 6.9 item 3. Build bakes in the client's theme design values. |
 | 6.8 | Portal | merged | main | oliv | On main (7 Dec, 2c84dcd, 3fee9e6, 130fe64; QA fixes 7da759b, 4df81f7). QA PASS (2285 pass). Deploy: migrate (stripe_webhook_events, subscriptions.activated_at backfill); queue worker for mails; Stripe endpoint events: checkout.session.completed, invoice.payment_succeeded, invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted; turn off Stripe receipt emails. 🔑 past_due app keeps working during Stripe retries (today 404 at first failure)? Support address support@ or info@? PNG email logo? Manual Stripe test-mode run (steps in card-notes). Details: card-notes/6.8.md |
 | 6.7 | API | merged | main | oliv | On main (7 Dec, 07d3105; QA fixes 06c9d3e). documentation/LAUNCH_CHECKLIST.md: security, Shopify app, payment sandbox, Stripe billing, email, deploy (in order), store accounts, real-phone pass, open decisions for Ali. queue:restart uncommented and customer scopes added (d65f653); Ali sets SHOPIFY_APP_SCOPES in production. Details: card-notes/6.7.md |
-| 6.9 | API | todo | | oliv | Ali 7 Dec: 7-day grace for failed renewals, PNG email logo (support stays info@), export client theme design values for builds. |
+| 6.9 | API | in-progress | main | oliv | Started 7 Dec (backend-dev): items 1–2. Ali 7 Dec: 7-day grace for failed renewals, PNG email logo (support stays info@), export client theme design values for builds. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
