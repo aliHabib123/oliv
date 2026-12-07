@@ -379,7 +379,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Tests: registration validation, Stripe webhook events (checkout completed, invoice paid / failed, subscription updated / deleted) with signature checks and idempotency, and one feature test from registration → paid → every onboarding step → Finish → portal login. 🔑 One full run in Stripe test mode in the browser (card 4242…, plus a declined card)
 
 **6.7 Launch checklist document `[Ops]`**
-- [ ] `documentation/LAUNCH_CHECKLIST.md`: every pre-deploy and pre-launch 🔑 from ROADMAP_STATUS and card-notes in one place, grouped: security (rotate the Storefront token, Tamara tokens, APS access codes; clear the APS Transaction Feedback URL), sandbox checks per payment provider, Shopify app settings (scopes, protected customer data, compliance URLs), deploy steps (migrations, commands, workers), and one real-phone test pass (iPhone + Android) built from the device checks in card-notes
+- [x] `documentation/LAUNCH_CHECKLIST.md`: every pre-deploy and pre-launch 🔑 from ROADMAP_STATUS and card-notes in one place, grouped: security (rotate the Storefront token, Tamara tokens, APS access codes; clear the APS Transaction Feedback URL), sandbox checks per payment provider, Shopify app settings (scopes, protected customer data, compliance URLs), deploy steps (migrations, commands, workers), and one real-phone test pass (iPhone + Android) built from the device checks in card-notes
 
 ### Phase M6 · App follows the client's design `[Mobile]`
 **M6.1 Client builds always use the client's icon and splash** — needs 6.1
