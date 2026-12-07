@@ -70,8 +70,8 @@ jobs:
           # Set permissions
           chmod -R 775 storage bootstrap/cache
 
-          # Restart queue workers if using queues (optional)
-          # php artisan queue:restart
+          # Restart queue workers so they pick up the new code (push, emails, store reset, orders)
+          php artisan queue:restart
 
           # Restart PHP-FPM or restart web server (adjust based on your setup)
           # sudo systemctl reload php8.2-fpm

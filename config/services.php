@@ -41,7 +41,7 @@ return [
         'client_id' => env('SHOPIFY_APP_CLIENT_ID'),
         'client_secret' => env('SHOPIFY_APP_CLIENT_SECRET'),
         'api_version' => env('SHOPIFY_API_VERSION', '2025-10'),
-        'scopes' => env('SHOPIFY_APP_SCOPES', 'read_products,read_orders,write_orders,read_customers,write_online_store_navigation,unauthenticated_read_product_listings,unauthenticated_read_product_inventory,unauthenticated_read_content,unauthenticated_write_checkouts'),
+        'scopes' => env('SHOPIFY_APP_SCOPES', 'read_products,read_orders,write_orders,read_customers,write_customers,write_online_store_navigation,unauthenticated_read_product_listings,unauthenticated_read_product_inventory,unauthenticated_read_content,unauthenticated_write_checkouts'),
     ],
 
     'stripe' => [
