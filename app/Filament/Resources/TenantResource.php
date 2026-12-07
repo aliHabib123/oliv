@@ -10,6 +10,7 @@ use App\Filament\Schemas\FirebaseSettings;
 use App\Filament\Schemas\ShopifyConnection;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
+use App\Services\Billing\ClientStatus;
 use App\Services\ClientLanguages;
 use App\Services\Commerce\Exceptions\CommerceException;
 use BackedEnum;
@@ -95,11 +96,14 @@ class TenantResource extends Resource
                 ->visible(fn (): bool => static::isStaff())
                 ->columnSpanFull(),
 
+            // Card 6.9: billing statuses follow Stripe; staff only suspend or resume (EditTenant checks it again).
             Forms\Components\Select::make('status')
-                ->options([
-                    'active' => 'Active',
-                    'suspended' => 'Suspended',
-                ])
+                ->options(fn (?Tenant $record): array => ClientStatus::staffOptions($record))
+                // The status the form opened with stays valid: saved untouched, it is not written (EditTenant).
+                ->in(fn (?Tenant $record, $livewire): array => [...array_keys(ClientStatus::staffOptions($record)), ...array_filter([$livewire->statusOnOpen ?? null])])
+                ->default('active')
+                ->selectablePlaceholder(false)
+                ->helperText('Waiting for payment, past due and cancelled follow Stripe. Suspend stops the app; resuming returns the client to its billing status.')
                 ->visible(fn (): bool => static::isStaff())
                 ->required(),
 
@@ -222,10 +226,8 @@ class TenantResource extends Resource
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->colors([
-                        'success' => 'active',
-                        'danger' => 'suspended',
-                    ]),
+                    ->formatStateUsing(fn (string $state, Tenant $record): string => ClientStatus::label($record, $state))
+                    ->color(fn (string $state): string => ClientStatus::COLORS[$state] ?? 'gray'),
 
                 Tables\Columns\TextColumn::make('app_status')
                     ->label('App')

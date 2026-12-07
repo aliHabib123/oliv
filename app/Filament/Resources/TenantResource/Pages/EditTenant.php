@@ -9,6 +9,7 @@ use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\StoreReset;
 use App\Models\Tenant;
 use App\Services\AppStatusChanger;
+use App\Services\Billing\ClientStatus;
 use App\Services\ClientLanguages;
 use App\Support\Onboarding\OnboardingLink;
 use Filament\Actions\Action;
@@ -51,6 +52,10 @@ class EditTenant extends EditRecord
         'home_layout',
     ];
 
+    /** Card 6.9: the client status the form opened with (staff only). */
+    #[Locked]
+    public ?string $statusOnOpen = null;
+
     /** Card 5.4: [status, reason] the App status section opened with (staff only). */
     #[Locked]
     public ?array $appStatusOnOpen = null;
@@ -91,6 +96,7 @@ class EditTenant extends EditRecord
         // The form edits codes; the record keeps {code, name} (English when nothing is stored).
         $data['languages'] = ClientLanguages::codesOf($this->record);
         $data['default_language'] = $this->record->defaultLanguage();
+        $this->statusOnOpen = $this->record->status;
         $data['app_status'] = $this->record->appStatus()->value;
         $this->appStatusOnOpen = [$data['app_status'], $this->record->app_status_reason];
 
@@ -109,6 +115,22 @@ class EditTenant extends EditRecord
         // Defence in depth: never trust posted state for staff-only fields.
         if (! TenantResource::isStaff()) {
             $data = array_diff_key($data, array_flip(self::STAFF_ONLY_FIELDS));
+        }
+
+        // Card 6.9: an untouched status is not saved (Stripe may have moved it since); a change must be
+        // a suspend or a resume of the client as it is now, never a billing status of staff's choosing.
+        if (array_key_exists('status', $data)) {
+            $current = $this->record->fresh();
+
+            if ($data['status'] === $this->statusOnOpen || $data['status'] === $current->status) {
+                unset($data['status']);
+            } elseif (! array_key_exists((string) $data['status'], ClientStatus::staffOptions($current))) {
+                Notification::make()->danger()->title('Not saved')
+                    ->body('Staff can only suspend a client or resume a suspended one. Reload the page to see its current status.')->send();
+                $this->halt();
+            } else {
+                $this->statusOnOpen = (string) $data['status'];
+            }
         }
 
         // Card 6.1: an icon or splash path must be a new upload or the client's own stored image.
