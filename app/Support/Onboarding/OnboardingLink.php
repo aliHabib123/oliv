@@ -38,9 +38,16 @@ final class OnboardingLink
         return self::to('onboarding.shopify.show', $tenant);
     }
 
-    /** The step the client stopped at (card 6.8), or null once onboarding is complete. */
+    /**
+     * The step the client stopped at (card 6.8); null once onboarding is complete or while the
+     * client may not onboard (Tenant::mayOnboard(): a sign-up without an active subscription).
+     */
     public static function resume(Tenant $tenant): ?string
     {
+        if (! $tenant->mayOnboard()) {
+            return null;
+        }
+
         $connected = filled($tenant->shopify_shop_domain) && filled($tenant->shopify_admin_token);
         $route = self::STEPS[self::stepsDone(self::config($tenant), $connected)] ?? null;
 
@@ -68,15 +75,6 @@ final class OnboardingLink
     public static function isCompleted(Tenant $tenant): bool
     {
         return filled(Arr::get(self::config($tenant), 'onboarding.completed_at'));
-    }
-
-    /**
-     * Signed up but Stripe hasn't confirmed the payment yet (card 6.8). Staff-created clients
-     * never have this status, so they onboard without a subscription.
-     */
-    public static function awaitingPayment(Tenant $tenant): bool
-    {
-        return $tenant->status === 'pending_payment';
     }
 
     /** May replace the client's connected Shopify store: its owner, or staff. */

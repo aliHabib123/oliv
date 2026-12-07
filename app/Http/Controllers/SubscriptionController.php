@@ -17,6 +17,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\Rules\Password;
 use Stripe\Webhook;
 
 class SubscriptionController extends Controller
@@ -91,7 +93,7 @@ class SubscriptionController extends Controller
             'phone' => 'required|string|max:20',
             'company_name' => 'required|string|max:255',
             'website' => 'nullable|string|max:255',
-            'password' => 'required|string|min:8',
+            'password' => ['required', 'string', Password::defaults()],
             'billing_period' => 'required|in:monthly,yearly',
             'selected_addons' => 'nullable|string',
             'pricing_country' => 'required|string|size:2', // Country code for pricing
@@ -144,16 +146,14 @@ class SubscriptionController extends Controller
 
             DB::commit();
 
-            // Redirect to payment page
-            return redirect()->route('subscriptions.payment', [
-                'tenant' => $tenant->id,
-                'subscription' => $subscription->id,
-            ]);
+            return redirect()->to(self::paymentUrl($subscription));
 
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Sign-up failed', ['error' => $e->getMessage()]);
 
-            return back()->withErrors(['error' => 'Failed to create subscription: '.$e->getMessage()]);
+            return back()->withInput($request->except('password'))
+                ->withErrors(['error' => 'We couldn\'t create your account. Please try again or contact us.']);
         }
     }
 
@@ -250,7 +250,7 @@ class SubscriptionController extends Controller
                 'line_items' => $lineItems,
                 'mode' => 'subscription',
                 'success_url' => route('subscriptions.success').'?session_id={CHECKOUT_SESSION_ID}',
-                'cancel_url' => route('subscriptions.payment', ['tenant' => $tenant->id, 'subscription' => $subscription->id]),
+                'cancel_url' => self::paymentUrl($subscription),
                 'client_reference_id' => $subscription->id,
                 'customer_email' => $tenant->email,
                 'metadata' => [
@@ -288,8 +288,23 @@ class SubscriptionController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            return back()->withErrors(['error' => 'Failed to create payment session: '.$e->getMessage()]);
+            Log::error('Stripe checkout session could not be created', ['subscription_id' => $subscription->id, 'error' => $e->getMessage()]);
+
+            return back()->withErrors(['error' => 'We couldn\'t open the payment page. Please try again or contact us.']);
         }
+    }
+
+    /**
+     * Card 6.8: the payment page of one sign-up, as an expiring signed link (its ids are
+     * sequential, so the link itself is what binds it to the payer).
+     */
+    public static function paymentUrl(Subscription $subscription): string
+    {
+        return URL::temporarySignedRoute(
+            'subscriptions.payment',
+            now()->addHours(config('onboarding.link_ttl_hours', 72)),
+            ['tenant' => $subscription->tenant_id, 'subscription' => $subscription->id],
+        );
     }
 
     /**
@@ -324,9 +339,7 @@ class SubscriptionController extends Controller
             return view('subscriptions.success', [
                 // A completed session still being paid (e.g. a delayed method) is worth waiting for.
                 'state' => ($session->status ?? null) === 'complete' ? 'confirming' : 'unpaid',
-                'paymentUrl' => $subscription?->status === 'pending_payment'
-                    ? route('subscriptions.payment', ['tenant' => $tenant->id, 'subscription' => $subscription->id])
-                    : null,
+                'paymentUrl' => $subscription?->status === 'pending_payment' ? self::paymentUrl($subscription) : null,
             ]);
         }
 

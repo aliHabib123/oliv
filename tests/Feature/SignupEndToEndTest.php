@@ -75,7 +75,7 @@ class SignupEndToEndTest extends TestCase
         $subscription = Subscription::where('tenant_id', $tenant->id)->sole();
         $owner = User::where('email', 'owner@acme.test')->sole();
 
-        $response->assertRedirect(route('subscriptions.payment', ['tenant' => $tenant->id, 'subscription' => $subscription->id]));
+        $response->assertRedirectContains(route('subscriptions.payment', ['tenant' => $tenant->id, 'subscription' => $subscription->id]).'?expires=');
         $this->assertSame('pending_payment', $tenant->status);
         $this->assertSame('owner@acme.test', $tenant->email);
         $this->assertSame('+971501234567', $tenant->phone);
@@ -131,7 +131,7 @@ class SignupEndToEndTest extends TestCase
     public function test_sign_up_to_finished_onboarding_and_portal(): void
     {
         // 1. Register.
-        $this->post(route('subscriptions.subscribe'), $this->registration())->assertRedirect();
+        $paymentPage = $this->post(route('subscriptions.subscribe'), $this->registration())->headers->get('Location');
         $tenant = Tenant::where('name', 'Acme Store')->sole();
         $subscription = Subscription::where('tenant_id', $tenant->id)->sole();
 
@@ -145,7 +145,7 @@ class SignupEndToEndTest extends TestCase
             });
         });
 
-        $this->get(route('subscriptions.payment', ['tenant' => $tenant->id, 'subscription' => $subscription->id]))->assertOk();
+        $this->get($paymentPage)->assertOk();
 
         $ids = ['subscription_id' => $subscription->id, 'tenant_id' => $tenant->id];
         $this->assertSame('owner@acme.test', $checkout['customer_email']);
@@ -232,6 +232,44 @@ class SignupEndToEndTest extends TestCase
             ->assertRedirect(Filament::getUrl());
 
         Mail::assertQueuedCount(1);
+    }
+
+    public function test_the_payment_page_needs_its_signed_link(): void
+    {
+        $paymentPage = $this->post(route('subscriptions.subscribe'), $this->registration())->headers->get('Location');
+        $subscription = Subscription::sole();
+        $other = Subscription::create(['tenant_id' => Tenant::create(['name' => 'Other', 'status' => 'pending_payment'])->id, 'package_id' => $this->package->id, 'billing_period' => 'monthly', 'status' => 'pending_payment', 'subscribed_at' => now()]);
+
+        $this->mock(StripeBilling::class, fn (MockInterface $mock) => $mock->shouldReceive('createCheckoutSession')->never());
+
+        // Bare ids, someone else's ids in a signed link, and an expired link are all refused.
+        $this->get(route('subscriptions.payment', ['tenant' => $subscription->tenant_id, 'subscription' => $subscription->id]))->assertForbidden();
+        $this->get(str_replace('/'.$subscription->tenant_id.'/'.$subscription->id.'?', '/'.$other->tenant_id.'/'.$other->id.'?', $paymentPage))->assertForbidden();
+        $this->travel(73)->hours();
+        $this->get($paymentPage)->assertForbidden();
+    }
+
+    public function test_sign_up_is_rate_limited(): void
+    {
+        foreach (range(1, 10) as $attempt) {
+            $this->post(route('subscriptions.subscribe'), $this->registration(['email' => "owner{$attempt}@acme.test"]))->assertRedirect();
+        }
+
+        $this->post(route('subscriptions.subscribe'), $this->registration(['email' => 'owner11@acme.test']))->assertStatus(429);
+    }
+
+    public function test_a_failed_sign_up_shows_a_generic_error_and_saves_nothing(): void
+    {
+        Role::where('name', 'owner')->delete();
+
+        $this->from(route('subscriptions.index'))
+            ->post(route('subscriptions.subscribe'), $this->registration())
+            ->assertRedirect(route('subscriptions.index'))
+            ->assertSessionHasErrors(['error' => 'We couldn\'t create your account. Please try again or contact us.']);
+
+        $this->assertStringNotContainsString('owner', session('errors')->first('error'));
+        $this->assertSame(0, Tenant::count());
+        $this->assertSame(0, User::count());
     }
 
     private function registration(array $overrides = []): array

@@ -54,6 +54,7 @@ class SubscriptionActivation
             $locked->update([
                 'status' => 'active',
                 'stripe_subscription_id' => $session->subscription ?? null,
+                'activated_at' => now(),
             ]);
             $locked->tenant->update(['status' => 'active']);
 

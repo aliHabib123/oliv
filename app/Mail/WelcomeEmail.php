@@ -45,7 +45,7 @@ class WelcomeEmail extends Mailable implements ShouldQueue
             with: [
                 'name' => $this->name,
                 'clientName' => $this->tenant->name,
-                'onboardingUrl' => OnboardingLink::resume($this->tenant) ?? OnboardingLink::start($this->tenant),
+                'onboardingUrl' => OnboardingLink::resume($this->tenant) ?? Filament::getPanel('admin')->getLoginUrl(),
                 'linkHours' => (int) config('onboarding.link_ttl_hours', 72),
                 'portalUrl' => Filament::getPanel('admin')->getLoginUrl(),
                 'supportEmail' => (string) config('yottocode.support_email'),

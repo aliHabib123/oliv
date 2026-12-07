@@ -29,8 +29,13 @@ Route::get('/', function () {
 // Public subscription routes
 Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
 Route::post('/subscriptions/set-country', [SubscriptionController::class, 'setCountry'])->name('subscriptions.set-country');
-Route::post('/subscriptions/subscribe', [SubscriptionController::class, 'subscribe'])->name('subscriptions.subscribe');
-Route::get('/subscriptions/payment/{tenant}/{subscription}', [SubscriptionController::class, 'payment'])->name('subscriptions.payment');
+Route::post('/subscriptions/subscribe', [SubscriptionController::class, 'subscribe'])
+    ->middleware('throttle:10,1')
+    ->name('subscriptions.subscribe');
+// A signed link per sign-up (SubscriptionController::paymentUrl): the ids alone don't open it.
+Route::get('/subscriptions/payment/{tenant}/{subscription}', [SubscriptionController::class, 'payment'])
+    ->middleware('signed')
+    ->name('subscriptions.payment');
 Route::get('/subscriptions/success', [SubscriptionController::class, 'success'])->name('subscriptions.success');
 Route::post('/webhooks/stripe', [SubscriptionController::class, 'webhook'])->name('webhooks.stripe');
 

@@ -291,10 +291,89 @@ class SignupPaymentFlowTest extends TestCase
 
     public function test_owner_still_waiting_for_payment_signs_in_to_the_holding_page(): void
     {
-        $redirect = $this->signIn('owner@acme.test')->effects['redirect'] ?? null;
+        $this->signIn('owner@acme.test')->assertRedirect(Filament::getUrl());
 
-        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify?expires=', (string) $redirect);
-        $this->get($redirect)->assertOk()->assertSee('We\'re confirming your payment', false);
+        $portal = $this->actingAs($this->owner)->get(Filament::getUrl());
+        $portal->assertRedirectContains('/onboarding/'.$this->tenant->id.'/shopify?expires=');
+        $this->get($portal->headers->get('Location'))
+            ->assertOk()
+            ->assertSee('We\'re confirming your payment', false)
+            ->assertSee('http-equiv="refresh"', false);
+    }
+
+    public function test_abandoned_sign_up_can_neither_onboard_nor_use_the_portal(): void
+    {
+        // Stripe gives up on the unpaid subscription: the sign-up is cancelled, never activated.
+        $this->postStripeWebhook('customer.subscription.deleted', [
+            'id' => 'sub_1', 'object' => 'subscription', 'status' => 'incomplete_expired',
+            'metadata' => ['tenant_id' => (string) $this->tenant->id, 'subscription_id' => (string) $this->subscription->id],
+        ])->assertOk();
+        $this->assertSame('cancelled', $this->tenant->fresh()->status);
+
+        $this->assertHeldFromOnboarding('Your subscription isn\'t active');
+        $this->get(OnboardingLink::start($this->tenant))->assertDontSee('http-equiv="refresh"', false);
+
+        $this->signIn('owner@acme.test')->assertRedirect(Filament::getUrl());
+        $this->actingAs($this->owner)->get(Filament::getUrl())
+            ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/shopify?expires=');
+    }
+
+    public function test_client_cancelled_after_paying_keeps_the_portal_but_not_onboarding(): void
+    {
+        $this->paid();
+        $this->subscription->update(['status' => 'cancelled']);
+        $this->tenant->update(['status' => 'cancelled']);
+
+        $this->assertHeldFromOnboarding('Your subscription isn\'t active');
+
+        $this->signIn('owner@acme.test')->assertRedirect(Filament::getUrl());
+        $this->actingAs($this->owner)->get(Filament::getUrl())->assertOk();
+    }
+
+    public function test_past_due_client_keeps_the_portal_but_not_onboarding(): void
+    {
+        $this->paid();
+        $this->subscription->update(['status' => 'past_due']);
+        $this->tenant->update(['status' => 'past_due']);
+
+        $this->assertHeldFromOnboarding('Your subscription isn\'t active');
+        $this->actingAs($this->owner)->get(Filament::getUrl())->assertOk();
+    }
+
+    public function test_paid_owner_opens_the_portal(): void
+    {
+        $this->paid();
+        $this->actingAs($this->owner)->get(Filament::getUrl())->assertOk();
+    }
+
+    public function test_staff_open_the_portal_whatever_the_clients_status(): void
+    {
+        $staff = User::create(['name' => 'Staff', 'email' => 'staff@yottocode.test', 'password' => Hash::make('secret-password')]);
+        $staff->assignRole('super_admin');
+        $this->actingAs($staff)->get(Filament::getUrl())->assertOk();
+    }
+
+    public function test_staff_created_client_owner_signs_in_to_the_dashboard(): void
+    {
+        $client = Tenant::create(['name' => 'Staff Made', 'status' => 'active']);
+        $owner = User::create(['tenant_id' => $client->id, 'name' => 'Staff Made Owner', 'email' => 'owner@staffmade.test', 'password' => Hash::make('secret-password')]);
+        $owner->assignRole('owner');
+
+        // Onboarding never completed (set up by staff in the portal): still the dashboard.
+        $this->signIn('owner@staffmade.test')->assertRedirect(Filament::getUrl());
+        $this->actingAs($owner)->get(Filament::getUrl())->assertOk();
+        $this->assertNotNull(OnboardingLink::resume($client));
+    }
+
+    public function test_welcome_email_without_an_active_subscription_links_to_the_portal(): void
+    {
+        $this->paid();
+        $this->subscription->update(['status' => 'cancelled']);
+
+        $html = (new WelcomeEmail($this->tenant->fresh(), 'Ali Owner'))->render();
+
+        $this->assertStringNotContainsString('/onboarding/', $html);
+        $this->assertStringContainsString(Filament::getPanel('admin')->getLoginUrl(), $html);
     }
 
     public function test_owner_with_onboarding_complete_signs_in_to_the_portal(): void
@@ -335,8 +414,19 @@ class SignupPaymentFlowTest extends TestCase
 
     private function paid(): void
     {
-        $this->subscription->update(['status' => 'active', 'stripe_subscription_id' => 'sub_1']);
+        $this->subscription->update(['status' => 'active', 'stripe_subscription_id' => 'sub_1', 'activated_at' => now()]);
         $this->tenant->update(['status' => 'active']);
+    }
+
+    private function assertHeldFromOnboarding(string $heading): void
+    {
+        foreach (self::steps() as [$method, $route]) {
+            $this->{$method}(OnboardingLink::to($route, $this->tenant))
+                ->assertStatus($method === 'get' ? 200 : 409)
+                ->assertSee($heading, false);
+        }
+
+        $this->assertNull(OnboardingLink::resume($this->tenant->fresh()));
     }
 
     private function signIn(string $email)

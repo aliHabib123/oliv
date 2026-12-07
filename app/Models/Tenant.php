@@ -303,6 +303,29 @@ class Tenant extends Model
         return $this->hasMany(Subscription::class);
     }
 
+    /**
+     * Card 6.8: signed up through /subscriptions (staff-created clients have no subscription).
+     */
+    public function signedUp(): bool
+    {
+        return $this->subscriptions()->exists();
+    }
+
+    /** Signed up, but Stripe never confirmed a payment: waiting for it, or abandoned. */
+    public function neverPaid(): bool
+    {
+        return $this->signedUp() && ! $this->subscriptions()->whereNotNull('activated_at')->exists();
+    }
+
+    /**
+     * Card 6.8: may use onboarding. Staff-created clients always; signed-up clients only while
+     * a subscription is active (not waiting for payment, past due or cancelled).
+     */
+    public function mayOnboard(): bool
+    {
+        return ! $this->signedUp() || $this->subscriptions()->where('status', 'active')->exists();
+    }
+
     /** The client's owners: who the subscription emails go to. */
     public function owners()
     {
