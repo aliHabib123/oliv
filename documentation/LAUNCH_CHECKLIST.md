@@ -95,6 +95,7 @@ Run each provider's portal **Test connection** and **Test payment** first (Payme
 
 ## 5. Email
 
+- [ ] Production `APP_URL` is the public https portal URL (the email header logo is loaded from it; Gmail won't show it otherwise) [6.9]
 - [ ] Production `.env`: `MAIL_MAILER` set to a real mailer (default is `log`) with its credentials (`MAIL_HOST`/`MAIL_PORT`/`MAIL_USERNAME`/`MAIL_PASSWORD`, or `POSTMARK_API_KEY` / `RESEND_API_KEY`) [5.3, 6.8]
 - [ ] Production `.env`: `MAIL_FROM_ADDRESS` (default is `hello@example.com`) and `MAIL_FROM_NAME`; sending domain has SPF/DKIM at the DNS host [5.3, 6.8]
 - [ ] Production `.env`: `YOTTOCODE_SUPPORT_EMAIL` set and not empty (reply-to and closing line of every status/billing email) [6.2, 6.8]
