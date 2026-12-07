@@ -381,12 +381,20 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **6.7 Launch checklist document `[Ops]`**
 - [x] `documentation/LAUNCH_CHECKLIST.md`: every pre-deploy and pre-launch 🔑 from ROADMAP_STATUS and card-notes in one place, grouped: security (rotate the Storefront token, Tamara tokens, APS access codes; clear the APS Transaction Feedback URL), sandbox checks per payment provider, Shopify app settings (scopes, protected customer data, compliance URLs), deploy steps (migrations, commands, workers), and one real-phone test pass (iPhone + Android) built from the device checks in card-notes
 
+**6.9 Billing grace period and email logo `[API]` `[Portal]`** — Ali, 7 Dec (6.8 questions)
+- [ ] A failed renewal keeps the client's app working for 7 days: record when the client went past due; the app API (`ResolveTenantFromAppKey`) accepts a past-due client until 7 days after the first failed payment, then stops; paying ends the grace; the payment-failed email states the date the app will stop; staff Overview shows the days left; tests at day 0, 6 and 8 and after payment
+- [ ] Billing emails show a PNG YottoCode logo in the header (made from the SVG, sized for retina, served from a public URL that works in Gmail); support/reply-to stays info@yottocode.com (config `yottocode.support_email`)
+- [ ] Client app builds take their design values from the client's theme: an export (with `client:app-assets` or alongside it) writes the client's theme tokens (spacing, section gap, font weights, colour roles) for the build, so there is no app-wide default to decide (Ali: per client, pulled at build time)
+
 ### Phase M6 · App follows the client's design `[Mobile]`
 **M6.1 Client builds always use the client's icon and splash** — needs 6.1
 - [x] `scripts/build_client.sh` stops when the client has no valid icon or splash (no YottoCode fallback in client builds; the default stays only for dev/demo builds); icon background is the exported accent colour; portal data wins over `clients/<client>.json`
 
 **M6.2 Design system values from the theme** — needs 6.5
 - [x] The app reads spacing, section gap, font weights and colour roles from the served theme (contract synced); selected tabs and prices use the role colour; goldens updated
+
+**M6.4 Build-time design values** — needs 6.9 item 3
+- [ ] `scripts/build_client.sh` pulls the client's theme design values from the portal export and bakes them in as the build's starting theme (used until `/v1/home` loads and when offline), replacing the generic fallback weights/roles/gap for client builds; dev/demo builds keep the fallback; goldens/tests updated
 
 **M6.3 Remove the OneSignal leftovers from Xcode**
 - [x] OneSignal notification extension target, Podfile block and app group removed from the iOS project; build still works on the simulator

@@ -23,7 +23,7 @@ Sections run roughly in this order: security, Shopify app, payment sandboxes, St
 - [ ] Shopify Partner dashboard → YottoCode app → Configuration → Compliance webhooks: `{APP_URL}/api/webhooks/shopify/customers/data_request`, `.../customers/redact`, `.../shop/redact` (see `SHOPIFY_COMPLIANCE.md`) [3.14]
 - [ ] Partner dashboard → API access → Protected customer data: request access for name, email, phone and address (order status 404s without it; push customer search needs it) [S1, 3.15]
 - [ ] Partner dashboard → app scopes: add `read_customers` and `write_customers` (needed for push customer search and `customerRequestDataErasure` on account delete) [2.4, 3.14, 3.15]
-- [ ] Production `.env`: `SHOPIFY_APP_SCOPES` includes `read_customers,write_customers` (note: `.env.example` has neither; the config default in `config/services.php` has `read_customers` but not `write_customers`) [2.4, 3.15]
+- [ ] Production `.env`: `SHOPIFY_APP_SCOPES` includes `read_customers,write_customers` (`.env.example` and the config default now include both, d65f653) [2.4, 3.15]
 - [ ] Storefront API token per store has `unauthenticated_read_customers` and `unauthenticated_write_customers` (shopper sign-up, login, addresses) [2.4]
 - [ ] After the scope change, each connected store re-approves the app (reconnect from Store details or the staff Client form) [3.15, 6.3]
 - [ ] Production `.env`: `SHOPIFY_APP_CLIENT_ID`, `SHOPIFY_APP_CLIENT_SECRET` (signs every Shopify webhook), `SHOPIFY_API_VERSION` (2025-10, same as the compliance webhook version) [3.8, 3.14]
@@ -112,7 +112,7 @@ CI deploys when `release` is pushed (`.github/workflows/deploy.yml`). Ali merges
 - [ ] Take a full database backup (the 3.18 text conversion and 3.19 image-path conversion can't be undone) [3.18, 3.19, 6.3]
 - [ ] On a MySQL copy of production: run `SHOW CREATE TABLE home_layouts` / `templates`, then check that `php artisan migrate` succeeds (covers 2.3's FK/index renames, which were only tested on SQLite) [2.3]
 - [ ] Run the two DB checks in section 1 (lowercase-UUID app keys, no shared shop domains) [S1, 3.14]
-- [ ] `deploy.yml`: uncomment `php artisan queue:restart` (needed after this deploy so workers load the new code) [3.18, 3.20]
+- [x] `deploy.yml` runs `php artisan queue:restart` (uncommented in d65f653) [3.18, 3.20]
 - [ ] Production `.env`: `APP_URL` = the final domain (`https://portal.yottocode.com`); PSP return pages, PSP webhooks and Shopify webhook URLs are built from it [3.5, 3.14]
 - [ ] Production `.env`: everything in sections 1, 2, 4 and 5
 - [ ] Production `.env`: `CACHE_STORE` and `QUEUE_CONNECTION` (database or redis; locks for `onOneServer()` need a shared cache store) and, for Redis, `REDIS_HOST`/`REDIS_PASSWORD`/`REDIS_DB`/`REDIS_CACHE_DB` [4.3]
@@ -218,10 +218,10 @@ One pass on a physical iPhone and an Android phone (Android 12+; also an older A
 - [ ] Non-public but not secret fields (APS `sha_type`, Tamara notification id, Apple Pay domain) hidden from admins: add a separate secret flag? Mask plain-text secrets and PEM boxes for owners too? [6.4]
 
 ### Stripe billing and email
-- [ ] A failed renewal sets `past_due` and the client's app API answers 404 at once while Stripe still retries: add a grace period? [6.8]
+- [x] Failed renewal: Ali chose a 7-day grace (app keeps working 7 days after the first failure) → card 6.9 [6.8]
 - [ ] `past_due` / cancelled-after-paying owners keep the portal; block them from onboarding too? [6.8]
-- [ ] Support address: `support@` or `info@yottocode.com` (`YOTTOCODE_SUPPORT_EMAIL`, default info@)? [5.3, 6.8]
-- [ ] PNG logo in emails (today a text header)? [6.8]
+- [x] Support address on billing emails and sign-up pages: info@yottocode.com (Ali) [5.3, 6.8]
+- [x] PNG logo in emails: yes → card 6.9 [6.8]
 - [ ] `GUIDES_INVITE_EMAIL` (default support@; must be a Google account and an Apple Account) and the Shopify sales channel name `GUIDES_SHOPIFY_CHANNEL` (default "YottoCode")? Check the provider dashboard and Firebase/App Store Connect/Play Console menu paths in the guides; screenshots for the dashed boxes [5.5]
 
 ### Shopify and clients
@@ -237,7 +237,7 @@ One pass on a physical iPhone and an Android phone (Android 12+; also an older A
 
 ### App look and builds
 - [ ] Grocery heading/price/button weights 800 or 700? [M3.1, 6.5]
-- [ ] Fashion button weight 500 (6.5 default) or 600? Fallback-theme wishlist price bold or 600? [M6.2]
+- [x] Button and price weights: per client from its theme, baked in at build time (Ali) → cards 6.9 item 3 and M6.4 [M6.2]
 - [ ] Grocery selected tab = primary (chips) or text_primary (bottom nav)? Section gap as a step name rather than px? New themes default to Fashion values? [6.5]
 - [ ] Design system: allow a "none" section gap, or keep the minimum? [6.5]
 - [ ] Clients set the splash colour too, or staff only? [6.1]
