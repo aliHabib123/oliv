@@ -210,6 +210,7 @@ One pass on a physical iPhone and an Android phone (Android 12+; also an older A
 ## 9. Open decisions for Ali
 
 ### Payments
+- [ ] Store builds: `play-store-release.yml`, `scripts/distribute.sh` and CI call `flutter build` without `build_client`, so they get no client icon/splash defines or baked theme. Route client store builds through `scripts/build_client.sh`, or mark those as dev-only? [M6.4, M6.1]
 - [ ] Tap Apple Pay merchant id: does Tap provide it, or do we create it? [5.5]
 - [ ] APS Apple Pay: clients email the provider's `.csr` to support and we send the `.cer` back: right process? [5.5]
 - [ ] Also run Test connection with the APS Apple Pay access code + phrase when set? [4.2]

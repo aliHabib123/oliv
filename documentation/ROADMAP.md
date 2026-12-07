@@ -394,7 +394,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] The app reads spacing, section gap, font weights and colour roles from the served theme (contract synced); selected tabs and prices use the role colour; goldens updated
 
 **M6.4 Build-time design values** — needs 6.9 item 3
-- [ ] `scripts/build_client.sh` pulls the client's theme design values from the portal export and bakes them in as the build's starting theme (used until `/v1/home` loads and when offline), replacing the generic fallback weights/roles/gap for client builds; dev/demo builds keep the fallback; goldens/tests updated
+- [x] `scripts/build_client.sh` pulls the client's theme design values from the portal export and bakes them in as the build's starting theme (used until `/v1/home` loads and when offline), replacing the generic fallback weights/roles/gap for client builds; dev/demo builds keep the fallback; goldens/tests updated
 
 **M6.3 Remove the OneSignal leftovers from Xcode**
 - [x] OneSignal notification extension target, Podfile block and app group removed from the iOS project; build still works on the simulator
