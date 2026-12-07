@@ -384,7 +384,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **6.9 Billing grace period and email logo `[API]` `[Portal]`** — Ali, 7 Dec (6.8 questions)
 - [x] A failed renewal keeps the client's app working for 7 days: record when the client went past due; the app API (`ResolveTenantFromAppKey`) accepts a past-due client until 7 days after the first failed payment, then stops; paying ends the grace; the payment-failed email states the date the app will stop; staff Overview shows the days left; tests at day 0, 6 and 8 and after payment
 - [x] Billing emails show a PNG YottoCode logo in the header (made from the SVG, sized for retina, served from a public URL that works in Gmail); support/reply-to stays info@yottocode.com (config `yottocode.support_email`)
-- [ ] Client app builds take their design values from the client's theme: an export (with `client:app-assets` or alongside it) writes the client's theme tokens (spacing, section gap, font weights, colour roles) for the build, so there is no app-wide default to decide (Ali: per client, pulled at build time)
+- [x] Client app builds take their design values from the client's theme: an export (with `client:app-assets` or alongside it) writes the client's theme tokens (spacing, section gap, font weights, colour roles) for the build, so there is no app-wide default to decide (Ali: per client, pulled at build time)
 
 ### Phase M6 · App follows the client's design `[Mobile]`
 **M6.1 Client builds always use the client's icon and splash** — needs 6.1
