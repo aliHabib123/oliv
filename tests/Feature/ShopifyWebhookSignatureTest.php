@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\VerifyShopifyWebhook;
 use App\Models\CheckoutEvent;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -234,5 +236,59 @@ class ShopifyWebhookSignatureTest extends TestCase
             ->assertOk();
         $this->deliver('orders/create', $body, ['X-Shopify-Hmac-Sha256' => self::sign($body, ''), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'])
             ->assertUnauthorized();
+    }
+
+    /** Card 6.9: a past-due client's app works through the billing grace, and so do its shop's webhooks. */
+    public function test_a_past_due_client_gets_its_webhooks_until_the_grace_ends(): void
+    {
+        config(['yottocode.billing_grace_days' => 7]);
+        Carbon::setTestNow('2026-12-10 10:00:00');
+        $this->tenant->update(['status' => 'past_due']);
+        $body = $this->orderBody();
+        $headers = ['X-Shopify-Hmac-Sha256' => self::sign($body), 'X-Shopify-Shop-Domain' => 'acme.myshopify.com'];
+
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $this->deliver('orders/create', $body, $headers)->assertOk();
+        $this->assertNotNull(CheckoutEvent::sole()->completed_at);
+
+        CheckoutEvent::query()->update(['completed_at' => null]);
+        Carbon::setTestNow('2026-12-18 10:00:00');
+        $this->deliver('orders/create', $body, $headers)->assertNotFound();
+        $this->assertNotProcessed();
+
+        Carbon::setTestNow();
+    }
+
+    /**
+     * Card 6.9: clients sharing a shop: an active one wins over one in its billing grace; between
+     * clients in their grace, the one that went past due last; a client past its grace never.
+     */
+    public function test_a_shared_shop_picks_one_live_client_deterministically(): void
+    {
+        config(['yottocode.billing_grace_days' => 7]);
+        $shop = fn (string $name, string $status, ?string $since) => tap(Tenant::create(['name' => $name, 'status' => $status]), function (Tenant $tenant) use ($since): void {
+            $tenant->forceFill(['shopify_shop_domain' => 'shared.myshopify.com'])->save();
+            Tenant::whereKey($tenant->id)->update(['past_due_since' => $since]);
+        });
+
+        Carbon::setTestNow('2026-12-10 10:00:00');
+        $shop('Expired', 'past_due', '2026-12-01 10:00:00');
+        $shop('Older grace', 'past_due', '2026-12-05 10:00:00');
+        $newer = $shop('Newer grace', 'past_due', '2026-12-08 10:00:00');
+        $live = fn () => VerifyShopifyWebhook::liveClient(Tenant::where('shopify_shop_domain', 'shared.myshopify.com')->get()->shuffle())?->id;
+
+        $this->assertSame($newer->id, $live());
+
+        $active = $shop('Active', 'active', null);
+        $this->assertSame($active->id, $live());
+
+        $active->update(['status' => 'suspended']);
+        Carbon::setTestNow('2026-12-13 10:00:00'); // Older grace ended on the 12th.
+        $this->assertSame($newer->id, $live());
+
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $this->assertNull($live());
+
+        Carbon::setTestNow();
     }
 }

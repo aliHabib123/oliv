@@ -18,8 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
  * client with its own custom app secret only accepts requests signed with that secret, and the
  * platform app's secret only speaks for clients on the shop that have none. So a client can't
  * reach another client on the same shop domain by signing with its own secret. `tenant` is the
- * active one of those clients, `shopify_tenants` all of them whatever their status (compliance
- * webhooks handle suspended clients' shopper data too).
+ * one of those clients whose app is served (liveClient()), `shopify_tenants` all of them whatever
+ * their status (compliance webhooks handle suspended clients' shopper data too).
  */
 class VerifyShopifyWebhook
 {
@@ -41,10 +41,23 @@ class VerifyShopifyWebhook
             return response()->json(['ok' => false, 'error' => 'Invalid signature.'], 401);
         }
 
-        $request->attributes->set('tenant', $signers->firstWhere('status', 'active'));
+        $request->attributes->set('tenant', self::liveClient($signers));
         $request->attributes->set('shopify_tenants', $signers);
 
         return $next($request);
+    }
+
+    /**
+     * Card 6.9: the client whose app the shop serves. An active client first (the oldest), else a
+     * past-due client still in its billing grace (Tenant::servesApp()), the most recent to fall
+     * past due first; null when none.
+     */
+    public static function liveClient(Collection $signers): ?Tenant
+    {
+        return $signers->sortBy('id')->firstWhere('status', 'active')
+            ?? $signers->filter(fn (Tenant $tenant): bool => $tenant->servesApp())
+                ->sortBy([['past_due_since', 'desc'], ['id', 'asc']])
+                ->first();
     }
 
     /**
