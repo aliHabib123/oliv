@@ -1,9 +1,12 @@
 name: Deploy Laravel App via SSH
 
+# Manual only while Forge Quick Deploy handles pushes to `release`.
+# To deploy from GitHub again, restore the push trigger:
+#   push:
+#     branches:
+#       - release
 on:
-  push:
-    branches:
-      - release
+  workflow_dispatch:
 
 jobs:
   deploy:
