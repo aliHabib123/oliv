@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Onboarding;
 
 use App\Http\Controllers\Controller;
-use App\Models\AppConfiguration;
 use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\StarterHome;
+use App\Services\Home\StarterHomeException;
 use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
@@ -70,10 +70,15 @@ class TemplateController extends Controller
             'template.integer' => 'Pick one of the templates shown.',
         ]);
 
-        $this->starter->apply($tenant, $available->get((int) $validated['template']));
+        try {
+            $filled = $this->starter->apply($tenant, $available->get((int) $validated['template']));
+        } catch (StarterHomeException) {
+            return back()->withInput()->withErrors(['template' => "We couldn't set up your Home screen with this template. Try another one, or contact support if it keeps happening."]);
+        }
 
+        // A Home the client has already edited is kept as it is.
         return redirect()->to(BrandingController::signedShowUrl($tenant))
-            ->with('status', 'Your template has been saved.');
+            ->with('status', $filled ? 'Your template has been saved.' : 'Your template has been saved. Your Home screen was left as you edited it.');
     }
 
     /**
@@ -101,7 +106,7 @@ class TemplateController extends Controller
     private function selected(Tenant $tenant, Collection $industries, mixed $submitted): ?Preset
     {
         $templates = $industries->pluck('templates')->flatten(1)->keyBy('id');
-        $saved = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['onboarding']['template']['preset_id'] ?? null;
+        $saved = $this->starter->chosenPreset($tenant)?->id;
 
         foreach ([$submitted, $saved] as $id) {
             if (is_numeric($id) && $templates->has((int) $id)) {

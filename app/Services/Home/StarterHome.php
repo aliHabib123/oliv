@@ -74,7 +74,10 @@ class StarterHome
     /**
      * Saves the client's choice: their theme, and the template's sections as the published
      * default Home tab. Returns whether the Home screen was filled (false when the client has
-     * edited their Home since an earlier choice, or the template could not be saved).
+     * edited their Home since an earlier choice; their Home stays as it is, the choice is still saved).
+     *
+     * @throws StarterHomeException when the template can't be used (no theme, or sections that fail
+     *                              validation); nothing is saved
      */
     public function apply(Tenant $tenant, Preset $preset): bool
     {
@@ -84,7 +87,7 @@ class StarterHome
         if ($theme === null || $this->validator->validate($sections, $theme, $tenant) !== []) {
             Log::error('Starter template is not valid for this client', ['tenant_id' => $tenant->id, 'preset_id' => $preset->id]);
 
-            return false;
+            throw new StarterHomeException;
         }
 
         return DB::transaction(function () use ($tenant, $preset, $sections): bool {
@@ -124,6 +127,14 @@ class StarterHome
 
             return $mayFill;
         });
+    }
+
+    /** The template the client saved at sign-up, when it still exists. */
+    public function chosenPreset(Tenant $tenant): ?Preset
+    {
+        $id = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['onboarding']['template']['preset_id'] ?? null;
+
+        return is_numeric($id) ? Preset::find((int) $id) : null;
     }
 
     /** No Home yet, an empty one, or still exactly what an earlier choice wrote. */
