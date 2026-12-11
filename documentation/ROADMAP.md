@@ -386,6 +386,26 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Billing emails show a PNG YottoCode logo in the header (made from the SVG, sized for retina, served from a public URL that works in Gmail); support/reply-to stays info@yottocode.com (config `yottocode.support_email`)
 - [x] Client app builds take their design values from the client's theme: an export (with `client:app-assets` or alongside it) writes the client's theme tokens (spacing, section gap, font weights, colour roles) for the build, so there is no app-wide default to decide (Ali: per client, pulled at build time)
 
+**6.10 Owner stays signed in after sign-up `[API]`** — Ali, 11 Dec (tested the wizard)
+- [ ] Sign-up signs the new owner in (session) right after the account is created, so the wizard's last screen opens the portal without a login. The portal stays closed until Stripe confirms payment (`RequirePaidSignUp` already holds an unpaid owner on the payment page); Finish links to `/admin`
+- [ ] Tests: sign-up → paid → wizard → Finish → portal with no login prompt; an owner who never paid still lands on the payment page; opening the wizard link from another browser still works (login only then)
+
+**6.11 Wizard steps show a preview and a short description `[Portal]`** — Ali, 11 Dec
+- [ ] Every wizard step (Branding, Categories, Store info, and Template from 6.13) has a one-line description of what it changes and where it shows in the app
+- [ ] A phone preview beside each form updates as the client types or picks: app name, logo and colours (Branding); top categories (Categories); contact and policy links (Store info). Same look as the app, drawn from the client's theme; works on a narrow screen (preview under the form)
+- [ ] Tests for the data each preview reads; screenshots of every step recorded in the card notes
+
+**6.12 Category step wording and help `[Portal]`** — Ali, 11 Dec
+- [ ] "Choose your main categories" and the text mentioning `flutter-menu` / "App Settings" replaced with plain wording: what the categories are (the tabs and shortcuts shoppers use to browse), where they show in the app, how many to pick and in what order, and that they can be changed later in the portal
+- [ ] An information icon with a short help text on the step, and the preview from 6.11
+- [ ] The same wording is used on the portal page where the client edits categories later
+
+**6.13 Choose an industry and a template, start with filled screens `[Portal]` `[API]`** — Ali, 11 Dec; reverses the "no template step" part of 3.22
+- [ ] A new wizard step after Connect store: choose the industry (one per theme, plain names), then a template (preview of each). Skipping is not possible: a client always leaves the wizard with a template
+- [ ] The chosen theme and template fill the client's Home screen with starter content (sections and sample content from the template, using the client's own Shopify collections and products where the section needs them), so the Home screen is never empty. Check every theme has at least one ready template and add the missing starter content
+- [ ] Branding preview (6.11) uses the chosen theme; changing the template later keeps working as in 3.22 (confirm sections that would hide)
+- [ ] Tests: each industry and template combination produces a non-empty Home; staff-set template on the Client form is used when the client skips nothing new
+
 ### Phase M6 · App follows the client's design `[Mobile]`
 **M6.1 Client builds always use the client's icon and splash** — needs 6.1
 - [x] `scripts/build_client.sh` stops when the client has no valid icon or splash (no YottoCode fallback in client builds; the default stays only for dev/demo builds); icon background is the exported accent colour; portal data wins over `clients/<client>.json`
