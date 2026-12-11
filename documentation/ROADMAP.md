@@ -390,7 +390,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [ ] Sign-up signs the new owner in (session) right after the account is created, so the wizard's last screen opens the portal without a login. The portal stays closed until Stripe confirms payment (`RequirePaidSignUp` already holds an unpaid owner on the payment page); Finish links to `/admin`
 - [ ] Tests: sign-up → paid → wizard → Finish → portal with no login prompt; an owner who never paid still lands on the payment page; opening the wizard link from another browser still works (login only then)
 
-**6.11 Wizard steps show a preview and a short description `[Portal]`** — Ali, 11 Dec
+**6.11 Wizard steps show a preview and a short description `[Portal]`** — Ali, 11 Dec; needs 6.14 (the shared phone frame)
 - [ ] Every wizard step (Branding, Categories, Store info, and Template from 6.13) has a one-line description of what it changes and where it shows in the app
 - [ ] A phone preview beside each form updates as the client types or picks: app name, logo and colours (Branding); top categories (Categories); contact and policy links (Store info). Same look as the app, drawn from the client's theme; works on a narrow screen (preview under the form)
 - [ ] Tests for the data each preview reads; screenshots of every step recorded in the card notes
@@ -405,6 +405,16 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [ ] The chosen theme and template fill the client's Home screen with starter content (sections and sample content from the template, using the client's own Shopify collections and products where the section needs them), so the Home screen is never empty. Check every theme has at least one ready template and add the missing starter content
 - [ ] Branding preview (6.11) uses the chosen theme; changing the template later keeps working as in 3.22 (confirm sections that would hide)
 - [ ] Tests: each industry and template combination produces a non-empty Home; staff-set template on the Client form is used when the client skips nothing new
+
+**6.14 One standard phone frame and previews that match the app `[Portal]`** — Ali, 11 Dec
+- [ ] One shared phone-frame component (device outline, notch, status bar, safe area, fixed screen size) used by every preview: Home screen, welcome screens, landing pages, notifications, theme/template previews, Branding and every wizard step. Today each view builds its own frame (`.yc-phone` in some, other markup elsewhere); no preview keeps its own
+- [ ] Previews are drawn from the same theme values as the app (fonts, colour roles, spacing, section gap, image ratios, buttons) so they match the Flutter screens; compare each preview with the app's golden image for the same section and list or fix the differences. Sections the portal can't draw exactly are marked in the card notes
+- [ ] Screenshots of every preview in the card notes; wizard steps (6.11) and the template step (6.13) use this component
+
+**6.15 Welcome screens preview follows the slide being edited `[Portal]`** — Ali, 11 Dec
+- [ ] With the 3-slide carousel, the preview shows the slide whose fields the client is editing (focusing or typing in slide 2 or 3 shows slide 2 or 3 at once); today only slide 1 is visible, so the content of slides 2 and 3 can't be seen while typing
+- [ ] The slide dots and the Next button in the preview also switch the shown slide; the slide stays where the client left it after a draft update
+- [ ] Tests for the preview state (slide chosen by the edited field, dots, out-of-range slide) and a screenshot per slide in the card notes
 
 ### Phase M6 · App follows the client's design `[Mobile]`
 **M6.1 Client builds always use the client's icon and splash** — needs 6.1

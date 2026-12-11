@@ -82,10 +82,12 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 6.8 | Portal | merged | main | oliv | On main (7 Dec, 2c84dcd, 3fee9e6, 130fe64; QA fixes 7da759b, 4df81f7). QA PASS (2285 pass). Deploy: migrate (stripe_webhook_events, subscriptions.activated_at backfill); queue worker for mails; Stripe endpoint events: checkout.session.completed, invoice.payment_succeeded, invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted; turn off Stripe receipt emails. 🔑 past_due app keeps working during Stripe retries (today 404 at first failure)? Support address support@ or info@? PNG email logo? Manual Stripe test-mode run (steps in card-notes). Details: card-notes/6.8.md |
 | 6.7 | API | merged | main | oliv | On main (7 Dec, 07d3105; QA fixes 06c9d3e). documentation/LAUNCH_CHECKLIST.md: security, Shopify app, payment sandbox, Stripe billing, email, deploy (in order), store accounts, real-phone pass, open decisions for Ali. queue:restart uncommented and customer scopes added (d65f653); Ali sets SHOPIFY_APP_SCOPES in production. Details: card-notes/6.7.md |
 | 6.9 | API | merged | main | oliv | On main (7 Dec, 7970f95, d54be5e, 6002266, b661da9, 2f5bcd6; QA fixes 0c02ccd, f1bd7c0). QA PASS (2336 pass). Deploy: migrate (tenants.past_due_since); APP_URL public https (email logo). 7-day grace (YOTTOCODE_BILLING_GRACE_DAYS); Stripe never lifts a staff suspension; Client form shows billing statuses, staff only suspend/resume; client:app-assets writes theme.json. 🔑 Resuming a suspended past-due client gives a fresh 7-day grace: keep, or resume to the original grace end / app stopped? Details: card-notes/6.9.md |
-| 6.10 | API | todo | main | oliv | Ali, 11 Dec: owner signed in after sign-up (wizard ended at the login page). Needs 6.9 |
-| 6.11 | Portal | todo | main | oliv | Ali, 11 Dec: preview + description on every wizard step. Needs 6.10 |
+| 6.10 | API | in-progress | main | oliv | Ali, 11 Dec: owner signed in after sign-up (wizard ended at the login page). Needs 6.9 |
+| 6.11 | Portal | todo | main | oliv | Ali, 11 Dec: preview + description on every wizard step. Needs 6.10, 6.14 |
 | 6.12 | Portal | todo | main | oliv | Ali, 11 Dec: category step wording, info icon, preview. Needs 6.11 |
 | 6.13 | Portal | todo | main | oliv | Ali, 11 Dec: industry + template step, filled Home screen; reverses 3.22 template removal. Needs 6.11 |
+| 6.14 | Portal | todo | main | oliv | Ali, 11 Dec: one shared phone frame for every preview (home, welcome, landing, wizard); previews match app design. Needs 6.10 |
+| 6.15 | Portal | todo | main | oliv | Ali, 11 Dec: welcome-screens preview follows the slide being edited (slides 2 and 3 were hidden). Needs 6.10 |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
