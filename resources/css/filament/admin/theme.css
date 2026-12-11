@@ -199,6 +199,15 @@
         }
     }
 
+    .yc-app-template-start {
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
     .yc-app-template-name {
         display: flex;
         align-items: center;

@@ -15,7 +15,7 @@ use Filament\Schemas\Schema;
 
 /**
  * The client's Branding page: one Branding section (name, logo, colors), the app icon and splash
- * (card 6.1), then a collapsed "App template" section to see and, optionally, change the template
+ * (card 6.1), then a collapsed "Industry and template" section to see and, optionally, change the industry
  * (card 3.22). Owners and admins only, like every settings page; editors don't see it.
  */
 class Branding extends AppConfigurationPage

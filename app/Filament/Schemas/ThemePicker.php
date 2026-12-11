@@ -2,9 +2,11 @@
 
 namespace App\Filament\Schemas;
 
+use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Home\StarterHome;
 use App\Services\Home\ThemeBranding;
 use App\Services\Home\ThemeSwitchPreview;
 use Closure;
@@ -22,9 +24,11 @@ use Illuminate\Support\Str;
  * Theme picker, in two places:
  *
  * - make(): staff, on the Client edit form (card 3.17). Themes by name ("Fashion", "Grocery").
- * - forClient(): the client's Branding page (card 3.22), a collapsed "App template" section
- *   showing the current template and a "Change template" action. Themes are "Template 1",
- *   "Template 2" (Theme::clientLabel()); industry names never reach the client's screen.
+ * - forClient(): the client's Branding page (card 3.22), a collapsed "Industry and template" section
+ *   showing the current industry (and the template chosen at sign-up) and a "Change industry"
+ *   action. One vocabulary with the sign-up Template step (card 6.13): industries are
+ *   Theme::industryLabel() ("Fashion and lifestyle"), templates are the preset names. Staff keep
+ *   the technical theme name ("Fashion") on the Client form.
  *
  * Switching goes through a confirm modal listing the sections the new theme would hide.
  * Nothing is deleted: the Tenant hook bumps the home cache and HomeScreenService filters at
@@ -62,15 +66,15 @@ class ThemePicker
             return $client instanceof Tenant ? ($client->theme ?? Theme::default()) : null;
         };
 
-        return Section::make('App template')
+        return Section::make('Industry and template')
             ->key('app-template')
-            ->description('Sets your app\'s fonts, layout and the sections your Home screen can use. Your brand colors stay the same.')
+            ->description('Your industry sets your app\'s fonts, layout and the sections your Home screen can use. Your brand colors stay the same.')
             ->icon('heroicon-o-swatch')
             ->collapsible()
             ->collapsed()
             // The current template, readable without expanding the section.
             ->afterHeader([
-                Text::make(fn (Text $component): string => $current($component)?->clientLabel() ?? '')
+                Text::make(fn (Text $component): string => $current($component)?->industryLabel() ?? '')
                     ->badge()
                     ->color('gray')
                     ->visible(fn (Text $component): bool => $current($component) !== null),
@@ -79,17 +83,18 @@ class ThemePicker
                 View::make('filament.components.app-template')
                     ->viewData(fn (View $component): array => [
                         'theme' => $current($component),
+                        'template' => self::chosenTemplate($component->evaluate($tenant), $current($component)),
                         'brand' => self::brand($component->evaluate($tenant)),
                     ]),
             ])
             ->footer([
                 Action::make('changeTemplate')
-                    ->label('Change template')
+                    ->label('Change industry')
                     ->icon('heroicon-o-arrows-right-left')
                     ->color('gray')
                     ->visible(fn (Action $action): bool => self::mayChange(auth()->user(), $action->evaluate($tenant)))
-                    ->modalHeading('Change template')
-                    ->modalDescription('Pick the template your app uses. Fonts, layout and some accent colors change; your brand colors stay. You\'ll see what changes before anything is switched.')
+                    ->modalHeading('Change industry')
+                    ->modalDescription('Pick the industry your app is set up for. Fonts, layout and some accent colors change; your brand colors stay. You\'ll see what changes before anything is switched.')
                     ->modalIcon('heroicon-o-swatch')
                     ->modalWidth(Width::FiveExtraLarge)
                     ->modalSubmitAction(false)
@@ -126,14 +131,14 @@ class ThemePicker
             $preview[] = View::make('filament.components.theme-sample')->viewData($viewData);
         }
 
-        return Section::make($forClient ? $theme->clientLabel() : $theme->name)
+        return Section::make($forClient ? $theme->industryLabel() : $theme->name)
             ->key($forClient ? 'template-'.$theme->id : 'theme-'.$theme->key)
             ->compact()
             ->extraAttributes(fn (Section $component): array => [
                 'class' => $isCurrent($component) ? 'yc-theme-card yc-theme-card-current' : 'yc-theme-card',
             ])
             ->afterHeader([
-                Text::make($forClient ? 'Current template' : 'Current theme')
+                Text::make($forClient ? 'Current industry' : 'Current theme')
                     ->badge()
                     ->color('success')
                     ->visible(fn (Text $component): bool => $isCurrent($component)),
@@ -146,7 +151,7 @@ class ThemePicker
 
     private static function switchAction(Theme $theme, Closure $tenant, bool $forClient): Action
     {
-        $label = $forClient ? $theme->clientLabel() : $theme->name;
+        $label = $forClient ? $theme->industryLabel() : $theme->name;
 
         return Action::make($forClient ? 'useTemplate'.$theme->id : Str::camel('use_theme_'.$theme->key))
             ->label('Use '.$label)
@@ -169,15 +174,15 @@ class ThemePicker
                 $client = self::authorizedTenant($action->evaluate($tenant), $forClient);
 
                 // The Tenant updated hook clears the client's home cache after commit. associate()
-                // keeps the loaded relation in step, so the page re-renders with the new template.
+                // keeps the loaded relation in step, so the page re-renders with the new industry.
                 $client->theme()->associate($theme)->save();
 
                 Notification::make()
-                    ->title(($forClient ? 'Template changed to ' : 'Theme switched to ').$label)
+                    ->title(($forClient ? 'Industry changed to ' : 'Theme switched to ').$label)
                     ->success()
                     ->send();
 
-                // Back to the page, which now shows the new template.
+                // Back to the page, which now shows the new industry.
                 $action->cancelParentActions();
             });
     }
@@ -190,6 +195,14 @@ class ThemePicker
     private static function brand(mixed $tenant): array
     {
         return $tenant instanceof Tenant ? ThemeBranding::brandColors($tenant) : [];
+    }
+
+    /** The template (preset) the client chose at sign-up, while it still belongs to their current industry. */
+    private static function chosenTemplate(mixed $tenant, ?Theme $theme): ?Preset
+    {
+        $preset = $tenant instanceof Tenant ? app(StarterHome::class)->chosenPreset($tenant) : null;
+
+        return $preset !== null && $theme !== null && $preset->theme_id === $theme->id ? $preset : null;
     }
 
     public static function currentThemeId(Tenant $tenant): ?int

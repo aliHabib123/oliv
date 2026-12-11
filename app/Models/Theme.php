@@ -93,31 +93,6 @@ class Theme extends Model
     }
 
     /**
-     * The name clients see (card 3.22): "Template 1", "Template 2", … in the order themes were
-     * added. Theme names ("Fashion", "Grocery") are staff-facing only; a client's store isn't
-     * labelled by industry. New themes are appended, so existing labels never shift.
-     */
-    public function clientLabel(): string
-    {
-        // A theme added since the labels were read this request falls back to its own count.
-        return self::clientLabels()[$this->id]
-            ?? 'Template '.static::query()->where('id', '<=', $this->id)->count();
-    }
-
-    /**
-     * Every theme's client label, read once per request.
-     *
-     * @return array<int, string> theme id => "Template N"
-     */
-    public static function clientLabels(): array
-    {
-        return once(fn (): array => static::query()->orderBy('id')->pluck('id')
-            ->values()
-            ->mapWithKeys(fn (int $id, int $index): array => [$id => 'Template '.($index + 1)])
-            ->all());
-    }
-
-    /**
      * Card 6.5: the Design system values (spacing scale, section gap, font weights, colour roles)
      * written into the tokens. The three v1.3 keys sit right after spacing, where the contract
      * fixtures have them; every other token is kept as it was.

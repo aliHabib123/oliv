@@ -155,10 +155,10 @@ class ThemeSwitchPreview
             if ($allowed['type'] === $type) {
                 $max = (int) $allowed['max'];
 
-                return "The new template shows up to {$max} ".self::typeLabel($type).' '.Str::plural('section', $max).' per tab';
+                return "The new industry shows up to {$max} ".self::typeLabel($type).' '.Str::plural('section', $max).' per tab';
             }
         }
 
-        return "The new template doesn't use ".self::typeLabel($type).' sections';
+        return "The new industry doesn't use ".self::typeLabel($type).' sections';
     }
 }

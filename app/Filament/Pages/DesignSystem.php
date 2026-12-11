@@ -95,7 +95,7 @@ class DesignSystem extends Page implements HasForms
                     ->label('Theme')
                     ->helperText('Changes apply to every client on this theme.')
                     ->options(fn (): array => Theme::query()->orderBy('id')->get()
-                        ->mapWithKeys(fn (Theme $theme): array => [$theme->id => "{$theme->name} ({$theme->clientLabel()})"])
+                        ->mapWithKeys(fn (Theme $theme): array => [$theme->id => "{$theme->name} ({$theme->industryLabel()})"])
                         ->all())
                     ->required()
                     ->selectablePlaceholder(false)

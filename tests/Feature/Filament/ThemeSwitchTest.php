@@ -7,12 +7,13 @@ use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\AppConfiguration;
 use App\Models\HomeTab;
+use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\ThemeSwitchPreview;
+use Database\Seeders\StarterPresetSeeder;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
@@ -104,7 +105,7 @@ class ThemeSwitchTest extends TestCase
         $this->assertSame([[
             'tab' => 'Default tab',
             'section' => 'Banner pair: Summer',
-            'reason' => 'The new template shows up to 2 Banner pair sections per tab',
+            'reason' => 'The new industry shows up to 2 Banner pair sections per tab',
         ]], $hidden);
 
         $this->assertSame([], app(ThemeSwitchPreview::class)->hiddenSections($this->tenant, $this->fashion), 'Current theme hides nothing new.');
@@ -124,7 +125,7 @@ class ThemeSwitchTest extends TestCase
         $this->assertSame(array_map(fn (string $section) => [
             'tab' => 'Default tab',
             'section' => $section,
-            'reason' => 'The new template doesn\'t use Banner pair sections',
+            'reason' => 'The new industry doesn\'t use Banner pair sections',
         ], ['Banner pair', 'Banner pair', 'Banner pair: Summer']), $hidden);
     }
 
@@ -143,9 +144,9 @@ class ThemeSwitchTest extends TestCase
 
         $response = $this->get('/admin/branding')
             ->assertOk()
-            ->assertSeeInOrder(['Branding', 'App name', 'Logo', 'Primary color', 'Secondary color', 'App template', 'Template 1', 'In use', 'Fonts', 'Change template'])
+            ->assertSeeInOrder(['Branding', 'App name', 'Logo', 'Primary color', 'Secondary color', 'Industry and template', 'Fashion and lifestyle', 'In use', 'Fonts', 'Change industry'])
             ->assertSee('yc-phone-sample', false)
-            ->assertDontSee(['Fashion', 'Grocery', 'fashion', 'grocery', 'Current theme']);
+            ->assertDontSee(['fashion', 'grocery', 'Current theme']);
 
         // Collapsed by default.
         $this->assertMatchesRegularExpression('/x-data="\{\s*isCollapsed:\s*true/', $response->getContent());
@@ -164,9 +165,9 @@ class ThemeSwitchTest extends TestCase
         $html = $this->get('/admin/branding')->assertOk()->getContent();
 
         // The badge sits in the section header, before the collapsible content.
-        $header = substr($html, strpos($html, 'App template'));
+        $header = substr($html, strpos($html, 'Industry and template'));
         $header = substr($header, 0, strpos($header, '</header>'));
-        $this->assertMatchesRegularExpression('/fi-badge-label">\s*Template 2\s*</', $header);
+        $this->assertMatchesRegularExpression('/fi-badge-label">\s*Food and grocery\s*</', $header);
         $this->assertStringContainsString('Your brand colors stay the same.', $html);
     }
 
@@ -183,30 +184,59 @@ class ThemeSwitchTest extends TestCase
             ->assertSeeHtml('--yc-app-primary: #12AB34');
     }
 
-    public function test_client_labels_follow_theme_order_and_are_read_once(): void
+    public function test_clients_see_industry_names_everywhere_and_never_template_numbers(): void
     {
-        $this->assertSame([$this->fashion->id => 'Template 1', $this->grocery->id => 'Template 2'], Theme::clientLabels());
-
-        DB::enableQueryLog();
-        $this->fashion->clientLabel();
-        $this->grocery->clientLabel();
-        $this->assertSame([], DB::getQueryLog());
+        $this->assertSame('Fashion and lifestyle', $this->fashion->industryLabel());
+        $this->assertSame('Food and grocery', $this->grocery->industryLabel());
+        $this->assertFalse(method_exists(Theme::class, 'clientLabel'));
     }
 
-    public function test_change_template_modal_shows_numbered_templates_and_marks_the_current_one(): void
+    public function test_change_industry_modal_shows_industry_names_and_marks_the_current_one(): void
     {
         $this->actingAs($this->makeClient($this->tenant));
 
-        $this->assertSame('Template 1', $this->fashion->clientLabel());
-        $this->assertSame('Template 2', $this->grocery->clientLabel());
-
         $component = Livewire::test(Branding::class)
             ->mountAction(TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'))
-            ->assertMountedActionModalSee(['Change template', 'Template 1', 'Template 2', 'Current template', 'Use Template 2'])
-            ->assertMountedActionModalDontSee(['Fashion', 'Grocery', 'Use Template 1']);
+            ->assertMountedActionModalSee(['Change industry', 'Fashion and lifestyle', 'Food and grocery', 'Current industry', 'Use Food and grocery'])
+            ->assertMountedActionModalDontSee(['Use Fashion and lifestyle', 'Template 1', 'Template 2', 'Current theme']);
 
-        $this->assertStringNotContainsStringIgnoringCase('grocery', $component->html());
-        $this->assertStringNotContainsStringIgnoringCase('fashion', $component->html());
+        $this->assertStringNotContainsString('Template 1', $component->html());
+    }
+
+    public function test_branding_names_the_template_chosen_at_sign_up_while_it_fits_the_industry(): void
+    {
+        $this->seed(StarterPresetSeeder::class);
+        $classic = Preset::where('theme_id', $this->fashion->id)->orderBy('id')->firstOrFail();
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['onboarding' => ['template' => ['preset_id' => $classic->id]]]]);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        $this->get('/admin/branding')->assertOk()->assertSee('Started from the Classic template.');
+    }
+
+    public function test_branding_does_not_claim_a_template_of_the_industry_the_client_left(): void
+    {
+        $this->seed(StarterPresetSeeder::class);
+        $classic = Preset::where('theme_id', $this->fashion->id)->orderBy('id')->firstOrFail();
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['onboarding' => ['template' => ['preset_id' => $classic->id]]]]);
+        $this->tenant->update(['theme_id' => $this->grocery->id]);
+        $this->actingAs($this->makeClient($this->tenant));
+
+        $this->get('/admin/branding')->assertOk()->assertSee('Food and grocery')->assertDontSee('Started from the Classic template.');
+    }
+
+    public function test_changing_industry_later_from_branding_still_asks_for_confirmation_listing_what_hides(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        // The confirmation step: the modal lists the sections that hide; nothing changes until it is confirmed.
+        $component = Livewire::test(Branding::class)
+            ->mountAction($this->clientSwitch($this->grocery))
+            ->assertMountedActionModalSee(['Switch to Food and grocery?', 'The new industry hides 1 section', 'Banner pair: Summer', 'Nothing is deleted']);
+
+        $this->assertSame($this->fashion->id, $this->tenant->fresh()->theme_id);
+
+        $component->callMountedAction()->assertNotified('Industry changed to Food and grocery');
+        $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
     }
 
     public function test_client_owner_switches_their_own_template_after_seeing_what_hides(): void
@@ -215,14 +245,14 @@ class ThemeSwitchTest extends TestCase
 
         Livewire::test(Branding::class)
             ->mountAction($this->clientSwitch($this->grocery))
-            ->assertMountedActionModalSee(['Switch to Template 2?', 'The new template hides 1 section', 'Banner pair: Summer', 'The new template shows up to 2 Banner pair sections per tab', 'Nothing is deleted'])
-            ->assertMountedActionModalDontSee(['Fashion', 'Grocery'])
+            ->assertMountedActionModalSee(['Switch to Food and grocery?', 'The new industry hides 1 section', 'Banner pair: Summer', 'The new industry shows up to 2 Banner pair sections per tab', 'Nothing is deleted'])
+            ->assertMountedActionModalDontSee(['Current theme'])
             ->callMountedAction()
-            ->assertNotified('Template changed to Template 2')
+            ->assertNotified('Industry changed to Food and grocery')
             ->assertHasNoErrors()
             // Both modals close, back on the page showing the new template.
             ->assertSet('mountedActions', [])
-            ->assertSeeInOrder(['App template', 'Template 2', 'In use']);
+            ->assertSeeInOrder(['Industry and template', 'Food and grocery', 'In use']);
 
         $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
         $this->assertSame('grocery', $this->homeThemeKey());
@@ -233,7 +263,7 @@ class ThemeSwitchTest extends TestCase
             ->mountAction($this->clientSwitch($this->fashion))
             ->assertMountedActionModalSee('Every section shoppers see now stays visible')
             ->callMountedAction()
-            ->assertNotified('Template changed to Template 1');
+            ->assertNotified('Industry changed to Fashion and lifestyle');
 
         $this->assertSame(['cats-1', 'rail-1', 'cats-2', 'pair-1', 'pair-2', 'pair-3'], $this->homeSectionIds());
     }
@@ -247,7 +277,7 @@ class ThemeSwitchTest extends TestCase
         Livewire::test(Branding::class)
             ->mountAction($this->clientSwitch($this->grocery))
             ->callMountedAction()
-            ->assertNotified('Template changed to Template 2');
+            ->assertNotified('Industry changed to Food and grocery');
 
         $this->assertSame($this->grocery->id, $this->tenant->fresh()->theme_id);
 
