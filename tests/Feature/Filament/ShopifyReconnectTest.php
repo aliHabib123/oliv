@@ -380,6 +380,6 @@ class ShopifyReconnectTest extends TestCase
         $this->assertArrayNotHasKey('return_url', session(ShopifyConnectFlow::SESSION_KEY));
 
         $this->get($this->callbackUrl('newcomer.myshopify.com', session(ShopifyConnectFlow::SESSION_KEY)['state']))
-            ->assertRedirectContains('/onboarding/'.$new->id.'/branding');
+            ->assertRedirectContains('/onboarding/'.$new->id.'/template');
     }
 }
