@@ -113,8 +113,8 @@
                     {{-- Live preview --}}
                     <div class="bg-white rounded-2xl shadow-lg p-8 flex flex-col items-center justify-center">
                         <p class="text-xs uppercase tracking-wide text-gray-400 mb-4">Live preview</p>
-                        <div class="w-56 rounded-[2rem] border-8 border-gray-900 overflow-hidden shadow-xl bg-white">
-                            <div id="pv-header" class="px-4 pt-6 pb-5 text-center" style="background-color: {{ $primaryColor }};">
+                        <x-phone-frame size="sm" :plain="true">
+                            <div id="pv-header" class="px-4 pt-3 pb-5 text-center" style="background-color: {{ $primaryColor }};">
                                 <div class="mx-auto h-12 w-12 rounded-xl bg-white/95 flex items-center justify-center overflow-hidden mb-2">
                                     <img id="pv-logo-app" src="{{ $initialLogo }}" alt=""
                                         class="h-full w-full object-contain {{ $initialLogo ? '' : 'hidden' }}">
@@ -132,7 +132,7 @@
                                     Shop now
                                 </button>
                             </div>
-                        </div>
+                        </x-phone-frame>
                     </div>
                 </div>
 

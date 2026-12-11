@@ -147,17 +147,9 @@
     @endphp
 
     <x-filament::section>
-        <div style="display: flex; justify-content: center; align-items: center; padding: 2rem; background: #f3f4f6; border-radius: 0.5rem; height: 770px; overflow: hidden;">
-            {{-- iPhone Mockup Container --}}
-            <div style="position: relative; width: 375px; height: 730px; flex-shrink: 0;">
-                {{-- iPhone Frame Image --}}
-                <img src="{{ asset('img/apple-iphone-13-pro-max-2021-medium.png') }}"
-                     alt="iPhone Frame"
-                     style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none;">
-
-                {{-- Screen Content Area --}}
-                <div style="position: absolute; top: 15px; left: 16px; right: 16px; bottom: 15px; background: white; border-radius: 40px; overflow-y: scroll; z-index: 1;">
-                    <div class="phone-scroll" style="height: 100%; max-height: 100%; overflow-y: scroll; overflow-x: hidden; background: #f9fafb; transition: opacity 0.2s; -webkit-overflow-scrolling: touch;" :style="isUpdating ? 'opacity: 0.6' : ''">
+        <div class="yc-preview">
+            <x-phone-frame :plain="true">
+                    <div class="phone-scroll" style="flex: 1 1 auto; min-height: 0; overflow-y: scroll; overflow-x: hidden; background: #f9fafb; transition: opacity 0.2s; -webkit-overflow-scrolling: touch;" :style="isUpdating ? 'opacity: 0.6' : ''">
                         <template x-if="layoutData && layoutData.length > 0">
                             <div style="display: flex; flex-direction: column; gap: 1rem; padding: 1rem;">
                                 <template x-for="(block, blockIndex) in layoutData" :key="blockIndex">
@@ -233,8 +225,7 @@
                             </div>
                         </template>
                     </div>
-                </div>
-            </div>
+            </x-phone-frame>
         </div>
 
         <div style="margin-top: 1rem; padding: 0.75rem; background: #eff6ff; border-radius: 0.375rem; border-left: 4px solid #3b82f6;">

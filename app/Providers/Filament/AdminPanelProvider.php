@@ -114,6 +114,11 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
                 RequirePaidSignUp::class,
             ])
+            // The shared phone frame (components/phone-frame.blade.php) is plain CSS, also used by the sign-up pages.
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => '<link rel="stylesheet" href="'.e(asset('css/phone-frame.css')).'?v='.@filemtime(public_path('css/phone-frame.css')).'">'
+            )
             ->renderHook(
                 PanelsRenderHook::SIDEBAR_FOOTER,
                 fn (): string => Blade::render('<div class="yc-sidebar-footer">

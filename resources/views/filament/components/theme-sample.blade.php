@@ -8,9 +8,7 @@
 @if ($screen['font_url'])
     <link rel="stylesheet" href="{{ $screen['font_url'] }}">
 @endif
-<div class="yc-phone yc-phone-sample" aria-hidden="true">
-    <div class="yc-phone-notch"></div>
-    <div class="yc-phone-screen" dir="{{ $screen['dir'] }}" style="{{ $screen['style'] }}">
+<x-phone-frame size="sm" frame-class="yc-phone-sample" :inert="true" dir="{{ $screen['dir'] }}" style="{{ $screen['style'] }}">
         <div class="yc-app-announcement"><span>Free delivery on your first order</span></div>
         <div class="yc-app-hero">
             <div class="yc-app-media yc-app-ratio-hero"></div>
@@ -42,5 +40,4 @@
                 @endforeach
             </div>
         </div>
-    </div>
-</div>
+</x-phone-frame>

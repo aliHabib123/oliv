@@ -1,7 +1,7 @@
 {{--
     Phone preview of a landing page (App\Livewire\LandingPagePreview): app bar title, banner,
     sections (shared with the Home screen preview), filter chips and a few products. Layout and
-    look live in the admin theme (.yc-preview / .yc-phone / .yc-app-* / .yc-landing-*).
+    look live in the admin theme (.yc-preview / x-phone-frame / .yc-app-* / .yc-landing-*).
 --}}
 <div class="yc-preview yc-landing-preview">
     <div class="yc-preview-toolbar">
@@ -15,16 +15,12 @@
             <link rel="stylesheet" href="{{ $preview['font_url'] }}">
         @endif
 
-        <div class="yc-phone">
-            <div class="yc-phone-notch" aria-hidden="true"></div>
-
-            <div
-                class="yc-phone-screen"
+        <x-phone-frame
                 dir="{{ $preview['dir'] }}"
                 lang="{{ $preview['locale'] }}"
                 data-preview-locale="{{ $preview['locale'] }}"
                 style="{{ $preview['style'] }}"
-            >
+        >
                 <div class="yc-landing-appbar">
                     <span class="yc-landing-back" aria-hidden="true">{{ $preview['dir'] === 'rtl' ? '›' : '‹' }}</span>
                     <span class="yc-app-title yc-landing-appbar-title">{{ $preview['title'] ?? '' }}</span>
@@ -100,7 +96,6 @@
                         <p class="yc-app-note yc-app-note-quiet" dir="ltr" lang="en">Sample cards: your store’s products couldn’t be loaded right now.</p>
                     @endif
                 </section>
-            </div>
-        </div>
+        </x-phone-frame>
     @endif
 </div>

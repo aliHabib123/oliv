@@ -1,6 +1,6 @@
 {{--
     Phone preview of a home tab (App\Livewire\HomeScreenPreview). Layout and look live in
-    the admin theme (.yc-preview / .yc-phone / .yc-app-*); the client's theme tokens arrive
+    the admin theme (.yc-preview / x-phone-frame / .yc-app-*); the client's theme tokens arrive
     as CSS custom properties on the screen element only.
 --}}
 <div class="yc-preview">
@@ -35,11 +35,7 @@
             <link rel="stylesheet" href="{{ $preview['font_url'] }}">
         @endif
 
-        <div class="yc-phone">
-            <div class="yc-phone-notch" aria-hidden="true"></div>
-
-            <div
-                class="yc-phone-screen"
+        <x-phone-frame
                 dir="{{ $preview['dir'] }}"
                 lang="{{ $preview['locale'] }}"
                 data-preview-locale="{{ $preview['locale'] }}"
@@ -50,7 +46,6 @@
                 @empty
                     <p class="yc-app-empty" dir="ltr" lang="en">No sections yet. Add one to see it here.</p>
                 @endforelse
-            </div>
-        </div>
+        </x-phone-frame>
     @endif
 </div>

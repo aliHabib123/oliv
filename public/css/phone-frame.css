@@ -1,0 +1,153 @@
+/*
+ * The one phone frame (resources/views/components/phone-frame.blade.php).
+ * Standalone on purpose: the admin panel loads it through a head hook and the sign-up
+ * pages (plain Tailwind-CDN pages) through partials/yottocode-head. Every preview draws
+ * inside this frame, so every preview has the same device outline, notch, status bar,
+ * safe area and screen proportions. The screen's colours come from the client's theme
+ * (custom properties set on .yc-phone-screen); the frame itself never changes.
+ */
+
+.yc-phone {
+    --yc-phone-width: 23rem;
+    --yc-phone-bezel: 0.75rem;
+
+    position: relative;
+    box-sizing: border-box;
+    width: var(--yc-phone-width);
+    max-width: 100%;
+    aspect-ratio: 23 / 40;
+    padding: var(--yc-phone-bezel);
+    border-radius: calc(var(--yc-phone-width) * 0.12);
+    background-color: var(--yc-navy, #0f1626);
+    box-shadow: var(--yc-shadow-raised, 0 12px 40px rgba(0, 51, 78, 0.08));
+}
+
+.yc-phone:where(.dark, .dark *) {
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+/* Smaller phone for template samples and the sign-up steps: same proportions. */
+.yc-phone-sm {
+    --yc-phone-width: 18rem;
+    --yc-phone-bezel: 0.6rem;
+}
+
+.yc-phone-notch {
+    position: absolute;
+    top: calc(var(--yc-phone-bezel) + 0.35rem);
+    left: 50%;
+    z-index: 3;
+    width: 5.5rem;
+    height: 1.4rem;
+    border-radius: 9999px;
+    background-color: var(--yc-navy, #0f1626);
+    transform: translateX(-50%);
+}
+
+.yc-phone-home {
+    position: absolute;
+    bottom: calc(var(--yc-phone-bezel) + 0.4rem);
+    left: 50%;
+    z-index: 3;
+    width: 6rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background-color: rgb(128 128 128 / 0.55);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.yc-phone-screen {
+    --yc-app-primary: #252621;
+    --yc-app-on-primary: #ffffff;
+    --yc-app-secondary: #b98b69;
+    --yc-app-background: #ffffff;
+    --yc-app-surface: #f7f5f2;
+    --yc-app-text-primary: #252621;
+    --yc-app-text-secondary: #6e6b66;
+    --yc-app-border: #e4e0da;
+    --yc-app-accent: #b98b69;
+    --yc-app-sale: #c0392b;
+    --yc-app-radius-sm: 2px;
+    --yc-app-radius-md: 4px;
+    --yc-app-radius-lg: 8px;
+    --yc-app-font: system-ui;
+
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    box-sizing: border-box;
+    height: 100%;
+    /* Bottom safe area: the home indicator. */
+    padding: 0 0 1.5rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: calc(var(--yc-phone-width) * 0.12 - var(--yc-phone-bezel));
+    background-color: var(--yc-app-background);
+    color: var(--yc-app-text-primary);
+    font-family: var(--yc-app-font), system-ui, sans-serif;
+    font-size: var(--yc-app-body-size, 14px);
+    line-height: 1.4;
+    scrollbar-width: thin;
+}
+
+/* Content that draws its own look (notifications, wizard steps): no gap or padding added. */
+.yc-phone-screen-plain {
+    gap: 0;
+    padding-bottom: 0;
+}
+
+.yc-phone-inert {
+    pointer-events: none;
+}
+
+/* Status bar: the safe area at the top of the screen, stays put while the screen scrolls. */
+.yc-phone-status {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    height: 2.5rem;
+    margin-bottom: -1rem;
+    padding: 0.35rem 1.6rem 0;
+    background-color: var(--yc-app-background);
+    color: var(--yc-app-text-primary);
+    font-family: system-ui, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.yc-phone-screen-plain > .yc-phone-status {
+    margin-bottom: 0;
+}
+
+.yc-phone-status svg {
+    width: 1.1rem;
+    height: 0.75rem;
+    fill: currentColor;
+}
+
+.yc-phone-status-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.yc-phone-caption {
+    margin: 0.5rem 0 0;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--color-gray-500, #6b7280);
+}
+
+.yc-phone-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+}
