@@ -356,6 +356,44 @@ class HomePreview
             }
         }
 
+        // Card 6.14: spacing steps, the gap between sections, font weights and colour roles, as the app reads them.
+        foreach (Theme::SPACING_STEPS as $step) {
+            $space = $tokens['spacing'][$step] ?? null;
+
+            if (is_int($space) || is_float($space)) {
+                $vars["--yc-app-space-{$step}"] = min(64, max(0, $space)).'px';
+            }
+        }
+
+        $gap = $tokens['spacing'][$tokens['section_gap'] ?? 'md'] ?? null;
+
+        if (is_int($gap) || is_float($gap)) {
+            $vars['--yc-app-section-gap'] = min(64, max(0, $gap)).'px';
+        }
+
+        foreach (Theme::FONT_WEIGHT_ROLES as $role) {
+            $weight = $tokens['font_weights'][$role] ?? null;
+
+            if (is_int($weight)) {
+                $vars["--yc-app-weight-{$role}"] = (string) min(900, max(100, $weight));
+            }
+        }
+
+        foreach (Theme::COLOR_ROLES as $role) {
+            $key = $tokens['color_roles'][$role] ?? null;
+            $color = in_array($key, Theme::COLOR_ROLE_KEYS, true) ? ($tokens['colors'][$key] ?? null) : null;
+
+            if (is_string($color) && preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
+                $name = str_replace('_', '-', $role);
+                $vars["--yc-app-role-{$name}"] = $color;
+                $vars["--yc-app-on-role-{$name}"] = match ($key) {
+                    'primary' => $tokens['colors']['on_primary'] ?? self::contrastOn($color),
+                    'secondary' => $tokens['colors']['on_secondary'] ?? self::contrastOn($color),
+                    default => self::contrastOn($color),
+                };
+            }
+        }
+
         foreach (['headline', 'title', 'body', 'label', 'caption'] as $name) {
             $size = $tokens['typography']['scale'][$name]['size'] ?? null;
             $weight = $tokens['typography']['scale'][$name]['weight'] ?? null;
@@ -367,6 +405,10 @@ class HomePreview
             if (is_int($weight)) {
                 $vars["--yc-app-{$name}-weight"] = (string) min(900, max(100, $weight));
             }
+        }
+
+        if (isset($vars['--yc-app-weight-heading'])) {
+            $vars['--yc-app-title-weight'] = $vars['--yc-app-weight-heading'];
         }
 
         if ($font !== null) {
@@ -382,6 +424,19 @@ class HomePreview
         }
 
         return collect($vars)->map(fn (string $value, string $name) => "{$name}: {$value}")->implode('; ');
+    }
+
+    /** White or black, whichever reads better on the colour (the app does the same for roles without an "on" colour). */
+    private static function contrastOn(string $hex): string
+    {
+        [$r, $g, $b] = array_map(function (string $part): float {
+            $c = hexdec($part) / 255;
+
+            return $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+        }, str_split(ltrim($hex, '#'), 2));
+        $l = 0.2126 * $r + 0.7152 * $g + 0.0722 * $b;
+
+        return 1.05 / ($l + 0.05) >= ($l + 0.05) / 0.05 ? '#FFFFFF' : '#000000';
     }
 
     private function fontFamily(?array $theme, string $locale): ?string
@@ -402,7 +457,7 @@ class HomePreview
     {
         $words = [];
 
-        foreach (['see_all', 'view_all'] as $word) {
+        foreach (['see_all', 'view_all', 'shop'] as $word) {
             $key = "storefront.home.{$word}";
             $words[$word] = ClientLanguages::translation($key, $locale) ?? (string) __($key, [], 'en');
         }

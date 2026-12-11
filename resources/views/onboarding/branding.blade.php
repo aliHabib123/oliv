@@ -113,7 +113,8 @@
                     {{-- Live preview --}}
                     <div class="bg-white rounded-2xl shadow-lg p-8 flex flex-col items-center justify-center">
                         <p class="text-xs uppercase tracking-wide text-gray-400 mb-4">Live preview</p>
-                        <x-phone-frame size="sm" :plain="true">
+                        {{-- The status bar takes the header's colour (primary), so the phone reads as one coloured top. --}}
+                        <x-phone-frame size="sm" :plain="true" id="pv-screen" style="--yc-app-background: {{ $primaryColor }}; --yc-app-text-primary: #ffffff;">
                             <div id="pv-header" class="px-4 pt-3 pb-5 text-center" style="background-color: {{ $primaryColor }};">
                                 <div class="mx-auto h-12 w-12 rounded-xl bg-white/95 flex items-center justify-center overflow-hidden mb-2">
                                     <img id="pv-logo-app" src="{{ $initialLogo }}" alt=""
@@ -122,7 +123,7 @@
                                 </div>
                                 <p id="pv-name" class="text-white font-semibold text-sm truncate">{{ $appName ?: 'Your App' }}</p>
                             </div>
-                            <div class="p-3 space-y-2">
+                            <div class="p-3 space-y-2 flex-1 bg-white">
                                 <div class="h-16 rounded-lg bg-gray-100"></div>
                                 <div class="grid grid-cols-2 gap-2">
                                     <div class="h-14 rounded-lg bg-gray-100"></div>
@@ -160,6 +161,7 @@
             document.getElementById(which + '_hex').textContent = value;
             if (which === 'primary') {
                 document.getElementById('pv-header').style.backgroundColor = value;
+                document.getElementById('pv-screen').style.setProperty('--yc-app-background', value);
             } else {
                 document.getElementById('pv-button').style.backgroundColor = value;
             }

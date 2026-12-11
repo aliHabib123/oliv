@@ -13,6 +13,7 @@ return [
     ],
     'home' => [
         'see_all' => 'See all',
-        'view_all' => 'View all',
+        'view_all' => 'View All',
+        'shop' => 'Shop',
     ],
 ];

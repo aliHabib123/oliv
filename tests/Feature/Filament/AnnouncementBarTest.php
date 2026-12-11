@@ -89,10 +89,10 @@ class AnnouncementBarTest extends TestCase
             ->assertDispatched(HomeScreenPreview::EVENT, fn (string $event, array $params) => $params['sections'][0]['type'] === 'announcement_bar'
                 && count($params['sections'][0]['props']['messages']) === 2);
 
-        // The preview draws the first message and the count, in either language.
+        // The preview draws the first message only (the app rotates messages without a counter), in either language.
         Livewire::test(HomeScreenPreview::class, ['sections' => $page->get('previewSections')])
             ->assertSee('Free delivery over AED 100')
-            ->assertSee('1/2')
+            ->assertDontSee('1/2')
             ->call('setLocale', 'ar')
             ->assertSee('توصيل مجاني فوق 100 درهم')
             ->assertSee('dir="rtl"', false);

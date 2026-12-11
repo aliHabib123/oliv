@@ -513,7 +513,7 @@ class HomeScreenDraftPublishTest extends TestCase
             ->assertSeeHtml('--yc-app-primary: #252621')
             ->assertSeeHtml('--yc-app-radius-md: 4px')
             ->assertSeeHtml('--yc-app-ratio-hero: 4 / 5')
-            ->assertSee(['Free delivery on orders over AED 200', 'The winter edit', 'Shop by category', 'Women', 'Our brands', 'New arrivals', 'See all', 'For her', 'Up to 50% off'])
+            ->assertSee(['Free delivery on orders over AED 200', 'The winter edit', 'Shop by category', 'Women', 'Our brands', 'New arrivals', 'View All', 'For her', 'Up to 50% off'])
             ->assertSeeHtml('https://cdn.example.com/yottocode/demo/hero-winter.jpg');
 
         $preview->call('setLocale', 'ar')

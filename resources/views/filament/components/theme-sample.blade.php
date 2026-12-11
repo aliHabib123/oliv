@@ -21,9 +21,13 @@
             <h3 class="yc-app-title yc-app-pad">Shop by category</h3>
             <div class="yc-app-row">
                 @foreach (['One', 'Two', 'Three', 'Four'] as $tile)
-                    <div class="yc-app-tile">
-                        <div class="yc-app-media yc-app-ratio-tile"></div>
-                        <span class="yc-app-label">Category</span>
+                    <div class="yc-app-tile yc-app-tile-category">
+                        <div class="yc-app-media yc-app-ratio-tile">
+                            <div class="yc-app-tile-over">
+                                <span class="yc-app-headline">Category</span>
+                                <span class="yc-app-label yc-app-shop">Shop</span>
+                            </div>
+                        </div>
                     </div>
                 @endforeach
             </div>

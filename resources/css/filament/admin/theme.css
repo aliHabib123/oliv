@@ -401,15 +401,10 @@
     .yc-landing-appbar {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 0.5rem;
         margin-top: -0.75rem;
-        padding-inline: 1rem;
-    }
-
-    .yc-landing-back {
-        font-size: 1.5rem;
-        line-height: 1;
-        color: var(--yc-app-text-primary);
+        padding-inline: var(--yc-app-space-md, 16px);
     }
 
     .yc-landing-appbar-title {
@@ -427,8 +422,21 @@
     .yc-landing-banner-text {
         display: flex;
         flex-direction: column;
-        gap: 0.375rem;
-        padding-inline: 1rem;
+        align-items: center;
+        gap: var(--yc-app-space-sm, 8px);
+        padding-inline: var(--yc-app-space-md, 16px);
+        text-align: center;
+
+        & .yc-app-body {
+            color: var(--yc-app-text-secondary);
+        }
+
+        & .yc-app-button {
+            align-self: center;
+            margin-top: var(--yc-app-space-sm, 8px);
+            padding: 0.9rem 1.6rem;
+            font-size: var(--yc-app-body-size, 14px);
+        }
     }
 
     .yc-landing-chips {
@@ -439,16 +447,33 @@
         flex: none;
         padding: 0.3rem 0.75rem;
         border: 1px solid var(--yc-app-border);
-        border-radius: 9999px;
-        font-size: var(--yc-app-label-size, 12px);
+        border-radius: var(--yc-app-radius-lg);
+        font-size: var(--yc-app-body-size, 14px);
         font-weight: 500;
         white-space: nowrap;
     }
 
+    /* The selected chip uses the theme's selected-tab colour role, like the app's tabs. */
     .yc-landing-chip-on {
-        border-color: var(--yc-app-primary);
-        background-color: var(--yc-app-primary);
-        color: var(--yc-app-on-primary);
+        border-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+        background-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+        color: var(--yc-app-on-role-selected-tab, var(--yc-app-on-primary));
+        font-weight: 600;
+    }
+
+    .yc-landing-heart {
+        position: absolute;
+        top: 0.5rem;
+        inset-inline-end: 0.5rem;
+        display: flex;
+        width: 2rem;
+        height: 2rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9999px;
+        background-color: var(--yc-app-surface);
+        color: var(--yc-app-text-primary);
+        font-size: 1rem;
     }
 
     .yc-landing-grid {
@@ -458,6 +483,15 @@
 
         & .yc-app-card {
             flex: none;
+            text-align: center;
+
+            & .yc-app-media {
+                aspect-ratio: var(--yc-app-ratio-product, 3 / 4);
+            }
+
+            & .yc-app-price s {
+                margin-inline: 0 0.375rem;
+            }
         }
     }
 
@@ -634,7 +668,7 @@
         position: relative;
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: var(--yc-app-space-md, 16px);
     }
 
     /* Hidden, scheduled or empty: still drawn, greyed, with a note. */
@@ -678,7 +712,7 @@
     }
 
     .yc-app-pad {
-        padding-inline: 1rem;
+        padding-inline: var(--yc-app-space-md, 16px);
     }
 
     .yc-app-headline {
@@ -711,8 +745,8 @@
 
     .yc-app-link {
         font-size: var(--yc-app-label-size, 12px);
-        font-weight: 600;
-        color: var(--yc-app-primary);
+        font-weight: var(--yc-app-label-weight, 500);
+        color: var(--yc-app-text-primary);
         text-decoration: underline;
     }
 
@@ -720,10 +754,10 @@
         align-self: flex-start;
         padding: 0.5rem 1rem;
         border-radius: var(--yc-app-radius-md);
-        background-color: var(--yc-app-primary);
-        color: var(--yc-app-on-primary);
+        background-color: var(--yc-app-role-button, var(--yc-app-primary));
+        color: var(--yc-app-on-role-button, var(--yc-app-on-primary));
         font-size: var(--yc-app-label-size, 12px);
-        font-weight: 600;
+        font-weight: var(--yc-app-weight-button, 600);
     }
 
     .yc-app-badge {
@@ -779,11 +813,6 @@
         font-size: var(--yc-app-label-size, 12px);
         font-weight: 500;
         text-align: center;
-    }
-
-    .yc-app-count {
-        opacity: 0.7;
-        font-size: var(--yc-app-caption-size, 11px);
     }
 
     .yc-app-hero {
@@ -845,6 +874,11 @@
         gap: 0.25rem;
     }
 
+    /* Dots sit 8px under the picture (the section gap is wider). */
+    .yc-app-hero + .yc-app-dots {
+        margin-top: calc(var(--yc-app-space-sm, 8px) - var(--yc-app-space-md, 16px));
+    }
+
     .yc-app-dot {
         width: 0.375rem;
         height: 0.375rem;
@@ -859,8 +893,8 @@
     /* Horizontal rows (grids and product rails) scroll sideways like in the app. */
     .yc-app-row {
         display: flex;
-        gap: 0.625rem;
-        padding-inline: 1rem;
+        gap: var(--yc-app-space-sm, 8px);
+        padding-inline: var(--yc-app-space-md, 16px);
         overflow-x: auto;
         scrollbar-width: none;
     }
@@ -873,10 +907,59 @@
         text-align: center;
     }
 
-    .yc-app-tile-logo .yc-app-media {
-        border: 1px solid var(--yc-app-border);
-        border-radius: 9999px;
-        background-color: var(--yc-app-background);
+    /* Brand tile: a rounded square in the surface colour, logo fitted inside (as in the app). */
+    .yc-app-tile-logo {
+        flex-basis: 96px;
+        gap: var(--yc-app-space-sm, 8px);
+        text-align: center;
+
+        & .yc-app-media {
+            padding: var(--yc-app-space-sm, 8px);
+            border: 1px solid color-mix(in srgb, var(--yc-app-on-surface, var(--yc-app-text-primary)) 12%, transparent);
+            border-radius: var(--yc-app-radius-lg);
+            background-color: var(--yc-app-surface);
+
+            & img {
+                object-fit: contain;
+            }
+        }
+    }
+
+    /* Category tile: picture with the name and "Shop" over it, centred near the bottom. */
+    .yc-app-row:has(> .yc-app-tile-category) {
+        gap: var(--yc-app-space-xs, 4px);
+    }
+
+    .yc-app-tile-category {
+        flex: 0 0 169px;
+
+        & .yc-app-media {
+            border-radius: var(--yc-app-radius-lg);
+
+            &::after {
+                content: '';
+                position: absolute;
+                inset: 0;
+                background-image: linear-gradient(to bottom, transparent 50%, color-mix(in srgb, var(--yc-app-surface) 30%, transparent) 80%, color-mix(in srgb, var(--yc-app-surface) 70%, transparent));
+            }
+        }
+    }
+
+    .yc-app-tile-over {
+        position: absolute;
+        inset-inline: var(--yc-app-space-lg, 24px);
+        bottom: var(--yc-app-space-lg, 24px);
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--yc-app-space-md, 16px);
+        color: var(--yc-app-text-primary);
+    }
+
+    .yc-app-shop {
+        text-decoration: underline;
+        text-transform: uppercase;
     }
 
     .yc-app-rail-head {
@@ -888,14 +971,24 @@
 
     .yc-app-card {
         display: flex;
-        flex: 0 0 8.5rem;
+        flex: 0 0 180px;
         flex-direction: column;
         gap: 0.25rem;
+
+        & .yc-app-media {
+            aspect-ratio: 180 / 272;
+            border-radius: var(--yc-app-radius-lg);
+        }
+    }
+
+    .yc-app-row:has(> .yc-app-card) {
+        gap: var(--yc-app-space-md, 16px);
     }
 
     .yc-app-price {
+        color: var(--yc-app-role-price, inherit);
         font-size: var(--yc-app-label-size, 12px);
-        font-weight: 600;
+        font-weight: var(--yc-app-weight-price, 600);
 
         & s {
             margin-inline-start: 0.25rem;
@@ -917,8 +1010,8 @@
     .yc-app-promo {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
-        margin-inline: 1rem;
+        gap: 0;
+        margin-inline: var(--yc-app-space-md, 16px);
         overflow: hidden;
         border-radius: var(--yc-app-radius-lg);
         background-color: var(--yc-app-surface);
@@ -931,8 +1024,8 @@
     .yc-app-promo-text {
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
-        padding: 0 1rem 1rem;
+        gap: var(--yc-app-space-sm, 8px);
+        padding: var(--yc-app-space-md, 16px) var(--yc-app-space-lg, 24px);
         text-align: center;
         align-items: center;
     }
@@ -940,13 +1033,34 @@
     .yc-app-pair {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 0.625rem;
+        gap: var(--yc-app-space-sm, 8px);
     }
 
-    .yc-app-pair-item {
-        display: flex;
-        flex-direction: column;
-        gap: 0.375rem;
+    .yc-app-pair-item .yc-app-media,
+    .yc-app-banner-cell .yc-app-media {
+        border-radius: var(--yc-app-radius-lg);
+    }
+
+    /* Banner titles sit over the picture on a dark scrim, like in the app. */
+    .yc-app-media:has(> .yc-app-banner-title)::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(to bottom, transparent 55%, color-mix(in srgb, var(--yc-app-text-primary) 50%, transparent));
+    }
+
+    .yc-app-banner-title {
+        position: absolute;
+        inset-inline: var(--yc-app-space-sm, 8px);
+        bottom: var(--yc-app-space-sm, 8px);
+        z-index: 1;
+        color: var(--yc-app-on-primary);
+    }
+
+    .yc-app-pair-item .yc-app-banner-title {
+        text-align: center;
+        text-decoration: underline;
+        text-transform: uppercase;
     }
 
     /* Theme v1.1 ratios and section variants (Grocery). */
@@ -1022,15 +1136,14 @@
     }
 
     .yc-app-gap-none { --yc-app-grid-gap: 0; }
-    .yc-app-gap-xs { --yc-app-grid-gap: 0.25rem; }
-    .yc-app-gap-sm { --yc-app-grid-gap: 0.5rem; }
-    .yc-app-gap-md { --yc-app-grid-gap: 1rem; }
+    .yc-app-gap-xs { --yc-app-grid-gap: var(--yc-app-space-xs, 4px); }
+    .yc-app-gap-sm { --yc-app-grid-gap: var(--yc-app-space-sm, 8px); }
+    .yc-app-gap-md { --yc-app-grid-gap: var(--yc-app-space-md, 16px); }
 
     .yc-app-banner-cell {
         display: flex;
         min-width: 0;
         flex-direction: column;
-        gap: 0.25rem;
     }
 
     /* Row height comes from the first banner; the others are cropped to it (as in the app). */

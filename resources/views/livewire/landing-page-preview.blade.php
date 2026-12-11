@@ -22,7 +22,6 @@
                 style="{{ $preview['style'] }}"
         >
                 <div class="yc-landing-appbar">
-                    <span class="yc-landing-back" aria-hidden="true">{{ $preview['dir'] === 'rtl' ? '›' : '‹' }}</span>
                     <span class="yc-app-title yc-landing-appbar-title">{{ $preview['title'] ?? '' }}</span>
                 </div>
 
@@ -70,6 +69,7 @@
                                     @if ($product['image'])
                                         <img src="{{ $product['image'] }}" alt="" loading="lazy">
                                     @endif
+                                    <span class="yc-landing-heart" aria-hidden="true">♡</span>
                                 </div>
                                 @if ($preview['placeholder'])
                                     <span class="yc-app-bar"></span>
@@ -80,10 +80,10 @@
                                     @endif
                                     <span class="yc-app-label">{{ $product['title'] }}</span>
                                     <span class="yc-app-price">
-                                        {{ $product['price'] }}
                                         @if ($product['compare_at'])
                                             <s>{{ $product['compare_at'] }}</s>
                                         @endif
+                                        {{ $product['price'] }}
                                     </span>
                                 @endif
                             </div>

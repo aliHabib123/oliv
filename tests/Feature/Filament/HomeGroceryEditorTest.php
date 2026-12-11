@@ -257,7 +257,7 @@ class HomeGroceryEditorTest extends TestCase
             ->assertSee('01:30:00')
             ->assertSeeHtml('data-layout="grid"')
             ->assertSeeHtml('yc-app-grid-cols-3')
-            ->assertSee(['View all', 'Deals', 'Fruit', 'Bakery'])
+            ->assertSee(['View All', 'Deals', 'Fruit', 'Bakery'])
             ->assertSeeHtml('--yc-app-sale-surface');
     }
 }

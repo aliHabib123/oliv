@@ -10,6 +10,7 @@ use App\Livewire\NotificationPreview;
 use App\Livewire\WelcomeScreensPreview;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\Home\HomePreview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
@@ -134,5 +135,33 @@ class PhoneFrameTest extends TestCase
         }
 
         $this->assertSame([], $offenders);
+    }
+
+    public function test_preview_carries_the_themes_spacing_gap_weights_and_colour_roles(): void
+    {
+        $theme = Theme::where('key', 'fashion')->sole();
+        $style = app(HomePreview::class)->themeScreen($theme, 'en')['style'];
+
+        $this->assertStringContainsString('--yc-app-space-md: 16px', $style);
+        $this->assertStringContainsString('--yc-app-section-gap: 16px', $style);
+        $this->assertStringContainsString('--yc-app-weight-price: 600', $style);
+        $this->assertStringContainsString('--yc-app-role-price: #B98B69', $style);
+        $this->assertStringContainsString('--yc-app-role-button: #252621', $style);
+        $this->assertStringContainsString('--yc-app-on-role-button: #FFFFFF', $style);
+    }
+
+    public function test_home_preview_matches_the_app_for_announcement_and_category_tiles(): void
+    {
+        $sections = [
+            ['id' => 'a', 'type' => 'announcement_bar', 'enabled' => true, 'props' => ['messages' => [['en' => 'One'], ['en' => 'Two']]]],
+            ['id' => 'c', 'type' => 'shop_by_category', 'enabled' => true, 'props' => ['layout' => 'carousel', 'items' => [['title' => ['en' => 'Women'], 'link' => ['type' => 'none']]]]],
+        ];
+
+        $html = Livewire::test(HomeScreenPreview::class, ['sections' => $sections])->html();
+
+        $this->assertStringNotContainsString('yc-app-count', $html);
+        $this->assertStringNotContainsString('1/2', $html);
+        $this->assertStringContainsString('yc-app-tile-category', $html);
+        $this->assertStringContainsString('yc-app-shop', $html);
     }
 }

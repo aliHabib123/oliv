@@ -21,9 +21,6 @@
         @case('announcement_bar')
             <div class="yc-app-announcement">
                 <span>{{ $data['messages'][0] ?? '' }}</span>
-                @if (count($data['messages']) > 1)
-                    <span class="yc-app-count">1/{{ count($data['messages']) }}</span>
-                @endif
             </div>
             @break
 
@@ -83,16 +80,31 @@
                 'yc-app-grid-cols-3' => $data['layout'] === 'grid' && $data['columns'] === 3,
             ]) data-layout="{{ $data['layout'] }}">
                 @foreach (array_slice($data['items'], 0, $data['layout'] === 'grid' ? 12 : 8) as $item)
-                    <div @class(['yc-app-tile', 'yc-app-tile-logo' => $section['type'] === 'shop_by_brand'])>
-                        <div @class(['yc-app-media', $section['type'] === 'shop_by_brand' ? 'yc-app-ratio-logo' : 'yc-app-ratio-tile'])>
-                            @if ($item['image'])
-                                <img src="{{ $item['image'] }}" alt="" loading="lazy">
-                            @else
-                                <span class="yc-app-media-text">{{ $item['title'] }}</span>
-                            @endif
+                    @if ($section['type'] === 'shop_by_brand')
+                        <div class="yc-app-tile yc-app-tile-logo">
+                            <div class="yc-app-media yc-app-ratio-logo">
+                                @if ($item['image'])
+                                    <img src="{{ $item['image'] }}" alt="" loading="lazy">
+                                @else
+                                    <span class="yc-app-media-text">{{ $item['title'] }}</span>
+                                @endif
+                            </div>
+                            <span class="yc-app-label">{{ $item['title'] }}</span>
                         </div>
-                        <span class="yc-app-label">{{ $item['title'] }}</span>
-                    </div>
+                    @else
+                        {{-- Like the app's category tile: the name and "Shop" sit over the picture. --}}
+                        <div class="yc-app-tile yc-app-tile-category">
+                            <div class="yc-app-media yc-app-ratio-tile">
+                                @if ($item['image'])
+                                    <img src="{{ $item['image'] }}" alt="" loading="lazy">
+                                @endif
+                                <div class="yc-app-tile-over">
+                                    <span class="yc-app-headline">{{ $item['title'] }}</span>
+                                    <span class="yc-app-label yc-app-shop">{{ $preview['words']['shop'] }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 @endforeach
 
                 @if ($data['view_all'])
@@ -110,7 +122,7 @@
                 <div class="yc-app-rail-head yc-app-pad">
                     <h3 class="yc-app-title">{{ $data['title'] }}</h3>
                     @if ($data['see_all'])
-                        <span class="yc-app-link">{{ $preview['words']['see_all'] }}</span>
+                        <span class="yc-app-link">{{ $preview['words']['view_all'] }}</span>
                     @endif
                 </div>
             @endif
@@ -139,7 +151,7 @@
                 <div class="yc-app-rail-head yc-app-pad">
                     <h3 class="yc-app-title">{{ $data['title'] }}</h3>
                     @if ($data['see_all'])
-                        <span class="yc-app-link">{{ $preview['words']['see_all'] }}</span>
+                        <span class="yc-app-link">{{ $preview['words']['view_all'] }}</span>
                     @endif
                 </div>
             @endif
@@ -153,10 +165,10 @@
                                     @if ($item['image'])
                                         <img src="{{ $item['image'] }}" alt="" loading="lazy">
                                     @endif
+                                    @if ($item['title'])
+                                        <span class="yc-app-banner-title yc-app-label">{{ $item['title'] }}</span>
+                                    @endif
                                 </div>
-                                @if ($item['title'])
-                                    <span class="yc-app-label">{{ $item['title'] }}</span>
-                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -174,7 +186,7 @@
                     @endif
                 </h3>
                 @if ($data['see_all'])
-                    <span class="yc-app-link">{{ $preview['words']['see_all'] }}</span>
+                    <span class="yc-app-link">{{ $preview['words']['view_all'] }}</span>
                 @endif
             </div>
 
@@ -246,10 +258,10 @@
                             @if ($item['image'])
                                 <img src="{{ $item['image'] }}" alt="" loading="lazy">
                             @endif
+                            @if ($item['title'])
+                                <span class="yc-app-banner-title yc-app-label">{{ $item['title'] }}</span>
+                            @endif
                         </div>
-                        @if ($item['title'])
-                            <span class="yc-app-label">{{ $item['title'] }}</span>
-                        @endif
                     </div>
                 @endforeach
             </div>
