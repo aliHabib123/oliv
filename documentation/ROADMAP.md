@@ -416,6 +416,12 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [ ] The slide dots and the Next button in the preview also switch the shown slide; the slide stays where the client left it after a draft update
 - [ ] Tests for the preview state (slide chosen by the edited field, dots, out-of-range slide) and a screenshot per slide in the card notes
 
+**6.16 Edit categories in the portal, no Shopify menu editing `[Portal]` `[API]`** — Ali, 12 Dec
+- [ ] Store details > Categories: the client ticks and reorders their collections with the same picker and phone preview as the wizard (6.11/6.12), and Save writes the store's category menu through the connection (the same `replaceCategories` the wizard uses: Shopify menu create/update), so the client never edits `flutter-menu` in Shopify by hand; "Update categories from Shopify" stays only for changes made in Shopify
+- [ ] The saved selection (`categories.collection_ids`) and the Shopify menu stay in step in both directions: a sync from Shopify updates the selection; a save updates the menu; a failed Shopify write shows a plain error and keeps the old selection
+- [ ] The Shopify-menu instructions (Store details text, Home screen tabs hint, guide, "No categories found" warning) change to "pick your categories here"; the name `flutter-menu` appears only in staff-facing text
+- [ ] Tests: save writes the menu (Shopify mocked), failure leaves selection unchanged, reorder order is saved, owner/admin allowed and editors per the existing permission rules
+
 ### Phase M6 · App follows the client's design `[Mobile]`
 **M6.1 Client builds always use the client's icon and splash** — needs 6.1
 - [x] `scripts/build_client.sh` stops when the client has no valid icon or splash (no YottoCode fallback in client builds; the default stays only for dev/demo builds); icon background is the exported accent colour; portal data wins over `clients/<client>.json`

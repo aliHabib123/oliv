@@ -87,6 +87,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 6.12 | Portal | in-progress | main | oliv | Ali, 11 Dec: category step wording, info icon, preview. Needs 6.11 |
 | 6.13 | Portal | todo | main | oliv | Ali, 11 Dec: industry + template step, filled Home screen; reverses 3.22 template removal. Needs 6.11 |
 | 6.14 | Portal | merged | main | oliv | On main (11 Dec, 95ae627, 29c626f + cleanup). QA PASS (900 targeted). One shared <x-phone-frame> (public/css/phone-frame.css) used by Home, welcome, landing, notification, template and Branding previews; theme values and app sizes drawn; screenshots in card-notes/6.14-screenshots. Not drawable exactly: app greeting/search/tabs, bundled fonts, real phone proportions, product pictures. 🔑 Look at /admin/home-screen, /admin/welcome-screens, landing editor, preset editor (Arabic too). Wizard and template steps must use <x-phone-frame size="sm">. |
+| 6.16 | Portal | todo | main | oliv | Ali, 12 Dec: edit categories in the portal (writes the Shopify menu itself), no manual flutter-menu editing. Needs 6.12 |
 | 6.15 | Portal | todo | main | oliv | Ali, 11 Dec: welcome-screens preview follows the slide being edited (slides 2 and 3 were hidden). Needs 6.10 |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
