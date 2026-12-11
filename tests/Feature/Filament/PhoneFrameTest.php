@@ -171,7 +171,7 @@ class PhoneFrameTest extends TestCase
         $frame = file_get_contents(public_path('css/phone-frame.css'));
 
         // Unlayered CSS beats @layer CSS, so a preview rule left in the theme would lose to the base rules.
-        $this->assertDoesNotMatchRegularExpression('/\.yc-welcome|\.yc-landing-(appbar|banner|chip|heart|grid)|\.yc-app-(?!template|status)[a-z-]+\s*[{,>]/', $theme);
+        $this->assertDoesNotMatchRegularExpression('/\.yc-welcome|\.yc-landing-(appbar|banner|chip|heart|grid)|\.yc-app-(?!template|status)[a-z-]+/', $theme);
 
         foreach (['.yc-welcome-body', '.yc-landing-banner-text', '.yc-landing-grid', '.yc-app-note'] as $selector) {
             $this->assertGreaterThan(strpos($frame, '.yc-app-card {'), strpos($frame, $selector.' {'), $selector.' must come after the base rules');

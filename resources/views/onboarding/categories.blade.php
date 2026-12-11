@@ -87,7 +87,7 @@
                                     </span>
                                     <span class="text-sm text-gray-800 group-hover:text-gray-900 truncate">{{ $collection['title'] }}</span>
                                 </label>
-                                <span class="hidden shrink-0 gap-1" data-wz-controls>
+                                <span class="shrink-0 gap-1" data-wz-controls hidden>
                                     <button type="button" data-wz-move="up" aria-label="Move {{ $collection['title'] }} up" class="h-8 w-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50">&uarr;</button>
                                     <button type="button" data-wz-move="down" aria-label="Move {{ $collection['title'] }} down" class="h-8 w-8 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50">&darr;</button>
                                 </span>

@@ -98,7 +98,7 @@ class WizardStepPreviewTest extends TestCase
         $this->assertSame(['c3', 'c1'], $ids[1]);
 
         // Without the script the reorder arrows stay hidden; the checkbox order still saves.
-        $this->assertSame(3, preg_match_all('/class="hidden shrink-0 gap-1" data-wz-controls/', $html));
+        $this->assertSame(3, preg_match_all('/class="shrink-0 gap-1" data-wz-controls hidden/', $html));
 
         // The form lists the same collections in the same order, saved ones first and ticked.
         preg_match_all('/data-wz-item data-id="([^"]+)"/', $html, $rows);

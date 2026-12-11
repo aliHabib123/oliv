@@ -391,9 +391,9 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Tests: sign-up → paid → wizard → Finish → portal with no login prompt; an owner who never paid still lands on the payment page; opening the wizard link from another browser still works (login only then)
 
 **6.11 Wizard steps show a preview and a short description `[Portal]`** — Ali, 11 Dec; needs 6.14 (the shared phone frame)
-- [ ] Every wizard step (Branding, Categories, Store info, and Template from 6.13) has a one-line description of what it changes and where it shows in the app
-- [ ] A phone preview beside each form updates as the client types or picks: app name, logo and colours (Branding); top categories (Categories); contact and policy links (Store info). Same look as the app, drawn from the client's theme; works on a narrow screen (preview under the form)
-- [ ] Tests for the data each preview reads; screenshots of every step recorded in the card notes
+- [x] Every wizard step (Branding, Categories, Store info, and Template from 6.13) has a one-line description of what it changes and where it shows in the app
+- [x] A phone preview beside each form updates as the client types or picks: app name, logo and colours (Branding); top categories (Categories); contact and policy links (Store info). Same look as the app, drawn from the client's theme; works on a narrow screen (preview under the form)
+- [x] Tests for the data each preview reads; screenshots of every step recorded in the card notes
 
 **6.12 Category step wording and help `[Portal]`** — Ali, 11 Dec
 - [ ] "Choose your main categories" and the text mentioning `flutter-menu` / "App Settings" replaced with plain wording: what the categories are (the tabs and shortcuts shoppers use to browse), where they show in the app, how many to pick and in what order, and that they can be changed later in the portal

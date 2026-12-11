@@ -117,7 +117,7 @@
 
             // The arrows need this script, so they only show once it runs.
             list.querySelectorAll('[data-wz-controls]').forEach(function (controls) {
-                controls.classList.remove('hidden');
+                controls.hidden = false;
                 controls.classList.add('flex');
             });
 
