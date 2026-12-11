@@ -387,8 +387,8 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Client app builds take their design values from the client's theme: an export (with `client:app-assets` or alongside it) writes the client's theme tokens (spacing, section gap, font weights, colour roles) for the build, so there is no app-wide default to decide (Ali: per client, pulled at build time)
 
 **6.10 Owner stays signed in after sign-up `[API]`** — Ali, 11 Dec (tested the wizard)
-- [ ] Sign-up signs the new owner in (session) right after the account is created, so the wizard's last screen opens the portal without a login. The portal stays closed until Stripe confirms payment (`RequirePaidSignUp` already holds an unpaid owner on the payment page); Finish links to `/admin`
-- [ ] Tests: sign-up → paid → wizard → Finish → portal with no login prompt; an owner who never paid still lands on the payment page; opening the wizard link from another browser still works (login only then)
+- [x] Sign-up signs the new owner in (session) right after the account is created, so the wizard's last screen opens the portal without a login. The portal stays closed until Stripe confirms payment (`RequirePaidSignUp` already holds an unpaid owner on the payment page); Finish links to `/admin`
+- [x] Tests: sign-up → paid → wizard → Finish → portal with no login prompt; an owner who never paid still lands on the payment page; opening the wizard link from another browser still works (login only then)
 
 **6.11 Wizard steps show a preview and a short description `[Portal]`** — Ali, 11 Dec; needs 6.14 (the shared phone frame)
 - [ ] Every wizard step (Branding, Categories, Store info, and Template from 6.13) has a one-line description of what it changes and where it shows in the app
