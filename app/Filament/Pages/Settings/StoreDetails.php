@@ -2,13 +2,17 @@
 
 namespace App\Filament\Pages\Settings;
 
+use App\Enums\ShopifyConnectionState;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Schemas\ShopifyConnection;
 use App\Filament\Schemas\StoreReset;
 use App\Models\Tenant;
+use App\Services\Categories\StoreCategories;
+use App\Services\Categories\StoreCategoriesException;
 use App\Services\CategorySyncService;
 use App\Services\ClientLanguages;
+use App\Services\Onboarding\WizardPreview;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
 use BackedEnum;
@@ -20,7 +24,9 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +42,21 @@ class StoreDetails extends AppConfigurationPage
     protected static ?string $slug = 'store-details';
 
     protected static ?int $navigationSort = 2;
+
+    /**
+     * Card 6.16: the category picker. Collections are loaded when the section appears (wire:init),
+     * not on every visit to the page. categoryIds are the ticked ones; the list order is the app's order.
+     *
+     * @var list<array{id: string, title: string, handle: ?string, image_url: ?string}>
+     */
+    public array $categoryCollections = [];
+
+    /** @var list<string> */
+    public array $categoryIds = [];
+
+    public bool $categoriesLoaded = false;
+
+    public ?string $categoriesError = null;
 
     public static function fields(): array
     {
@@ -229,8 +250,28 @@ class StoreDetails extends AppConfigurationPage
                         self::pageLink('static_pages.contact_us', 'Contact us', 'contact'),
                     ]),
 
-                Section::make('Categories and brands')
-                    ->description('Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles, in the order of your category menu. To change them, go to Shopify Admin > Navigation, add your collections to the menu named "flutter-menu", then press "Update categories from Shopify" below.')
+                Section::make('Categories')
+                    ->description('Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles, in the order below. Pick them here and press "Save categories": your Shopify store is updated for you, you don\'t need to change anything in Shopify.')
+                    ->schema([
+                        View::make('filament.pages.settings.store-categories')
+                            ->viewData(fn (): array => $this->categoryViewData()),
+
+                        Text::make('Changed your category menu in Shopify itself? Press "Update categories from Shopify" to bring those changes in here. You don\'t need this after saving categories above.')
+                            ->color('neutral'),
+
+                        Actions::make([
+                            Action::make('syncCategories')
+                                ->label('Update categories from Shopify')
+                                ->icon('heroicon-o-arrow-path')
+                                ->color('gray')
+                                ->requiresConfirmation()
+                                ->modalHeading('Update categories from Shopify?')
+                                ->modalDescription('Use this only if you changed your category menu in Shopify itself. Your categories here will be replaced by what the menu in Shopify has.')
+                                ->action(fn () => $this->syncCategories()),
+                        ]),
+                    ]),
+
+                Section::make('Brands and category display')
                     ->schema([
                         Checkbox::make('basic.show_brands')
                             ->label('Show brands')
@@ -258,14 +299,6 @@ class StoreDetails extends AppConfigurationPage
                                     ->url(fn (): string => HomeScreen::getUrl())
                                     ->visible(fn (Get $get): bool => (bool) $get('basic.use_multiple_home_layouts')),
                             ),
-
-                        Actions::make([
-                            Action::make('syncCategories')
-                                ->label('Update categories from Shopify')
-                                ->icon('heroicon-o-arrow-path')
-                                ->color('gray')
-                                ->action(fn () => $this->syncCategories()),
-                        ]),
                     ]),
 
                 // Card 6.6: danger zone. Only the owner may reset, and not once the app is Live.
@@ -295,7 +328,7 @@ class StoreDetails extends AppConfigurationPage
             if ($result['empty'] ?? false) {
                 Notification::make()
                     ->title('No categories found')
-                    ->body('Your category menu in Shopify is missing or has no collections. In Shopify Admin > Navigation, add your collections to the menu named "flutter-menu", then update again.')
+                    ->body('Your store has no category menu with collections yet, so nothing was changed. Pick your categories above and press "Save categories" instead.')
                     ->warning()
                     ->send();
 
@@ -324,5 +357,105 @@ class StoreDetails extends AppConfigurationPage
                 ->danger()
                 ->send();
         }
+    }
+
+    public function loadCategoryCollections(): void
+    {
+        $tenant = $this->tenant();
+
+        $this->categoriesError = null;
+
+        if ($tenant->shopifyConnectionState() !== ShopifyConnectionState::Connected && $tenant->commercePlatform() === 'shopify') {
+            $this->categoriesLoaded = true;
+            $this->categoriesError = 'Your Shopify store isn\'t connected. Connect it above, then come back to pick your categories.';
+
+            return;
+        }
+
+        $service = app(StoreCategories::class);
+
+        try {
+            $collections = $service->collections($tenant);
+        } catch (StoreCategoriesException $e) {
+            $this->categoriesLoaded = true;
+            $this->categoriesError = $e->getMessage();
+
+            return;
+        }
+
+        // A saved category whose collection no longer exists in the store is left out.
+        $saved = array_values(array_intersect($service->selection($tenant), array_column($collections, 'id')));
+        $this->categoryCollections = app(WizardPreview::class)->orderCollections($collections, $saved);
+        $this->categoryIds = $saved;
+        $this->categoriesLoaded = true;
+    }
+
+    public function moveCategory(string $id, string $direction): void
+    {
+        $ids = array_column($this->categoryCollections, 'id');
+        $at = array_search($id, $ids, true);
+        $to = $direction === 'up' ? $at - 1 : $at + 1;
+
+        if ($at === false || ! isset($this->categoryCollections[$to])) {
+            return;
+        }
+
+        [$this->categoryCollections[$at], $this->categoryCollections[$to]] = [$this->categoryCollections[$to], $this->categoryCollections[$at]];
+    }
+
+    /** Make the ticked collections, in list order, the store's categories. Nothing is kept if the store refuses. */
+    public function saveCategories(): void
+    {
+        $tenant = $this->tenant();
+
+        if ($tenant->storeResetPending()) {
+            Notification::make()->danger()->title('Not saved')
+                ->body('Your store is being reset. Reload the page once it has finished.')->send();
+
+            return;
+        }
+
+        $ids = array_values(array_filter(
+            array_column($this->categoryCollections, 'id'),
+            fn (string $id): bool => in_array($id, $this->categoryIds, true),
+        ));
+
+        if ($ids === []) {
+            Notification::make()->danger()->title('Categories not saved')
+                ->body('Pick at least one collection to use as a category.')->send();
+
+            return;
+        }
+
+        try {
+            app(StoreCategories::class)->save($tenant, $ids);
+        } catch (StoreCategoriesException $e) {
+            Notification::make()->danger()->title('Categories not saved')
+                ->body($e->getMessage().' Your categories are unchanged.')->send();
+
+            return;
+        }
+
+        $this->categoryIds = $ids;
+
+        Notification::make()->success()->title('Categories saved')
+            ->body('Your app and your store now use these categories.')->send();
+    }
+
+    /** @return array<string, mixed> */
+    private function categoryViewData(): array
+    {
+        $tenant = $this->tenant();
+        $basic = $this->configuration()->config['basic'] ?? [];
+        $preview = app(WizardPreview::class);
+
+        return [
+            'categoriesLoaded' => $this->categoriesLoaded,
+            'categoriesError' => $this->categoriesError,
+            'categoryCollections' => $this->categoryCollections,
+            'categoryScreen' => $preview->screen($tenant, $basic),
+            'categoryAppName' => $basic['app_name'] ?? $tenant->name,
+            'categoryPreview' => $preview->categories($this->categoryCollections, $this->categoryIds),
+        ];
     }
 }

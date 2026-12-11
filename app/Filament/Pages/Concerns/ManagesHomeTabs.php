@@ -12,7 +12,7 @@ use Livewire\Attributes\Locked;
 
 /**
  * Tabs of the Home screen page: the default tab plus one per top category
- * (the store's category menu, "flutter-menu" on Shopify). A category without a tab is set up from a
+ * (the store's category menu, which the client picks on Store details). A category without a tab is set up from a
  * preset of the client's theme, by copying another tab, or empty.
  *
  * Setting a tab up (preset, copy, empty) fills its draft: a new tab stays hidden from

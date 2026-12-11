@@ -23,10 +23,10 @@
                 <div class="inline-flex items-center gap-2">
                     <h1 class="text-2xl font-bold text-gray-900">Choose your categories</h1>
                     <x-info-tip id="categories-help" label="About categories">
-                        Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles. Pick at least one. They show in the order of this list, so use the arrows to move them. Later, change them in Shopify and refresh them from Settings &rsaquo; Store details in the portal.
+                        Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles. Pick at least one. They show in the order of this list, so use the arrows to move them. Later, change them in the portal under Settings &rsaquo; Store details.
                     </x-info-tip>
                 </div>
-                <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show in your app in the order of this list. Later, you change them in Shopify and refresh them from Store details in the portal.</p>
+                <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show in your app in the order of this list. Later, you change them in the portal under Store details.</p>
             </div>
 
             @if ($loadError)
@@ -81,7 +81,7 @@
                         </div>
 
                         <p class="mt-4 text-xs text-gray-500">
-                            Use the arrows to put your categories in the order you want shoppers to see them. Later, change them in Shopify and refresh them from Settings &rsaquo; Store details in the portal.
+                            Use the arrows to put your categories in the order you want shoppers to see them. Later, change them in the portal under Settings &rsaquo; Store details.
                         </p>
                     @endif
                 </div>

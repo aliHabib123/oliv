@@ -135,7 +135,7 @@ class PortalStoreReadsTest extends TestCase
     {
         Livewire::test(StoreDetails::class)
             ->assertSee('Categories are what shoppers use to browse your store in the app')
-            ->assertSee('menu named "flutter-menu"')
+            ->assertDontSee('flutter-menu')
             ->assertSee('Show category tabs')
             ->assertSee('Update categories from Shopify')
             ->assertDontSee('main categor', false);

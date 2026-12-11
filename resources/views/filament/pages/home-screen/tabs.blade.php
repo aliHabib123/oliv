@@ -31,8 +31,9 @@
         <x-filament::callout icon="heroicon-o-information-circle" color="info">
             <x-slot name="heading">Want a tab for each category?</x-slot>
             <x-slot name="description">
-                In Shopify, add your collections to the menu named “flutter-menu”, then update your categories in
-                <x-filament::link :href="\App\Filament\Pages\Settings\StoreDetails::getUrl()">Store details</x-filament::link>.
+                Pick your categories in
+                <x-filament::link :href="\App\Filament\Pages\Settings\StoreDetails::getUrl()">Store details</x-filament::link>
+                and each one gets its own tab here.
                 Until then, shoppers see the default tab.
             </x-slot>
         </x-filament::callout>
