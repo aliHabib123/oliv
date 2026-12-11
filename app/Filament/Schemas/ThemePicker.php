@@ -54,7 +54,7 @@ class ThemePicker
     }
 
     /**
-     * Client's "App template" section for the Branding page: collapsed by default.
+     * Client's "Industry and template" section for the Branding page: collapsed by default.
      *
      * @param  Closure(): ?Tenant  $tenant  Must resolve the client from the session, never from component state.
      */

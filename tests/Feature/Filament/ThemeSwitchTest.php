@@ -21,7 +21,7 @@ use Tests\TestCase;
 
 /**
  * Card 2.3 theme picker: staff on the Client form; since card 3.22 also the client's owner or admin on
- * Branding → App template, as "Template 1", "Template 2" (never Fashion/Grocery). Switching shows which sections the new theme hides, saves theme_id,
+ * Branding → Industry and template, by industry name ("Fashion and lifestyle", "Food and grocery"; never the technical theme names). Switching shows which sections the new theme hides, saves theme_id,
  * bumps the home cache, and never deletes sections, so switching back restores them.
  *
  * Fashion allows 2 "shop by category" sections, Grocery 1; a test-only "Minimal" theme

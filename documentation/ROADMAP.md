@@ -401,10 +401,10 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] The same wording is used on the portal page where the client edits categories later
 
 **6.13 Choose an industry and a template, start with filled screens `[Portal]` `[API]`** — Ali, 11 Dec; reverses the "no template step" part of 3.22
-- [ ] A new wizard step after Connect store: choose the industry (one per theme, plain names), then a template (preview of each). Skipping is not possible: a client always leaves the wizard with a template
-- [ ] The chosen theme and template fill the client's Home screen with starter content (sections and sample content from the template, using the client's own Shopify collections and products where the section needs them), so the Home screen is never empty. Check every theme has at least one ready template and add the missing starter content
-- [ ] Branding preview (6.11) uses the chosen theme; changing the template later keeps working as in 3.22 (confirm sections that would hide)
-- [ ] Tests: each industry and template combination produces a non-empty Home; staff-set template on the Client form is used when the client skips nothing new
+- [x] A new wizard step after Connect store: choose the industry (one per theme, plain names), then a template (preview of each). Skipping is not possible: a client always leaves the wizard with a template
+- [x] The chosen theme and template fill the client's Home screen with starter content (sections and sample content from the template, using the client's own Shopify collections and products where the section needs them), so the Home screen is never empty. Check every theme has at least one ready template and add the missing starter content
+- [x] Branding preview (6.11) uses the chosen theme; changing the template later keeps working as in 3.22 (confirm sections that would hide)
+- [x] Tests: each industry and template combination produces a non-empty Home; staff-set template on the Client form is used when the client skips nothing new
 
 **6.14 One standard phone frame and previews that match the app `[Portal]`** — Ali, 11 Dec
 - [x] One shared phone-frame component (device outline, notch, status bar, safe area, fixed screen size) used by every preview: Home screen, welcome screens, landing pages, notifications, theme/template previews, Branding and every wizard step. Today each view builds its own frame (`.yc-phone` in some, other markup elsewhere); no preview keeps its own
