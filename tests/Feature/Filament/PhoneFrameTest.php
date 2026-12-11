@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 /**
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class PhoneFrameTest extends TestCase
 {
+    use ChoosesTemplate;
     use MakesPortalUsers;
     use RefreshDatabase;
 
@@ -35,6 +37,7 @@ class PhoneFrameTest extends TestCase
         $this->setUpPortal();
 
         $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
+        $this->seedConfig($this->tenant);
         $this->actingAs($this->makeClient($this->tenant));
     }
 

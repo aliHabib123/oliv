@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\ChoosesTemplate;
 use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
 
@@ -30,6 +31,7 @@ use Tests\TestCase;
  */
 class HomeScreenHardeningTest extends TestCase
 {
+    use ChoosesTemplate;
     use MakesPortalUsers;
     use RefreshDatabase;
 
@@ -55,6 +57,7 @@ class HomeScreenHardeningTest extends TestCase
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', 'fashion')->value('id'),
         ]);
+        $this->seedConfig($this->tenant);
 
         $this->tab = HomeTab::create([
             'tenant_id' => $this->tenant->id,
@@ -284,7 +287,7 @@ class HomeScreenHardeningTest extends TestCase
         $html = view('filament.components.theme-switch-confirm', ['hidden' => []])->render();
 
         // Clients see this too (card 3.22), so no theme names.
-        $this->assertStringContainsString("Banners and tiles you uploaded are cropped to your current template's shapes", $html);
+        $this->assertStringContainsString("Banners and tiles you uploaded are cropped to your current industry's shapes", $html);
         $this->assertStringContainsString('upload them again on the Home screen so they fit the new one', $html);
         $this->assertStringNotContainsString('Fashion', $html);
     }

@@ -9,10 +9,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 class BrandingOnboardingTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -28,6 +30,7 @@ class BrandingOnboardingTest extends TestCase
             'shopify_admin_token' => 'shpat_x',
             'shopify_storefront_token' => 'sft_x',
         ]);
+        $this->seedConfig($this->tenant);
     }
 
     public function test_show_requires_signed_url(): void

@@ -7,10 +7,12 @@ use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 class StoreInfoOnboardingTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -25,6 +27,7 @@ class StoreInfoOnboardingTest extends TestCase
             'shopify_shop_domain' => 'mystore.myshopify.com',
             'shopify_admin_token' => 'shpat_x',
         ]);
+        $this->seedConfig($this->tenant);
     }
 
     public function test_show_requires_signed_url(): void
@@ -93,7 +96,7 @@ class StoreInfoOnboardingTest extends TestCase
             ])
             ->assertSessionDoesntHaveErrors(['static_pages.return_policy']);
 
-        $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first());
+        $this->assertSame(['onboarding' => ['template' => ['preset_id' => 1]]], AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config);
     }
 
     public function test_finish_requires_signed_url(): void
@@ -103,10 +106,7 @@ class StoreInfoOnboardingTest extends TestCase
 
     public function test_finish_renders_completion(): void
     {
-        AppConfiguration::create([
-            'tenant_id' => $this->tenant->id,
-            'config' => ['basic' => ['app_name' => 'Cela Vogue']],
-        ]);
+        $this->seedConfig($this->tenant->id, ['basic' => ['app_name' => 'Cela Vogue']]);
 
         $this->get(FinishController::signedShowUrl($this->tenant))
             ->assertOk()

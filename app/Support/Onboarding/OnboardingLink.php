@@ -75,6 +75,12 @@ final class OnboardingLink
         };
     }
 
+    /** Card 6.13: the client saved a template (the Template step), so their Home screen has starter content. */
+    public static function hasTemplate(Tenant $tenant): bool
+    {
+        return filled(Arr::get(self::config($tenant), 'onboarding.template.preset_id'));
+    }
+
     public static function isCompleted(Tenant $tenant): bool
     {
         return filled(Arr::get(self::config($tenant), 'onboarding.completed_at'));

@@ -15,6 +15,7 @@ use App\Models\Theme;
 use App\Models\User;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Support\Onboarding\OnboardingLink;
+use Database\Seeders\StarterPresetSeeder;
 use Filament\Notifications\Livewire\Notifications;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -22,6 +23,7 @@ use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 /**
@@ -31,6 +33,7 @@ use Tests\TestCase;
  */
 class OnboardingLinksTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -40,6 +43,7 @@ class OnboardingLinksTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->seed(StarterPresetSeeder::class);
 
         config()->set('services.shopify.client_id', 'test-client-id');
         config()->set('services.shopify.client_secret', 'test-secret');
@@ -51,6 +55,7 @@ class OnboardingLinksTest extends TestCase
         }
 
         $this->tenant = Tenant::create(['name' => 'Victim Store', 'status' => 'active']);
+        $this->seedConfig($this->tenant);
     }
 
     public static function steps(): array
@@ -202,7 +207,7 @@ class OnboardingLinksTest extends TestCase
             ]]]),
         ]);
         $this->connect($this->tenant);
-        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['onboarding' => ['completed_at' => now()->toIso8601String()]]]);
+        $this->seedConfig($this->tenant->id, ['onboarding' => ['completed_at' => now()->toIso8601String()]]);
         $this->actingAs($this->user('super_admin'));
 
         $this->get(ShopifyOnboardingController::signedShowUrl($this->tenant))->assertOk()->assertSee('Connect a different store');
@@ -239,10 +244,7 @@ class OnboardingLinksTest extends TestCase
     public function test_completed_onboarding_redirects_to_the_portal_and_saves_nothing(): void
     {
         $this->connect($this->tenant);
-        AppConfiguration::create([
-            'tenant_id' => $this->tenant->id,
-            'config' => ['basic' => ['app_name' => 'Live App'], 'onboarding' => ['completed_at' => now()->toIso8601String()]],
-        ]);
+        $this->seedConfig($this->tenant->id, ['basic' => ['app_name' => 'Live App'], 'onboarding' => ['completed_at' => now()->toIso8601String()]]);
         $theme = $this->tenant->fresh()->theme_id;
 
         foreach ([
@@ -269,7 +271,7 @@ class OnboardingLinksTest extends TestCase
     public function test_the_owner_may_still_open_the_shopify_step_after_completion(): void
     {
         $this->connect($this->tenant);
-        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['onboarding' => ['completed_at' => now()->toIso8601String()]]]);
+        $this->seedConfig($this->tenant->id, ['onboarding' => ['completed_at' => now()->toIso8601String()]]);
 
         $this->actingAs($this->user('owner', $this->tenant))
             ->get(ShopifyOnboardingController::signedShowUrl($this->tenant))
@@ -296,6 +298,9 @@ class OnboardingLinksTest extends TestCase
             // Card 3.14: connecting subscribes the store to the webhooks YottoCode handles.
             $mock->shouldReceive('syncWebhookSubscriptions')->once()->andReturn([]);
         });
+
+        // A client who has not chosen a template yet.
+        AppConfiguration::where('tenant_id', $this->tenant->id)->delete();
 
         // Staff picked the template on the Client form; the Template step (card 6.13) preselects it.
         $this->tenant->update(['theme_id' => Theme::where('key', 'grocery')->value('id')]);

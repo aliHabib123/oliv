@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\Billing\StripeBilling;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Support\Onboarding\OnboardingLink;
+use Database\Seeders\StarterPresetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -49,6 +50,7 @@ class SignupEndToEndTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->seed(StarterPresetSeeder::class);
         Mail::fake();
 
         config()->set('services.stripe.webhook_secret', 'whsec_test');

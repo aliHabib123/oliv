@@ -6,18 +6,19 @@ use App\Http\Controllers\Onboarding\BrandingController;
 use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
-use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Services\Onboarding\WizardPreview;
 use App\Services\Shopify\ShopifyAdminService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Mockery\MockInterface;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 /** Card 6.11: every sign-up step has a short description and a phone preview that reads the form's own values. */
 class WizardStepPreviewTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -32,6 +33,7 @@ class WizardStepPreviewTest extends TestCase
             'shopify_shop_domain' => 'mystore.myshopify.com',
             'shopify_admin_token' => 'shpat_x',
         ]);
+        $this->seedConfig($this->tenant);
     }
 
     private function collections(): array
@@ -53,9 +55,9 @@ class WizardStepPreviewTest extends TestCase
 
     public function test_branding_step_has_a_description_and_a_preview_with_the_forms_values(): void
     {
-        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => [
+        $this->seedConfig($this->tenant->id, ['basic' => [
             'app_name' => 'Acme Shop', 'primary_color' => '#112233', 'secondary_color' => '#aabbcc',
-        ]]]);
+        ]]);
 
         $this->get(BrandingController::signedShowUrl($this->tenant))
             ->assertOk()
@@ -82,9 +84,9 @@ class WizardStepPreviewTest extends TestCase
 
     public function test_categories_step_has_a_description_and_previews_the_selected_collections_in_order(): void
     {
-        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => [
+        $this->seedConfig($this->tenant->id, [
             'categories' => ['collection_ids' => ['c3', 'c1']],
-        ]]);
+        ]);
         $this->mock(ShopifyAdminService::class, fn (MockInterface $mock) => $mock->shouldReceive('getCollections')->andReturn($this->collections()));
 
         $html = $this->get(CategoriesController::signedShowUrl($this->tenant))
@@ -173,11 +175,11 @@ class WizardStepPreviewTest extends TestCase
 
     public function test_store_info_step_has_a_description_and_a_preview_of_the_filled_fields(): void
     {
-        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => [
+        $this->seedConfig($this->tenant->id, [
             'contact' => ['email' => 'hi@example.com'],
             'social_media' => ['instagram' => 'https://instagram.com/acme'],
             'static_pages' => ['privacy_policy' => 'https://example.com/privacy', 'return_policy' => 'https://example.com/returns'],
-        ]]);
+        ]);
 
         $html = $this->get(StoreInfoController::signedShowUrl($this->tenant))
             ->assertOk()

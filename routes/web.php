@@ -11,6 +11,7 @@ use App\Http\Controllers\PaymentTestRunController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TenantAddonController;
 use App\Http\Middleware\EnsureOnboardingOpen;
+use App\Http\Middleware\EnsureTemplateChosen;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -63,6 +64,8 @@ Route::get('/payments/test-runs/{run}/open', [PaymentTestRunController::class, '
 // callback is verified via state + HMAC instead (Shopify cannot carry our signature).
 Route::prefix('onboarding')->name('onboarding.')->group(function () {
     $open = EnsureOnboardingOpen::class;
+    // Card 6.13: steps after Template need a saved template.
+    $template = EnsureTemplateChosen::class;
     $ownerMayReconnect = EnsureOnboardingOpen::class.':'.EnsureOnboardingOpen::ALLOW_OWNER;
 
     // Step 1: connect Shopify.
@@ -87,31 +90,31 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
     // Step 3: branding (app name, logo, colors) — pre-filled from Shopify brand assets.
     Route::get('/{tenant}/branding', [BrandingController::class, 'show'])
         ->name('branding.show')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $template]);
     Route::post('/{tenant}/branding', [BrandingController::class, 'save'])
         ->name('branding.save')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $template]);
 
     // Step 4: categories — pick collections; builds the Shopify `flutter-menu`.
     Route::get('/{tenant}/categories', [CategoriesController::class, 'show'])
         ->name('categories.show')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $template]);
     Route::post('/{tenant}/categories', [CategoriesController::class, 'save'])
         ->name('categories.save')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $template]);
 
     // Step 5: store info — contact, social, policy URLs (all optional). Saving completes onboarding.
     Route::get('/{tenant}/store-info', [StoreInfoController::class, 'show'])
         ->name('store-info.show')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $template]);
     Route::post('/{tenant}/store-info', [StoreInfoController::class, 'save'])
         ->name('store-info.save')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $template]);
 
     // Step 6: finish — completion screen (read-only, so it stays reachable after completion).
     Route::get('/{tenant}/finish', [FinishController::class, 'show'])
         ->name('finish.show')
-        ->middleware('signed');
+        ->middleware(['signed', $template]);
 });
 
 // Tenant addon routes (requires authentication)

@@ -8,10 +8,12 @@ use App\Models\Tenant;
 use App\Services\Shopify\ShopifyAdminService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery\MockInterface;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 class CategoriesOnboardingTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -26,6 +28,7 @@ class CategoriesOnboardingTest extends TestCase
             'shopify_shop_domain' => 'mystore.myshopify.com',
             'shopify_admin_token' => 'shpat_x',
         ]);
+        $this->seedConfig($this->tenant);
     }
 
     private function collections(): array

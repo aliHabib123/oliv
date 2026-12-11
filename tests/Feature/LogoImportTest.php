@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 /**
@@ -22,6 +23,7 @@ use Tests\TestCase;
  */
 class LogoImportTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -45,6 +47,7 @@ class LogoImportTest extends TestCase
             'shopify_admin_token' => 'shpat_x',
             'shopify_storefront_token' => 'sft_x',
         ]);
+        $this->seedConfig($this->tenant);
 
         // DNS answers come from $this->dns, so a test can point a host at any address.
         $this->app->instance(RemoteLogoImporter::class, new class(fn (string $host): array => $this->dns[$host] ?? []) extends RemoteLogoImporter
@@ -216,7 +219,7 @@ class LogoImportTest extends TestCase
         $this->post(BrandingController::signedSaveUrl($this->tenant), ['app_name' => 'My App', 'logo' => $disguised])
             ->assertSessionHasErrors('logo');
 
-        $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first());
+        $this->assertSame(['onboarding' => ['template' => ['preset_id' => 1]]], AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config);
     }
 
     public function test_uploaded_logos_over_4000_px_a_side_are_refused(): void
