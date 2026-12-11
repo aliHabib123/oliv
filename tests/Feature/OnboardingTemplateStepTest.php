@@ -17,9 +17,11 @@ use App\Services\Home\SectionValidator;
 use App\Services\Home\StarterHome;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Support\Onboarding\OnboardingLink;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\StarterPresetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -40,6 +42,7 @@ class OnboardingTemplateStepTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->seed(StarterPresetSeeder::class);
 
         $this->tenant = Tenant::create([
             'name' => 'Test Store',
@@ -111,6 +114,7 @@ class OnboardingTemplateStepTest extends TestCase
     {
         Http::fake(['*' => Http::response(['data' => ['shop' => ['name' => 'Store']]])]);
         $this->mock(ShopifyAdminService::class, fn (MockInterface $mock) => $mock->shouldReceive('getCollections')->andReturn([]));
+        $this->post(TemplateController::signedSaveUrl($this->tenant), ['template' => $this->template('fashion')->id]);
 
         foreach ([
             ShopifyOnboardingController::signedShowUrl($this->tenant),
@@ -393,6 +397,110 @@ class OnboardingTemplateStepTest extends TestCase
 
         $config->refresh()->update(['config' => [...$config->config, 'onboarding' => [...$config->config['onboarding'], 'completed_at' => now()->toIso8601String()]]]);
         $this->assertNull($step());
+    }
+
+    public function test_steps_after_template_send_a_client_without_a_saved_template_back_to_it(): void
+    {
+        Http::fake(['*' => Http::response(['data' => ['shop' => ['name' => 'Store']]])]);
+
+        foreach ([
+            fn () => $this->get(BrandingController::signedShowUrl($this->tenant)),
+            fn () => $this->post(BrandingController::signedSaveUrl($this->tenant), ['app_name' => 'Acme']),
+            fn () => $this->get(CategoriesController::signedShowUrl($this->tenant)),
+            fn () => $this->post(CategoriesController::signedSaveUrl($this->tenant), ['selected_ids' => ['c1']]),
+            fn () => $this->get(StoreInfoController::signedShowUrl($this->tenant)),
+            fn () => $this->post(StoreInfoController::signedSaveUrl($this->tenant), []),
+            fn () => $this->get(OnboardingLink::to('onboarding.finish.show', $this->tenant)),
+        ] as $request) {
+            $request()->assertRedirectContains('/onboarding/'.$this->tenant->id.'/template');
+        }
+
+        // Nothing was saved, so onboarding can't complete with an empty Home.
+        $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first());
+        $this->assertFalse(OnboardingLink::isCompleted($this->tenant));
+
+        $this->post(TemplateController::signedSaveUrl($this->tenant), ['template' => $this->template('fashion')->id]);
+
+        $this->get(BrandingController::signedShowUrl($this->tenant))->assertOk();
+        $this->get(OnboardingLink::to('onboarding.finish.show', $this->tenant))->assertOk();
+    }
+
+    public function test_an_unusable_template_is_reported_not_saved_as_chosen(): void
+    {
+        Log::spy();
+        $broken = Preset::create([
+            'name' => 'Broken',
+            'theme_id' => $this->theme('fashion')->id,
+            'is_active' => true,
+            // Fashion has no banner grid, so this fails validation against the theme.
+            'sections' => [['type' => 'banner_grid', 'props' => []]],
+        ]);
+
+        $this->from(TemplateController::signedShowUrl($this->tenant))
+            ->post(TemplateController::signedSaveUrl($this->tenant), ['template' => $broken->id])
+            ->assertRedirect(TemplateController::signedShowUrl($this->tenant))
+            ->assertSessionHasErrors(['template' => "We couldn't set up your Home screen with this template. Try another one, or contact support if it keeps happening."])
+            ->assertSessionMissing('status');
+
+        Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context) => str_contains($message, 'Starter template') && $context['preset_id'] === $broken->id)->once();
+        $this->assertNull(AppConfiguration::where('tenant_id', $this->tenant->id)->first());
+        $this->assertNull($this->defaultTab());
+        $this->assertFalse(OnboardingLink::hasTemplate($this->tenant));
+    }
+
+    public function test_the_message_is_accurate_when_the_clients_edited_home_is_kept(): void
+    {
+        HomeTab::create(['tenant_id' => $this->tenant->id, 'is_default' => true, 'name' => 'Default tab', 'status' => 'active', 'sections' => [['id' => 'mine']]]);
+
+        $this->post(TemplateController::signedSaveUrl($this->tenant), ['template' => $this->template('fashion')->id])
+            ->assertRedirectContains('/branding')
+            ->assertSessionHas('status', 'Your template has been saved. Your Home screen was left as you edited it.');
+
+        $this->assertSame([['id' => 'mine']], $this->defaultTab()->sections);
+        $this->assertTrue(OnboardingLink::hasTemplate($this->tenant));
+    }
+
+    public function test_db_seed_on_an_empty_migrated_database_gives_the_four_starter_templates_once(): void
+    {
+        $this->assertSame(4, Preset::count()); // seeded in setUp
+        Preset::query()->delete();
+        $this->assertSame(0, Preset::count());
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(4, Preset::count());
+        $this->assertEqualsCanonicalizing(['Classic', 'Showcase', 'Fresh market', 'Weekly deals'], Preset::pluck('name')->all());
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(4, Preset::count());
+    }
+
+    public function test_a_preset_with_staff_built_blocks_uses_them_over_its_starter_sections(): void
+    {
+        $theme = $this->theme('fashion');
+        $both = Preset::create([
+            'name' => 'Both',
+            'theme_id' => $theme->id,
+            'is_active' => true,
+            'layout_json' => json_encode([['type' => 'new_releases', 'data' => ['title' => 'Staff made', 'limit' => 4]]]),
+            'sections' => StarterPresetSeeder::templates()['fashion'][0]['sections'],
+        ]);
+
+        $sections = $both->startingSections($this->tenant);
+
+        $this->assertCount(1, $sections);
+        $this->assertSame('product_rail', $sections[0]['type']);
+        $this->assertSame('Staff made', $sections[0]['props']['title']['en']);
+
+        // Empty staff blocks fall back to the starter sections.
+        $both->update(['layout_json' => '[]']);
+        $this->assertGreaterThan(1, count($both->fresh()->startingSections($this->tenant)));
+
+        // No content at all: not available.
+        $none = Preset::create(['name' => 'Empty', 'theme_id' => $theme->id, 'is_active' => true]);
+        $this->assertNull($none->startingSections($this->tenant));
+        $this->assertNotContains($none->id, Preset::availableForTheme($theme->id)->pluck('id')->all());
     }
 
     public function test_a_theme_set_by_staff_alone_is_not_a_chosen_template(): void
