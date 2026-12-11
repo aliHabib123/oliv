@@ -74,6 +74,24 @@ class Theme extends Model
         return static::where('key', self::DEFAULT_KEY)->first();
     }
 
+    /** Card 6.13: what a client picks at sign-up, by theme key: [industry name, who it suits]. */
+    private const INDUSTRIES = [
+        'fashion' => ['Fashion and lifestyle', 'Clothing, shoes, accessories, beauty, home and gifts.'],
+        'grocery' => ['Food and grocery', 'Supermarkets, fresh food, drinks and everyday essentials.'],
+    ];
+
+    /** The industry name the sign-up Template step shows (one per theme); a new theme shows its own name until it is listed above. */
+    public function industryLabel(): string
+    {
+        return self::INDUSTRIES[$this->key][0] ?? $this->name;
+    }
+
+    /** One line on the kind of store this industry suits. */
+    public function industryHint(): ?string
+    {
+        return self::INDUSTRIES[$this->key][1] ?? null;
+    }
+
     /**
      * The name clients see (card 3.22): "Template 1", "Template 2", … in the order themes were
      * added. Theme names ("Fashion", "Grocery") are staff-facing only; a client's store isn't

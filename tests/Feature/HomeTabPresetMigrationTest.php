@@ -90,7 +90,8 @@ class HomeTabPresetMigrationTest extends TestCase
         Artisan::call('migrate');
 
         $themes = DB::table('themes')->pluck('key', 'id');
-        $mapped = DB::table('presets')->pluck('theme_id', 'name')->map(fn ($id) => $id === null ? null : $themes[$id]);
+        // The starter templates of card 6.13 are added by a later migration; only the converted rows are checked here.
+        $mapped = DB::table('presets')->whereIn('name', array_keys($rows))->pluck('theme_id', 'name')->map(fn ($id) => $id === null ? null : $themes[$id]);
 
         $this->assertSame([
             'Fashion' => 'fashion',

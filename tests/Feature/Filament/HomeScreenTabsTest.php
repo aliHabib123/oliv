@@ -124,6 +124,24 @@ class HomeScreenTabsTest extends TestCase
             ->assertJsonPath('sections.0.type', 'product_rail');
     }
 
+    public function test_starting_from_a_starter_template_fills_the_draft_with_its_sections(): void
+    {
+        $starter = Preset::where('theme_id', $this->tenant->theme_id)->whereNotNull('sections')->orderBy('id')->firstOrFail();
+
+        Livewire::test(HomeScreen::class)
+            ->call('selectTab', 'women')
+            ->assertSee($starter->name)
+            ->call('startFromPreset', $starter->id)
+            ->assertNotified('Preset applied');
+
+        $tab = HomeTab::where('tenant_id', $this->tenant->id)->forCategory('women')->firstOrFail();
+
+        $this->assertNotEmpty($tab->draft_sections);
+        $this->assertContains('shop_by_category', array_column($tab->draft_sections, 'type'));
+        $this->assertSame([], $tab->sections);
+        $this->assertNull($tab->published_at);
+    }
+
     public function test_presets_of_another_theme_cannot_be_applied(): void
     {
         $grocery = $this->preset('Grocery look', 'grocery');

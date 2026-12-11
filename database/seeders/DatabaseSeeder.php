@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(ThemeSeeder::class);
+        $this->call(StarterPresetSeeder::class);
 
         $superAdminRole = Role::firstOrCreate([
             'name' => 'super_admin',

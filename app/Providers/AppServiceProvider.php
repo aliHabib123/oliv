@@ -8,6 +8,7 @@ use App\Http\Responses\PortalLoginResponse;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
 use App\Services\PublishChecklist;
 use BladeUI\Icons\Factory as IconFactory;
@@ -29,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
 
         // One snapshot of every client per request, shared by the three staff Overview widgets.
         $this->app->scoped(StaffOverview::class);
+        $this->app->scoped(StarterHome::class);
 
         // The current request's client store; tests can swap this binding for a fake.
         $this->app->bind(CommerceProvider::class, function ($app) {

@@ -7,7 +7,6 @@ use App\Models\Preset;
 use App\Models\Tenant;
 use App\Services\CategorySyncService;
 use App\Services\Home\HomeStoreHealth;
-use App\Services\Home\LegacyBlockConverter;
 use Filament\Notifications\Notification;
 use Livewire\Attributes\Locked;
 
@@ -17,7 +16,7 @@ use Livewire\Attributes\Locked;
  * preset of the client's theme, by copying another tab, or empty.
  *
  * Setting a tab up (preset, copy, empty) fills its draft: a new tab stays hidden from
- * shoppers until its first publish. Presets are legacy blocks, converted to sections.
+ * shoppers until its first publish. Presets are legacy blocks converted to sections, or starter sections (Preset::startingSections()).
  *
  * Used by HomeScreen, which owns the section editor for the selected tab.
  */
@@ -195,15 +194,15 @@ trait ManagesHomeTabs
     public function startFromPreset(int $presetId): void
     {
         $preset = Preset::query()->availableFor($this->resolveTenant())->find($presetId);
-        $blocks = $preset?->blocks();
+        $sections = $preset?->startingSections($this->resolveTenant());
 
-        if ($blocks === null) {
+        if ($sections === null) {
             $this->notifyFailure('This preset isn’t available for your app.');
 
             return;
         }
 
-        $this->fillActiveTab($this->fromLegacyBlocks($blocks));
+        $this->fillActiveTab($sections);
 
         Notification::make()
             ->title('Preset applied')
@@ -238,17 +237,6 @@ trait ManagesHomeTabs
     }
 
     /**
-     * Sections for a tab that starts from legacy blocks (presets).
-     *
-     * @param  array<int|string, mixed>  $blocks
-     * @return list<array<string, mixed>>
-     */
-    private function fromLegacyBlocks(array $blocks): array
-    {
-        return array_values(app(LegacyBlockConverter::class)->convert($blocks, ['tenant_id' => $this->resolveTenant()->id], $this->resolveTenant()->defaultLanguage()));
-    }
-
-    /**
      * Shows or hides the active category tab in the app. Hidden tabs fall back to the default tab.
      */
     public function toggleShown(): void
@@ -277,9 +265,8 @@ trait ManagesHomeTabs
     public function previewPreset(int $presetId): void
     {
         $preset = Preset::query()->availableFor($this->resolveTenant())->find($presetId);
-        $blocks = $preset?->blocks();
 
-        $this->openPreview($preset?->name ?? '', $blocks === null ? null : $this->fromLegacyBlocks($blocks));
+        $this->openPreview($preset?->name ?? '', $preset?->startingSections($this->resolveTenant()));
     }
 
     public function previewTab(int $tabId): void
