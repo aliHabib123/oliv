@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
 use App\Services\Home\LegacyBlockConverter;
+use Database\Seeders\StarterPresetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -37,6 +38,7 @@ class HomeScreenTabsTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->seed(StarterPresetSeeder::class);
         Http::preventStrayRequests();
         Http::fake(['*/graphql.json' => Http::response(['data' => ['menu' => ['items' => [
             ['id' => 'gid://shopify/MenuItem/1', 'title' => 'Women', 'type' => 'COLLECTION', 'url' => 'https://shop.example.com/collections/women', 'resource' => ['id' => 'gid://shopify/Collection/1', 'handle' => 'women', 'title' => 'Women']],

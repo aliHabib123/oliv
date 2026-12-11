@@ -1,15 +1,14 @@
 <?php
 
-use Database\Seeders\StarterPresetSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * Card 6.13: a template (preset) can hold ready-made Home sections ("sections", contracts
- * sections v1) and a short description for the sign-up Template step. Then every theme gets its
- * starter templates through the idempotent StarterPresetSeeder: only missing ones are added,
- * existing presets (staff edited) are never changed. down() drops the two columns.
+ * sections v1) and a short description for the sign-up Template step. Columns only: the starter
+ * templates come from StarterPresetSeeder (DatabaseSeeder on a fresh install; once on an existing
+ * database with `php artisan db:seed --class=StarterPresetSeeder`). down() drops the two columns.
  */
 return new class extends Migration
 {
@@ -21,8 +20,6 @@ return new class extends Migration
                 $table->json('sections')->nullable()->after('layout_json');
             });
         }
-
-        (new StarterPresetSeeder)->run();
     }
 
     public function down(): void
