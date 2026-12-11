@@ -164,4 +164,17 @@ class PhoneFrameTest extends TestCase
         $this->assertStringContainsString('yc-app-tile-category', $html);
         $this->assertStringContainsString('yc-app-shop', $html);
     }
+
+    public function test_the_whole_preview_look_lives_in_phone_frame_css_in_one_cascade(): void
+    {
+        $theme = file_get_contents(resource_path('css/filament/admin/theme.css'));
+        $frame = file_get_contents(public_path('css/phone-frame.css'));
+
+        // Unlayered CSS beats @layer CSS, so a preview rule left in the theme would lose to the base rules.
+        $this->assertDoesNotMatchRegularExpression('/\.yc-welcome|\.yc-landing-(appbar|banner|chip|heart|grid)|\.yc-app-(?!template|status)[a-z-]+\s*[{,>]/', $theme);
+
+        foreach (['.yc-welcome-body', '.yc-landing-banner-text', '.yc-landing-grid', '.yc-app-note'] as $selector) {
+            $this->assertGreaterThan(strpos($frame, '.yc-app-card {'), strpos($frame, $selector.' {'), $selector.' must come after the base rules');
+        }
+    }
 }

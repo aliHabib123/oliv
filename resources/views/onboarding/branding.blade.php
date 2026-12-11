@@ -60,7 +60,6 @@
                         <label for="app_name" class="block text-sm font-medium text-gray-700 mb-2">App name</label>
                         <input type="text" name="app_name" id="app_name"
                             value="{{ old('app_name', $appName) }}"
-                           
                             class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 @error('app_name') ring-1 ring-red-400 @enderror"
                             style="--tw-ring-color: var(--yc-blue-strong);" required>
                         @error('app_name') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror

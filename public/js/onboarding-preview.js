@@ -115,6 +115,12 @@
                 empty.hidden = chosen.length > 0;
             }
 
+            // The arrows need this script, so they only show once it runs.
+            list.querySelectorAll('[data-wz-controls]').forEach(function (controls) {
+                controls.classList.remove('hidden');
+                controls.classList.add('flex');
+            });
+
             list.addEventListener('change', draw);
 
             // Moving a row moves its tick box with it, so the order that is saved is the order on the page.

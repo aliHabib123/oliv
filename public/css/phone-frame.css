@@ -821,3 +821,266 @@
     text-transform: uppercase;
     color: #9ca3af;
 }
+
+/*
+ * Portal-only preview overrides (landing page, welcome screens, muted sections and notes). They sit after the
+ * base .yc-app-* rules above so one file, one cascade, decides how every preview looks (card 6.11).
+ */
+/* Phone preview: app bar, banner, chips and the product grid under the sections. */
+.yc-landing-appbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: -0.75rem;
+    padding-inline: var(--yc-app-space-md, 16px);
+}
+
+.yc-landing-appbar-title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.yc-landing-banner {
+    & .yc-app-media {
+        border-radius: 0;
+    }
+}
+
+.yc-landing-banner-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--yc-app-space-sm, 8px);
+    padding-inline: var(--yc-app-space-md, 16px);
+    text-align: center;
+
+    & .yc-app-body {
+        color: var(--yc-app-text-secondary);
+    }
+
+    & .yc-app-button {
+        align-self: center;
+        margin-top: var(--yc-app-space-sm, 8px);
+        padding: 0.9rem 1.6rem;
+        font-size: var(--yc-app-body-size, 14px);
+    }
+}
+
+.yc-landing-chips {
+    gap: 0.375rem;
+}
+
+.yc-landing-chip {
+    flex: none;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--yc-app-border);
+    border-radius: var(--yc-app-radius-lg);
+    font-size: var(--yc-app-body-size, 14px);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* The selected chip uses the theme's selected-tab colour role, like the app's tabs. */
+.yc-landing-chip-on {
+    border-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+    background-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+    color: var(--yc-app-on-role-selected-tab, var(--yc-app-on-primary));
+    font-weight: 600;
+}
+
+.yc-landing-heart {
+    position: absolute;
+    top: 0.5rem;
+    inset-inline-end: 0.5rem;
+    display: flex;
+    width: 2rem;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--yc-app-surface);
+    color: var(--yc-app-text-primary);
+    font-size: 1rem;
+}
+
+.yc-landing-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+
+    & .yc-app-card {
+        flex: none;
+        text-align: center;
+
+        & .yc-app-media {
+            aspect-ratio: var(--yc-app-ratio-product, 3 / 4);
+        }
+
+        & .yc-app-price s {
+            margin-inline: 0 0.375rem;
+        }
+    }
+}
+
+/* Phone preview of the welcome screens. */
+.yc-app-ratio-welcome { aspect-ratio: var(--yc-app-ratio-welcome, 3 / 4); }
+
+/* The app's welcome screens: full-width picture on top (60% of the screen, a third for the
+   benefits banner), text and controls inside 24px side margins. */
+.yc-welcome {
+    gap: 0;
+    padding-bottom: 1.25rem;
+}
+
+.yc-welcome-off {
+    top: 2.75rem;
+}
+
+.yc-welcome-screen {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.yc-welcome-body {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: 0.75rem;
+
+    & > .yc-app-media {
+        flex: none;
+        height: 60%;
+        aspect-ratio: auto;
+        border-radius: 0;
+    }
+}
+
+.yc-welcome-controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-inline: var(--yc-app-space-lg, 1.5rem);
+
+    & .yc-welcome-button {
+        flex: 1 1 auto;
+    }
+}
+
+.yc-welcome-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding-inline: var(--yc-app-space-lg, 1.5rem);
+    text-align: center;
+
+    & p {
+        color: var(--yc-app-text-secondary);
+    }
+}
+
+.yc-welcome-body > .yc-welcome-banner {
+    height: 34%;
+}
+
+.yc-welcome-screen > .yc-welcome-button {
+    align-self: stretch;
+    margin-inline: var(--yc-app-space-lg, 1.5rem);
+}
+
+.yc-welcome-button {
+    text-align: center;
+}
+
+.yc-welcome-skip {
+    font-size: var(--yc-app-label-size, 12px);
+    color: var(--yc-app-text-secondary);
+}
+
+.yc-welcome .yc-app-dot-on {
+    width: 1.1rem;
+}
+
+.yc-welcome .yc-app-dots button {
+    padding: 0;
+    cursor: pointer;
+}
+
+.yc-welcome-benefits {
+    display: grid;
+    gap: 0.625rem;
+    padding-inline: var(--yc-app-space-lg, 1.5rem);
+
+    & li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.625rem;
+    }
+}
+
+.yc-welcome-benefit-icon {
+    display: flex;
+    flex: 0 0 2rem;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--yc-app-surface);
+    color: var(--yc-app-primary);
+
+    & svg {
+        width: 1.125rem;
+        height: 1.125rem;
+    }
+}
+
+.yc-welcome-benefit-text {
+    display: grid;
+    gap: 0.125rem;
+}
+
+/* Hidden, scheduled or empty: still drawn, greyed, with a note. */
+.yc-app-section-muted > :not(.yc-app-note) {
+    opacity: 0.4;
+    filter: grayscale(1);
+}
+
+/* Sits on top of the section, so the layout stays as shoppers would see it. */
+.yc-app-note {
+    position: absolute;
+    top: 0.5rem;
+    inset-inline-start: 0.75rem;
+    z-index: 1;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.125rem 0.5rem;
+    border-radius: 9999px;
+    background-color: var(--yc-navy);
+    color: var(--color-white);
+    font-family: var(--font-family), system-ui, sans-serif;
+    font-size: 0.6875rem;
+    font-weight: 600;
+}
+
+.yc-app-note-quiet {
+    position: static;
+    align-self: flex-start;
+    margin-inline: 1rem;
+    padding: 0;
+    background-color: transparent;
+    color: var(--yc-app-text-secondary);
+    font-weight: 400;
+}
+
+.yc-app-empty {
+    margin: auto 1.5rem;
+    text-align: center;
+    color: var(--yc-app-text-secondary);
+    font-family: var(--font-family), system-ui, sans-serif;
+    font-size: 0.875rem;
+}
