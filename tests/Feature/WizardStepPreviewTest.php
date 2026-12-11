@@ -90,7 +90,7 @@ class WizardStepPreviewTest extends TestCase
         $html = $this->get(CategoriesController::signedShowUrl($this->tenant))
             ->assertOk()
             ->assertSee('data-step-description', false)
-            ->assertSee('tabs and shortcuts shoppers use')
+            ->assertSee('what shoppers use to browse your store in the app')
             ->assertSee('data-wizard-preview="categories"', false)
             ->getContent();
 
@@ -157,7 +157,7 @@ class WizardStepPreviewTest extends TestCase
         $this->get(CategoriesController::signedShowUrl($this->tenant))
             ->assertOk()
             ->assertSee('<button type="button" aria-label="About categories" aria-expanded="false" aria-controls="categories-help"', false)
-            ->assertSee('id="categories-help" role="note" hidden', false)
+            ->assertSee('id="categories-help" role="note" tabindex="-1" hidden', false)
             ->assertSee('Escape');
     }
 

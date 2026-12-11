@@ -230,7 +230,7 @@ class StoreDetails extends AppConfigurationPage
                     ]),
 
                 Section::make('Categories and brands')
-                    ->description('Categories are the tabs and shortcuts shoppers use to browse your store. They show at the top of your Home screen and as "Shop by category" tiles, in the order of your category menu in Shopify. You chose them when you set up the app; change them in Shopify, then use "Update categories from Shopify".')
+                    ->description('Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles, in the order of your category menu. To change them, go to Shopify Admin > Navigation, add your collections to the menu named "flutter-menu", then press "Update categories from Shopify" below.')
                     ->schema([
                         Checkbox::make('basic.show_brands')
                             ->label('Show brands')

@@ -1,5 +1,5 @@
 {{-- Categories step: the ticked collections as the app's category tabs and tiles, in list order. --}}
-<x-wizard-phone kind="categories" :screen="$screen" label="How it looks in your app">
+<x-wizard-phone kind="categories" :screen="$screen" label="Example of how categories can look">
     <div class="yc-app-topbar">
         <span class="yc-app-title yc-app-topbar-name">{{ $appName }}</span>
     </div>

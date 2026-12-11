@@ -40,13 +40,13 @@
             </div>
 
             <div class="text-center mb-6">
-                <h1 class="text-2xl font-bold text-gray-900 inline-flex items-center gap-2">
-                    Choose your categories
+                <div class="inline-flex items-center gap-2">
+                    <h1 class="text-2xl font-bold text-gray-900">Choose your categories</h1>
                     <x-info-tip id="categories-help" label="About categories">
-                        Categories are the tabs and shortcuts shoppers use to browse your store. They show as tabs at the top of your Home screen and as the "Shop by category" tiles below it. Pick at least one. They show in the order of this list, so use the arrows to move them. You can change them any time in the portal under Settings &rsaquo; Store details.
+                        Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles. Pick at least one. They show in the order of this list, so use the arrows to move them. Later, change them in Shopify and refresh them from Settings &rsaquo; Store details in the portal.
                     </x-info-tip>
-                </h1>
-                <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show as tabs and tiles on your app's Home screen, in the order of this list. You can change them later in the portal.</p>
+                </div>
+                <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show in your app in the order of this list. Later, you change them in Shopify and refresh them from Store details in the portal.</p>
             </div>
 
             @if ($loadError)
@@ -101,7 +101,7 @@
                         </div>
 
                         <p class="mt-4 text-xs text-gray-500">
-                            Use the arrows to put your categories in the order you want shoppers to see them. You can change them later in the portal, under Settings &rsaquo; Store details.
+                            Use the arrows to put your categories in the order you want shoppers to see them. Later, change them in Shopify and refresh them from Settings &rsaquo; Store details in the portal.
                         </p>
                     @endif
                 </div>
