@@ -412,9 +412,9 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Screenshots of every preview in the card notes; wizard steps (6.11) and the template step (6.13) use this component
 
 **6.15 Welcome screens preview follows the slide being edited `[Portal]`** — Ali, 11 Dec
-- [ ] With the 3-slide carousel, the preview shows the slide whose fields the client is editing (focusing or typing in slide 2 or 3 shows slide 2 or 3 at once); today only slide 1 is visible, so the content of slides 2 and 3 can't be seen while typing
-- [ ] The slide dots and the Next button in the preview also switch the shown slide; the slide stays where the client left it after a draft update
-- [ ] Tests for the preview state (slide chosen by the edited field, dots, out-of-range slide) and a screenshot per slide in the card notes
+- [x] With the 3-slide carousel, the preview shows the slide whose fields the client is editing (focusing or typing in slide 2 or 3 shows slide 2 or 3 at once); today only slide 1 is visible, so the content of slides 2 and 3 can't be seen while typing
+- [x] The slide dots and the Next button in the preview also switch the shown slide; the slide stays where the client left it after a draft update
+- [x] Tests for the preview state (slide chosen by the edited field, dots, out-of-range slide) and a screenshot per slide in the card notes
 
 **6.16 Edit categories in the portal, no Shopify menu editing `[Portal]` `[API]`** — Ali, 12 Dec
 - [ ] Store details > Categories: the client ticks and reorders their collections with the same picker and phone preview as the wizard (6.11/6.12), and Save writes the store's category menu through the connection (the same `replaceCategories` the wizard uses: Shopify menu create/update), so the client never edits `flutter-menu` in Shopify by hand; "Update categories from Shopify" stays only for changes made in Shopify
