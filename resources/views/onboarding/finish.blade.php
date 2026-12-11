@@ -67,11 +67,11 @@
                     </ul>
                 </div>
 
-                <a href="/admin/login"
+                <a href="/admin"
                     class="yc-btn inline-flex w-full items-center justify-center py-4 px-6 transition font-semibold text-lg">
                     Go to your dashboard
                 </a>
-                <p class="mt-4 text-sm text-gray-500">Log in with the email and password you used at sign-up.</p>
+                <p class="mt-4 text-sm text-gray-500">If asked to sign in, use the email and password you chose at sign-up.</p>
             </div>
         </div>
     </main>

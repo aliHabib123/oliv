@@ -19,12 +19,10 @@ use App\Models\User;
 use App\Services\Billing\StripeBilling;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Support\Onboarding\OnboardingLink;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
-use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
@@ -75,6 +73,7 @@ class SignupEndToEndTest extends TestCase
         $subscription = Subscription::where('tenant_id', $tenant->id)->sole();
         $owner = User::where('email', 'owner@acme.test')->sole();
 
+        $this->assertAuthenticatedAs($owner);
         $response->assertRedirectContains(route('subscriptions.payment', ['tenant' => $tenant->id, 'subscription' => $subscription->id]).'?expires=');
         $this->assertSame('pending_payment', $tenant->status);
         $this->assertSame('owner@acme.test', $tenant->email);
@@ -134,6 +133,7 @@ class SignupEndToEndTest extends TestCase
         $paymentPage = $this->post(route('subscriptions.subscribe'), $this->registration())->headers->get('Location');
         $tenant = Tenant::where('name', 'Acme Store')->sole();
         $subscription = Subscription::where('tenant_id', $tenant->id)->sole();
+        $owner = User::where('email', 'owner@acme.test')->sole();
 
         // 2. The payment page opens a Stripe Checkout session carrying our ids.
         $checkout = null;
@@ -221,17 +221,39 @@ class SignupEndToEndTest extends TestCase
         $this->get($finish->headers->get('Location'))->assertOk();
         $this->assertNotNull(AppConfiguration::where('tenant_id', $tenant->id)->first()->config['onboarding']['completed_at'] ?? null);
 
-        // 9. The owner signs in to the portal.
-        $this->app['auth']->forgetGuards();
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
-
-        Livewire::test(Login::class)
-            ->fillForm(['email' => 'owner@acme.test', 'password' => 'secret-password'])
-            ->call('authenticate')
-            ->assertHasNoFormErrors()
-            ->assertRedirect(Filament::getUrl());
+        // 9. Sign-up signed the owner in, so the dashboard opens without a login prompt.
+        $this->assertAuthenticatedAs($owner);
+        $this->assertStringContainsString('href="/admin"', $this->get($finish->headers->get('Location'))->getContent());
+        $this->get('/admin')->assertOk();
 
         Mail::assertQueuedCount(1);
+    }
+
+    public function test_an_owner_who_never_paid_is_sent_to_the_payment_page_from_the_portal(): void
+    {
+        $this->post(route('subscriptions.subscribe'), $this->registration());
+        $tenant = Tenant::where('name', 'Acme Store')->sole();
+
+        $this->assertAuthenticatedAs(User::where('email', 'owner@acme.test')->sole());
+        $this->get('/admin')->assertRedirectContains('/onboarding/'.$tenant->id.'/shopify?');
+    }
+
+    public function test_the_wizard_link_works_in_a_fresh_browser_and_finish_leads_to_login(): void
+    {
+        $this->post(route('subscriptions.subscribe'), $this->registration());
+        $tenant = Tenant::where('name', 'Acme Store')->sole();
+        $tenant->forceFill(['status' => 'active', 'shopify_shop_domain' => 'acme.myshopify.com', 'shopify_admin_token' => 'shpat_new'])->save();
+        Subscription::where('tenant_id', $tenant->id)->update(['status' => 'active']);
+        AppConfiguration::updateOrCreate(['tenant_id' => $tenant->id], ['config' => ['onboarding' => ['completed_at' => now()->toIso8601String()]]]);
+
+        // A different browser: no session.
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+
+        $this->assertGuest();
+        $finish = OnboardingLink::to('onboarding.finish.show', $tenant);
+        $this->get($finish)->assertOk()->assertSee('href="/admin"', false);
+        $this->get('/admin')->assertRedirect('/admin/login');
     }
 
     public function test_the_payment_page_needs_its_signed_link(): void
@@ -253,6 +275,8 @@ class SignupEndToEndTest extends TestCase
     {
         foreach (range(1, 10) as $attempt) {
             $this->post(route('subscriptions.subscribe'), $this->registration(['email' => "owner{$attempt}@acme.test"]))->assertRedirect();
+            $this->app['auth']->forgetGuards();
+            $this->flushSession();
         }
 
         $this->post(route('subscriptions.subscribe'), $this->registration(['email' => 'owner11@acme.test']))->assertStatus(429);

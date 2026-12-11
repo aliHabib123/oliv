@@ -14,6 +14,7 @@ use App\Services\Billing\SubscriptionActivation;
 use App\Services\CountryPricingService;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -145,6 +146,9 @@ class SubscriptionController extends Controller
             ]);
 
             DB::commit();
+
+            Auth::login($user);
+            $request->session()->regenerate();
 
             return redirect()->to(self::paymentUrl($subscription));
 
