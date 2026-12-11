@@ -131,18 +131,27 @@ class PortalStoreReadsTest extends TestCase
         $this->assertCount(1, HomeTab::where('tenant_id', $other->id)->where('is_default', true)->sole()->sections);
     }
 
+    public function test_store_details_uses_the_same_category_words_as_the_sign_up_step(): void
+    {
+        Livewire::test(StoreDetails::class)
+            ->assertSee('Categories are the tabs and shortcuts shoppers use to browse your store')
+            ->assertSee('Show category tabs')
+            ->assertSee('Update categories from Shopify')
+            ->assertDontSee('main categor', false);
+    }
+
     public function test_store_details_sync_reports_each_outcome(): void
     {
         Livewire::test(StoreDetails::class)
-            ->call('syncMainCategories')
-            ->assertNotified('Categories synced')
+            ->call('syncCategories')
+            ->assertNotified('Categories updated')
             ->assertRedirect(HomeScreen::getUrl());
 
         $this->store->categories = [new Category('menu-sale', 'Sale', type: CategoryType::Url, url: 'https://acme.example.com/sale')];
-        Livewire::test(StoreDetails::class)->call('syncMainCategories')->assertNotified('No categories found');
+        Livewire::test(StoreDetails::class)->call('syncCategories')->assertNotified('No categories found');
 
         $this->storeDown();
-        Livewire::test(StoreDetails::class)->call('syncMainCategories')->assertNotified('Sync failed');
+        Livewire::test(StoreDetails::class)->call('syncCategories')->assertNotified('Update failed');
     }
 
     public function test_home_screen_tabs_come_from_the_provider(): void

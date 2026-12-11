@@ -4,7 +4,7 @@
 <h2 id="tabs">Tabs</h2>
 <ol>
     <li>Open <strong>Storefront &rsaquo; Home screen</strong>. The first tab is the default home screen every shopper sees.</li>
-    <li>You can also have one tab for each of your main categories, so shoppers browsing that category get their own home screen. To get these tabs, add your main categories to a menu called <code>flutter-menu</code> in Shopify, then sync them in <strong>Settings &rsaquo; Store details</strong>.</li>
+    <li>You can also have one tab for each of your categories, so shoppers browsing that category get their own home screen. To get these tabs, add your collections to the menu named <code>flutter-menu</code> in Shopify, then update your categories in <strong>Settings &rsaquo; Store details</strong>.</li>
     <li>A category tab starts empty. Start it from a preset, copy another tab, or start from nothing.</li>
 </ol>
 <x-guide.screenshot label="The Home screen tab bar with the default tab and category tabs" />

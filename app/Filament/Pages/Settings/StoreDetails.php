@@ -230,7 +230,7 @@ class StoreDetails extends AppConfigurationPage
                     ]),
 
                 Section::make('Categories and brands')
-                    ->description('How shoppers browse your catalog. Main categories come from the "flutter-menu" menu in Shopify.')
+                    ->description('Categories are the tabs and shortcuts shoppers use to browse your store. They show at the top of your Home screen and as "Shop by category" tiles, in the order of your category menu in Shopify. You chose them when you set up the app; change them in Shopify, then use "Update categories from Shopify".')
                     ->schema([
                         Checkbox::make('basic.show_brands')
                             ->label('Show brands')
@@ -238,18 +238,18 @@ class StoreDetails extends AppConfigurationPage
                             ->default(true),
 
                         Checkbox::make('basic.show_level_0_tabs')
-                            ->label('Show main category tabs')
-                            ->helperText('A tab for each main category at the top of the app.')
+                            ->label('Show category tabs')
+                            ->helperText('A tab for each category at the top of your Home screen.')
                             ->default(true),
 
                         Checkbox::make('basic.show_category_selection_screen')
                             ->label('Show category selection screen')
-                            ->helperText('Shoppers pick a main category when they open the app.')
+                            ->helperText('Shoppers pick a category when they open the app.')
                             ->default(true),
 
                         Checkbox::make('basic.use_multiple_home_layouts')
                             ->label('Give each category its own home screen tab')
-                            ->helperText('Shoppers see a different home screen for each main category.')
+                            ->helperText('Shoppers see a different Home screen for each category.')
                             ->default(false)
                             ->live()
                             ->hintAction(
@@ -260,11 +260,11 @@ class StoreDetails extends AppConfigurationPage
                             ),
 
                         Actions::make([
-                            Action::make('syncMainCategories')
-                                ->label('Sync main categories from Shopify')
+                            Action::make('syncCategories')
+                                ->label('Update categories from Shopify')
                                 ->icon('heroicon-o-arrow-path')
                                 ->color('gray')
-                                ->action(fn () => $this->syncMainCategories()),
+                                ->action(fn () => $this->syncCategories()),
                         ]),
                     ]),
 
@@ -285,7 +285,7 @@ class StoreDetails extends AppConfigurationPage
             ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null);
     }
 
-    public function syncMainCategories(): void
+    public function syncCategories(): void
     {
         $tenant = $this->tenant();
 
@@ -295,7 +295,7 @@ class StoreDetails extends AppConfigurationPage
             if ($result['empty'] ?? false) {
                 Notification::make()
                     ->title('No categories found')
-                    ->body('Your store\'s "flutter-menu" menu is missing or has no collections. In Shopify Admin > Navigation, add your main collections to it, then sync again.')
+                    ->body('Your category menu in Shopify is missing or has no collections. In Shopify Admin > Navigation, add your collections to the menu named "flutter-menu", then update again.')
                     ->warning()
                     ->send();
 
@@ -304,7 +304,7 @@ class StoreDetails extends AppConfigurationPage
 
             if ($result['success']) {
                 Notification::make()
-                    ->title('Categories synced')
+                    ->title('Categories updated')
                     ->body($result['message'].' Now set up a home screen tab for each category.')
                     ->success()
                     ->send();
@@ -312,14 +312,14 @@ class StoreDetails extends AppConfigurationPage
                 $this->redirect(HomeScreen::getUrl());
             } else {
                 Notification::make()
-                    ->title('Sync failed')
+                    ->title('Update failed')
                     ->body($result['message'])
                     ->danger()
                     ->send();
             }
         } catch (\Throwable $e) {
             Notification::make()
-                ->title('Sync failed')
+                ->title('Update failed')
                 ->body('Couldn\'t reach Shopify: '.$e->getMessage())
                 ->danger()
                 ->send();

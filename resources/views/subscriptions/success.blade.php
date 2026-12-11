@@ -42,7 +42,7 @@
                         </li>
                         <li class="flex items-start">
                             <span class="font-bold mr-3" style="color: #2aabee;">2.</span>
-                            <span>Confirm your branding and main categories</span>
+                            <span>Confirm your branding and categories</span>
                         </li>
                         <li class="flex items-start">
                             <span class="font-bold mr-3" style="color: #2aabee;">3.</span>

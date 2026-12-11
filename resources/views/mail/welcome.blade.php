@@ -2,7 +2,7 @@
 <x-mail::message>
 <p>Hi {{ $name }},</p>
 <p>Thank you for choosing YottoCode. Your payment is confirmed and your {{ $clientName }} app is ready to set up.</p>
-<p>Setup takes a few minutes: connect your Shopify store, confirm your branding and main categories, and add your store info.</p>
+<p>Setup takes a few minutes: connect your Shopify store, confirm your branding and categories, and add your store info.</p>
 
 <x-mail::button :url="$onboardingUrl">
 Set up your app
