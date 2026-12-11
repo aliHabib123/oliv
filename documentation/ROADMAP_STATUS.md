@@ -86,7 +86,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 6.11 | Portal | todo | main | oliv | Ali, 11 Dec: preview + description on every wizard step. Needs 6.10, 6.14 |
 | 6.12 | Portal | todo | main | oliv | Ali, 11 Dec: category step wording, info icon, preview. Needs 6.11 |
 | 6.13 | Portal | todo | main | oliv | Ali, 11 Dec: industry + template step, filled Home screen; reverses 3.22 template removal. Needs 6.11 |
-| 6.14 | Portal | in-progress | main | oliv | Ali, 11 Dec: one shared phone frame for every preview (home, welcome, landing, wizard); previews match app design. Needs 6.10 |
+| 6.14 | Portal | merged | main | oliv | On main (11 Dec, 95ae627, 29c626f + cleanup). QA PASS (900 targeted). One shared <x-phone-frame> (public/css/phone-frame.css) used by Home, welcome, landing, notification, template and Branding previews; theme values and app sizes drawn; screenshots in card-notes/6.14-screenshots. Not drawable exactly: app greeting/search/tabs, bundled fonts, real phone proportions, product pictures. 🔑 Look at /admin/home-screen, /admin/welcome-screens, landing editor, preset editor (Arabic too). Wizard and template steps must use <x-phone-frame size="sm">. |
 | 6.15 | Portal | todo | main | oliv | Ali, 11 Dec: welcome-screens preview follows the slide being edited (slides 2 and 3 were hidden). Needs 6.10 |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -367,3 +367,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-07 12:48 · M6.4 · client builds bake the client's theme from the portal export as the starting theme; QA PASS → merged; LOW fix (report theme + icon problems together) running · 7314d23, e27dcaa
 2026-12-07 12:55 · 6.9 · QA fixes: Stripe events never lift a suspension (CLIENT_TRANSITIONS), Overview cache cleared on status change, Client form shows every status and only allows suspend/resume; re-review PASS (2336 pass) · 0c02ccd, f1bd7c0
 2026-12-11 23:20 · 6.10 · owner signed in at sign-up; QA PASS with MED (throttle keyed by user once signed in) → IP-keyed limiter, clean session swap, login after try/catch; re-verified → merged · 43fb04c, 45c4bdf
+2026-12-11 23:50 · 6.14 · shared phone frame, previews drawn from theme at app width; QA PASS; dead PNG and unused see_all word removed → merged · 95ae627, 29c626f

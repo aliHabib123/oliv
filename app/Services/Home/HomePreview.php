@@ -457,7 +457,7 @@ class HomePreview
     {
         $words = [];
 
-        foreach (['see_all', 'view_all', 'shop'] as $word) {
+        foreach (['view_all', 'shop'] as $word) {
             $key = "storefront.home.{$word}";
             $words[$word] = ClientLanguages::translation($key, $locale) ?? (string) __($key, [], 'en');
         }

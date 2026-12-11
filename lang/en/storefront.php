@@ -12,7 +12,6 @@ return [
         'button_label' => 'Get started',
     ],
     'home' => [
-        'see_all' => 'See all',
         'view_all' => 'View All',
         'shop' => 'Shop',
     ],
