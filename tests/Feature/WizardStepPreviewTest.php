@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Services\Onboarding\WizardPreview;
 use App\Services\Shopify\ShopifyAdminService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -123,6 +124,51 @@ class WizardStepPreviewTest extends TestCase
         $this->get(CategoriesController::signedShowUrl($this->tenant))
             ->assertOk()
             ->assertSee('Tick a collection to see it here.');
+    }
+
+    public function test_categories_step_explains_what_to_do_when_the_store_has_no_collections(): void
+    {
+        $this->mock(ShopifyAdminService::class, fn (MockInterface $mock) => $mock->shouldReceive('getCollections')->andReturn([]));
+
+        $this->get(CategoriesController::signedShowUrl($this->tenant))
+            ->assertOk()
+            ->assertSee("We didn't find any collections in your store yet.", false)
+            ->assertSee('Categories come from your store');
+    }
+
+    public function test_categories_step_uses_plain_words_and_no_internal_terms(): void
+    {
+        $this->mock(ShopifyAdminService::class, fn (MockInterface $mock) => $mock->shouldReceive('getCollections')->andReturn($this->collections()));
+
+        $html = $this->get(CategoriesController::signedShowUrl($this->tenant))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('flutter-menu', $html);
+        $this->assertStringNotContainsString('App Settings', $html);
+        $this->assertStringNotContainsStringIgnoringCase('main categor', $html);
+        $this->assertStringContainsString('Choose your categories', $html);
+        $this->assertStringContainsString('in the order of this list', $html);
+        $this->assertStringContainsString('Store details', $html);
+    }
+
+    public function test_categories_help_icon_is_an_accessible_button_with_a_popover(): void
+    {
+        $this->mock(ShopifyAdminService::class, fn (MockInterface $mock) => $mock->shouldReceive('getCollections')->andReturn($this->collections()));
+
+        $this->get(CategoriesController::signedShowUrl($this->tenant))
+            ->assertOk()
+            ->assertSee('<button type="button" aria-label="About categories" aria-expanded="false" aria-controls="categories-help"', false)
+            ->assertSee('id="categories-help" role="note" hidden', false)
+            ->assertSee('Escape');
+    }
+
+    public function test_info_tip_component_renders_label_id_and_text(): void
+    {
+        $html = Blade::render('<x-info-tip id="t1" label="About x">Hello help</x-info-tip>');
+
+        $this->assertStringContainsString('aria-label="About x"', $html);
+        $this->assertStringContainsString('aria-controls="t1"', $html);
+        $this->assertStringContainsString('id="t1"', $html);
+        $this->assertStringContainsString('Hello help', $html);
     }
 
     public function test_store_info_step_has_a_description_and_a_preview_of_the_filled_fields(): void

@@ -23,7 +23,7 @@ class CategoriesController extends Controller
 
     /**
      * Step 3 of onboarding — pick which store collections become the app's
-     * main categories. On save the store's category menu is built from the selection.
+     * categories. On save the store's category menu is built from the selection.
      */
     public function show(Tenant $tenant): View|RedirectResponse
     {
@@ -46,7 +46,7 @@ class CategoriesController extends Controller
                 'tenant_id' => $tenant->id,
                 'error' => $e->getMessage(),
             ]);
-            $error = 'We could not load your collections from Shopify. Please try again.';
+            $error = "We couldn't load your collections. Please try again.";
         }
 
         $selectedIds = old('selected_ids', $this->savedSelection($tenant));
@@ -77,7 +77,7 @@ class CategoriesController extends Controller
             'selected_ids' => ['required', 'array', 'min:1'],
             'selected_ids.*' => ['string'],
         ], [
-            'selected_ids.required' => 'Pick at least one collection to use as a main category.',
+            'selected_ids.required' => 'Pick at least one collection to use as a category.',
         ]);
 
         try {
@@ -91,7 +91,7 @@ class CategoriesController extends Controller
                 ->all();
 
             if (empty($chosen)) {
-                return back()->withErrors(['selected_ids' => 'Those collections could not be found in your store.']);
+                return back()->withErrors(['selected_ids' => "We couldn't find those collections in your store. Reload the page and try again."]);
             }
 
             $store->replaceCategories($chosen);
@@ -101,7 +101,7 @@ class CategoriesController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->withErrors(['selected_ids' => 'We could not save your categories to Shopify. Please try again.']);
+            return back()->withErrors(['selected_ids' => "We couldn't save your categories. Please try again."]);
         }
 
         $this->persistSelection($tenant, $validated['selected_ids']);
@@ -115,7 +115,7 @@ class CategoriesController extends Controller
         $config = AppConfiguration::firstOrCreate(['tenant_id' => $tenant->id], ['config' => []]);
         $full = $config->config ?? [];
         $full['categories'] = ['collection_ids' => array_values($collectionIds)];
-        // Surfacing main-category tabs depends on this sync flag elsewhere in the app.
+        // Surfacing category tabs depends on this sync flag elsewhere in the app.
         $full['basic'] = array_merge($full['basic'] ?? [], ['sync_level_0_categories' => true]);
         $config->config = $full;
         $config->save();

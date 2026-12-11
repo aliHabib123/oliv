@@ -40,8 +40,13 @@
             </div>
 
             <div class="text-center mb-6">
-                <h1 class="text-2xl font-bold text-gray-900">Choose your main categories</h1>
-                <p class="text-gray-500 mt-1" data-step-description>The categories you pick become the tabs and shortcuts shoppers use to browse your app, on its home screen. Tick the ones you want and put them in order with the arrows.</p>
+                <h1 class="text-2xl font-bold text-gray-900 inline-flex items-center gap-2">
+                    Choose your categories
+                    <x-info-tip id="categories-help" label="About categories">
+                        Categories are the tabs and shortcuts shoppers use to browse your store. They show as tabs at the top of your Home screen and as the "Shop by category" tiles below it. Pick at least one. They show in the order of this list, so use the arrows to move them. You can change them any time in the portal under Settings &rsaquo; Store details.
+                    </x-info-tip>
+                </h1>
+                <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show as tabs and tiles on your app's Home screen, in the order of this list. You can change them later in the portal.</p>
             </div>
 
             @if ($loadError)
@@ -61,13 +66,13 @@
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
                     @if (empty($collections))
                         <div class="text-center py-10">
-                            <p class="text-gray-600 font-medium">No collections found in your store.</p>
-                            <p class="text-sm text-gray-400 mt-1">Create collections in Shopify, then come back to this step.</p>
+                            <p class="text-gray-600 font-medium">We didn't find any collections in your store yet.</p>
+                            <p class="text-sm text-gray-500 mt-1">Categories come from your store's collections (groups of products, like "Shoes" or "Sale"). Create one in Shopify, then come back and reload this page.</p>
                         </div>
                     @else
                         <div class="flex items-center justify-between mb-4">
                             <p class="text-sm font-medium text-gray-700">{{ count($collections) }} collections</p>
-                            <p class="text-xs text-gray-400">Selected become your app's category tabs</p>
+                            <p class="text-xs text-gray-500">Ticked collections become your categories</p>
                         </div>
 
                         <div class="divide-y divide-gray-100 max-h-[28rem] overflow-y-auto -mx-2 px-2" data-wz-list>
@@ -95,8 +100,8 @@
                             @endforeach
                         </div>
 
-                        <p class="mt-4 text-xs text-gray-400">
-                            We'll build your app navigation (<code>flutter-menu</code>) from these in Shopify. You can change it later in App Settings.
+                        <p class="mt-4 text-xs text-gray-500">
+                            Use the arrows to put your categories in the order you want shoppers to see them. You can change them later in the portal, under Settings &rsaquo; Store details.
                         </p>
                     @endif
                 </div>
