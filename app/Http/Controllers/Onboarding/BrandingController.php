@@ -9,6 +9,7 @@ use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Onboarding\RemoteLogoImporter;
+use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class BrandingController extends Controller
     public function __construct(
         private CommerceManager $commerce,
         private RemoteLogoImporter $logos,
+        private WizardPreview $preview,
     ) {}
 
     /**
@@ -48,12 +50,16 @@ class BrandingController extends Controller
             $suggested = $this->storeBranding($tenant);
         }
 
+        $primaryColor = old('primary_color', $basic['primary_color'] ?? $suggested->primaryColor ?? '#252621');
+        $secondaryColor = old('secondary_color', $basic['secondary_color'] ?? $suggested->secondaryColor ?? '#B98B69');
+
         return view('onboarding.branding', [
             'tenant' => $tenant,
             'saveUrl' => self::signedSaveUrl($tenant),
+            'screen' => $this->preview->screen($tenant, ['primary_color' => $primaryColor, 'secondary_color' => $secondaryColor]),
             'appName' => $basic['app_name'] ?? $suggested->name,
-            'primaryColor' => $basic['primary_color'] ?? $suggested->primaryColor ?? '#252621',
-            'secondaryColor' => $basic['secondary_color'] ?? $suggested->secondaryColor ?? '#B98B69',
+            'primaryColor' => $primaryColor,
+            'secondaryColor' => $secondaryColor,
             'logoPath' => $basic['logo'] ?? null,
             'suggestedLogoUrl' => blank($basic['logo'] ?? null) ? $suggested->logoUrl : null,
         ]);

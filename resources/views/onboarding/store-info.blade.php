@@ -19,7 +19,7 @@
     </header>
 
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
-        <div class="max-w-3xl mx-auto">
+        <div class="max-w-4xl mx-auto">
 
             {{-- Step indicator (step 4 active) --}}
             <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
@@ -45,12 +45,14 @@
 
             <div class="text-center mb-6">
                 <h1 class="text-2xl font-bold text-gray-900">Add your store info</h1>
-                <p class="text-gray-500 mt-1">Contact details, social links and policies. All optional — you can add these later.</p>
+                <p class="text-gray-500 mt-1" data-step-description>Your contact details, social links and policy pages show on the app's More tab, under Help and support, Follow us on and Privacy policy. Everything is optional and you can add it later in the portal.</p>
             </div>
 
-            <form method="POST" action="{{ $saveUrl }}" id="storeInfoForm">
+            <form method="POST" action="{{ $saveUrl }}" id="storeInfoForm" data-wizard-form>
                 @csrf
 
+                <div class="yc-wizard-layout">
+                <div>
                 {{-- Contact --}}
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8 mb-5">
                     <h2 class="text-sm font-semibold text-gray-900 mb-4">Contact</h2>
@@ -99,6 +101,11 @@
                     </div>
                 </div>
 
+                </div>
+
+                @include('onboarding.preview.store-info', ['screen' => $screen, 'appName' => $appName, 'info' => $info])
+                </div>
+
                 <div class="mt-6 flex items-center justify-between gap-4">
                     <a href="{{ \App\Http\Controllers\Onboarding\CategoriesController::signedShowUrl($tenant) }}"
                         class="text-sm font-medium text-gray-500 hover:text-gray-700 transition">← Back</a>
@@ -122,5 +129,6 @@
             &copy; {{ date('Y') }} Powered by <a href="https://yottocode.com" target="_blank" class="font-medium" style="color: var(--yc-blue-strong);">YottoCode</a>
         </div>
     </footer>
+    <script src="{{ asset('js/onboarding-preview.js') }}?v={{ @filemtime(public_path('js/onboarding-preview.js')) }}" defer></script>
 </body>
 </html>

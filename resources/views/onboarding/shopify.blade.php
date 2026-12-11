@@ -57,6 +57,7 @@
                             <span class="font-semibold text-gray-900">{{ $tenant->shopify_shop_domain }}</span>
                             is now linked to your app.
                         </p>
+                        <p class="text-sm text-gray-500 mb-6" data-step-description>Your app shows the products, categories and prices from your Shopify store, and orders placed in the app arrive in your store.</p>
 
                         <div class="rounded-xl bg-gray-50 border border-gray-100 p-5 text-left mb-8">
                             <p class="text-sm font-semibold text-gray-900 mb-3">We've set up:</p>
@@ -136,6 +137,7 @@
                         {{-- Right: form --}}
                         <div class="md:col-span-3 p-8 sm:p-10">
                             <h1 class="text-xl font-bold text-gray-900 mb-1">Enter your store address</h1>
+                            <p class="text-sm text-gray-500 mb-2" data-step-description>Your app shows the products, categories and prices from your Shopify store, and orders placed in the app arrive in your store.</p>
                             <p class="text-sm text-gray-500 mb-6">You'll be redirected to Shopify to approve access.</p>
 
                             <form method="POST" action="{{ $connectUrl }}">

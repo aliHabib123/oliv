@@ -7,6 +7,7 @@ use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Collection;
+use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ use Illuminate\View\View;
 class CategoriesController extends Controller
 {
     public function __construct(
-        private CommerceManager $commerce
+        private CommerceManager $commerce,
+        private WizardPreview $preview,
     ) {}
 
     /**
@@ -47,11 +49,17 @@ class CategoriesController extends Controller
             $error = 'We could not load your collections from Shopify. Please try again.';
         }
 
+        $selectedIds = old('selected_ids', $this->savedSelection($tenant));
+        $collections = $this->preview->orderCollections($collections, $selectedIds);
+
         return view('onboarding.categories', [
             'tenant' => $tenant,
             'saveUrl' => self::signedSaveUrl($tenant),
+            'screen' => $this->preview->screen($tenant, $this->basicConfig($tenant)),
+            'appName' => $this->basicConfig($tenant)['app_name'] ?? $tenant->name,
             'collections' => $collections,
-            'selectedIds' => $this->savedSelection($tenant),
+            'selectedIds' => $selectedIds,
+            'categories' => $this->preview->categories($collections, $selectedIds),
             'loadError' => $error,
         ]);
     }
@@ -121,6 +129,12 @@ class CategoriesController extends Controller
         $config = AppConfiguration::where('tenant_id', $tenant->id)->first();
 
         return $config?->config['categories']['collection_ids'] ?? [];
+    }
+
+    /** @return array<string, mixed> */
+    private function basicConfig(Tenant $tenant): array
+    {
+        return AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['basic'] ?? [];
     }
 
     private function isShopifyConnected(Tenant $tenant): bool

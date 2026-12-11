@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,8 @@ use Illuminate\View\View;
 
 class StoreInfoController extends Controller
 {
+    public function __construct(private WizardPreview $preview) {}
+
     /**
      * Step 4 of onboarding — contact details, social links and policy URLs.
      * All fields are optional; the merchant can finish without them.
@@ -24,12 +27,19 @@ class StoreInfoController extends Controller
 
         $config = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config ?? [];
 
+        $contact = old('contact', $config['contact'] ?? []);
+        $social = old('social_media', $config['social_media'] ?? []);
+        $pages = old('static_pages', $config['static_pages'] ?? []);
+
         return view('onboarding.store-info', [
             'tenant' => $tenant,
             'saveUrl' => self::signedSaveUrl($tenant),
-            'contact' => $config['contact'] ?? [],
-            'social' => $config['social_media'] ?? [],
-            'pages' => $config['static_pages'] ?? [],
+            'screen' => $this->preview->screen($tenant, $config['basic'] ?? []),
+            'appName' => $config['basic']['app_name'] ?? $tenant->name,
+            'info' => $this->preview->storeInfo($contact, $social, $pages),
+            'contact' => $contact,
+            'social' => $social,
+            'pages' => $pages,
         ]);
     }
 

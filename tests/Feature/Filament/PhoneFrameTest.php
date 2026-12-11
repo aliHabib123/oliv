@@ -112,7 +112,7 @@ class PhoneFrameTest extends TestCase
         $response = $this->get(BrandingController::signedShowUrl($this->tenant))->assertOk();
 
         $this->assertSharedFrame($response->getContent());
-        $response->assertSee('css/phone-frame.css', false)->assertSee('pv-header', false);
+        $response->assertSee('css/phone-frame.css', false)->assertSee('data-wizard-preview="branding"', false);
     }
 
     public function test_the_admin_panel_loads_the_frame_css(): void
