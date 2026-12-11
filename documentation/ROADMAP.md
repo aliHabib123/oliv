@@ -407,7 +407,7 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [ ] Tests: each industry and template combination produces a non-empty Home; staff-set template on the Client form is used when the client skips nothing new
 
 **6.14 One standard phone frame and previews that match the app `[Portal]`** — Ali, 11 Dec
-- [ ] One shared phone-frame component (device outline, notch, status bar, safe area, fixed screen size) used by every preview: Home screen, welcome screens, landing pages, notifications, theme/template previews, Branding and every wizard step. Today each view builds its own frame (`.yc-phone` in some, other markup elsewhere); no preview keeps its own
+- [x] One shared phone-frame component (device outline, notch, status bar, safe area, fixed screen size) used by every preview: Home screen, welcome screens, landing pages, notifications, theme/template previews, Branding and every wizard step. Today each view builds its own frame (`.yc-phone` in some, other markup elsewhere); no preview keeps its own
 - [ ] Previews are drawn from the same theme values as the app (fonts, colour roles, spacing, section gap, image ratios, buttons) so they match the Flutter screens; compare each preview with the app's golden image for the same section and list or fix the differences. Sections the portal can't draw exactly are marked in the card notes
 - [ ] Screenshots of every preview in the card notes; wizard steps (6.11) and the template step (6.13) use this component
 
