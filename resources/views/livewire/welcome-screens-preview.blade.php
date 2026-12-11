@@ -69,8 +69,8 @@
                                     @endforeach
                                 </div>
                                 <div class="yc-welcome-controls">
-                                    <span class="yc-welcome-skip">{{ $preview['controls']['skip'] }}</span>
-                                    <span class="yc-app-button yc-welcome-button">{{ $slide === count($preview['screens']) - 1 ? $preview['controls']['start'] : $preview['controls']['next'] }}</span>
+                                    <button type="button" wire:click="skipSlides" class="yc-welcome-skip">{{ $preview['controls']['skip'] }}</button>
+                                    <button type="button" wire:click="nextSlide" class="yc-app-button yc-welcome-button">{{ $slide === count($preview['screens']) - 1 ? $preview['controls']['start'] : $preview['controls']['next'] }}</button>
                                 </div>
                             </div>
                         @endif

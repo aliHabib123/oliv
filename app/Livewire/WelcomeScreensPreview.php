@@ -23,6 +23,9 @@ class WelcomeScreensPreview extends Component
 {
     public const EVENT = 'welcome-preview-updated';
 
+    /** Sent by the editor when the client works in a slide's fields (`slide` is its 0-based position). */
+    public const SLIDE_EVENT = 'welcome-slide-focused';
+
     /** @var array<string, mixed> */
     #[Locked]
     public array $welcome = [];
@@ -34,8 +37,24 @@ class WelcomeScreensPreview extends Component
     #[On(self::EVENT)]
     public function updateWelcome(array $welcome = []): void
     {
+        // The slide the client is on stays; only a slide that no longer exists falls back.
         $this->welcome = $welcome;
-        $this->slide = min($this->slide, WelcomeEditor::SLIDES - 1);
+        $this->slide = $this->validSlide($this->slide);
+    }
+
+    #[On(self::SLIDE_EVENT)]
+    public function focusSlide(int $slide = 0): void
+    {
+        $this->showSlide($slide);
+    }
+
+    /** The slide if it exists in the draft, otherwise the last one that does. */
+    private function validSlide(int $slide): int
+    {
+        $count = count(array_filter((array) ($this->welcome['screens'] ?? []), 'is_array'));
+        $last = max(0, min(WelcomeEditor::SLIDES, $count) - 1);
+
+        return max(0, min($last, $slide));
     }
 
     /**
@@ -63,12 +82,24 @@ class WelcomeScreensPreview extends Component
 
     public function showSlide(int $slide): void
     {
-        $this->slide = max(0, min(WelcomeEditor::SLIDES - 1, $slide));
+        $this->slide = $this->validSlide($slide);
+    }
+
+    public function nextSlide(): void
+    {
+        $this->showSlide($this->slide + 1);
+    }
+
+    /** Skip leaves the slides, so the preview shows the last one (where the app's Start button is). */
+    public function skipSlides(): void
+    {
+        $this->showSlide(WelcomeEditor::SLIDES);
     }
 
     public function render(): View
     {
         $tenant = $this->tenant();
+        $this->slide = $this->validSlide($this->slide);
 
         return view('livewire.welcome-screens-preview', [
             'preview' => $tenant ? app(WelcomePreview::class)->build($tenant, $this->welcome, $this->locale) : null,

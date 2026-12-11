@@ -509,7 +509,11 @@ class WelcomeScreens extends Page
      */
     private function screenSection(int $index, string $heading, array $fields): Section
     {
+        // Working in this slide (focus, typing, picking a picture) shows it in the phone preview.
+        $follow = "window.Livewire.dispatch('".WelcomeScreensPreview::SLIDE_EVENT."', { slide: {$index} })";
+
         return Section::make($heading)
+            ->extraAttributes(['x-on:focusin' => $follow, 'x-on:click' => $follow, 'data-welcome-slide' => $index])
             ->key("screen-{$index}")
             ->statePath("screens.{$index}")
             ->schema($fields)
