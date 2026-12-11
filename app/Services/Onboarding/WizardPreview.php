@@ -2,6 +2,7 @@
 
 namespace App\Services\Onboarding;
 
+use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\HomePreview;
@@ -31,6 +32,27 @@ class WizardPreview
             'primary' => $this->followers($screen['style'], $colors['primary_color'] ?? null, 'primary'),
             'secondary' => $this->followers($screen['style'], $colors['secondary_color'] ?? null, 'secondary'),
         ]];
+    }
+
+    /**
+     * A starter template (card 6.13) drawn as the Home screen it will give the client: the template's
+     * theme with the client's brand colours, its sections filled from the client's own store (placeholders
+     * where the store has nothing). Same screen shape as HomePreview::build().
+     *
+     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>, sections: list<array<string, mixed>>}
+     */
+    public function template(Tenant $tenant, Preset $preset): array
+    {
+        // The client as if on the template's theme, so the preview takes its look; nothing is saved.
+        $as = (clone $tenant)->setRelation('theme', $preset->theme);
+
+        $screen = $this->home->build($as, $preset->startingSections($as) ?? []);
+
+        // The editor greys sections shoppers wouldn't see (e.g. a category list with no categories yet) and
+        // labels them; here they are left out, as in the app, and fill in once the store has the content.
+        $screen['sections'] = array_values(array_filter($screen['sections'], fn (array $section): bool => $section['state'] === null));
+
+        return $screen;
     }
 
     /**

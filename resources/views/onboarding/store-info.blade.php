@@ -21,27 +21,7 @@
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
         <div class="max-w-4xl mx-auto">
 
-            {{-- Step indicator (step 4 active) --}}
-            <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 3; @endphp
-                @foreach ($steps as $i => $label)
-                    <div class="flex items-center gap-2">
-                        <span class="flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold
-                            {{ $i <= $current ? 'text-white' : 'bg-gray-200 text-gray-500' }}"
-                            @if($i <= $current) style="background-color: {{ $i < $current ? '#10b981' : 'var(--yc-blue-strong)' }};" @endif>
-                            @if($i < $current)
-                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
-                            @else
-                                {{ $i + 1 }}
-                            @endif
-                        </span>
-                        <span class="{{ $i === $current ? 'text-gray-900' : '' }} hidden sm:inline">{{ $label }}</span>
-                    </div>
-                    @if (! $loop->last)
-                        <span class="w-6 h-px bg-gray-200"></span>
-                    @endif
-                @endforeach
-            </div>
+            @include('onboarding.partials.steps', ['current' => 4])
 
             <div class="text-center mb-6">
                 <h1 class="text-2xl font-bold text-gray-900">Add your store info</h1>

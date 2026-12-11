@@ -31,6 +31,7 @@ class StaffOverview
     /** Funnel steps in wizard order => on-screen name. */
     public const STEPS = [
         'connect_store' => 'Connect store',
+        'template' => 'Template',
         'branding' => 'Branding',
         'categories' => 'Categories',
         'store_info' => 'Store info',

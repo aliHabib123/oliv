@@ -28,7 +28,7 @@ class BrandingController extends Controller
     ) {}
 
     /**
-     * Step 2 of onboarding — confirm app name, logo and colors.
+     * Step 3 of onboarding — confirm app name, logo and colors.
      * Pre-fills from the store's brand where not already set.
      */
     public function show(Tenant $tenant): View|RedirectResponse

@@ -22,7 +22,7 @@ class CategoriesController extends Controller
     ) {}
 
     /**
-     * Step 3 of onboarding — pick which store collections become the app's
+     * Step 4 of onboarding — pick which store collections become the app's
      * categories. On save the store's category menu is built from the selection.
      */
     public function show(Tenant $tenant): View|RedirectResponse

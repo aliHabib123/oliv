@@ -204,6 +204,8 @@ class SignupPaymentFlowTest extends TestCase
         return [
             'shopify show' => ['get', 'onboarding.shopify.show'],
             'shopify connect' => ['post', 'onboarding.shopify.connect'],
+            'template show' => ['get', 'onboarding.template.show'],
+            'template save' => ['post', 'onboarding.template.save'],
             'branding show' => ['get', 'onboarding.branding.show'],
             'branding save' => ['post', 'onboarding.branding.save'],
             'categories show' => ['get', 'onboarding.categories.show'],
@@ -259,10 +261,10 @@ class SignupPaymentFlowTest extends TestCase
         $this->assertStringContainsString('Hi Ali Owner,', $html);
         $this->assertStringContainsString('Acme Store', $html);
         $this->assertStringContainsString('sign in to your dashboard', $html);
-        $this->assertMatchesRegularExpression('#href="([^"]+/onboarding/'.$this->tenant->id.'/branding\?expires=[^"]+)"#', $html);
+        $this->assertMatchesRegularExpression('#href="([^"]+/onboarding/'.$this->tenant->id.'/template\?expires=[^"]+)"#', $html);
 
-        preg_match('#href="([^"]+/onboarding/'.$this->tenant->id.'/branding\?expires=[^"]+)"#', $html, $match);
-        $this->assertSame(OnboardingLink::to('onboarding.branding.show', $this->tenant), html_entity_decode($match[1]));
+        preg_match('#href="([^"]+/onboarding/'.$this->tenant->id.'/template\?expires=[^"]+)"#', $html, $match);
+        $this->assertSame(OnboardingLink::to('onboarding.template.show', $this->tenant), html_entity_decode($match[1]));
         $this->assertSame('Welcome to YottoCode: let\'s set up your app', (new WelcomeEmail($this->tenant, 'Ali Owner'))->envelope()->subject);
     }
 

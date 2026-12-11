@@ -18,6 +18,7 @@ final class OnboardingLink
     /** Each step's page, in order: the page of a client that finished N steps is STEPS[N]. */
     public const STEPS = [
         'onboarding.shopify.show',
+        'onboarding.template.show',
         'onboarding.branding.show',
         'onboarding.categories.show',
         'onboarding.store-info.show',
@@ -57,16 +58,18 @@ final class OnboardingLink
     /**
      * Steps finished, read from what each step saves. A later step implies the earlier ones.
      *
-     * 4 complete (onboarding.completed_at; saving store info completes onboarding),
-     * 3 categories (categories.collection_ids), 2 branding (basic.app_name),
-     * 1 store connected (Shopify domain + admin token). Sign-up has no template step (card 3.22).
+     * 5 complete (onboarding.completed_at; saving store info completes onboarding),
+     * 4 categories (categories.collection_ids), 3 branding (basic.app_name),
+     * 2 template (onboarding.template.preset_id, card 6.13),
+     * 1 store connected (Shopify domain + admin token).
      */
     public static function stepsDone(array $config, bool $connected): int
     {
         return match (true) {
             filled(Arr::get($config, 'onboarding.completed_at')) => count(self::STEPS),
-            filled(Arr::get($config, 'categories.collection_ids')) => 3,
-            filled(Arr::get($config, 'basic.app_name')) => 2,
+            filled(Arr::get($config, 'categories.collection_ids')) => 4,
+            filled(Arr::get($config, 'basic.app_name')) => 3,
+            filled(Arr::get($config, 'onboarding.template.preset_id')) => 2,
             $connected => 1,
             default => 0,
         };

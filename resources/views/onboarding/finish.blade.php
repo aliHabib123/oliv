@@ -17,26 +17,7 @@
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
         <div class="max-w-2xl mx-auto">
 
-            {{-- Step indicator (all complete) --}}
-            <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 4; @endphp
-                @foreach ($steps as $i => $label)
-                    <div class="flex items-center gap-2">
-                        <span class="flex items-center justify-center h-6 w-6 rounded-full text-white text-[11px] font-semibold"
-                            style="background-color: {{ $i < $current ? '#10b981' : 'var(--yc-blue-strong)' }};">
-                            @if($i < $current)
-                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
-                            @else
-                                {{ $i + 1 }}
-                            @endif
-                        </span>
-                        <span class="{{ $i === $current ? 'text-gray-900' : '' }} hidden sm:inline">{{ $label }}</span>
-                    </div>
-                    @if (! $loop->last)
-                        <span class="w-6 h-px bg-gray-200"></span>
-                    @endif
-                @endforeach
-            </div>
+            @include('onboarding.partials.steps', ['current' => 5])
 
             <div class="bg-white rounded-2xl shadow-lg p-8 sm:p-10 text-center">
                 <div class="mx-auto flex items-center justify-center h-20 w-20 rounded-full mb-6" style="background-color: rgba(16, 185, 129, 0.1);">

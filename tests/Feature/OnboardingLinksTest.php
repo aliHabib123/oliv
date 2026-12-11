@@ -7,7 +7,9 @@ use App\Http\Controllers\Onboarding\BrandingController;
 use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
+use App\Http\Controllers\Onboarding\TemplateController;
 use App\Models\AppConfiguration;
+use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
@@ -56,6 +58,8 @@ class OnboardingLinksTest extends TestCase
         return [
             'shopify show' => ['get', 'onboarding.shopify.show'],
             'shopify connect' => ['post', 'onboarding.shopify.connect'],
+            'template show' => ['get', 'onboarding.template.show'],
+            'template save' => ['post', 'onboarding.template.save'],
             'branding show' => ['get', 'onboarding.branding.show'],
             'branding save' => ['post', 'onboarding.branding.save'],
             'categories show' => ['get', 'onboarding.categories.show'],
@@ -116,6 +120,7 @@ class OnboardingLinksTest extends TestCase
         Http::fake(['*' => Http::response(['data' => ['shop' => ['name' => 'Store']]])]);
 
         foreach ([
+            TemplateController::signedShowUrl($this->tenant),
             BrandingController::signedShowUrl($this->tenant),
             CategoriesController::signedShowUrl($this->tenant),
             StoreInfoController::signedShowUrl($this->tenant),
@@ -292,7 +297,7 @@ class OnboardingLinksTest extends TestCase
             $mock->shouldReceive('syncWebhookSubscriptions')->once()->andReturn([]);
         });
 
-        // Staff picked the template on the Client form; sign-up never asks (card 3.22).
+        // Staff picked the template on the Client form; the Template step (card 6.13) preselects it.
         $this->tenant->update(['theme_id' => Theme::where('key', 'grocery')->value('id')]);
 
         // Step 1: the signup link, then OAuth.
@@ -302,10 +307,14 @@ class OnboardingLinksTest extends TestCase
         $state = session('shopify_oauth')['state'];
 
         $next = $this->get($this->callbackUrl('mystore.myshopify.com', 'auth-code', $state))->headers->get('Location');
-        // No template step (card 3.22): Shopify leads straight to Branding.
-        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding', $next);
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/template', $next);
 
-        // Steps 2–4, following each page's own form and redirect.
+        // Steps 2–5, following each page's own form and redirect: the preselected template is the staff-set theme's.
+        $page = $this->get($next)->assertOk()->getContent();
+        $grocery = Preset::where('theme_id', $this->tenant->theme_id)->orderBy('id')->firstOrFail();
+        $this->assertMatchesRegularExpression('/value="'.$grocery->id.'"\s+class="peer sr-only"\s+checked/', $page);
+        $next = $this->post($this->formAction($page), ['template' => $grocery->id])->headers->get('Location');
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding', $next);
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['app_name' => 'My App'])->headers->get('Location');
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['selected_ids' => ['gid://shopify/Collection/1']])->headers->get('Location');
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['contact' => ['email' => 'shop@example.com']])->headers->get('Location');

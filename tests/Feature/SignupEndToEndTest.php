@@ -7,12 +7,15 @@ use App\Http\Controllers\Onboarding\BrandingController;
 use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
+use App\Http\Controllers\Onboarding\TemplateController;
 use App\Mail\WelcomeEmail;
 use App\Models\Addon;
 use App\Models\AppConfiguration;
 use App\Models\Country;
+use App\Models\HomeTab;
 use App\Models\Package;
 use App\Models\PackagePricing;
+use App\Models\Preset;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
@@ -195,7 +198,13 @@ class SignupEndToEndTest extends TestCase
         ]);
 
         $this->get($this->shopifyCallbackUrl('acme.myshopify.com', $state))
+            ->assertRedirectContains('/onboarding/'.$tenant->id.'/template');
+
+        // 5b. Template: one is always chosen; the Home screen starts filled in.
+        $this->post(TemplateController::signedSaveUrl($tenant), ['template' => Preset::orderBy('id')->value('id')])
+            ->assertSessionHasNoErrors()
             ->assertRedirectContains('/onboarding/'.$tenant->id.'/branding');
+        $this->assertNotEmpty(HomeTab::where('tenant_id', $tenant->id)->default()->sole()->sections);
 
         // 6. Branding.
         $this->post(BrandingController::signedSaveUrl($tenant), ['app_name' => 'Acme App'])

@@ -5,6 +5,7 @@ use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\FinishController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
+use App\Http\Controllers\Onboarding\TemplateController;
 use App\Http\Controllers\PaymentReturnController;
 use App\Http\Controllers\PaymentTestRunController;
 use App\Http\Controllers\SubscriptionController;
@@ -74,9 +75,16 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
     Route::get('/shopify/callback', [ShopifyOnboardingController::class, 'callback'])
         ->name('shopify.callback');
 
-    // Step 2: branding (app name, logo, colors) — pre-filled from Shopify brand assets.
-    // There is no template step (card 3.22): a new client starts on the template staff set
-    // on the Client form, else Theme::default() (Tenant::booted()).
+    // Step 2: template — the client picks an industry and a template; their Home screen starts filled
+    // (card 6.13). The template staff set on the Client form (else Theme::default()) is preselected.
+    Route::get('/{tenant}/template', [TemplateController::class, 'show'])
+        ->name('template.show')
+        ->middleware(['signed', $open]);
+    Route::post('/{tenant}/template', [TemplateController::class, 'save'])
+        ->name('template.save')
+        ->middleware(['signed', $open]);
+
+    // Step 3: branding (app name, logo, colors) — pre-filled from Shopify brand assets.
     Route::get('/{tenant}/branding', [BrandingController::class, 'show'])
         ->name('branding.show')
         ->middleware(['signed', $open]);
@@ -84,7 +92,7 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
         ->name('branding.save')
         ->middleware(['signed', $open]);
 
-    // Step 3: categories — pick collections; builds the Shopify `flutter-menu`.
+    // Step 4: categories — pick collections; builds the Shopify `flutter-menu`.
     Route::get('/{tenant}/categories', [CategoriesController::class, 'show'])
         ->name('categories.show')
         ->middleware(['signed', $open]);
@@ -92,7 +100,7 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
         ->name('categories.save')
         ->middleware(['signed', $open]);
 
-    // Step 4: store info — contact, social, policy URLs (all optional). Saving completes onboarding.
+    // Step 5: store info — contact, social, policy URLs (all optional). Saving completes onboarding.
     Route::get('/{tenant}/store-info', [StoreInfoController::class, 'show'])
         ->name('store-info.show')
         ->middleware(['signed', $open]);
@@ -100,7 +108,7 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
         ->name('store-info.save')
         ->middleware(['signed', $open]);
 
-    // Step 5: finish — completion screen (read-only, so it stays reachable after completion).
+    // Step 6: finish — completion screen (read-only, so it stays reachable after completion).
     Route::get('/{tenant}/finish', [FinishController::class, 'show'])
         ->name('finish.show')
         ->middleware('signed');

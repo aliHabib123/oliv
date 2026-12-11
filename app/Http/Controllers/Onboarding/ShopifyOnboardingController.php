@@ -164,7 +164,7 @@ class ShopifyOnboardingController extends Controller
                 ->with('warning', self::CATALOG_MISSING);
         }
 
-        return redirect()->to(BrandingController::signedShowUrl($tenant));
+        return redirect()->to(TemplateController::signedShowUrl($tenant));
     }
 
     /**

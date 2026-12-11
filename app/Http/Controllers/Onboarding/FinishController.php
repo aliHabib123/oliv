@@ -12,7 +12,7 @@ use Illuminate\View\View;
 class FinishController extends Controller
 {
     /**
-     * Step 5 of onboarding — completion screen.
+     * Step 6 of onboarding — completion screen.
      */
     public function show(Tenant $tenant): View|RedirectResponse
     {

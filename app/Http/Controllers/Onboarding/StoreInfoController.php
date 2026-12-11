@@ -16,7 +16,7 @@ class StoreInfoController extends Controller
     public function __construct(private WizardPreview $preview) {}
 
     /**
-     * Step 4 of onboarding — contact details, social links and policy URLs.
+     * Step 5 of onboarding — contact details, social links and policy URLs.
      * All fields are optional; the merchant can finish without them.
      */
     public function show(Tenant $tenant): View|RedirectResponse
@@ -74,7 +74,8 @@ class StoreInfoController extends Controller
         $full['contact'] = array_filter($validated['contact'] ?? [], fn ($v) => filled($v));
         $full['social_media'] = array_filter($validated['social_media'] ?? [], fn ($v) => filled($v));
         $full['static_pages'] = array_filter($validated['static_pages'] ?? [], fn ($v) => filled($v));
-        $full['onboarding'] = ['completed_at' => now()->toIso8601String()];
+        // Keeps what earlier steps saved there (the chosen template, card 6.13).
+        $full['onboarding'] = [...($full['onboarding'] ?? []), 'completed_at' => now()->toIso8601String()];
 
         $config->config = $full;
         $config->save();
