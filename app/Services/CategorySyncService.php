@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\HomeTab;
 use App\Models\Tenant;
+use App\Services\Categories\StoreCategories;
 use App\Services\Commerce\CachingCommerceProvider;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Category;
@@ -99,6 +100,9 @@ class CategorySyncService
                     'status' => 'active',
                 ]);
             }
+
+            // The saved selection follows the menu, so Store details shows what the store has.
+            app(StoreCategories::class)->remember($tenant, array_column($categories, 'gid'));
 
             Log::info('Categories synced successfully', [
                 'tenant_id' => $tenant->id,
