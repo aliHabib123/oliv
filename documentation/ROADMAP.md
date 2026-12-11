@@ -396,9 +396,9 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 - [x] Tests for the data each preview reads; screenshots of every step recorded in the card notes
 
 **6.12 Category step wording and help `[Portal]`** — Ali, 11 Dec
-- [ ] "Choose your main categories" and the text mentioning `flutter-menu` / "App Settings" replaced with plain wording: what the categories are (the tabs and shortcuts shoppers use to browse), where they show in the app, how many to pick and in what order, and that they can be changed later in the portal
-- [ ] An information icon with a short help text on the step, and the preview from 6.11
-- [ ] The same wording is used on the portal page where the client edits categories later
+- [x] "Choose your main categories" and the text mentioning `flutter-menu` / "App Settings" replaced with plain wording: what the categories are (the tabs and shortcuts shoppers use to browse), where they show in the app, how many to pick and in what order, and that they can be changed later in the portal
+- [x] An information icon with a short help text on the step, and the preview from 6.11
+- [x] The same wording is used on the portal page where the client edits categories later
 
 **6.13 Choose an industry and a template, start with filled screens `[Portal]` `[API]`** — Ali, 11 Dec; reverses the "no template step" part of 3.22
 - [ ] A new wizard step after Connect store: choose the industry (one per theme, plain names), then a template (preview of each). Skipping is not possible: a client always leaves the wizard with a template
