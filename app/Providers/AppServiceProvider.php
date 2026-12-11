@@ -101,6 +101,8 @@ class AppServiceProvider extends ServiceProvider
         $email = fn (Request $request) => is_string($value = $request->input('email')) ? mb_strtolower(trim($value)) : '';
 
         // Landing pages (/v1/landing-pages/*) share the catalog's limit and answer in the customer/v1 shape.
+        RateLimiter::for('signup', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+
         RateLimiter::for('landing-pages', fn (Request $request) => $limit(Limit::perMinute(config('commerce.rate_limits.catalog'))
             ->by('landing-pages|'.self::clientKey($request).'|'.$request->ip())));
 

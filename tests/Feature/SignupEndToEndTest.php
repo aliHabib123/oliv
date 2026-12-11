@@ -275,11 +275,29 @@ class SignupEndToEndTest extends TestCase
     {
         foreach (range(1, 10) as $attempt) {
             $this->post(route('subscriptions.subscribe'), $this->registration(['email' => "owner{$attempt}@acme.test"]))->assertRedirect();
-            $this->app['auth']->forgetGuards();
-            $this->flushSession();
         }
 
         $this->post(route('subscriptions.subscribe'), $this->registration(['email' => 'owner11@acme.test']))->assertStatus(429);
+    }
+
+    public function test_signing_in_at_sign_up_does_not_reset_the_rate_limit(): void
+    {
+        foreach (range(1, 10) as $attempt) {
+            $this->post(route('subscriptions.subscribe'), $this->registration(['email' => "owner{$attempt}@acme.test"]))->assertRedirect();
+            $this->assertAuthenticated();
+        }
+
+        $this->post(route('subscriptions.subscribe'), $this->registration(['email' => 'owner11@acme.test']))->assertStatus(429);
+    }
+
+    public function test_signing_up_while_signed_in_replaces_the_session_user(): void
+    {
+        $staff = User::create(['name' => 'Staff', 'email' => 'staff@acme.test', 'password' => Hash::make('x')]);
+        $this->actingAs($staff);
+
+        $this->post(route('subscriptions.subscribe'), $this->registration())->assertRedirect();
+
+        $this->assertAuthenticatedAs(User::where('email', 'owner@acme.test')->sole());
     }
 
     public function test_a_failed_sign_up_shows_a_generic_error_and_saves_nothing(): void

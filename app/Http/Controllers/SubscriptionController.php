@@ -146,12 +146,6 @@ class SubscriptionController extends Controller
             ]);
 
             DB::commit();
-
-            Auth::login($user);
-            $request->session()->regenerate();
-
-            return redirect()->to(self::paymentUrl($subscription));
-
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Sign-up failed', ['error' => $e->getMessage()]);
@@ -159,6 +153,16 @@ class SubscriptionController extends Controller
             return back()->withInput($request->except('password'))
                 ->withErrors(['error' => 'We couldn\'t create your account. Please try again or contact us.']);
         }
+
+        if (Auth::check()) {
+            Auth::logout();
+            $request->session()->invalidate();
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->to(self::paymentUrl($subscription));
     }
 
     public function payment($tenant, $subscription)
