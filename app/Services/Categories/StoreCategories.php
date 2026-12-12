@@ -66,7 +66,7 @@ class StoreCategories
     {
         // One save at a time per client, so two saves can't interleave their menu write and selection.
         try {
-            Cache::lock("store-categories:{$tenant->id}", 60)->block($this->lockWait, fn () => $this->write($tenant, $collectionIds));
+            Cache::lock("store-categories:{$tenant->id}", 120)->block($this->lockWait, fn () => $this->write($tenant, $collectionIds));
         } catch (LockTimeoutException $e) {
             throw new StoreCategoriesException('Your categories are being saved right now. Wait a moment and try again.', previous: $e);
         }

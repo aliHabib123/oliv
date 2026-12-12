@@ -757,9 +757,15 @@ class ShopifyAdminService
         GRAPHQL;
 
         $after = null;
+        $pages = 0;
 
         // Walk every page: a store with many menus must never get a second menu with this handle.
+        // The page cap and the repeated-cursor check stop a misbehaving answer from looping forever.
         do {
+            if (++$pages > 20) {
+                break;
+            }
+
             $menus = $this->adminGraphql($tenant, $query, ['first' => 250, 'after' => $after])['menus'] ?? [];
 
             foreach ($menus['edges'] ?? [] as $edge) {
@@ -768,7 +774,8 @@ class ShopifyAdminService
                 }
             }
 
-            $after = ($menus['pageInfo']['hasNextPage'] ?? false) ? ($menus['pageInfo']['endCursor'] ?? null) : null;
+            $next = ($menus['pageInfo']['hasNextPage'] ?? false) ? ($menus['pageInfo']['endCursor'] ?? null) : null;
+            $after = $next === $after ? null : $next;
         } while ($after !== null);
 
         return null;

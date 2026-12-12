@@ -76,6 +76,18 @@ class ShopifyMenuUpsertTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains($r['query'], 'menuCreate'));
     }
 
+    public function test_a_repeating_cursor_cannot_loop_forever(): void
+    {
+        Http::fake(function (Request $request) {
+            return str_contains($request->data()['query'], 'GetMenus')
+                ? Http::response($this->menus(['main-menu'], true, 'same'))
+                : Http::response(['data' => ['menuCreate' => ['menu' => ['id' => 'gid://shopify/Menu/new'], 'userErrors' => []]]]);
+        });
+
+        $this->assertNull(app(ShopifyAdminService::class)->getMenuIdByHandle($this->tenant, 'flutter-menu'));
+        Http::assertSentCount(2);
+    }
+
     public function test_a_refused_connection_is_unauthorized_for_the_provider(): void
     {
         Http::fake(['*' => Http::response('nope', 401)]);
