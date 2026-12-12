@@ -32,7 +32,9 @@ use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
+use App\Services\Commerce\Exceptions\UnauthorizedException;
 use App\Services\Shopify\ShopifyAdminService;
+use App\Services\Shopify\ShopifyAuthException;
 use App\Services\Shopify\ShopifyStorefrontService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -1291,6 +1293,10 @@ class ShopifyProvider implements CommerceProvider
             return $call();
         } catch (CommerceException $exception) {
             throw $exception;
+        } catch (ShopifyAuthException $exception) {
+            Log::warning('ShopifyProvider: Admin API refused the connection', ['tenant_id' => $this->tenant->id]);
+
+            throw new UnauthorizedException('The store connection is no longer valid.', 0, $exception);
         } catch (RuntimeException $exception) {
             Log::warning('ShopifyProvider: Admin API call failed', [
                 'tenant_id' => $this->tenant->id,

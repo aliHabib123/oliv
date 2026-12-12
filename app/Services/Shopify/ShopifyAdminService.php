@@ -591,7 +591,7 @@ class ShopifyAdminService
             Log::error('Shopify Admin API: no valid token available', [
                 'tenant_id' => $tenant->id,
             ]);
-            throw new \RuntimeException('Unable to get valid Shopify Admin API token for tenant '.$tenant->id);
+            throw new ShopifyAuthException('Unable to get valid Shopify Admin API token for tenant '.$tenant->id);
         }
 
         $endpoint = sprintf('https://%s/admin/api/%s/graphql.json', $domain, self::API_VERSION);
@@ -625,7 +625,9 @@ class ShopifyAdminService
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
-            throw new \RuntimeException('Shopify Admin API returned '.$response->status());
+            $message = 'Shopify Admin API returned '.$response->status();
+
+            throw in_array($response->status(), [401, 403], true) ? new ShopifyAuthException($message) : new \RuntimeException($message);
         }
 
         $json = $response->json();
@@ -635,7 +637,10 @@ class ShopifyAdminService
                 'tenant_id' => $tenant->id,
                 'errors' => $json['errors'],
             ]);
-            throw new \RuntimeException('Shopify Admin GraphQL errors: '.json_encode($json['errors']));
+            $denied = collect($json['errors'])->contains(fn ($error): bool => ($error['extensions']['code'] ?? null) === 'ACCESS_DENIED');
+            $message = 'Shopify Admin GraphQL errors: '.json_encode($json['errors']);
+
+            throw $denied ? new ShopifyAuthException($message) : new \RuntimeException($message);
         }
 
         return $json['data'] ?? [];
@@ -743,26 +748,34 @@ class ShopifyAdminService
     public function getMenuIdByHandle(Tenant $tenant, string $handle): ?string
     {
         $query = <<<'GRAPHQL'
-            query GetMenus($first: Int!) {
-                menus(first: $first) {
+            query GetMenus($first: Int!, $after: String) {
+                menus(first: $first, after: $after) {
                     edges { node { id handle } }
+                    pageInfo { hasNextPage endCursor }
                 }
             }
         GRAPHQL;
 
-        $data = $this->adminGraphql($tenant, $query, ['first' => 50]);
+        $after = null;
 
-        foreach ($data['menus']['edges'] ?? [] as $edge) {
-            if (($edge['node']['handle'] ?? null) === $handle) {
-                return $edge['node']['id'] ?? null;
+        // Walk every page: a store with many menus must never get a second menu with this handle.
+        do {
+            $menus = $this->adminGraphql($tenant, $query, ['first' => 250, 'after' => $after])['menus'] ?? [];
+
+            foreach ($menus['edges'] ?? [] as $edge) {
+                if (($edge['node']['handle'] ?? null) === $handle) {
+                    return $edge['node']['id'] ?? null;
+                }
             }
-        }
+
+            $after = ($menus['pageInfo']['hasNextPage'] ?? false) ? ($menus['pageInfo']['endCursor'] ?? null) : null;
+        } while ($after !== null);
 
         return null;
     }
 
     /**
-     * Create or update the `flutter-menu` from a list of collections (ordered).
+     * Create or update the `flutter-menu` from a list of collections (ordered). The menu's items are replaced by the list.
      *
      * @param  array<int, array{id:string, title:string}>  $collections
      * @return array{menu_id:string}

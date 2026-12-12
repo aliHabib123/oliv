@@ -6,6 +6,9 @@ use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Collection;
+use App\Services\Commerce\Exceptions\UnauthorizedException;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -18,6 +21,12 @@ use Illuminate\Support\Facades\Log;
  */
 class StoreCategories
 {
+    /** Shown when the store refuses the connection (token expired or revoked). */
+    public const RECONNECT_MESSAGE = 'Your Shopify store isn\'t connected. Connect it above, then come back to pick your categories.';
+
+    /** Seconds a save waits for another save of the same client to finish. */
+    public int $lockWait = 10;
+
     public function __construct(private CommerceManager $commerce) {}
 
     /**
@@ -36,6 +45,8 @@ class StoreCategories
                 'handle' => $collection->slug,
                 'image_url' => $collection->image?->url,
             ], $this->commerce->forTenant($tenant)->allCollections());
+        } catch (UnauthorizedException $e) {
+            throw new StoreCategoriesException(self::RECONNECT_MESSAGE, previous: $e);
         } catch (\Throwable $e) {
             Log::error('Categories: failed to load collections', ['tenant_id' => $tenant->id, 'error' => $e->getMessage()]);
 
@@ -52,6 +63,19 @@ class StoreCategories
      * @throws StoreCategoriesException
      */
     public function save(Tenant $tenant, array $collectionIds): void
+    {
+        // One save at a time per client, so two saves can't interleave their menu write and selection.
+        try {
+            Cache::lock("store-categories:{$tenant->id}", 60)->block($this->lockWait, fn () => $this->write($tenant, $collectionIds));
+        } catch (LockTimeoutException $e) {
+            throw new StoreCategoriesException('Your categories are being saved right now. Wait a moment and try again.', previous: $e);
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $collectionIds
+     */
+    private function write(Tenant $tenant, array $collectionIds): void
     {
         try {
             // Re-fetch from the store so titles and ids are trusted, in the order picked.
@@ -76,7 +100,13 @@ class StoreCategories
             throw $this->failed($tenant, $e);
         }
 
-        $this->remember($tenant, array_map(fn (Collection $collection): string => $collection->id, $chosen));
+        try {
+            $this->remember($tenant, array_map(fn (Collection $collection): string => $collection->id, $chosen));
+        } catch (\Throwable $e) {
+            Log::error('Categories: the menu was written but the selection could not be saved', ['tenant_id' => $tenant->id, 'error' => $e->getMessage()]);
+
+            throw new StoreCategoriesException('Your categories were updated in Shopify but we couldn\'t save them here. Press "Update categories from Shopify" to fix it.', previous: $e);
+        }
     }
 
     /**
@@ -105,6 +135,10 @@ class StoreCategories
 
     private function failed(Tenant $tenant, \Throwable $e): StoreCategoriesException
     {
+        if ($e instanceof UnauthorizedException) {
+            return new StoreCategoriesException(self::RECONNECT_MESSAGE, previous: $e);
+        }
+
         Log::error('Categories: failed to build the category menu', ['tenant_id' => $tenant->id, 'error' => $e->getMessage()]);
 
         return new StoreCategoriesException("We couldn't save your categories. Please try again.", previous: $e);

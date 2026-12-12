@@ -6,12 +6,17 @@ use App\Filament\Pages\Settings\StoreDetails;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Categories\StoreCategories;
+use App\Services\Categories\StoreCategoriesException;
 use App\Services\CategorySyncService;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Category;
 use App\Services\Commerce\Data\Collection;
+use App\Services\Commerce\Exceptions\UnauthorizedException;
 use App\Services\Commerce\Exceptions\UnavailableException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\Support\Commerce\FakeCommerceProvider;
@@ -146,8 +151,7 @@ class StoreCategoriesPortalTest extends TestCase
 
     public function test_an_id_that_is_not_in_the_store_is_never_written(): void
     {
-        $this->loaded()->set('categoryIds', ['c-bags'])->set('categoryCollections', [['id' => 'forged', 'title' => 'Forged', 'handle' => null, 'image_url' => null], ['id' => 'c-bags', 'title' => 'Bags', 'handle' => 'bags', 'image_url' => null]])
-            ->set('categoryIds', ['forged', 'c-bags'])->call('saveCategories');
+        $this->loaded()->set('categoryIds', ['forged', 'c-bags'])->call('saveCategories');
 
         $this->assertSame(['c-bags'], $this->selection());
     }
@@ -208,5 +212,87 @@ class StoreCategoriesPortalTest extends TestCase
         $this->loaded()->set('categoryIds', ['c-sale'])->call('saveCategories')->assertNotified('Categories saved');
 
         $this->assertSame(['c-sale'], $this->selection());
+    }
+
+    public function test_the_description_says_saving_replaces_the_menu(): void
+    {
+        $this->loaded()->assertSee('saving replaces its contents with the categories you pick')->assertDontSee('flutter-menu');
+    }
+
+    public function test_the_selection_failing_to_save_after_the_menu_is_written_says_so_instead_of_erroring(): void
+    {
+        AppConfiguration::saving(function (AppConfiguration $configuration): void {
+            if (isset($configuration->config['categories'])) {
+                throw new \RuntimeException('db down');
+            }
+        });
+
+        $this->loaded()->set('categoryIds', ['c-bags'])->call('saveCategories')->assertNotified('Categories not saved');
+
+        $this->assertSame(['c-bags'], array_map(fn (Category $category) => $category->collectionId, $this->store->categories), 'the menu was written');
+        $this->assertSame([], $this->selection());
+
+        try {
+            app(StoreCategories::class)->save($this->tenant, ['c-bags']);
+            $this->fail('no exception');
+        } catch (StoreCategoriesException $e) {
+            $this->assertStringContainsString('updated in Shopify but we couldn\'t save them here', $e->getMessage());
+        }
+    }
+
+    public function test_a_second_save_for_the_same_client_is_refused_while_one_is_running(): void
+    {
+        $lock = Cache::lock('store-categories:'.$this->tenant->id, 60);
+        $this->assertTrue($lock->get());
+
+        $service = app(StoreCategories::class);
+        $service->lockWait = 0;
+
+        try {
+            $service->save($this->tenant, ['c-bags']);
+            $this->fail('no exception');
+        } catch (StoreCategoriesException $e) {
+            $this->assertStringContainsString('being saved right now', $e->getMessage());
+        } finally {
+            $lock->release();
+        }
+
+        $this->assertSame([], $this->selection());
+    }
+
+    public function test_tampered_ticked_ids_never_cause_an_error(): void
+    {
+        $this->loaded()->set('categoryIds', [['x'], 5, null, '', 'c-bags'])->call('saveCategories')->assertNotified('Categories saved');
+
+        $this->assertSame(['c-bags'], $this->selection());
+    }
+
+    public function test_the_loaded_collection_list_cannot_be_set_from_the_browser(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        $this->loaded()->set('categoryCollections', [['id' => 'forged', 'title' => 'F', 'handle' => null, 'image_url' => null]]);
+    }
+
+    public function test_an_expired_shopify_connection_asks_the_client_to_reconnect(): void
+    {
+        $this->store = new class extends FakeCommerceProvider
+        {
+            public function replaceCategories(array $collections): void
+            {
+                throw new UnauthorizedException('expired');
+            }
+        };
+        $this->store->collections = ['c-bags' => new Collection('c-bags', 'Bags', 'bags')];
+
+        $this->loaded()->set('categoryIds', ['c-bags'])->call('saveCategories')->assertNotified('Categories not saved');
+
+        try {
+            app(StoreCategories::class)->save($this->tenant, ['c-bags']);
+        } catch (StoreCategoriesException $e) {
+            $this->assertSame(StoreCategories::RECONNECT_MESSAGE, $e->getMessage());
+        }
+
+        $this->assertSame([], $this->selection());
     }
 }

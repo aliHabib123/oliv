@@ -30,6 +30,7 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 
 class StoreDetails extends AppConfigurationPage
 {
@@ -49,6 +50,7 @@ class StoreDetails extends AppConfigurationPage
      *
      * @var list<array{id: string, title: string, handle: ?string, image_url: ?string}>
      */
+    #[Locked]
     public array $categoryCollections = [];
 
     /** @var list<string> */
@@ -251,7 +253,7 @@ class StoreDetails extends AppConfigurationPage
                     ]),
 
                 Section::make('Categories')
-                    ->description('Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles, in the order below. Pick them here and press "Save categories": your Shopify store is updated for you, you don\'t need to change anything in Shopify.')
+                    ->description('Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles, in the order below. Pick them here and press "Save categories": your Shopify store is updated for you, you don\'t need to change anything in Shopify. This menu is managed by YottoCode: saving replaces its contents with the categories you pick.')
                     ->schema([
                         View::make('filament.pages.settings.store-categories')
                             ->viewData(fn (): array => $this->categoryViewData()),
@@ -367,7 +369,7 @@ class StoreDetails extends AppConfigurationPage
 
         if ($tenant->shopifyConnectionState() !== ShopifyConnectionState::Connected && $tenant->commercePlatform() === 'shopify') {
             $this->categoriesLoaded = true;
-            $this->categoriesError = 'Your Shopify store isn\'t connected. Connect it above, then come back to pick your categories.';
+            $this->categoriesError = StoreCategories::RECONNECT_MESSAGE;
 
             return;
         }
@@ -415,9 +417,12 @@ class StoreDetails extends AppConfigurationPage
             return;
         }
 
+        // The ticked ids come from the browser: only non-empty strings are used.
+        $ticked = array_values(array_filter((array) $this->categoryIds, fn (mixed $id): bool => is_string($id) && $id !== ''));
+
         $ids = array_values(array_filter(
             array_column($this->categoryCollections, 'id'),
-            fn (string $id): bool => in_array($id, $this->categoryIds, true),
+            fn (string $id): bool => in_array($id, $ticked, true),
         ));
 
         if ($ids === []) {
@@ -455,7 +460,7 @@ class StoreDetails extends AppConfigurationPage
             'categoryCollections' => $this->categoryCollections,
             'categoryScreen' => $preview->screen($tenant, $basic),
             'categoryAppName' => $basic['app_name'] ?? $tenant->name,
-            'categoryPreview' => $preview->categories($this->categoryCollections, $this->categoryIds),
+            'categoryPreview' => $preview->categories($this->categoryCollections, array_values(array_filter((array) $this->categoryIds, 'is_string'))),
         ];
     }
 }
