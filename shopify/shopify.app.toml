@@ -1,35 +1,36 @@
-# Shopify app configuration for the YottoCode platform app (one app, every client store connects to it).
-# Not an embedded app: YottoCode redirects the merchant to Shopify's consent screen and back.
-# Keep `scopes` in step with SHOPIFY_APP_SCOPES in .env. See documentation/SHOPIFY_COMPLIANCE.md.
-#
-# First time:  cd shopify && shopify auth login && shopify app config link   (choose "create a new app")
-# Publish:     cd shopify && shopify app deploy
-# If the portal address ever changes, change the three URL lines below and deploy again.
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
+client_id = "bdf870ecc0714bfe4431476440b225c7"
 name = "YottoCode"
-client_id = ""
 application_url = "https://portal.yottocode.com"
 embedded = false
 
-[access_scopes]
-scopes = "read_products,read_orders,write_orders,read_customers,write_customers,write_online_store_navigation,unauthenticated_read_product_listings,unauthenticated_read_product_inventory,unauthenticated_read_content,unauthenticated_write_checkouts"
-# The platform asks for scopes itself in the authorize URL (authorization code flow).
-use_legacy_install_flow = true
-
-[auth]
-redirect_urls = [ "https://portal.yottocode.com/onboarding/shopify/callback" ]
+[build]
+automatically_update_urls_on_dev = false
 
 [webhooks]
 api_version = "2025-10"
 
   [[webhooks.subscriptions]]
+  uri = "/api/webhooks/shopify/customers/data_request"
   compliance_topics = [ "customers/data_request" ]
-  uri = "https://portal.yottocode.com/api/webhooks/shopify/customers/data_request"
 
   [[webhooks.subscriptions]]
+  uri = "/api/webhooks/shopify/customers/redact"
   compliance_topics = [ "customers/redact" ]
-  uri = "https://portal.yottocode.com/api/webhooks/shopify/customers/redact"
 
   [[webhooks.subscriptions]]
+  uri = "/api/webhooks/shopify/shop/redact"
   compliance_topics = [ "shop/redact" ]
-  uri = "https://portal.yottocode.com/api/webhooks/shopify/shop/redact"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_customers,read_orders,read_products,unauthenticated_read_content,unauthenticated_read_product_inventory,unauthenticated_read_product_listings,unauthenticated_write_checkouts,write_customers,write_online_store_navigation,write_orders"
+use_legacy_install_flow = false
+optional_scopes = [ ]
+
+[auth]
+redirect_urls = [ "https://portal.yottocode.com/onboarding/shopify/callback" ]
+
+[pos]
+embedded = false
