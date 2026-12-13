@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/app-config/v1/app-config.schema.json",
+  "title": "App config v1",
+  "description": "GET /v1/app-config (card 3.5). `config` holds the client's portal settings in groups (basic, contact, social_media, static_pages, ecommerce, addons, store, ...), each present only when the client set something; apps ignore groups and keys they do not know. This schema pins the static_pages links, the checkout group and the theme colours. The server always sends checkout.guest_email and checkout.return_urls, and theme whenever a theme exists.",
+  "type": "object",
+  "required": ["ok", "config"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "config": {
+      "type": "object",
+      "required": ["checkout"],
+      "properties": {
+        "basic": {
+          "type": "object",
+          "description": "Client branding and switches. primary_color / secondary_color are the client's raw picks (may be absent); the colours to draw with are in theme.colors."
+        },
+        "static_pages": { "$ref": "#/$defs/static_pages" },
+        "checkout": { "$ref": "#/$defs/checkout" },
+        "store": { "$ref": "#/$defs/store" },
+        "theme": { "$ref": "#/$defs/theme" }
+      }
+    }
+  },
+  "$defs": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://[^?#]+$"
+    },
+    "static_pages": {
+      "type": "object",
+      "description": "Web pages the app opens from its menu (portal: Store details > Policies and pages). privacy_policy, return_policy, shipping_policy, payment_policy and about_us are present (an https URL or null) once the client saved Store details. terms_and_conditions, faq and contact_us (card 3.5) are present only when set. Every link is https (card 3.8): the server sends any other stored link as null, or leaves out an optional one. Hide a link that is absent or null.",
+      "properties": {
+        "privacy_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "return_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "shipping_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "payment_policy": { "$ref": "#/$defs/https_url_or_null" },
+        "about_us": { "$ref": "#/$defs/https_url_or_null" },
+        "terms_and_conditions": { "$ref": "#/$defs/https_url" },
+        "faq": { "$ref": "#/$defs/https_url" },
+        "contact_us": { "$ref": "#/$defs/https_url" }
+      }
+    },
+    "https_url_or_null": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/https_url" }
+      ]
+    },
+    "https_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://\\S+$",
+      "maxLength": 255
+    },
+    "store": {
+      "description": "Present only once the client saved Store details (card M3.1). delivery_eta_text is the short line under the app header (e.g. \"Delivery in 60 minutes\"): localized_text in the client's languages with the default language present; null or absent means show no line.",
+      "type": "object",
+      "properties": {
+        "delivery_eta_text": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" }
+          ]
+        }
+      }
+    },
+    "checkout": {
+      "type": "object",
+      "required": ["guest_email", "return_urls"],
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "Card M3.1, present only when the client set a minimum order or free delivery threshold. ISO 4217."
+        },
+        "minimum_order_amount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Card M3.1, optional. In minor units of currency (AED 6000 = 60.00)."
+        },
+        "free_delivery_threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Card M3.1, optional. In minor units of currency."
+        },
+        "guest_email": {
+          "type": "string",
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "The client's contact email (portal: Store details > Contact) when it is a valid address, else the server setting CHECKOUT_GUEST_EMAIL (default info@yottocode.com). Use it wherever a PSP or the order needs an email and the shopper gave none. POST /v1/checkout/session may also leave customer.email out; the server then uses this email. The order status lookup never accepts it as proof (use the phone)."
+        },
+        "return_urls": {
+          "type": "object",
+          "description": "Pages on the YottoCode domain that a PSP returns to after payment, one set per PSP. Send these to the PSP and detect them in the web view by prefix: PSPs append their own query string. They only show a neutral page; verify the payment with POST /v1/checkout/confirm as before.",
+          "required": ["tabby", "tamara", "tap"],
+          "additionalProperties": false,
+          "properties": {
+            "tabby": { "$ref": "#/$defs/outcome_urls" },
+            "tamara": { "$ref": "#/$defs/outcome_urls" },
+            "tap": {
+              "type": "object",
+              "required": ["redirect"],
+              "additionalProperties": false,
+              "properties": {
+                "redirect": { "$ref": "#/$defs/url", "description": "Tap charge redirect (after 3-D Secure), whatever the result." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "outcome_urls": {
+      "type": "object",
+      "required": ["success", "cancel", "failure"],
+      "additionalProperties": false,
+      "properties": {
+        "success": { "$ref": "#/$defs/url" },
+        "cancel": { "$ref": "#/$defs/url" },
+        "failure": { "$ref": "#/$defs/url" }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "description": "The client's theme colours with its brand colours applied, the same as theme.tokens.colors in GET /v1/home. Absent only when the server has no theme at all (/v1/home then answers 503).",
+      "required": ["key", "colors"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "colors": { "$ref": "../../themes/v1/theme.schema.json#/properties/tokens/properties/colors" }
+      }
+    }
+  }
+}

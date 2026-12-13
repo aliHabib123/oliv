@@ -100,7 +100,7 @@ class ShopifyOAuthService
                 Log::error('Shopify OAuth token exchange failed', [
                     'shop' => $shop,
                     'status' => $response->status(),
-                    'body' => $response->body(),
+                    'error' => $response->json('error') ?? $response->json('errors'),
                 ]);
 
                 return null;
@@ -141,7 +141,7 @@ class ShopifyOAuthService
                 Log::error('Shopify OAuth token refresh failed', [
                     'shop' => $shop,
                     'status' => $response->status(),
-                    'body' => $response->body(),
+                    'error' => $response->json('error') ?? $response->json('errors'),
                 ]);
 
                 return null;
@@ -195,8 +195,7 @@ class ShopifyOAuthService
                 Log::error('Shopify storefront token creation failed', [
                     'shop' => $shop,
                     'status' => $response->status(),
-                    'errors' => $errors,
-                    'body' => $response->body(),
+                    'errors' => $errors ?: $response->json('errors'),
                 ]);
 
                 return null;

@@ -1,0 +1,100 @@
+{
+  "data": {
+    "menu": {
+      "items": [
+        {
+          "id": "gid://shopify/MenuItem/4001",
+          "title": "Women",
+          "type": "COLLECTION",
+          "resource": {
+            "id": "gid://shopify/Collection/3001",
+            "handle": "women",
+            "title": "Women",
+            "image": {
+              "url": "https://cdn.shopify.com/s/files/1/0001/products/women.jpg",
+              "altText": null,
+              "width": 1200,
+              "height": 1600
+            }
+          },
+          "items": [
+            {
+              "id": "gid://shopify/MenuItem/4002",
+              "title": "Dresses",
+              "type": "COLLECTION",
+              "resource": {
+                "id": "gid://shopify/Collection/3002",
+                "handle": "dresses",
+                "title": "Dresses",
+                "image": null
+              },
+              "items": [],
+              "url": "https://acme.example/collections/dresses"
+            }
+          ],
+          "url": "https://acme.example/collections/women"
+        },
+        {
+          "id": "gid://shopify/MenuItem/4003",
+          "title": "Sale",
+          "type": "HTTP",
+          "resource": null,
+          "items": [
+            {
+              "id": "gid://shopify/MenuItem/4004",
+              "title": "",
+              "type": "COLLECTION",
+              "resource": {
+                "id": "gid://shopify/Collection/3003",
+                "handle": "sale",
+                "title": "Sale",
+                "image": null
+              },
+              "items": [],
+              "url": "https://acme.example/collections/sale"
+            }
+          ],
+          "url": "https://acme.example/pages/sale-landing"
+        },
+        {
+          "id": "gid://shopify/MenuItem/4005",
+          "title": "About us",
+          "type": "PAGE",
+          "resource": {
+            "id": "gid://shopify/Page/7001",
+            "handle": "about-us",
+            "title": "About us"
+          },
+          "items": [],
+          "url": "https://acme.example/pages/about-us"
+        },
+        {
+          "id": "gid://shopify/MenuItem/4006",
+          "title": "Gift card",
+          "type": "PRODUCT",
+          "url": "https://acme.example/products/gift-card",
+          "resource": {
+            "id": "gid://shopify/Product/1003",
+            "handle": "gift-card",
+            "title": "Gift card",
+            "featuredImage": {
+              "url": "https://cdn.shopify.com/s/files/1/0001/products/gift-card.jpg",
+              "altText": null,
+              "width": 800,
+              "height": 800
+            }
+          },
+          "items": []
+        },
+        {
+          "id": "gid://shopify/MenuItem/4007",
+          "title": "Instagram",
+          "type": "HTTP",
+          "url": "https://instagram.com/acme",
+          "resource": null,
+          "items": []
+        }
+      ]
+    }
+  }
+}

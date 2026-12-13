@@ -2,49 +2,78 @@
 
 namespace App\Services;
 
-use App\Models\AppConfiguration;
-use App\Models\HomeLayout;
+use App\Models\HomeTab;
 use App\Models\Tenant;
-use App\Services\Shopify\ShopifyStorefrontService;
+use App\Services\Categories\StoreCategories;
+use App\Services\Commerce\CachingCommerceProvider;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Data\Category;
+use App\Services\Commerce\Data\CategoryType;
+use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Home\LegacyBlockConverter;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class CategorySyncService
 {
     public function __construct(
-        private ShopifyStorefrontService $shopifyService
+        private CommerceManager $commerce
     ) {}
 
     /**
-     * Sync categories from flutter-menu. Does not auto-create layouts.
+     * The store's top-level categories that list a collection, as home screen tabs see them.
+     * Read from the (cached) store; pass $fresh to drop the client's store cache first.
+     *
+     * @return list<array{handle: string, title: string, gid: string}>
+     *
+     * @throws CommerceException
+     */
+    public function menuCategories(Tenant $tenant, bool $fresh = false): array
+    {
+        if ($fresh) {
+            CachingCommerceProvider::forget($tenant);
+        }
+
+        $categories = array_filter(
+            $this->commerce->forTenant($tenant)->categories(),
+            fn (Category $category) => $category->type === CategoryType::Collection && $category->collectionId && $category->slug,
+        );
+
+        return array_values(array_map(fn (Category $category) => [
+            'handle' => $category->slug,
+            'title' => $category->title,
+            'gid' => $category->collectionId,
+        ], $categories));
+    }
+
+    /**
+     * Sync categories from the store's category menu. Does not auto-create layouts.
      * User should assign layouts via the Home Layout Assignments page.
      *
-     * @param Tenant $tenant
-     * @return array{success: bool, message: string, categories: array}
+     * @return array{success: bool, message: string, categories: array, empty?: bool}
      */
     public function syncCategories(Tenant $tenant): array
     {
         try {
-            // Fetch categories from flutter-menu
-            $categories = $this->shopifyService->getFlutterMenuLevel0Categories($tenant);
+            $categories = $this->menuCategories($tenant, fresh: true);
 
             if (empty($categories)) {
                 return [
                     'success' => false,
-                    'message' => 'No level 0 categories found in flutter-menu',
+                    'message' => 'No collection categories found in the store\'s category menu',
                     'categories' => [],
+                    'empty' => true,
                 ];
             }
 
             // Update existing layout metadata for synced categories
             foreach ($categories as $category) {
-                $existingLayout = HomeLayout::where('tenant_id', $tenant->id)
+                $existingTab = HomeTab::where('tenant_id', $tenant->id)
                     ->where('category_handle', $category['handle'])
                     ->first();
 
-                if ($existingLayout) {
-                    // Update metadata only (keep layout_data intact)
-                    $existingLayout->update([
+                if ($existingTab) {
+                    // Update metadata only (keep the tab's sections intact)
+                    $existingTab->update([
                         'category_gid' => $category['gid'],
                         'category_title' => $category['title'],
                     ]);
@@ -52,33 +81,28 @@ class CategorySyncService
             }
 
             // Ensure there's a default layout if none exists
-            $defaultLayout = HomeLayout::where('tenant_id', $tenant->id)
+            $defaultTab = HomeTab::where('tenant_id', $tenant->id)
                 ->where('is_default', true)
                 ->first();
 
-            if (!$defaultLayout) {
-                // Load template for default layout
-                $templatePath = storage_path('app/templates/tenant_1_home_layout.json');
-                $templateLayout = [];
+            if (! $defaultTab) {
+                // The client's pre-tabs home_layout, as sections (empty when there is none)
+                $defaultBlocks = $tenant->home_layout ?: [];
 
-                if (file_exists($templatePath)) {
-                    $templateLayout = json_decode(file_get_contents($templatePath), true);
-                }
-
-                // Use tenant's existing home_layout or template
-                $defaultLayoutData = $tenant->home_layout ?: $templateLayout ?: [];
-
-                HomeLayout::create([
+                HomeTab::create([
                     'tenant_id' => $tenant->id,
                     'category_handle' => null,
                     'category_gid' => null,
                     'category_title' => null,
                     'is_default' => true,
-                    'layout_data' => $defaultLayoutData,
-                    'name' => 'Default Layout',
+                    'sections' => app(LegacyBlockConverter::class)->convert($defaultBlocks, ['tenant_id' => $tenant->id], $tenant->defaultLanguage()),
+                    'name' => 'Default tab',
                     'status' => 'active',
                 ]);
             }
+
+            // The saved selection follows the menu, so Store details shows what the store has.
+            app(StoreCategories::class)->remember($tenant, array_column($categories, 'gid'));
 
             Log::info('Categories synced successfully', [
                 'tenant_id' => $tenant->id,
@@ -87,7 +111,7 @@ class CategorySyncService
 
             return [
                 'success' => true,
-                'message' => "Successfully synced " . count($categories) . " categories from flutter-menu",
+                'message' => 'Successfully synced '.count($categories).' categories from the store\'s category menu',
                 'categories' => $categories,
             ];
 
@@ -100,7 +124,7 @@ class CategorySyncService
 
             return [
                 'success' => false,
-                'message' => 'Failed to sync categories: ' . $e->getMessage(),
+                'message' => 'Failed to sync categories: '.$e->getMessage(),
                 'categories' => [],
             ];
         }

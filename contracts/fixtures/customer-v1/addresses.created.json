@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "data": [
+    {
+      "id": "gid://shopify/MailingAddress/9876543301?model_name=CustomerAddress",
+      "is_default": true,
+      "first_name": "Omar",
+      "last_name": "Haddad",
+      "address1": "Salem Al Mubarak Street",
+      "address2": "Villa 7",
+      "city": "Salmiya",
+      "province": "Hawalli",
+      "province_code": null,
+      "country_code": "KW",
+      "zip": null,
+      "phone": "+96550012345"
+    }
+  ],
+  "address_id": "gid://shopify/MailingAddress/9876543301?model_name=CustomerAddress"
+}

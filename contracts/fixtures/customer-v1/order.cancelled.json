@@ -1,0 +1,60 @@
+{
+  "ok": true,
+  "data": {
+    "id": "gid://shopify/Order/5801234560077",
+    "number": "#1090",
+    "created_at": "2026-09-03T11:00:00Z",
+    "cancelled_at": "2026-09-03T15:20:00Z",
+    "cancel_reason": "customer",
+    "payment_status": "refunded",
+    "fulfillment_status": "unfulfilled",
+    "tracking_status": "order_placed",
+    "total": { "amount": 4250, "currency": "KWD" },
+    "subtotal": { "amount": 4250, "currency": "KWD" },
+    "shipping": { "amount": 0, "currency": "KWD" },
+    "tax": null,
+    "discount": null,
+    "payment_method": "Cash on Delivery",
+    "email": "omar.h@example.com",
+    "phone": null,
+    "shipping_address": {
+      "first_name": "Omar",
+      "last_name": "Haddad",
+      "address1": "Salem Al Mubarak Street",
+      "address2": "Villa 7",
+      "city": "Salmiya",
+      "province": "Hawalli",
+      "province_code": null,
+      "country_code": "KW",
+      "zip": null,
+      "phone": "+96550012345"
+    },
+    "billing_address": {
+      "first_name": "Omar",
+      "last_name": "Haddad",
+      "address1": "Salem Al Mubarak Street",
+      "address2": "Villa 7",
+      "city": "Salmiya",
+      "province": "Hawalli",
+      "province_code": null,
+      "country_code": "KW",
+      "zip": null,
+      "phone": "+96550012345"
+    },
+    "lines": [
+      {
+        "title": "Oud Gift Set",
+        "variant_title": "100 ml",
+        "quantity": 2,
+        "sku": "OUD-GS-100",
+        "product_id": null,
+        "variant_id": null,
+        "image": null,
+        "options": { "Size": "100 ml" },
+        "unit_price": { "amount": 2125, "currency": "KWD" },
+        "total": { "amount": 4250, "currency": "KWD" }
+      }
+    ],
+    "shipments": []
+  }
+}

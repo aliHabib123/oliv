@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/checkout/v1/wallet_pay.schema.json",
+  "title": "POST /v1/checkout/wallet-pay 200 answer",
+  "description": "The payment on the session. captured or authorized: call POST /v1/checkout/confirm now. pending: the card needs 3-D Secure; open redirect_url when set (the PSP returns to checkout.return_urls.tap.redirect from /v1/app-config), then call confirm, which re-checks with the PSP. A repeat call for the same session answers the same payment (wallet may then be null if the session was paid another way).",
+  "type": "object",
+  "required": ["ok", "transaction_id", "status", "psp_type", "wallet", "redirect_url"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "transaction_id": { "type": "integer", "minimum": 1 },
+    "status": { "type": "string", "enum": ["captured", "authorized", "pending"] },
+    "psp_type": { "type": "string", "pattern": "^[a-z_]+$" },
+    "wallet": { "type": ["string", "null"], "enum": ["apple_pay", "google_pay", null] },
+    "redirect_url": { "type": ["string", "null"], "pattern": "^https://", "description": "pending only; null otherwise." }
+  },
+  "if": { "properties": { "status": { "const": "pending" } } },
+  "else": { "properties": { "redirect_url": { "type": "null" } } }
+}

@@ -3,10 +3,17 @@
 namespace App\Filament\Resources;
 
 use App\Enums\PaymentGatewayType;
+use App\Filament\Concerns\ScopesToClient;
+use App\Filament\Guides\Guide;
+use App\Filament\Guides\GuideLink;
+use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Models\PaymentGateway;
+use App\Services\Payment\PaymentConnectionTester;
+use App\Services\Payment\PaymentTestRunner;
 use Filament\Actions;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -20,9 +27,119 @@ class PaymentGatewayResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::SETTINGS;
 
-    protected static ?int $navigationSort = 3;
+    protected static ?string $navigationLabel = 'Payments';
+
+    protected static ?int $navigationSort = 4;
+
+    /** Client sidebar only; staff opening it keep the old behaviour. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return NavigationGroups::isClient() && static::canAccess();
+    }
+
+    /**
+     * Card 6.2: the provider the form is for. A saved gateway keeps its own provider whatever the
+     * page posts (the field is disabled, so it is never saved); only a new one follows the choice.
+     */
+    public static function chosenType(callable $get, ?PaymentGateway $record): ?string
+    {
+        return $record?->gateway_type ?? $get('gateway_type');
+    }
+
+    /**
+     * Card 6.4: whether the signed-in user may see and change this gateway's secret keys (staff and
+     * the client's owner, see PaymentGatewayPolicy). A new gateway: whoever may add one.
+     */
+    public static function maySeeSecrets(?PaymentGateway $record): bool
+    {
+        $user = auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $record === null ? $user->can('create', PaymentGateway::class) : $user->can('viewSecrets', $record);
+    }
+
+    /**
+     * The secret (non-public) field names of a provider, per form bag.
+     *
+     * @return array{config: list<string>, wallet_config: list<string>}
+     */
+    public static function secretFields(?string $gatewayType): array
+    {
+        $type = PaymentGatewayType::tryFrom((string) $gatewayType);
+
+        if ($type === null) {
+            return ['config' => [], 'wallet_config' => []];
+        }
+
+        $wallet = [...$type->getApplePayFields(), ...$type->getGooglePayFields()];
+
+        return [
+            'config' => $type->getPrivateFields(),
+            'wallet_config' => array_keys(array_filter($wallet, fn (array $definition) => ! ($definition['public'] ?? false))),
+        ];
+    }
+
+    /** Form data with the secret values removed, for users who may not see them. */
+    public static function withoutSecrets(array $data, ?string $gatewayType): array
+    {
+        foreach (static::secretFields($gatewayType) as $bag => $names) {
+            if (is_array($data[$bag] ?? null)) {
+                $data[$bag] = array_diff_key($data[$bag], array_flip($names));
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Saved data that keeps the stored secrets: a secret the page did not send (masked for this
+     * user, or not on the form) is never wiped, and a user who may not see secrets cannot set them.
+     */
+    public static function keepStoredSecrets(PaymentGateway $record, array $data): array
+    {
+        $maySee = static::maySeeSecrets($record);
+
+        foreach (static::secretFields($record->gateway_type) as $bag => $names) {
+            if (! is_array($data[$bag] ?? null)) {
+                continue;
+            }
+
+            $stored = $record->getAttribute($bag) ?? [];
+
+            foreach ($names as $name) {
+                if ($maySee && array_key_exists($name, $data[$bag])) {
+                    continue;
+                }
+
+                if (array_key_exists($name, $stored)) {
+                    $data[$bag][$name] = $stored[$name];
+                } else {
+                    unset($data[$bag][$name]);
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    /** A secret field: masked and locked for users who may not see secrets; its value never reaches their page. */
+    private static function guardSecret(Forms\Components\Field $field, string $bag, string $name): Forms\Components\Field
+    {
+        return $field
+            ->disabled(fn (?PaymentGateway $record) => ! static::maySeeSecrets($record))
+            ->dehydrated(fn (?PaymentGateway $record) => static::maySeeSecrets($record))
+            ->formatStateUsing(fn ($state, ?PaymentGateway $record) => static::maySeeSecrets($record) ? $state : null)
+            ->placeholder(fn (?PaymentGateway $record) => match (true) {
+                static::maySeeSecrets($record) => null,
+                filled($record?->getAttribute($bag)[$name] ?? null) => 'Saved. Only the account owner can see or change it.',
+                default => 'Not added. Only the account owner can add it.',
+            });
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -33,7 +150,9 @@ class PaymentGatewayResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('gateway_type')
                         ->label('Payment Gateway')
-                        ->options(PaymentGatewayType::options())
+                        // Card 6.2: a saved gateway keeps its provider (shown, not changeable); new ones only offer addable providers.
+                        ->options(fn (?PaymentGateway $record) => $record !== null ? PaymentGatewayType::options() : PaymentGatewayType::addableOptions())
+                        ->in(fn (?PaymentGateway $record) => array_keys($record !== null ? PaymentGatewayType::options() : PaymentGatewayType::addableOptions()))
                         ->required()
                         ->live()
                         ->disabled(fn (?PaymentGateway $record) => $record !== null)
@@ -68,8 +187,10 @@ class PaymentGatewayResource extends Resource
                 ->columnSpanFull(),
         ];
 
-        // Build API credentials fields for the section
-        $credentialFields = [];
+        // Build API credentials fields for the section, under the chosen provider's setup guide (card 5.5).
+        $credentialFields = [
+            GuideLink::inForm(fn ($get, ?PaymentGateway $record): ?Guide => Guide::forGateway(static::chosenType($get, $record)), 'guide-credentials'),
+        ];
         foreach (PaymentGatewayType::cases() as $gatewayType) {
             foreach ($gatewayType->getFieldDefinitions() as $fieldName => $definition) {
                 $field = $definition['type'] === 'password'
@@ -84,12 +205,13 @@ class PaymentGatewayResource extends Resource
 
                 $field = $field
                     ->label($definition['label'])
-                    ->required(fn ($get) => $get('gateway_type') === $gatewayType->value && $definition['required'])
+                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $definition['required']
+                        && ($definition['public'] || static::maySeeSecrets($record)))
                     ->helperText($definition['hint'] ?? null)
                     ->hint($visibilityBadge)
-                    ->visible(fn ($get) => $get('gateway_type') === $gatewayType->value);
+                    ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value);
 
-                $credentialFields[] = $field;
+                $credentialFields[] = $definition['public'] ? $field : static::guardSecret($field, 'config', $fieldName);
             }
         }
 
@@ -101,7 +223,7 @@ class PaymentGatewayResource extends Resource
             ->columns(2)
             ->collapsible()
             ->columnSpanFull()
-            ->visible(fn ($get) => $get('gateway_type') !== null);
+            ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) !== null);
 
         // Apple Pay Section
         $applePayFields = [
@@ -112,6 +234,8 @@ class PaymentGatewayResource extends Resource
                 ->helperText('Allow customers to pay with Apple Pay')
                 ->inline(false)
                 ->columnSpanFull(),
+
+            GuideLink::inForm(fn ($get, ?PaymentGateway $record): ?Guide => Guide::forGateway(static::chosenType($get, $record)), 'guide-apple-pay', 'apple-pay', 'How to set up Apple Pay'),
         ];
 
         foreach (PaymentGatewayType::cases() as $gatewayType) {
@@ -123,12 +247,12 @@ class PaymentGatewayResource extends Resource
 
                 $field = $field
                     ->label($definition['label'])
-                    ->required(fn ($get) => $get('gateway_type') === $gatewayType->value &&
-                        $get('apple_pay_enabled') && $definition['required'])
+                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value &&
+                        $get('apple_pay_enabled') && $definition['required'] && ($definition['public'] || static::maySeeSecrets($record)))
                     ->helperText($definition['hint'] ?? null)
-                    ->visible(fn ($get) => $get('gateway_type') === $gatewayType->value && $get('apple_pay_enabled'));
+                    ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $get('apple_pay_enabled'));
 
-                $applePayFields[] = $field;
+                $applePayFields[] = $definition['public'] ? $field : static::guardSecret($field, 'wallet_config', $fieldName);
             }
         }
 
@@ -139,7 +263,7 @@ class PaymentGatewayResource extends Resource
             ->columns(2)
             ->collapsible()
             ->columnSpanFull()
-            ->visible(fn ($get) => PaymentGatewayType::tryFrom($get('gateway_type'))?->supportsApplePay() ?? false);
+            ->visible(fn ($get, ?PaymentGateway $record) => PaymentGatewayType::tryFrom(static::chosenType($get, $record))?->supportsApplePay() ?? false);
 
         // Google Pay Section
         $googlePayFields = [
@@ -156,12 +280,12 @@ class PaymentGatewayResource extends Resource
             foreach ($gatewayType->getGooglePayFields() as $fieldName => $definition) {
                 $field = Forms\Components\TextInput::make("wallet_config.{$fieldName}")
                     ->label($definition['label'])
-                    ->required(fn ($get) => $get('gateway_type') === $gatewayType->value &&
-                        $get('google_pay_enabled') && $definition['required'])
+                    ->required(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value &&
+                        $get('google_pay_enabled') && $definition['required'] && (($definition['public'] ?? false) || static::maySeeSecrets($record)))
                     ->helperText($definition['hint'] ?? null)
-                    ->visible(fn ($get) => $get('gateway_type') === $gatewayType->value && $get('google_pay_enabled'));
+                    ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) === $gatewayType->value && $get('google_pay_enabled'));
 
-                $googlePayFields[] = $field;
+                $googlePayFields[] = ($definition['public'] ?? false) ? $field : static::guardSecret($field, 'wallet_config', $fieldName);
             }
         }
 
@@ -172,7 +296,7 @@ class PaymentGatewayResource extends Resource
             ->columns(2)
             ->collapsible()
             ->columnSpanFull()
-            ->visible(fn ($get) => PaymentGatewayType::tryFrom($get('gateway_type'))?->supportsGooglePay() ?? false);
+            ->visible(fn ($get, ?PaymentGateway $record) => PaymentGatewayType::tryFrom(static::chosenType($get, $record))?->supportsGooglePay() ?? false);
 
         return $schema->schema($fields);
     }
@@ -214,6 +338,18 @@ class PaymentGatewayResource extends Resource
                         ? 'All required fields configured'
                         : 'Missing required credentials'),
 
+                // Card 5.4: the Ready to publish checklist needs one switched-on provider that passed.
+                Tables\Columns\IconColumn::make('connection_tested')
+                    ->label('Test connection')
+                    ->boolean()
+                    ->getStateUsing(fn (PaymentGateway $record) => $record->passedConnectionTest())
+                    // Card 6.2: only a pass with live keys (Test Mode off) counts for Ready to publish.
+                    ->tooltip(fn (PaymentGateway $record) => match (true) {
+                        ! $record->passedConnectionTest() => 'Not passed with the saved keys yet',
+                        $record->is_test_mode => 'Passed in Test Mode on '.$record->connection_tested_at->format('j M Y').'. Test again with live keys before you publish.',
+                        default => 'Passed with live keys on '.$record->connection_tested_at->format('j M Y'),
+                    }),
+
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label('Last Updated')
                     ->dateTime()
@@ -235,6 +371,8 @@ class PaymentGatewayResource extends Resource
                     ->boolean(),
             ])
             ->actions([
+                static::testConnectionAction(),
+                static::testPaymentAction(),
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),
             ])
@@ -245,35 +383,89 @@ class PaymentGatewayResource extends Resource
             ]);
     }
 
+    /** Card 4.2: one read-only call to the provider with the saved keys, per Test Mode. */
+    public static function testConnectionAction(): Actions\Action
+    {
+        return Actions\Action::make('testConnection')
+            ->label('Test connection')
+            ->icon('heroicon-o-signal')
+            ->tooltip('Checks the saved keys with the provider. No payment is made.')
+            ->visible(fn (PaymentGateway $record) => PaymentConnectionTester::supports($record))
+            ->authorize('update')
+            ->action(function (PaymentGateway $record) {
+                $result = app(PaymentConnectionTester::class)->test($record);
+
+                $notification = Notification::make()->body($result->message);
+
+                $result->ok
+                    ? $notification->success()->title('Connection OK')
+                    : $notification->danger()->title('Connection failed')->persistent();
+
+                $notification->send();
+            });
+    }
+
+    /** Card 5.2: a small sandbox payment through the provider's hosted page; Test Mode only. */
+    public static function testPaymentAction(): Actions\Action
+    {
+        return Actions\Action::make('testPayment')
+            ->label('Test payment')
+            ->icon('heroicon-o-banknotes')
+            ->tooltip('Makes a small sandbox payment on the provider\'s payment page. No order is placed.')
+            ->visible(fn (PaymentGateway $record) => PaymentTestRunner::supports($record))
+            ->authorize('update')
+            ->modalHeading('Make a test payment')
+            ->modalDescription('Creates a small payment in the provider\'s sandbox with the saved keys. You pay it with the provider\'s test card or test account; no order is placed and it is not counted in sales.')
+            ->modalSubmitActionLabel('Create test payment')
+            ->schema(fn (PaymentGateway $record) => [
+                Forms\Components\Select::make('currency')
+                    ->label('Currency')
+                    ->options(collect(PaymentTestRunner::CURRENCIES[$record->gateway_type] ?? [])
+                        ->mapWithKeys(fn (string $currency) => [$currency => $currency.' '.PaymentTestRunner::amountFor($currency)]))
+                    ->default(PaymentTestRunner::CURRENCIES[$record->gateway_type][0] ?? null)
+                    ->required()
+                    ->selectablePlaceholder(false),
+            ])
+            ->action(function (Actions\Action $action, PaymentGateway $record, array $data) {
+                $run = app(PaymentTestRunner::class)->start($record, $data['currency'], auth()->user());
+
+                $action->redirect(static::getUrl('test-payment', ['record' => $record, 'run' => $run->uuid]));
+            });
+    }
+
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListPaymentGateways::route('/'),
             'create' => Pages\CreatePaymentGateway::route('/create'),
             'edit' => Pages\EditPaymentGateway::route('/{record}/edit'),
+            'test-payment' => Pages\TestPayment::route('/{record}/test-payment/{run}'),
         ];
     }
 
+    // Each client sees only their own gateways; staff see every client's.
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        return ScopesToClient::apply(parent::getEloquentQuery());
+    }
 
-        $tenant = filament()->getTenant();
-        if ($tenant) {
-            $query->where('tenant_id', $tenant->id);
-        }
-
-        return $query;
+    // Gateways always belong to the creating user's client; staff have none to create for. Who may open
+    // Payments at all (not editors: PSP secrets) and who may add a provider (owners: it needs the keys)
+    // lives in PaymentGatewayPolicy.
+    public static function canCreate(): bool
+    {
+        return parent::canCreate() && ScopesToClient::tenantId() !== null;
     }
 
     public static function getNavigationBadge(): ?string
     {
-        $tenant = filament()->getTenant();
-        if (!$tenant) {
+        $tenantId = ScopesToClient::tenantId();
+
+        if ($tenantId === null) {
             return null;
         }
 
-        $enabledCount = PaymentGateway::where('tenant_id', $tenant->id)
+        $enabledCount = PaymentGateway::where('tenant_id', $tenantId)
             ->where('is_enabled', true)
             ->count();
 

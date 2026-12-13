@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\AddonPricings;
 
+use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\AddonPricings\Pages\CreateAddonPricing;
 use App\Filament\Resources\AddonPricings\Pages\EditAddonPricing;
 use App\Filament\Resources\AddonPricings\Pages\ListAddonPricings;
@@ -20,11 +21,11 @@ class AddonPricingResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
 
-    protected static ?string $navigationLabel = 'Addon Pricing';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::BILLING;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Pricing';
+    protected static ?string $navigationLabel = 'Add-on pricing';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $recordTitleAttribute = 'Addon Pricing';
 

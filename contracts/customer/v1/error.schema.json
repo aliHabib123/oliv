@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/error.schema.json",
+  "title": "Customer endpoints error v1",
+  "description": "Every non-2xx answer from /v1/customer/* (and a 401 from cart/checkout for a bad X-Customer-Token). The app branches on `error`, never on `message`, which is human-readable in the request language (Accept-Language en/ar; English when untranslated). Codes: 401 token_missing (route needs X-Customer-Token, none sent); 401 token_invalid (unknown, expired or revoked token: sign the shopper out locally); 401 invalid_credentials (login: wrong email or password, never says which); 404 not_found (order or address doesn't exist or isn't this shopper's); 422 validation_failed (`errors` maps each request field to its messages, e.g. errors.email for an email already in use at sign-up); 422 wishlist_full (500 ids already saved); 429 rate_limited (`retry_after` seconds, also in the Retry-After header); 503 store_unavailable (the store platform is down; retry later). New codes may be added; the app treats an unknown code by its HTTP status.",
+  "type": "object",
+  "required": ["ok", "error", "message"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": false },
+    "error": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "message": { "type": "string", "minLength": 1 },
+    "errors": {
+      "description": "validation_failed only. Keys are request field names (e.g. email, phone, zip, product_ids.0).",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$" },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
+    "retry_after": { "type": "integer", "minimum": 1, "description": "rate_limited only. Seconds until the next try may succeed." }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "error": { "const": "validation_failed" } } },
+      "then": { "required": ["errors"] },
+      "else": { "not": { "required": ["errors"] } }
+    },
+    {
+      "if": { "properties": { "error": { "const": "rate_limited" } } },
+      "then": { "required": ["retry_after"] },
+      "else": { "not": { "required": ["retry_after"] } }
+    }
+  ]
+}

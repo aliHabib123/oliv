@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Services;
+
+use App\Filament\Resources\TenantResource;
+use App\Models\Tenant;
+use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Problems staff must act on: logged as critical and sent to every staff user (super_admin)
+ * as a Filament notification in the admin panel. Sent once per key per window.
+ */
+class StaffAlerts
+{
+    /**
+     * Credentials stay broken until someone fixes them: one reminder per gateway per window.
+     */
+    public const CREDENTIALS_WINDOW_SECONDS = 6 * 3600;
+
+    /**
+     * @param  string  $key  Includes the client (tenant_id) so one client's alert never silences another's.
+     * @return bool False when the same alert was already sent within the window.
+     */
+    public function send(string $key, string $title, string $body, array $context = [], int $windowSeconds = 86400): bool
+    {
+        if (! Cache::add("staff-alert:{$key}", now()->toIso8601String(), $windowSeconds)) {
+            Log::info('Staff alert already sent in this window', ['key' => $key, ...$context]);
+
+            return false;
+        }
+
+        Log::critical("Staff alert: {$title}", ['key' => $key, 'body' => $body, ...$context]);
+
+        $this->notifyStaff($key, Notification::make()->title($title)->body($body)->danger());
+
+        return true;
+    }
+
+    /**
+     * Card 5.4: the client finished the Ready to publish checklist, so their app can be built. Sent
+     * once per move to Ready to publish (PublishChecklist decides that under a lock), not per window.
+     */
+    public function clientReadyToPublish(Tenant $tenant): void
+    {
+        Log::info('Client ready to publish', ['tenant_id' => $tenant->id]);
+
+        $this->notifyStaff("ready-to-publish:{$tenant->id}", Notification::make()
+            ->title('App ready to publish')
+            ->body(sprintf('Client "%s" finished the Ready to publish checklist. Build their app, then set its status to Building on the client.', $tenant->name))
+            ->success()
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
+    /**
+     * Card 6.6: a client's store was reset (by its owner or by staff). Logged and sent to every staff
+     * user, once per reset, with who asked for it and what was removed.
+     *
+     * @param  array<string, int>  $removed  rows removed per table
+     * @param  list<string>  $problems  what could not be cleaned up, for staff to finish by hand
+     */
+    public function clientStoreReset(Tenant $tenant, ?User $requestedBy, array $removed, array $problems = []): void
+    {
+        $by = $requestedBy === null ? 'unknown user' : ($requestedBy->hasRole('super_admin') ? "staff ({$requestedBy->email})" : "their owner ({$requestedBy->email})");
+
+        Log::info('Client store reset', [
+            'tenant_id' => $tenant->id,
+            'requested_by' => $requestedBy?->id,
+            'removed' => $removed,
+            'problems' => $problems,
+        ]);
+
+        $body = sprintf('Client "%s" was reset by %s and is back on step 1 of onboarding. Removed %d records.', $tenant->name, $by, array_sum($removed));
+
+        if ($problems !== []) {
+            $body .= ' To finish by hand: '.implode(' ', $problems);
+        }
+
+        $this->notifyStaff("store-reset:{$tenant->id}", Notification::make()
+            ->title('Client store reset')
+            ->body($body)
+            ->status($problems === [] ? 'info' : 'warning')
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
+    /** Every staff user (super_admin) gets it in the admin panel's notifications. */
+    private function notifyStaff(string $key, Notification $notification): void
+    {
+        try {
+            $staff = User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get();
+
+            $notification->sendToDatabase($staff);
+        } catch (\Throwable $e) {
+            Log::error('Staff alert: could not notify staff in the admin panel', ['key' => $key, 'error' => $e->getMessage()]);
+        }
+    }
+
+    public function pspCredentialsRejected(int $tenantId, int $gatewayId, string $gatewayType, ?string $clientName): bool
+    {
+        return $this->send(
+            "psp-credentials:{$tenantId}:{$gatewayId}",
+            'Payment provider rejected our credentials',
+            sprintf('%s refused the credentials of client "%s" (gateway #%d). Payments for this client cannot be verified until they are fixed.', $gatewayType, $clientName ?? "#{$tenantId}", $gatewayId),
+            ['tenant_id' => $tenantId, 'gateway_id' => $gatewayId, 'gateway_type' => $gatewayType],
+            self::CREDENTIALS_WINDOW_SECONDS,
+        );
+    }
+
+    /**
+     * A shopper asked the client's store for their data: staff download the export from
+     * Privacy requests and give it to the client.
+     */
+    public function shopperDataExportReady(int $tenantId, int $requestId, ?string $clientName): bool
+    {
+        return $this->send(
+            "shopper-data-export:{$tenantId}:{$requestId}",
+            'Customer data request ready',
+            sprintf('A customer of client "%s" asked for the data we hold about them (privacy request #%d). Download the export from Privacy requests and send it to the client; the store platform expects it within 30 days.', $clientName ?? "#{$tenantId}", $requestId),
+            ['tenant_id' => $tenantId, 'request_id' => $requestId],
+        );
+    }
+
+    public function shopperDataRequestFailed(int $tenantId, int $requestId, string $type): bool
+    {
+        return $this->send(
+            "shopper-data-failed:{$tenantId}:{$requestId}",
+            'Privacy request failed',
+            sprintf('Privacy request #%d (%s) for client #%d could not be completed after retries. Retry it from Privacy requests.', $requestId, $type, $tenantId),
+            ['tenant_id' => $tenantId, 'request_id' => $requestId, 'type' => $type],
+        );
+    }
+}

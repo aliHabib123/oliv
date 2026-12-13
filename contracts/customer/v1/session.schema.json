@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/session.schema.json",
+  "title": "Customer session v1",
+  "description": "Response of POST /v1/customer/signup (201), POST /v1/customer/login (200) and POST /v1/customer/token/renew (200). token is opaque; the app sends it as X-Customer-Token until expires_at, renews it before then (the app renews 5 minutes ahead), and drops it on any 401 token_invalid. Renewing returns a new token and the old one stops working.",
+  "type": "object",
+  "required": ["ok", "token", "expires_at", "customer"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "token": { "$ref": "common.schema.json#/$defs/customer_token" },
+    "expires_at": { "$ref": "common.schema.json#/$defs/utc_datetime" },
+    "customer": { "$ref": "common.schema.json#/$defs/customer" }
+  }
+}

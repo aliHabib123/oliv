@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "data": [
+    {
+      "id": "gid://shopify/Order/5801234567890",
+      "number": "#1142",
+      "created_at": "2026-11-20T08:14:03Z",
+      "cancelled_at": null,
+      "payment_status": "paid",
+      "fulfillment_status": "fulfilled",
+      "tracking_status": "delivered",
+      "total": { "amount": 38900, "currency": "AED" },
+      "subtotal": { "amount": 36400, "currency": "AED" },
+      "item_count": 3
+    },
+    {
+      "id": "gid://shopify/Order/5801234567001",
+      "number": "#1138",
+      "created_at": "2026-11-12T17:40:55Z",
+      "cancelled_at": null,
+      "payment_status": "pending",
+      "fulfillment_status": "unfulfilled",
+      "tracking_status": "order_placed",
+      "total": { "amount": 12500, "currency": "AED" },
+      "subtotal": null,
+      "item_count": 1
+    }
+  ],
+  "page": { "has_next_page": true, "end_cursor": "eyJsYXN0X2lkIjo1ODAxMjM0NTY3MDAxfQ==" }
+}

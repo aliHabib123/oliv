@@ -1,0 +1,31 @@
+{
+  "id": "sec_announce",
+  "type": "announcement_bar",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "messages": [
+      {
+        "text": {
+          "en": "Free delivery on orders over AED 200",
+          "ar": "توصيل مجاني للطلبات فوق 200 درهم"
+        },
+        "link": {
+          "type": "url",
+          "value": "https://shop.example.com/pages/shipping"
+        }
+      },
+      {
+        "text": {
+          "en": "New season, new arrivals",
+          "ar": "موسم جديد، وصل حديثاً"
+        },
+        "link": {
+          "type": "collection",
+          "value": "new-arrivals"
+        }
+      }
+    ],
+    "rotate_seconds": 5
+  }
+}

@@ -2,20 +2,20 @@
 
 namespace App\Console\Commands;
 
-use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\CheckoutReconciler;
 use Illuminate\Console\Command;
 
 class ExpireCheckoutSessionsCommand extends Command
 {
     protected $signature = 'checkout:expire-sessions';
 
-    protected $description = 'Expire checkout sessions that have been in payment_initiated state past their expiry time';
+    protected $description = 'Reconcile stale checkout sessions with the payment provider: place the order if paid, expire if not, flag for staff if unclear';
 
-    public function handle(CheckoutSessionService $sessionService): int
+    public function handle(CheckoutReconciler $reconciler): int
     {
-        $count = $sessionService->expireStale();
+        $counts = $reconciler->run();
 
-        $this->info("Expired {$count} checkout session(s).");
+        $this->info($counts === [] ? 'No stale checkout sessions.' : collect($counts)->map(fn (int $count, string $outcome) => "{$outcome}: {$count}")->implode(', '));
 
         return self::SUCCESS;
     }

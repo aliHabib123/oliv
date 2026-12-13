@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/section.schema.json",
+  "title": "Section envelope v1",
+  "description": "Every home section, of any type, has this shape. Apps skip sections whose `type` they do not know, or whose `version` is higher than they support.",
+  "type": "object",
+  "required": ["id", "type", "version", "visible", "props"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Stable id, unique within a home layout." },
+    "type": { "$ref": "common.schema.json#/$defs/section_type" },
+    "version": { "type": "integer", "minimum": 1, "description": "Section schema version (the v<N> folder the type's schema lives in)." },
+    "visible": { "type": "boolean", "description": "Client's show/hide toggle. The API omits hidden sections for shoppers; the app still honours false." },
+    "schedule": { "$ref": "common.schema.json#/$defs/schedule" },
+    "props": { "type": "object", "description": "Type-specific settings; see <type>.schema.json." }
+  }
+}

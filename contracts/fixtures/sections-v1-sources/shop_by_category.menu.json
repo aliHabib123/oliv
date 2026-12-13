@@ -1,0 +1,11 @@
+{
+  "id": "sec_categories_menu",
+  "type": "shop_by_category",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "title": { "en": "Shop women", "ar": "تسوقي للنساء" },
+    "items": [],
+    "source": { "type": "menu", "parent": "gid://shopify/Collection/100", "limit": 8 }
+  }
+}

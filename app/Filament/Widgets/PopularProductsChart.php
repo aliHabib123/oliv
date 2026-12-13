@@ -3,7 +3,10 @@
 namespace App\Filament\Widgets;
 
 use App\Models\CartEvent;
-use App\Services\Shopify\ShopifyStorefrontService;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Home\HomeStoreHealth;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -14,13 +17,16 @@ class PopularProductsChart extends ChartWidget
 
     protected static ?int $sort = 2;
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     protected ?string $maxHeight = '450px';
 
+    /** Seconds a "Product #…" label is kept when the store couldn't name the product. */
+    public const FALLBACK_TTL = 300;
+
     protected function getData(): array
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
 
         if (! $user || ! method_exists($user, 'tenant')) {
@@ -49,24 +55,8 @@ class PopularProductsChart extends ChartWidget
             ->limit(10)
             ->get();
 
-        // Fetch product titles from Shopify (with caching)
-        $shopifyService = app(ShopifyStorefrontService::class);
-        $labels = $topProducts->map(function ($item) use ($tenant, $shopifyService) {
-            $productId = $item->product_id;
-
-            // Cache product title for 1 hour
-            return Cache::remember("product_title_{$tenant->id}_{$productId}", 3600, function () use ($tenant, $shopifyService, $productId) {
-                $product = $shopifyService->getProductById($tenant, $productId);
-                if ($product && !empty($product['title'])) {
-                    // Truncate for display, full title shown in tooltip
-                    $title = $product['title'];
-                    return strlen($title) > 30 ? substr($title, 0, 27) . '...' : $title;
-                }
-                // Fallback to short ID
-                $parts = explode('/', $productId);
-                return 'Product #' . substr(end($parts), -6);
-            });
-        })->toArray();
+        // Product titles from the store, cached per client for an hour
+        $labels = $topProducts->map(fn ($item) => $this->label($tenant, (string) $item->product_id))->toArray();
 
         $data = $topProducts->pluck('total_quantity')->toArray();
 
@@ -82,6 +72,41 @@ class PopularProductsChart extends ChartWidget
             ],
             'labels' => $labels,
         ];
+    }
+
+    private function label(Tenant $tenant, string $productId): string
+    {
+        $key = "product_title_{$tenant->id}_{$productId}";
+
+        if ($title = Cache::get($key)) {
+            return $title;
+        }
+
+        // Store reads use the home screen's short timeout and down flag, so a down store
+        // costs one failed read per window, not one per product on every dashboard load.
+        $title = null;
+
+        if (! HomeStoreHealth::isDown($tenant->id)) {
+            try {
+                $title = HomeStoreHealth::read(fn () => app(CommerceManager::class)->forTenant($tenant)->product($productId)?->title);
+            } catch (\Throwable $exception) {
+                HomeStoreHealth::failed($tenant->id, $exception, ['while' => 'naming popular products']);
+            }
+        }
+
+        if (! $title) {
+            $parts = explode('/', $productId);
+            $fallback = 'Product #'.substr(end($parts), -6);
+            Cache::put($key, $fallback, self::FALLBACK_TTL);
+
+            return $fallback;
+        }
+
+        // Truncate for display, full title shown in tooltip
+        $title = strlen($title) > 30 ? substr($title, 0, 27).'...' : $title;
+        Cache::put($key, $title, 3600);
+
+        return $title;
     }
 
     protected function getType(): string

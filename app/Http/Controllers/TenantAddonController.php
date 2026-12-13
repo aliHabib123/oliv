@@ -13,9 +13,9 @@ class TenantAddonController extends Controller
     {
         $tenant = Auth::user()->tenant ?? null;
 
-        if (!$tenant) {
+        if (! $tenant) {
             return redirect()->route('filament.admin.pages.dashboard')
-                ->with('error', 'No tenant associated with your account');
+                ->with('error', 'Your account isn\'t linked to a client');
         }
 
         $addons = Addon::where('is_active', true)->get();
@@ -31,8 +31,8 @@ class TenantAddonController extends Controller
     {
         $tenant = Auth::user()->tenant ?? null;
 
-        if (!$tenant) {
-            return back()->with('error', 'No tenant associated with your account');
+        if (! $tenant) {
+            return back()->with('error', 'Your account isn\'t linked to a client');
         }
 
         // Check if already subscribed
@@ -53,15 +53,15 @@ class TenantAddonController extends Controller
             'subscribed_at' => now(),
         ]);
 
-        return back()->with('success', 'Successfully subscribed to ' . $addon->name);
+        return back()->with('success', 'Successfully subscribed to '.$addon->name);
     }
 
     public function unsubscribe(Request $request, Addon $addon)
     {
         $tenant = Auth::user()->tenant ?? null;
 
-        if (!$tenant) {
-            return back()->with('error', 'No tenant associated with your account');
+        if (! $tenant) {
+            return back()->with('error', 'Your account isn\'t linked to a client');
         }
 
         TenantAddon::where('tenant_id', $tenant->id)
@@ -69,6 +69,6 @@ class TenantAddonController extends Controller
             ->where('status', 'active')
             ->update(['status' => 'cancelled']);
 
-        return back()->with('success', 'Successfully unsubscribed from ' . $addon->name);
+        return back()->with('success', 'Successfully unsubscribed from '.$addon->name);
     }
 }

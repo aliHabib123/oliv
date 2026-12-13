@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/devices/v1/requests/register.schema.json",
+  "title": "POST /v1/device-tokens/register body",
+  "description": "push_token is this app install's Firebase Cloud Messaging registration token (FirebaseMessaging.getToken()); register again whenever FCM gives the app a new one (onTokenRefresh). Push goes through the client's own Firebase project; OneSignal ids are not accepted. The signed-in shopper is sent as the X-Customer-Token header, never in the body. The old user_id field is no longer part of the request: the app must not send it, and the server ignores it. Invalid fields are 422. Answers register.schema.json.",
+  "type": "object",
+  "required": ["push_token"],
+  "not": { "required": ["user_id"] },
+  "properties": {
+    "push_token": { "type": "string", "minLength": 1, "description": "The FCM registration token." },
+    "provider": { "enum": ["firebase"], "description": "Optional; firebase is the only provider and the default. Any other value is 422." },
+    "device_type": { "type": "string" },
+    "platform": { "enum": ["ios", "android"] },
+    "app_version": { "type": "string" },
+    "metadata": { "type": "object" }
+  }
+}

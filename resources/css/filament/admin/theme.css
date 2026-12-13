@@ -1,0 +1,1539 @@
+/*
+ * YottoCode admin theme.
+ *
+ * Brand tokens come from yottocode.com (salient-child/assets/css/yottocode.css).
+ * Colour palettes (primary, gray) are registered in AdminPanelProvider::colors();
+ * this file only handles type, radius, shadows and the navy sidebar.
+ *
+ * Fonts: Inter (body) is self-hosted by Filament. Manrope (headings) is loaded
+ * from Bunny Fonts, Filament's default font provider.
+ */
+@import url('https://fonts.bunny.net/css?family=manrope:700,800&display=swap');
+
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/livewire/**/*';
+
+@theme {
+    /* yottocode.css: --yc-font-heading / --yc-font-body */
+    --font-heading: 'Manrope', var(--font-family), ui-sans-serif, system-ui, sans-serif;
+
+    /* Radius, from yottocode.css: 6px pills, 10px badges/images, 20px cards, 24px panels */
+    --radius-md: 0.375rem;
+    --radius-lg: 0.625rem;
+    --radius-xl: 1.25rem;
+    --radius-2xl: 1.5rem;
+}
+
+:root {
+    --yc-navy: #0f1626;
+    --yc-light-blue: #f6fcff;
+    --yc-blue: #5bc3f5;
+    --yc-blue-strong: #2aabee;
+    --yc-title-gradient: linear-gradient(110deg, #00334e 0%, #007ec1 100%);
+    --yc-title-gradient-light: linear-gradient(130deg, #ffffff 26%, #b3e6ff 34.5%);
+
+    /* yottocode.css: .yc-card, .yc-cookie, selected testimonial / open FAQ */
+    --yc-shadow-card: 0 2px 16px rgba(0, 0, 0, 0.06);
+    --yc-shadow-raised: 0 12px 40px rgba(0, 51, 78, 0.08);
+    --yc-shadow-overlay: 0 20px 40px rgba(15, 22, 38, 0.3);
+    --yc-glow: 0 0 24px rgba(42, 171, 238, 0.15);
+}
+
+@layer components {
+    /* ---------- Page ---------- */
+
+    .fi-body {
+        background-color: var(--yc-light-blue);
+
+        &:where(.dark, .dark *) {
+            background-color: var(--color-gray-950);
+        }
+    }
+
+    /* ---------- Headings: Manrope, title gradient ---------- */
+
+    :where(.fi-body) :where(h1, h2, h3),
+    .fi-header-heading,
+    .fi-simple-header-heading,
+    .fi-section-header-heading,
+    .fi-modal-heading,
+    .fi-ta-header-heading,
+    .fi-empty-state-heading,
+    .fi-ta-empty-state-heading,
+    .fi-wi-stats-overview-stat-value {
+        font-family: var(--font-heading);
+    }
+
+    .fi-header-heading,
+    .fi-simple-header-heading {
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        background-image: var(--yc-title-gradient);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+
+        &:where(.dark, .dark *) {
+            background-image: var(--yc-title-gradient-light);
+        }
+    }
+
+    .fi-section-header-heading,
+    .fi-modal-heading,
+    .fi-ta-header-heading {
+        font-weight: 700;
+    }
+
+    /* ---------- Buttons: pills, like the site CTAs ---------- */
+
+    .fi-btn {
+        border-radius: 9999px;
+    }
+
+    /* ---------- Surfaces: soft brand shadows in light mode ---------- */
+
+    .fi-section:not(.fi-section-not-contained),
+    .fi-ta-ctn,
+    .fi-wi-stats-overview-stat,
+    .fi-simple-main {
+        box-shadow: var(--yc-shadow-card);
+
+        &:where(.dark, .dark *) {
+            box-shadow: none;
+        }
+    }
+
+    .fi-modal > .fi-modal-window-ctn > .fi-modal-window {
+        box-shadow: var(--yc-shadow-overlay);
+    }
+
+    .fi-dropdown .fi-dropdown-panel {
+        box-shadow: var(--yc-shadow-raised);
+    }
+
+    /* ---------- Sidebar: navy in both modes ---------- */
+
+    .fi-sidebar {
+        background-color: var(--yc-navy);
+
+        &:where(.dark, .dark *) {
+            border-inline-end: 1px solid rgb(255 255 255 / 0.08);
+        }
+
+        & .fi-sidebar-nav {
+            color: rgb(255 255 255 / 0.85);
+        }
+
+        & .fi-sidebar-group-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: rgb(255 255 255 / 0.6);
+        }
+
+        & .fi-sidebar-group-btn .fi-icon,
+        & .fi-sidebar-group-dropdown-trigger-btn .fi-icon,
+        & .fi-sidebar-item-btn > .fi-icon {
+            color: rgb(255 255 255 / 0.6);
+        }
+
+        & .fi-sidebar-group-dropdown-trigger-btn:hover,
+        & .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover,
+        & .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:focus-visible {
+            background-color: rgb(255 255 255 / 0.08);
+        }
+
+        & .fi-sidebar-item-label {
+            color: rgb(255 255 255 / 0.85);
+        }
+
+        & .fi-sidebar-item-grouped-border-part,
+        & .fi-sidebar-item-grouped-border-part-not-first,
+        & .fi-sidebar-item-grouped-border-part-not-last {
+            background-color: rgb(255 255 255 / 0.3);
+        }
+
+        & .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+            background-color: rgb(91 195 245 / 0.16);
+
+            & > .fi-icon,
+            & > .fi-sidebar-item-label {
+                color: var(--yc-blue);
+            }
+
+            & > .fi-sidebar-item-grouped-border > .fi-sidebar-item-grouped-border-part {
+                background-color: var(--yc-blue);
+            }
+        }
+
+        & .fi-sidebar-group.fi-active .fi-sidebar-group-dropdown-trigger-btn .fi-icon {
+            color: var(--yc-blue);
+        }
+    }
+
+    /* ---------- Industry and template (Branding) and theme picker (Client form) ---------- */
+
+    /* Current template on Branding: details beside a sample phone. */
+    .yc-app-template {
+        display: grid;
+        gap: 1.5rem;
+        align-items: start;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: minmax(0, 1fr) auto;
+        }
+    }
+
+    .yc-app-template-details {
+        display: grid;
+        gap: 1rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-app-template-start {
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-app-template-name {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: var(--font-heading);
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-app-template-current {
+        padding: 0.125rem 0.5rem;
+        border-radius: var(--radius-md);
+        background-color: var(--color-primary-50);
+        color: var(--color-primary-700);
+        font-family: inherit;
+        font-size: 0.75rem;
+        font-weight: 600;
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(91 195 245 / 0.12);
+            color: var(--color-primary-300);
+        }
+    }
+
+    /* Template cards in the Change template modal: the sample phone sits under the details. */
+    .yc-theme-card .yc-phone-sample {
+        justify-self: center;
+    }
+
+    .yc-theme-card-current {
+        outline: 2px solid var(--yc-blue-strong);
+        outline-offset: -1px;
+    }
+
+    .yc-theme-preview {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .yc-theme-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .yc-theme-swatch svg {
+        width: 2rem;
+        height: 2rem;
+        stroke: var(--color-gray-300);
+        stroke-width: 1;
+
+        &:where(.dark, .dark *) {
+            stroke: var(--color-gray-600);
+        }
+    }
+
+    .yc-theme-meta {
+        display: grid;
+        gap: 0.75rem;
+        font-size: 0.875rem;
+
+        & dt {
+            font-weight: 600;
+            color: var(--color-gray-950);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-white);
+            }
+        }
+
+        & dd {
+            margin-top: 0.25rem;
+            color: var(--color-gray-600);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-300);
+            }
+        }
+    }
+
+    .yc-theme-sections {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+
+        & li {
+            padding: 0.125rem 0.625rem;
+            border-radius: var(--radius-lg);
+            background-color: var(--color-primary-50);
+            color: var(--color-primary-900);
+            font-size: 0.75rem;
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(91 195 245 / 0.12);
+                color: var(--color-primary-200);
+            }
+        }
+    }
+
+    .yc-theme-section-max {
+        opacity: 0.75;
+    }
+
+    .yc-theme-switch {
+        display: grid;
+        gap: 0.75rem;
+        font-size: 0.875rem;
+        text-align: start;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+
+        & ul {
+            display: grid;
+            gap: 0.375rem;
+            margin-top: 0.375rem;
+        }
+
+        & li {
+            display: grid;
+        }
+    }
+
+    .yc-theme-switch-tab-name,
+    .yc-theme-switch-section {
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-theme-switch-reason {
+        font-size: 0.75rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-theme-switch-note {
+        font-weight: 500;
+    }
+
+    /* ---------- Home screen editor ---------- */
+
+    /* Phone preview stays in view while the section list scrolls. */
+    .yc-home-preview {
+        position: sticky;
+        top: 4.5rem;
+        margin-top: 2.2rem;
+    }
+
+    /* Draft status above the editor. */
+    .yc-home-draft-status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    /* ---------- Landing pages (card 3.21) ---------- */
+
+    /* Editor: the line saying what shoppers see now. */
+    .yc-landing-status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    /* Page links (handles) in the list and the editor. */
+    .yc-landing-handle {
+        font-family: var(--font-mono, ui-monospace, monospace);
+        font-size: 0.8125rem;
+    }
+
+    /* ---------- Home screen phone preview (App\Livewire\HomeScreenPreview) ---------- */
+
+    .yc-preview {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .yc-preview-toolbar {
+        display: flex;
+        width: 100%;
+        max-width: 23rem;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .yc-preview-caption {
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-preview-locale {
+        display: inline-flex;
+        padding: 0.125rem;
+        border-radius: 9999px;
+        background-color: var(--color-white);
+        box-shadow: var(--yc-shadow-card);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.06);
+            box-shadow: none;
+        }
+
+        & button {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--color-gray-600);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-300);
+            }
+        }
+
+        & .yc-preview-locale-on {
+            background-color: var(--yc-navy);
+            color: var(--color-white);
+
+            &:where(.dark, .dark *) {
+                background-color: var(--yc-blue);
+                color: var(--yc-navy);
+            }
+        }
+    }
+
+    /* "Preview at": pick a moment to see which scheduled sections show then (card 3.4). */
+    .yc-preview-at {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        max-width: 23rem;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .yc-preview-at-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-preview-at-input {
+        flex: 1 1 10rem;
+        min-width: 0;
+        padding: 0.3rem 0.6rem;
+        border: 1px solid var(--color-gray-300);
+        border-radius: 0.5rem;
+        background-color: var(--color-white);
+        font-size: 0.8125rem;
+        color: var(--color-gray-900);
+
+        &:focus {
+            outline: 2px solid var(--yc-blue-strong);
+            outline-offset: 1px;
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.12);
+            background-color: rgb(255 255 255 / 0.06);
+            color: var(--color-white);
+            color-scheme: dark;
+        }
+    }
+
+    .yc-preview-at-now {
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        background-color: var(--yc-navy);
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--color-white);
+
+        &:hover {
+            background-color: var(--yc-blue-strong);
+        }
+
+        &:where(.dark, .dark *) {
+            background-color: var(--yc-blue);
+            color: var(--yc-navy);
+        }
+    }
+
+    .yc-preview-at-hint {
+        width: 100%;
+        font-size: 0.75rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* "Scheduled" / "Ended" next to a section's name in the editor list. */
+    .yc-schedule-badge {
+        display: inline-block;
+        margin-inline-start: 0.375rem;
+        padding: 0 0.5rem;
+        border-radius: 9999px;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        line-height: 1.25rem;
+        vertical-align: middle;
+        background-color: var(--yc-light-blue);
+        color: #00334e;
+        box-shadow: inset 0 0 0 1px rgb(42 171 238 / 0.35);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(91 195 245 / 0.15);
+            color: var(--yc-blue);
+            box-shadow: none;
+        }
+
+        &[data-schedule='ended'] {
+            background-color: var(--color-gray-100);
+            color: var(--color-gray-600);
+            box-shadow: inset 0 0 0 1px var(--color-gray-300);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(255 255 255 / 0.08);
+                color: var(--color-gray-300);
+                box-shadow: none;
+            }
+        }
+    }
+
+
+    /* ---------- Welcome screens (layout picker, icon picker, phone preview) ---------- */
+
+    .yc-preset-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 1rem;
+    }
+
+    .yc-preset-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: var(--radius-xl);
+        background-color: var(--color-white);
+        box-shadow: var(--yc-shadow-card);
+        text-align: start;
+        transition: border-color 150ms, box-shadow 150ms;
+
+        &:hover,
+        &:focus-visible {
+            border-color: var(--yc-blue);
+            box-shadow: var(--yc-glow);
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+            background-color: var(--color-gray-900);
+            box-shadow: none;
+        }
+    }
+
+    .yc-preset-card-on {
+        outline: 2px solid var(--yc-blue-strong);
+        outline-offset: -1px;
+    }
+
+    .yc-preset-card-text {
+        display: grid;
+        gap: 0.25rem;
+    }
+
+    .yc-preset-card-name {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: var(--font-heading);
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-preset-card-description {
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    /* A tiny phone drawing of each layout. */
+    .yc-preset-thumb {
+        display: flex;
+        flex: 0 0 4rem;
+        flex-direction: column;
+        gap: 0.25rem;
+        height: 6.5rem;
+        padding: 0.375rem;
+        border: 2px solid var(--yc-navy);
+        border-radius: 0.75rem;
+        background-color: var(--yc-light-blue);
+
+        &:where(.dark, .dark *) {
+            border-color: var(--color-gray-500);
+            background-color: rgb(255 255 255 / 0.04);
+        }
+    }
+
+    /* Children of the flex boxes below are blockified, so plain spans draw as boxes. */
+    .yc-preset-thumb-image {
+        flex: 1 1 auto;
+        border-radius: 0.25rem;
+        background-color: var(--yc-blue);
+        opacity: 0.55;
+    }
+
+    .yc-preset-thumb-line {
+        height: 0.25rem;
+        border-radius: 9999px;
+        background-color: var(--color-gray-400);
+    }
+
+    .yc-preset-thumb-line-short {
+        width: 60%;
+    }
+
+    .yc-preset-thumb-button {
+        height: 0.5rem;
+        border-radius: 9999px;
+        background-color: var(--yc-navy);
+
+        &:where(.dark, .dark *) {
+            background-color: var(--yc-blue);
+        }
+    }
+
+    .yc-preset-thumb-slides {
+        display: flex;
+        flex: 1 1 auto;
+        gap: 0.125rem;
+
+        & .yc-preset-thumb-image:not(:first-child) {
+            flex: 0 0 15%;
+            opacity: 0.3;
+        }
+    }
+
+    .yc-preset-thumb-dots {
+        display: flex;
+        justify-content: center;
+        gap: 0.125rem;
+
+        & span {
+            width: 0.25rem;
+            height: 0.25rem;
+            border-radius: 9999px;
+            background-color: var(--color-gray-400);
+        }
+
+        & span:first-child {
+            background-color: var(--yc-navy);
+        }
+    }
+
+    .yc-preset-thumb-benefit {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+
+        & span:first-child {
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 9999px;
+            background-color: var(--yc-blue);
+        }
+
+        & span:last-child {
+            flex: 1 1 auto;
+            height: 0.25rem;
+            border-radius: 9999px;
+            background-color: var(--color-gray-300);
+        }
+    }
+
+    /* Benefit icon picker: icon buttons in a wrapping row. */
+    .yc-icon-picker {
+        flex-wrap: wrap;
+    }
+
+    /* ---------- Overview dashboards (card 3.3: App\Filament\Widgets\Client*, Staff*) ---------- */
+
+    /* 7 / 30 day switch above the client's sales tiles. */
+    .yc-overview-period {
+        justify-content: flex-end;
+    }
+
+    /* Tile values: heavy Manrope, like the page heading (every stats widget). */
+    .fi-wi-stats-overview-stat-value {
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    .yc-overview-muted {
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-overview-footnote {
+        margin-top: 0.75rem;
+        font-size: 0.75rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-overview-empty {
+        padding: 0.75rem 0;
+        font-size: 0.875rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* Welcome screens / announcement bar rows. */
+    .yc-overview-status {
+        display: grid;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .yc-overview-status-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding: 0.625rem 0.875rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-primary-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.04);
+        }
+    }
+
+    .yc-overview-status-label {
+        display: flex;
+        flex: 1 1 12rem;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-overview-status-link {
+        margin-inline-start: auto;
+    }
+
+    /* Live now | Coming up */
+    .yc-overview-columns {
+        display: grid;
+        gap: 1.25rem;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .yc-overview-list-heading {
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-primary-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    /* One row of a list: name + detail on the left, date or link on the right. */
+    .yc-overview-item {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--color-gray-200);
+
+        &:last-child {
+            border-bottom: 0;
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.08);
+        }
+    }
+
+    .yc-overview-item-main {
+        display: grid;
+        gap: 0.25rem;
+        min-width: 0;
+    }
+
+    .yc-overview-item-name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(a):hover {
+            color: var(--color-primary-600);
+            text-decoration: underline;
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+
+            &:where(a):hover {
+                color: var(--yc-blue);
+            }
+        }
+    }
+
+    .yc-overview-item-when {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        white-space: nowrap;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-overview-reasons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+    }
+
+    /* ---------- App status on the client's Overview (card 5.3: App\Filament\Widgets\ClientAppStatus) ---------- */
+
+    .yc-app-status-current {
+        display: grid;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .yc-app-status-current-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+    }
+
+    .yc-app-status-current-text {
+        font-size: 0.9375rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    /* "Needs your action": what staff asked the client to do. */
+    .yc-app-status-reason {
+        padding: 0.75rem 1rem;
+        border-inline-start: 3px solid var(--color-warning-500);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-warning-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.04);
+            border-color: var(--color-warning-400);
+        }
+    }
+
+    .yc-app-status-reason-heading {
+        font-family: var(--font-heading);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: var(--color-warning-800);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-warning-300);
+        }
+    }
+
+    .yc-app-status-reason-text {
+        margin-top: 0.25rem;
+        font-size: 0.875rem;
+        white-space: pre-line;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    /* Setting up → Ready to publish → Building → In review → Live */
+    .yc-app-status-steps {
+        display: grid;
+        gap: 0.75rem;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+    }
+
+    .yc-app-status-step {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.03);
+        }
+
+        &[data-state='current'] {
+            background-color: var(--color-primary-50);
+            box-shadow: inset 0 0 0 1px var(--yc-blue);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(91 195 245 / 0.1);
+            }
+        }
+    }
+
+    .yc-app-status-step-dot {
+        width: 0.625rem;
+        height: 0.625rem;
+        border-radius: 9999px;
+        border: 2px solid var(--color-gray-300);
+
+        [data-state='done'] > & {
+            border-color: var(--yc-blue-strong);
+            background-color: var(--yc-blue-strong);
+        }
+
+        [data-state='current'] > & {
+            border-color: var(--yc-blue);
+            background-color: var(--yc-blue);
+            box-shadow: var(--yc-glow);
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: var(--color-gray-600);
+        }
+    }
+
+    .yc-app-status-step-label {
+        font-family: var(--font-heading);
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+
+        [data-state='upcoming'] > & {
+            color: var(--color-gray-500);
+        }
+    }
+
+    .yc-app-status-step-text {
+        grid-column: 2;
+        font-size: 0.75rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* ---------- Ready to publish checklist (card 5.4: ClientPublishChecklist, staff Client form) ---------- */
+
+    .yc-publish-checklist {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    .yc-publish-checklist-line {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        gap: 0.25rem 0.75rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.03);
+        }
+
+        @media (min-width: 40rem) {
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+        }
+    }
+
+    .yc-publish-checklist-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        color: var(--color-gray-400);
+
+        [data-state='done'] > & {
+            color: var(--yc-blue-strong);
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-500);
+        }
+
+        [data-state='done'] > &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    .yc-publish-checklist-label {
+        font-family: var(--font-heading);
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-publish-checklist-missing {
+        margin-top: 0.125rem;
+        font-size: 0.8125rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* The line's guide (card 5.5) and its "Go to" link, under the text on phones, at the end on wider screens. */
+    .yc-publish-checklist-links {
+        grid-column: 2;
+        justify-self: start;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1rem;
+
+        @media (min-width: 40rem) {
+            grid-column: 3;
+            justify-self: end;
+        }
+    }
+
+    /* ---------- Setup guides (card 5.5) ---------- */
+
+    /* "Your app": the guides for the accounts the client opens before we publish. */
+    .yc-app-status-guides {
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--color-gray-200);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+
+        & ul {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1.5rem;
+            margin-top: 0.5rem;
+        }
+    }
+
+    .yc-app-status-guides-heading {
+        font-family: var(--font-heading);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-guide-link {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        font-size: 0.875rem;
+    }
+
+    .yc-guide-link-title {
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-guide-intro,
+    .yc-guide-list-summary,
+    .yc-guide-footer {
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-guide-footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+    }
+
+    .yc-guide-list {
+        display: grid;
+        gap: 1rem;
+
+        @media (min-width: 48rem) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .yc-guide-list-item {
+        display: grid;
+        gap: 0.25rem;
+    }
+
+    .yc-guide-list-title {
+        font-family: var(--font-heading);
+        font-weight: 700;
+    }
+
+    /* A guide's text: short steps, readable line length. */
+    .yc-guide {
+        max-width: 46rem;
+        font-size: 0.9375rem;
+        line-height: 1.65;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+
+        & h2,
+        & h3 {
+            margin-top: 2rem;
+            margin-bottom: 0.5rem;
+            font-family: var(--font-heading);
+            font-weight: 700;
+            color: var(--color-gray-950);
+            scroll-margin-top: 5rem;
+
+            &:where(.dark, .dark *) {
+                color: var(--color-white);
+            }
+        }
+
+        & h2 {
+            font-size: 1.125rem;
+        }
+
+        & h3 {
+            font-size: 1rem;
+        }
+
+        & > :first-child {
+            margin-top: 0;
+        }
+
+        & p,
+        & ol,
+        & ul,
+        & table {
+            margin-bottom: 0.75rem;
+        }
+
+        & ol,
+        & ul {
+            padding-inline-start: 1.25rem;
+        }
+
+        & ol {
+            list-style: decimal;
+        }
+
+        & ul {
+            list-style: disc;
+        }
+
+        & li + li {
+            margin-top: 0.375rem;
+        }
+
+        & strong {
+            font-weight: 600;
+            color: var(--color-gray-950);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-white);
+            }
+        }
+
+        & a:not(.fi-link) {
+            color: var(--color-primary-600);
+            text-decoration: underline;
+
+            &:where(.dark, .dark *) {
+                color: var(--color-primary-400);
+            }
+        }
+
+        & code {
+            padding: 0.0625rem 0.3125rem;
+            border-radius: var(--radius-md);
+            font-size: 0.8125rem;
+            background-color: var(--color-gray-100);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(255 255 255 / 0.08);
+            }
+        }
+    }
+
+    .yc-guide-lead {
+        font-size: 1rem;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-guide-note {
+        padding: 0.75rem 1rem;
+        border-radius: var(--radius-lg);
+        border-inline-start: 3px solid var(--yc-blue-strong);
+        background-color: var(--color-primary-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(91 195 245 / 0.08);
+        }
+    }
+
+    .yc-guide-table {
+        width: 100%;
+        font-size: 0.875rem;
+        border-collapse: collapse;
+
+        & th,
+        & td {
+            padding: 0.5rem 0.75rem 0.5rem 0;
+            text-align: start;
+            vertical-align: top;
+            border-bottom: 1px solid var(--color-gray-200);
+
+            &:where(.dark, .dark *) {
+                border-color: rgb(255 255 255 / 0.1);
+            }
+        }
+
+        & th {
+            font-weight: 600;
+            color: var(--color-gray-500);
+        }
+
+        & td:first-child {
+            white-space: nowrap;
+        }
+    }
+
+    /* Where a screenshot goes until Ali adds it. */
+    .yc-guide-shot {
+        display: grid;
+        place-items: center;
+        gap: 0.25rem;
+        min-height: 9rem;
+        margin: 0.75rem 0 1.25rem;
+        padding: 1rem;
+        border: 2px dashed var(--color-gray-300);
+        border-radius: var(--radius-lg);
+        text-align: center;
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.15);
+            color: var(--color-gray-400);
+            background-color: rgb(255 255 255 / 0.03);
+        }
+    }
+
+    .yc-guide-shot-tag {
+        font-size: 0.6875rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--yc-blue-strong);
+    }
+
+    /* Onboarding funnel: one bar per step, width = share of clients who reached it. */
+    .yc-overview-funnel-steps {
+        display: grid;
+        gap: 0.875rem;
+    }
+
+    .yc-overview-funnel-label {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    .yc-overview-funnel-count {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-overview-funnel-bar {
+        display: block;
+        width: 100%;
+        height: 0.625rem;
+        border: 0;
+        border-radius: 9999px;
+        overflow: hidden;
+        appearance: none;
+        background-color: var(--color-primary-100);
+
+        &::-webkit-progress-bar {
+            background-color: var(--color-primary-100);
+        }
+
+        &::-webkit-progress-value {
+            border-radius: 9999px;
+            background-image: var(--yc-title-gradient);
+        }
+
+        &::-moz-progress-bar {
+            border-radius: 9999px;
+            background-image: var(--yc-title-gradient);
+        }
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.08);
+
+            &::-webkit-progress-bar {
+                background-color: rgb(255 255 255 / 0.08);
+            }
+
+            &::-webkit-progress-value {
+                background-image: linear-gradient(110deg, var(--yc-blue-strong) 0%, var(--yc-blue) 100%);
+            }
+
+            &::-moz-progress-bar {
+                background-image: linear-gradient(110deg, var(--yc-blue-strong) 0%, var(--yc-blue) 100%);
+            }
+        }
+    }
+
+    /* Arabic inputs read right to left. */
+    .fi-input[dir='rtl'] {
+        text-align: right;
+    }
+
+    /* Copyright line rendered in the sidebar footer (AdminPanelProvider). */
+    .yc-sidebar-footer {
+        margin-top: auto;
+        padding: 1rem 0;
+        border-top: 1px solid rgb(179 230 255 / 0.1);
+        text-align: center;
+        font-size: 0.75rem;
+        color: rgb(255 255 255 / 0.7);
+
+        & a {
+            color: #b3e6ff;
+            text-decoration: none;
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+    }
+
+    /* Payments > Test payment (card 5.2): the created / paid / webhook steps. */
+    .yc-test-payment__steps {
+        display: grid;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .yc-test-payment__step {
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: 0.75rem;
+
+        &:where(.dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+    }
+
+    .yc-test-payment__step-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .yc-test-payment__step-label {
+        font-family: var(--font-heading);
+        font-weight: 700;
+    }
+
+    .yc-test-payment__detail {
+        margin-top: 0.25rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-test-payment__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 0.5rem;
+    }
+
+    /* ---------- Danger zone (card 6.6: Reset store on Store details) ---------- */
+
+    /* Beats Filament's .fi-section:not(.fi-section-not-contained):not(.fi-aside) ring. */
+    .fi-section.yc-danger-zone:not(.fi-section-not-contained):not(.fi-aside) {
+        --tw-ring-color: var(--color-danger-300);
+
+        & .fi-section-header-heading {
+            color: var(--color-danger-700);
+        }
+
+        &:where(.dark, .dark *) {
+            --tw-ring-color: color-mix(in oklab, var(--color-danger-500) 40%, transparent);
+
+            & .fi-section-header-heading {
+                color: var(--color-danger-400);
+            }
+        }
+    }
+}

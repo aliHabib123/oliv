@@ -2,12 +2,26 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\AppStatus;
 use App\Filament\Resources\TenantResource\Pages;
+use App\Filament\Schemas\AppAssetsSettings;
+use App\Filament\Schemas\AppStatusSettings;
+use App\Filament\Schemas\FirebaseSettings;
+use App\Filament\Schemas\ShopifyConnection;
+use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
+use App\Services\Billing\ClientStatus;
+use App\Services\ClientLanguages;
+use App\Services\Commerce\Exceptions\CommerceException;
 use BackedEnum;
+use Closure;
 use Filament\Actions;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -18,7 +32,16 @@ class TenantResource extends Resource
 {
     protected static ?string $model = Tenant::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-building-storefront';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
+
+    protected static ?int $navigationSort = -1;
+
+    // On screen a tenant is a "Client"; the model and table keep the Tenant name.
+    protected static ?string $modelLabel = 'client';
+
+    protected static ?string $pluralModelLabel = 'clients';
+
+    protected static ?string $slug = 'clients';
 
     public static function form(Schema $schema): Schema
     {
@@ -31,21 +54,34 @@ class TenantResource extends Resource
                 ->label('App Key (X-App-Key)')
                 ->disabled()
                 ->dehydrated(false)
-                ->helperText('Public key used by Flutter as X-App-Key; generated automatically.')
+                ->helperText('Public key the mobile app sends with every request; generated automatically.')
                 ->columnSpanFull(),
 
+            // Staff-only (card 3.14 QA): the domain decides which client a signed Shopify webhook
+            // (including shop/redact) applies to. Clients see it read-only.
             Forms\Components\TextInput::make('shopify_shop_domain')
                 ->label('Shopify shop domain')
-                ->maxLength(255),
+                ->maxLength(255)
+                ->disabled(fn (): bool => ! static::isStaff())
+                ->dehydrated(fn (): bool => static::isStaff())
+                ->rule(fn (Get $get, ?Tenant $record) => static::uniqueActiveShopDomain($get, $record)),
+
+            // Shopify keys and the client's status are staff-only: hidden (and so never saved)
+            // for the client's own users. See also EditTenant::mutateFormDataBeforeSave().
+            Text::make('Your Shopify keys and account status are managed by YottoCode. Contact support to change them.')
+                ->visible(fn (): bool => ! static::isStaff())
+                ->columnSpanFull(),
 
             Forms\Components\Textarea::make('shopify_storefront_token')
                 ->label('Shopify Storefront API token')
+                ->visible(fn (): bool => static::isStaff())
                 ->columnSpanFull(),
 
             Forms\Components\Textarea::make('shopify_admin_token')
                 ->label('Shopify Admin API token (auto-managed)')
                 ->helperText('Auto-refreshed using client credentials. Leave empty if using OAuth.')
                 ->columnSpanFull()
+                ->visible(fn (): bool => static::isStaff())
                 ->disabled(),
 
             Forms\Components\TextInput::make('shopify_client_id')
@@ -55,19 +91,69 @@ class TenantResource extends Resource
 
             Forms\Components\TextInput::make('shopify_client_secret')
                 ->label('Shopify App Client Secret')
-                ->helperText('From your Shopify app credentials')
+                ->helperText('From the client\'s own Shopify app. Cleared when the client connects through onboarding (our app).')
                 ->password()
+                ->visible(fn (): bool => static::isStaff())
                 ->columnSpanFull(),
 
+            // Card 6.9: billing statuses follow Stripe; staff only suspend or resume (EditTenant checks it again).
             Forms\Components\Select::make('status')
-                ->options([
-                    'active' => 'Active',
-                    'suspended' => 'Suspended',
-                ])
+                ->options(fn (?Tenant $record): array => ClientStatus::staffOptions($record))
+                // The status the form opened with stays valid: saved untouched, it is not written (EditTenant).
+                ->in(fn (?Tenant $record, $livewire): array => [...array_keys(ClientStatus::staffOptions($record)), ...array_filter([$livewire->statusOnOpen ?? null])])
+                ->default('active')
+                ->selectablePlaceholder(false)
+                ->helperText('Waiting for payment, past due and cancelled follow Stripe. Suspend stops the app; resuming returns the client to its billing status.')
+                ->visible(fn (): bool => static::isStaff())
                 ->required(),
 
+            // Card 3.18, staff-only: the languages the client's content is written in (ClientLanguages).
+            Forms\Components\Select::make('languages')
+                ->label('Content languages')
+                ->multiple()
+                ->options(fn (?Tenant $record): array => ClientLanguages::options($record))
+                ->required()
+                ->live()
+                ->helperText('Read from the store\'s published languages that the app supports. Every text is written in these; shoppers pick one in the app.')
+                ->hintAction(
+                    Actions\Action::make('languagesFromStore')
+                        ->label('Use the store\'s languages')
+                        ->visible(fn (): bool => static::isStaff())
+                        ->authorize(fn (): bool => static::isStaff())
+                        ->action(fn (Tenant $record, Set $set) => static::languagesFromStore($record, $set)),
+                )
+                ->visible(fn (): bool => static::isStaff())
+                ->hiddenOn('create'),
+
+            Forms\Components\Select::make('default_language')
+                ->label('Default language')
+                ->options(fn (Get $get, ?Tenant $record): array => array_intersect_key(ClientLanguages::options($record), array_flip((array) $get('languages'))))
+                ->in(fn (Get $get): array => (array) $get('languages'))
+                ->required()
+                ->helperText('Every text needs this language; the app falls back to it. After a change, texts the client wrote without it must be filled in before their next save or publish of the Home screen, Welcome screens or Store details.')
+                ->visible(fn (): bool => static::isStaff())
+                ->hiddenOn('create'),
+
+            ThemePicker::make(fn (?Tenant $record): ?Tenant => $record)
+                ->hiddenOn('create')
+                ->columnSpanFull(),
+
+            // Card 6.3, staff-only here (clients reconnect from Store details): state and "Reconnect Shopify".
+            ShopifyConnection::make(fn (?Tenant $record): ?Tenant => $record, fn (?Tenant $record): string => static::getUrl('edit', ['record' => $record]))
+                ->visible(fn (string $operation): bool => static::isStaff() && $operation === 'edit')
+                ->columnSpanFull(),
+
+            // Card 3.20, staff-only: the client's Firebase project for push.
+            FirebaseSettings::make(),
+
+            // Card 5.1, staff-only: the client's app icon and splash for its app build.
+            AppAssetsSettings::make(),
+
+            // Card 5.3, staff-only: where the client's app is on its way to the stores.
+            AppStatusSettings::make(),
+
             Forms\Components\Repeater::make('home_layout')
-                ->label('Home layout blocks')
+                ->label('Home screen banners')
                 ->hiddenLabel()
                 ->schema([
                     Forms\Components\Hidden::make('type')
@@ -140,10 +226,14 @@ class TenantResource extends Resource
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->colors([
-                        'success' => 'active',
-                        'danger' => 'suspended',
-                    ]),
+                    ->formatStateUsing(fn (string $state, Tenant $record): string => ClientStatus::label($record, $state))
+                    ->color(fn (string $state): string => ClientStatus::COLORS[$state] ?? 'gray'),
+
+                Tables\Columns\TextColumn::make('app_status')
+                    ->label('App')
+                    ->badge()
+                    ->formatStateUsing(fn (AppStatus $state): string => $state->label())
+                    ->color(fn (AppStatus $state): string => $state->color()),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
@@ -157,7 +247,9 @@ class TenantResource extends Resource
             ])
             ->bulkActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    // TenantPolicy::deleteAny also guards this; staff only.
+                    Actions\DeleteBulkAction::make()
+                        ->authorize(fn (): bool => static::isStaff()),
                 ]),
             ]);
     }
@@ -171,15 +263,60 @@ class TenantResource extends Resource
         ];
     }
 
-    public static function canViewAny(): bool
+    /**
+     * No two active clients on one shop domain. Saving a suspended client is not blocked, so staff
+     * can always untangle a duplicate.
+     */
+    public static function uniqueActiveShopDomain(Get $get, ?Tenant $record): Closure
     {
-        $user = auth()->user();
+        return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+            $domain = strtolower(trim((string) $value));
+            $status = $get('status') ?? $record?->status ?? 'active';
 
-        if (! $user) {
-            return false;
+            if ($domain === '' || $status !== 'active') {
+                return;
+            }
+
+            $taken = Tenant::whereRaw('lower(shopify_shop_domain) = ?', [$domain])
+                ->where('status', 'active')
+                ->when($record, fn (Builder $query) => $query->whereKeyNot($record->getKey()))
+                ->exists();
+
+            if ($taken) {
+                $fail('Another active client already uses this Shopify shop domain.');
+            }
+        };
+    }
+
+    /**
+     * Replaces the client's languages with the store's supported ones, saved right away.
+     */
+    public static function languagesFromStore(Tenant $record, Set $set): void
+    {
+        try {
+            $changed = app(ClientLanguages::class)->refresh($record);
+        } catch (CommerceException) {
+            Notification::make()->danger()->title('The store can\'t be reached. Try again in a minute.')->send();
+
+            return;
         }
 
-        return $user->hasRole('super_admin');
+        if (! $changed) {
+            Notification::make()->warning()->title('The store offers none of the languages the app supports')->send();
+
+            return;
+        }
+
+        $set('languages', ClientLanguages::codesOf($record));
+        $set('default_language', $record->defaultLanguage());
+
+        Notification::make()->success()->title('Languages saved from the store')->send();
+    }
+
+    /** Who may do what with a client lives in TenantPolicy (also used by bulk actions). */
+    public static function isStaff(): bool
+    {
+        return (bool) auth()->user()?->hasRole('super_admin');
     }
 
     public static function canAccess(): bool
@@ -190,41 +327,8 @@ class TenantResource extends Resource
             return false;
         }
 
-        // Resource-level access: super_admin + owner + admin can hit Tenant pages.
+        // Resource-level access: super_admin + owner + admin can hit Client pages.
         return $user->hasAnyRole(['super_admin', 'owner', 'admin']);
-    }
-
-    public static function canCreate(): bool
-    {
-        $user = auth()->user();
-
-        return (bool) $user?->hasRole('super_admin');
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        $user = auth()->user();
-
-        if (! $user) {
-            return false;
-        }
-
-        if ($user->hasRole('super_admin')) {
-            return true;
-        }
-
-        if ($user->hasAnyRole(['owner', 'admin'])) {
-            return true;
-        }
-
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        $user = auth()->user();
-
-        return (bool) $user?->hasRole('super_admin');
     }
 
     public static function shouldRegisterNavigation(): bool

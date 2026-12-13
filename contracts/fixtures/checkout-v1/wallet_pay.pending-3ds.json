@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "transaction_id": 4201,
+  "status": "pending",
+  "psp_type": "tap",
+  "wallet": "google_pay",
+  "redirect_url": "https://sandbox.payments.tap.company/test_gosell/v2/payment/tap_process.aspx?chg=chg_TS02A5720231133Xx2k1104271"
+}

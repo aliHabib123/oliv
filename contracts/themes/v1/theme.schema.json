@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/themes/v1/theme.schema.json",
+  "title": "Theme v1",
+  "description": "An industry theme (fashion, grocery, ...): design tokens, image ratios, which section types a client may use and their default order. Colors in the /v1/home and /v1/app-config responses are already merged with the client's branding (card 3.5): the client's primary colour replaces primary (and app_bar when the theme's app_bar equals its primary), the secondary colour replaces secondary (and accent when the theme's accent equals its secondary); on_primary, on_app_bar and on_secondary then become #FFFFFF or #000000, whichever contrasts more. Tokens the client did not set keep the theme's values. v1.1 (card M3.1) adds optional color, elevation and text-style tokens and more ratio names; all of them are optional, so v1.0 themes stay valid, and apps ignore tokens they do not know. v1.3 (card 6.5, the staff Design system page) adds section_gap, font_weights and color_roles to tokens; the server always sends them (it fills each theme's defaults), so they are required.",
+  "type": "object",
+  "required": ["key", "version", "name", "tokens", "image_ratios", "allowed_sections", "default_order"],
+  "additionalProperties": false,
+  "properties": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "version": { "type": "integer", "minimum": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "tokens": {
+      "type": "object",
+      "required": ["colors", "typography", "radius", "spacing", "section_gap", "font_weights", "color_roles"],
+      "additionalProperties": false,
+      "properties": {
+        "colors": {
+          "type": "object",
+          "required": [
+            "primary", "on_primary", "secondary", "on_secondary", "background", "surface", "on_surface",
+            "text_primary", "text_secondary", "border", "accent", "sale", "success", "warning", "error"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "primary": { "$ref": "#/$defs/color" },
+            "on_primary": { "$ref": "#/$defs/color" },
+            "secondary": { "$ref": "#/$defs/color" },
+            "on_secondary": { "$ref": "#/$defs/color" },
+            "background": { "$ref": "#/$defs/color" },
+            "surface": { "$ref": "#/$defs/color" },
+            "on_surface": { "$ref": "#/$defs/color" },
+            "text_primary": { "$ref": "#/$defs/color" },
+            "text_secondary": { "$ref": "#/$defs/color" },
+            "border": { "$ref": "#/$defs/color" },
+            "accent": { "$ref": "#/$defs/color" },
+            "sale": { "$ref": "#/$defs/color" },
+            "success": { "$ref": "#/$defs/color" },
+            "warning": { "$ref": "#/$defs/color" },
+            "error": { "$ref": "#/$defs/color" },
+            "sale_surface": { "$ref": "#/$defs/color", "description": "v1.1, optional. Soft tint behind discount labels, deal bands and the minimum-order message. App default when absent: sale at low opacity over surface." },
+            "surface_variant": { "$ref": "#/$defs/color", "description": "v1.1, optional. Neutral filled surface for pills, panels and dividers. App default when absent: border." },
+            "info": { "$ref": "#/$defs/color", "description": "v1.1, optional. Links and informational messages. App default when absent: primary." },
+            "app_bar": { "$ref": "#/$defs/color", "description": "v1.1, optional. App bar / header background. App default when absent: surface." },
+            "on_app_bar": { "$ref": "#/$defs/color", "description": "v1.1, optional. Text and icons on app_bar. App default when absent: on_surface." }
+          }
+        },
+        "typography": {
+          "type": "object",
+          "required": ["font_family", "scale"],
+          "additionalProperties": false,
+          "properties": {
+            "font_family": {
+              "description": "Font family names bundled in the app, per script.",
+              "type": "object",
+              "required": ["en", "ar"],
+              "additionalProperties": false,
+              "properties": {
+                "en": { "type": "string", "minLength": 1 },
+                "ar": { "type": "string", "minLength": 1 }
+              }
+            },
+            "scale": {
+              "type": "object",
+              "required": ["display", "headline", "title", "body", "label", "caption"],
+              "additionalProperties": false,
+              "properties": {
+                "display": { "$ref": "#/$defs/text_style" },
+                "headline": { "$ref": "#/$defs/text_style" },
+                "title": { "$ref": "#/$defs/text_style" },
+                "body": { "$ref": "#/$defs/text_style" },
+                "label": { "$ref": "#/$defs/text_style" },
+                "caption": { "$ref": "#/$defs/text_style" },
+                "button": { "$ref": "#/$defs/text_style", "description": "v1.1, optional. Button text. App default when absent: label." },
+                "button_small": { "$ref": "#/$defs/text_style", "description": "v1.1, optional. Small button text. App default when absent: button, then label." }
+              }
+            }
+          }
+        },
+        "radius": {
+          "description": "Corner radii in logical pixels.",
+          "type": "object",
+          "required": ["sm", "md", "lg", "pill"],
+          "additionalProperties": false,
+          "properties": {
+            "sm": { "type": "number", "minimum": 0 },
+            "md": { "type": "number", "minimum": 0 },
+            "lg": { "type": "number", "minimum": 0 },
+            "pill": { "type": "number", "minimum": 0 }
+          }
+        },
+        "spacing": {
+          "description": "Spacing steps in logical pixels.",
+          "type": "object",
+          "required": ["xs", "sm", "md", "lg", "xl"],
+          "additionalProperties": false,
+          "properties": {
+            "xs": { "type": "number", "minimum": 0 },
+            "sm": { "type": "number", "minimum": 0 },
+            "md": { "type": "number", "minimum": 0 },
+            "lg": { "type": "number", "minimum": 0 },
+            "xl": { "type": "number", "minimum": 0 }
+          }
+        },
+        "section_gap": {
+          "description": "v1.3 (card 6.5). Space between two Home sections, also above the first one (below the screen header): a step name of spacing. One gap is used everywhere on Home.",
+          "$ref": "#/$defs/spacing_step"
+        },
+        "font_weights": {
+          "description": "v1.3 (card 6.5). Font weights for roles that cut across the text scale. heading: section and screen titles; price: the current price on product cards, rails and product pages; button: button text. They override the weight of the matching text styles; sizes and line heights stay in typography.scale.",
+          "type": "object",
+          "required": ["heading", "price", "button"],
+          "additionalProperties": false,
+          "properties": {
+            "heading": { "$ref": "#/$defs/font_weight" },
+            "price": { "$ref": "#/$defs/font_weight" },
+            "button": { "$ref": "#/$defs/font_weight" }
+          }
+        },
+        "color_roles": {
+          "description": "v1.3 (card 6.5). Which colour of tokens.colors draws each role, by key; the app reads the (brand-merged) colour from tokens.colors. selected_tab: the selected tab, chip or bottom-nav item; price: the current price (sale styling keeps sale); button: the fill of the main button; its text is on_primary / on_secondary for those keys, else #FFFFFF or #000000, whichever contrasts more.",
+          "type": "object",
+          "required": ["selected_tab", "price", "button"],
+          "additionalProperties": false,
+          "properties": {
+            "selected_tab": { "$ref": "#/$defs/color_role" },
+            "price": { "$ref": "#/$defs/color_role" },
+            "button": { "$ref": "#/$defs/color_role" }
+          }
+        },
+        "elevation": {
+          "description": "v1.1, optional. Drop shadows. App default when absent (or when a key is absent): the platform default.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "card": { "$ref": "#/$defs/shadow", "description": "Product, cart and info cards." },
+            "bar": { "$ref": "#/$defs/shadow", "description": "Bottom nav and sticky bottom bars (usually a negative y, casting upwards)." }
+          }
+        }
+      }
+    },
+    "image_ratios": {
+      "description": "Named crop ratios (width:height). Section images reference these names. Any name matching ratio_name is allowed; the names listed here are the ones the app knows (v1.0: hero, banner, banner_half, tile, logo; v1.1 adds product, product_gallery, banner_strip, banner_third, tile_wide, tile_portrait; v1.2 adds welcome). None is required.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "../../sections/v1/common.schema.json#/$defs/ratio_name" },
+      "properties": {
+        "hero": { "$ref": "#/$defs/ratio", "description": "Hero slides." },
+        "banner": { "$ref": "#/$defs/ratio", "description": "Promo banners." },
+        "banner_half": { "$ref": "#/$defs/ratio", "description": "Half-width banners (banner_pair; banner_grid rows of 2)." },
+        "tile": { "$ref": "#/$defs/ratio", "description": "Category tiles." },
+        "logo": { "$ref": "#/$defs/ratio", "description": "Brand logos." },
+        "product": { "$ref": "#/$defs/ratio", "description": "v1.1. Product card image." },
+        "product_gallery": { "$ref": "#/$defs/ratio", "description": "v1.1. Product page gallery." },
+        "banner_strip": { "$ref": "#/$defs/ratio", "description": "v1.1. Full-width short banner (banner_grid row of 1)." },
+        "banner_third": { "$ref": "#/$defs/ratio", "description": "v1.1. Third-width banner (banner_grid row of 3)." },
+        "tile_wide": { "$ref": "#/$defs/ratio", "description": "v1.1. Landscape tile (e.g. a 3-column category grid)." },
+        "tile_portrait": { "$ref": "#/$defs/ratio", "description": "v1.1. Portrait tile (tile_rail)." },
+        "welcome": { "$ref": "#/$defs/ratio", "description": "v1.2 (card 3.2). Welcome screen images (welcome/v1)." }
+      },
+      "additionalProperties": { "$ref": "#/$defs/ratio" }
+    },
+    "allowed_sections": {
+      "description": "Section types a client on this theme may use. max = how many of that type one layout may hold (null = no cap).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type", "max"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "$ref": "../../sections/v1/common.schema.json#/$defs/section_type" },
+          "max": { "type": ["integer", "null"], "minimum": 1 }
+        }
+      }
+    },
+    "default_order": {
+      "description": "Section types, in order, for a new client's starting layout.",
+      "type": "array",
+      "items": { "$ref": "../../sections/v1/common.schema.json#/$defs/section_type" }
+    }
+  },
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" },
+    "spacing_step": { "type": "string", "enum": ["xs", "sm", "md", "lg", "xl"], "description": "v1.3. A key of tokens.spacing." },
+    "font_weight": { "type": "integer", "minimum": 100, "maximum": 900, "multipleOf": 100 },
+    "color_role": {
+      "type": "string",
+      "enum": ["primary", "secondary", "accent", "text_primary"],
+      "description": "v1.3. A brand colour key of tokens.colors."
+    },
+    "ratio": { "type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$" },
+    "shadow": {
+      "description": "v1.1. One drop shadow, in logical pixels.",
+      "type": "object",
+      "required": ["x", "y", "blur", "spread", "color"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number", "description": "Horizontal offset." },
+        "y": { "type": "number", "description": "Vertical offset; positive casts down." },
+        "blur": { "type": "number", "minimum": 0 },
+        "spread": { "type": "number" },
+        "color": { "$ref": "#/$defs/color", "description": "Usually #RRGGBBAA with a low alpha." }
+      }
+    },
+    "text_style": {
+      "type": "object",
+      "required": ["size", "weight", "line_height"],
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "number", "minimum": 1 },
+        "weight": { "type": "integer", "minimum": 100, "maximum": 900, "multipleOf": 100 },
+        "line_height": { "type": "number", "minimum": 0.5, "maximum": 3, "description": "Multiplier of size." }
+      }
+    }
+  }
+}

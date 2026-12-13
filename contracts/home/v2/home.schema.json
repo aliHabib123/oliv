@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/home/v2/home.schema.json",
+  "title": "GET /v1/home (v2) response",
+  "description": "Theme + ordered sections for the home screen. Optional query ?category=<handle> selects a per-category layout; the shape is the same. Sections are already filtered (visible, inside schedule) and in display order. Unknown section types validate against the envelope only and must be skipped by the app.",
+  "type": "object",
+  "required": ["ok", "version", "theme", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "version": { "const": 2 },
+    "theme": { "$ref": "../../themes/v1/theme.schema.json" },
+    "sections": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/any_section" }
+    }
+  },
+  "$defs": {
+    "any_section": {
+      "allOf": [
+        { "$ref": "../../sections/v1/section.schema.json" },
+        { "if": { "properties": { "type": { "const": "announcement_bar" } } }, "then": { "$ref": "../../sections/v1/announcement_bar.schema.json" } },
+        { "if": { "properties": { "type": { "const": "hero" } } }, "then": { "$ref": "../../sections/v1/hero.schema.json" } },
+        { "if": { "properties": { "type": { "const": "shop_by_category" } } }, "then": { "$ref": "../../sections/v1/shop_by_category.schema.json" } },
+        { "if": { "properties": { "type": { "const": "shop_by_brand" } } }, "then": { "$ref": "../../sections/v1/shop_by_brand.schema.json" } },
+        { "if": { "properties": { "type": { "const": "product_rail" } } }, "then": { "$ref": "../../sections/v1/product_rail.schema.json" } },
+        { "if": { "properties": { "type": { "const": "promo_banner" } } }, "then": { "$ref": "../../sections/v1/promo_banner.schema.json" } },
+        { "if": { "properties": { "type": { "const": "banner_pair" } } }, "then": { "$ref": "../../sections/v1/banner_pair.schema.json" } },
+        { "if": { "properties": { "type": { "const": "tile_rail" } } }, "then": { "$ref": "../../sections/v1/tile_rail.schema.json" } },
+        { "if": { "properties": { "type": { "const": "banner_grid" } } }, "then": { "$ref": "../../sections/v1/banner_grid.schema.json" } }
+      ]
+    }
+  }
+}

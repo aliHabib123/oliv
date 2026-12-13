@@ -1,0 +1,19 @@
+{
+  "apple_pay": {
+    "psp_type": "tap",
+    "merchant_id": "merchant.com.sahara.studio",
+    "country_code": "AE",
+    "supported_networks": ["visa", "masterCard", "amex", "mada"],
+    "merchant_capabilities": ["supports3DS"]
+  },
+  "google_pay": {
+    "psp_type": "tap",
+    "environment": "TEST",
+    "gateway": "tappayments",
+    "gateway_merchant_id": "1234567",
+    "merchant_id": "BCR2DN4TXXXXXXXX",
+    "merchant_name": "Sahara Studio",
+    "allowed_card_networks": ["VISA", "MASTERCARD", "AMEX"],
+    "allowed_auth_methods": ["PAN_ONLY", "CRYPTOGRAM_3DS"]
+  }
+}

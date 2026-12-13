@@ -10,6 +10,13 @@ use Symfony\Component\HttpFoundation\Response;
 class ResolveTenantFromAppKey
 {
     /**
+     * App keys are lowercase UUIDs. Only that form is looked up: MySQL compares app_key
+     * ignoring case and treating fullwidth digits/letters as ASCII, so any other spelling
+     * would reach the same client under a different rate-limit key.
+     */
+    public const KEY_PATTERN = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/';
+
+    /**
      * Handle an incoming request.
      */
     public function handle(Request $request, Closure $next): Response
@@ -23,9 +30,10 @@ class ResolveTenantFromAppKey
             return $next($request);
         }
 
-        $tenant = Tenant::where('app_key', $appKey)->first();
+        $appKey = strtolower(trim($appKey));
+        $tenant = preg_match(self::KEY_PATTERN, $appKey) ? Tenant::where('app_key', $appKey)->first() : null;
 
-        if (! $tenant || $tenant->status !== 'active') {
+        if (! $tenant || ! $tenant->servesApp()) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Invalid or inactive tenant.',

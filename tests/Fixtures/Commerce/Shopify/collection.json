@@ -1,0 +1,16 @@
+{
+  "data": {
+    "collection": {
+      "id": "gid://shopify/Collection/3001",
+      "handle": "women",
+      "title": "Women",
+      "description": "Women's edit",
+      "image": {
+        "url": "https://cdn.shopify.com/s/files/1/0001/products/women.jpg",
+        "altText": null,
+        "width": 1200,
+        "height": 1600
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "sec_brands_all",
+  "type": "shop_by_brand",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "title": { "en": "Our brands" },
+    "items": [],
+    "source": { "type": "brands", "limit": 12 }
+  }
+}

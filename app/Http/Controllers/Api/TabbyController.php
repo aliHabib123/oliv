@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Payment\PaymentTestRunner;
+use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TabbyService;
 use App\Services\Payment\WebhookVerificationService;
 use Illuminate\Http\JsonResponse;
@@ -123,7 +124,7 @@ class TabbyController extends Controller
         summary: 'Tabby payment webhook'
     )]
     #[OA\Response(response: 200, description: 'Webhook processed')]
-    #[OA\Response(response: 401, description: 'Invalid signature')]
+    #[OA\Response(response: 401, description: 'Missing or invalid signature, or no secret configured for the client')]
     public function webhook(Request $request): JsonResponse
     {
         $payload = $request->all();
@@ -137,23 +138,35 @@ class TabbyController extends Controller
             ->where('psp_transaction_id', $paymentId)
             ->first();
 
-        if (! $transaction) {
-            Log::warning('Tabby webhook: transaction not found', ['payment_id' => $paymentId]);
+        // A staff test payment (card 5.2): recorded on its PaymentTestRun only, never a checkout.
+        if (! $transaction && app(PaymentTestRunner::class)->webhook('tabby', (string) $paymentId, $request)) {
             return response()->json(['ok' => true]);
         }
 
-        // Verify HMAC
+        if (! $transaction) {
+            Log::warning('Tabby webhook: transaction not found', ['payment_id' => $paymentId]);
+
+            return response()->json(['ok' => true]);
+        }
+
+        // Verify HMAC. Fails closed: no gateway or no secret means nothing can be verified.
         $gateway = $transaction->tenant->paymentGateways()
             ->where('gateway_type', 'tabby')
             ->where('is_enabled', true)
             ->first();
 
-        if ($gateway) {
-            $secret = $gateway->getServerConfig()['secret_key'] ?? '';
-            if (! $this->webhookVerifier->verifyTabbySignature($request, $secret)) {
-                Log::warning('Tabby webhook: invalid signature', ['payment_id' => $paymentId]);
-                return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
-            }
+        $secret = (string) ($gateway?->getServerConfig()['secret_key'] ?? '');
+
+        if ($secret === '') {
+            Log::warning('Tabby webhook: no secret configured, rejected', ['payment_id' => $paymentId, 'tenant_id' => $transaction->tenant_id]);
+
+            return response()->json(['ok' => false, 'error' => 'Webhook not configured'], 401);
+        }
+
+        if (! $this->webhookVerifier->verifyTabbySignature($request, $secret)) {
+            Log::warning('Tabby webhook: invalid signature', ['payment_id' => $paymentId]);
+
+            return response()->json(['ok' => false, 'error' => 'Invalid signature'], 401);
         }
 
         // Idempotent: skip if already terminal
@@ -165,22 +178,24 @@ class TabbyController extends Controller
         $session = $transaction->checkoutSession;
 
         if (in_array($status, ['authorized', 'approved', 'closed'])) {
+            // The webhook body is the payment: amount and currency as decimals.
+            $paid = PspPaymentStatus::fromDecimal('authorized', $payload['amount'] ?? $payload['payment']['amount'] ?? null, $payload['currency'] ?? $payload['payment']['currency'] ?? null);
+
+            if (! $this->sessionService->paidAmountMatches($session, $transaction, $paid, 'Tabby webhook')) {
+                return response()->json(['ok' => true]);
+            }
+
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_AUTHORIZED,
                 'authorized_at' => now(),
             ]);
-            try {
-                $this->sessionService->transition($session, CheckoutSession::STATUS_AWAITING_CONFIRMATION);
-                $this->sessionService->transition($session->fresh(), CheckoutSession::STATUS_AUTHORIZED);
-            } catch (InvalidStateTransitionException $e) {
-                Log::warning('Tabby webhook: state transition failed', ['error' => $e->getMessage()]);
-            }
+            $this->sessionService->authorizeFromPsp($session, $transaction, 'Tabby webhook');
         } elseif (in_array($status, ['rejected', 'expired', 'error', 'canceled'])) {
             $transaction->update([
                 'status' => PaymentTransaction::STATUS_FAILED,
                 'failure_reason' => "Tabby status: {$status}",
             ]);
-            $this->sessionService->fail($session, "Tabby payment {$status}");
+            $this->sessionService->failFromPsp($session, $transaction, "Tabby payment {$status}");
         }
 
         return response()->json(['ok' => true]);

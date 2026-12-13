@@ -9,4 +9,4 @@ Artisan::command('inspire', function () {
 
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('checkout:expire-sessions')->everyFiveMinutes();
+Schedule::command('checkout:expire-sessions')->everyFiveMinutes()->withoutOverlapping(15)->onOneServer();

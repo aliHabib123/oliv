@@ -1,8 +1,8 @@
-# Oliv-Tech Project Index
+# YottoCode Project Index
 
 ## Overview
 
-Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and manage mobile e-commerce applications. The platform integrates with Shopify for product and order management, supports multi-tenancy, and provides a comprehensive admin interface using Filament.
+YottoCode is a Laravel-based SaaS platform that enables businesses to create and manage mobile e-commerce applications. The platform integrates with Shopify for product and order management, supports multi-tenancy, and provides a comprehensive admin interface using Filament.
 
 **Key Features:**
 - Multi-tenant architecture
@@ -11,7 +11,7 @@ Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and
 - Mobile app API backend
 - Admin panel with Filament
 - Cart and checkout functionality
-- Push notifications via OneSignal
+- Push notifications via Firebase Cloud Messaging (each client's own Firebase project)
 - Payment processing with Stripe
 
 ## Architecture
@@ -76,9 +76,10 @@ Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and
 
 | Model | Description | Key Relationships |
 |-------|-------------|-------------------|
-| **HomeLayout** | Home page configuration | tenant |
+| **HomeTab** | Home screen tab (default or per top category): legacy blocks + v2 sections; table `home_tabs` | tenant |
+| **LandingPage** | Event landing page (card 3.21): handle, title, banner, widget sections, product scope, dates; draft → publish (`LandingPagePublisher`); table `landing_pages` | tenant |
 | **AppConfiguration** | App settings and branding | tenant |
-| **Template** | UI templates | - |
+| **Preset** | Ready-made tab content tied to a theme; table `presets` | theme |
 
 ## Controllers
 
@@ -86,12 +87,12 @@ Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and
 
 | Controller | Endpoints | Description |
 |------------|-----------|-------------|
-| **ContentController** | `/v1/home-layout`, `/v1/introduction`, `/v1/app-config`, `/v1/payment-settings` | Static content and configuration |
-| **ProductController** | `/v1/products/{id}/default-variant` | Product data helpers |
+| **ContentController** | `/v1/home`, `/v1/welcome`, `/v1/introduction`, `/v1/app-config`, `/v1/payment-settings` | Static content and configuration |
+| **LandingPageController** | `/v1/landing-pages/{handle}`, `/v1/landing-pages/{handle}/products` | Event landing pages (contracts/landing-pages/v1) |
 | **DeviceTokenController** | `/v1/device-tokens/*` | Push notification management |
 | **AddonController** | `/v1/addons` | Available addons list |
 | **CartController** | `/v1/cart/*` | Shopping cart operations |
-| **CheckoutController** | `/v1/checkout/create` | Checkout processing |
+| **CheckoutSessionController** | `/v1/checkout/session`, `/v1/checkout/record-payment`, `/v1/checkout/confirm` | Native checkout |
 | **ShopifyWebhookController** | `/webhooks/shopify/*` | Shopify webhook handlers |
 
 ### Web Controllers
@@ -105,13 +106,10 @@ Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and
 
 ### Content & Configuration
 - `GET /v1/ping` - Health check
-- `GET /v1/home-layout` - Home page layout
+- `GET /v1/home` - Home screen (theme + sections, contracts/home/v2)
 - `GET /v1/introduction` - Onboarding content
 - `GET /v1/app-config` - App configuration
 - `GET /v1/payment-settings` - Shopify payment settings
-
-### Products
-- `GET /v1/products/{id}/default-variant` - Default product variant
 
 ### Device Management
 - `POST /v1/device-tokens/register` - Register device for notifications
@@ -127,7 +125,9 @@ Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and
 - `GET /v1/cart` - Get cart contents
 
 ### Checkout
-- `POST /v1/checkout/create` - Create checkout
+- `POST /v1/checkout/session` - Start a native checkout
+- `POST /v1/checkout/record-payment` - Record the PSP payment
+- `POST /v1/checkout/confirm` - Verify payment and create the order
 
 ### Webhooks
 - `POST /webhooks/shopify/checkouts/create` - Shopify checkout created
@@ -140,9 +140,9 @@ Oliv-Tech is a Laravel-based SaaS platform that enables businesses to create and
 
 | Service | Description |
 |---------|-------------|
-| **CategorySyncService** | Sync categories from Shopify |
+| **CategorySyncService** | Sync home screen tab categories from the store's category menu (via CommerceProvider) |
 | **Cart/** | Cart-related services |
-| **OneSignal/** | Push notification services |
+| **Push/** | Push audiences and sending; `Push/Firebase/` sends through FCM HTTP v1 |
 | **Shopify/** | Shopify integration services |
 
 ## Database Migrations
@@ -236,7 +236,7 @@ php artisan test
 
 - **Shopify:** Product catalog, orders, webhooks
 - **Stripe:** Payment processing
-- **OneSignal:** Push notifications
+- **Firebase Cloud Messaging:** Push notifications
 - **Filament:** Admin interface
 
 ## API Documentation

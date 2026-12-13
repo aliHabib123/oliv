@@ -1,0 +1,199 @@
+{
+  "data": {
+    "search": {
+      "totalCount": 1,
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "eyJsYXN0X2lkIjoxMDAxfQ=="
+      },
+      "productFilters": [
+        {
+          "id": "filter.v.availability",
+          "label": "Availability",
+          "type": "LIST",
+          "values": [
+            {
+              "id": "filter.v.availability.1",
+              "label": "In stock",
+              "count": 2,
+              "input": "{\"available\":true}"
+            }
+          ]
+        },
+        {
+          "id": "filter.p.vendor",
+          "label": "Brand",
+          "type": "LIST",
+          "values": [
+            {
+              "id": "filter.p.vendor.maison-nour",
+              "label": "Maison Nour",
+              "count": 1,
+              "input": "{\"productVendor\":\"Maison Nour\"}"
+            },
+            {
+              "id": "filter.p.vendor.arabian-oud",
+              "label": "Arabian Oud",
+              "count": 1,
+              "input": "{\"productVendor\":\"Arabian Oud\"}"
+            }
+          ]
+        },
+        {
+          "id": "filter.v.price",
+          "label": "Price",
+          "type": "PRICE_RANGE",
+          "values": [
+            {
+              "id": "filter.v.price",
+              "label": "Price",
+              "count": 0,
+              "input": "{\"price\":{\"min\":0,\"max\":159.5}}"
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "gid://shopify/Product/1001",
+          "handle": "linen-shirt",
+          "title": "Linen Shirt",
+          "description": "Breathable linen shirt.",
+          "descriptionHtml": "<p>Breathable linen shirt.</p>",
+          "vendor": "Maison Nour",
+          "productType": "Shirts",
+          "tags": [
+            "linen",
+            "summer"
+          ],
+          "availableForSale": true,
+          "featuredImage": {
+            "url": "https://cdn.shopify.com/s/files/1/0001/products/linen-shirt.jpg",
+            "altText": "Linen Shirt front",
+            "width": 1200,
+            "height": 1600
+          },
+          "images": {
+            "nodes": [
+              {
+                "url": "https://cdn.shopify.com/s/files/1/0001/products/linen-shirt.jpg",
+                "altText": "Linen Shirt front",
+                "width": 1200,
+                "height": 1600
+              },
+              {
+                "url": "https://cdn.shopify.com/s/files/1/0001/products/linen-shirt-back.jpg",
+                "altText": null,
+                "width": 1200,
+                "height": 1600
+              }
+            ]
+          },
+          "options": [
+            {
+              "name": "Size",
+              "optionValues": [
+                {
+                  "name": "S"
+                },
+                {
+                  "name": "M"
+                }
+              ]
+            }
+          ],
+          "priceRange": {
+            "minVariantPrice": {
+              "amount": "149.0",
+              "currencyCode": "AED"
+            },
+            "maxVariantPrice": {
+              "amount": "159.5",
+              "currencyCode": "AED"
+            }
+          },
+          "compareAtPriceRange": {
+            "minVariantPrice": {
+              "amount": "199.0",
+              "currencyCode": "AED"
+            }
+          },
+          "variants": {
+            "nodes": [
+              {
+                "id": "gid://shopify/ProductVariant/2001",
+                "title": "S",
+                "sku": "LS-S",
+                "availableForSale": true,
+                "price": {
+                  "amount": "149.0",
+                  "currencyCode": "AED"
+                },
+                "compareAtPrice": {
+                  "amount": "199.0",
+                  "currencyCode": "AED"
+                },
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "S"
+                  }
+                ],
+                "image": {
+                  "url": "https://cdn.shopify.com/s/files/1/0001/products/linen-shirt.jpg",
+                  "altText": "Linen Shirt front",
+                  "width": 1200,
+                  "height": 1600
+                },
+                "metafields": [
+                  null
+                ]
+              },
+              {
+                "id": "gid://shopify/ProductVariant/2002",
+                "title": "M",
+                "sku": "",
+                "availableForSale": false,
+                "price": {
+                  "amount": "159.5",
+                  "currencyCode": "AED"
+                },
+                "compareAtPrice": null,
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "M"
+                  }
+                ],
+                "image": null,
+                "metafields": [
+                  null
+                ]
+              }
+            ]
+          },
+          "collections": {
+            "nodes": [
+              {
+                "id": "gid://shopify/Collection/3001"
+              }
+            ]
+          },
+          "metafields": [
+            null,
+            {
+              "namespace": "custom",
+              "key": "material",
+              "type": "multi_line_text_field",
+              "value": "100% linen"
+            },
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    }
+  }
+}

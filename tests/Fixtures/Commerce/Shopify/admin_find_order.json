@@ -1,0 +1,14 @@
+{
+  "data": {
+    "orders": {
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/Order/6001",
+            "name": "#1142"
+          }
+        }
+      ]
+    }
+  }
+}

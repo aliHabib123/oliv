@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Text shoppers read: the contract localized_text (contracts/sections/v1/common.schema.json), a map of
+ * the client's language codes to non-empty text, e.g. {"fr": "Nouveautés", "en": "New arrivals"}. A
+ * language without text is left out, never null; the client's default language is always present
+ * (checked on save, see missing()).
+ */
+final class LocalizedText
+{
+    /** Keys that hold localized text in section and welcome content (contracts sections/v1, welcome/v1). */
+    public const KEYS = ['title', 'subtitle', 'text', 'badge', 'cta_label', 'button_label', 'alt'];
+
+    public const CODE_PATTERN = '/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/';
+
+    /**
+     * The contract map for any {code: text} input: values trimmed, empty or non-string values and keys
+     * that aren't language codes left out. Null when no text is left.
+     *
+     * @return array<string, string>|null
+     */
+    public static function clean(mixed $value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $text = [];
+
+        foreach ($value as $code => $string) {
+            if (is_string($code) && preg_match(self::CODE_PATTERN, $code) && (is_string($string) || is_int($string)) && trim((string) $string) !== '') {
+                $text[$code] = trim((string) $string);
+            }
+        }
+
+        return $text === [] ? null : $text;
+    }
+
+    /**
+     * Plain text (old content) as text in one language; a map is cleaned instead.
+     *
+     * @return array<string, string>|null
+     */
+    public static function from(mixed $value, string $language = 'en'): ?array
+    {
+        if (is_array($value)) {
+            return self::clean($value);
+        }
+
+        return self::clean([$language => is_string($value) || is_int($value) ? (string) $value : null]);
+    }
+
+    /**
+     * Content (a section, a welcome document, ...) with every localized text in it cleaned. A text with
+     * nothing left is removed, so a required one is reported by the schema check.
+     */
+    public static function cleanAll(mixed $content): mixed
+    {
+        if (! is_array($content)) {
+            return $content;
+        }
+
+        foreach ($content as $key => $value) {
+            if (in_array($key, self::KEYS, true) && self::isText($value)) {
+                $text = self::clean($value);
+
+                if ($text === null) {
+                    unset($content[$key]);
+                } else {
+                    $content[$key] = $text;
+                }
+            } else {
+                $content[$key] = self::cleanAll($value);
+            }
+        }
+
+        return $content;
+    }
+
+    /**
+     * Where in the content a localized text has no text in the language, as paths ending in the
+     * language code (['props', 'slides', 0, 'title', 'fr']).
+     *
+     * @param  list<string|int>  $path
+     * @return list<list<string|int>>
+     */
+    public static function missing(mixed $content, string $language, array $path = []): array
+    {
+        if (! is_array($content)) {
+            return [];
+        }
+
+        $missing = [];
+
+        foreach ($content as $key => $value) {
+            if (in_array($key, self::KEYS, true) && self::isText($value)) {
+                if (! is_string($value[$language] ?? null) || trim($value[$language]) === '') {
+                    $missing[] = [...$path, $key, $language];
+                }
+            } else {
+                array_push($missing, ...self::missing($value, $language, [...$path, $key]));
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * The text to show in a language: that language, else the fallback language, else any text there is.
+     */
+    public static function pick(mixed $text, ?string $language = null, ?string $fallback = null): ?string
+    {
+        if (is_string($text)) {
+            return trim($text) !== '' ? trim($text) : null;
+        }
+
+        $text = self::clean($text);
+
+        if ($text === null) {
+            return null;
+        }
+
+        foreach (array_filter([$language, $fallback]) as $code) {
+            if (isset($text[$code])) {
+                return $text[$code];
+            }
+        }
+
+        return reset($text);
+    }
+
+    /**
+     * A {code: text} map (possibly empty, with nulls), as opposed to a list or an image.
+     */
+    private static function isText(mixed $value): bool
+    {
+        if (! is_array($value) || array_is_list($value) && $value !== []) {
+            return false;
+        }
+
+        foreach ($value as $code => $string) {
+            if (! is_string($code) || ! preg_match(self::CODE_PATTERN, $code) || ($string !== null && ! is_string($string))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

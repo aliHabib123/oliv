@@ -1,0 +1,56 @@
+{
+  "data": {
+    "customer": {
+      "id": "gid://shopify/Customer/7712345678901",
+      "defaultAddress": {
+        "id": "gid://shopify/MailingAddress/9876543210?model_name=CustomerAddress&customer_access_token=shopify-session-secret"
+      },
+      "addresses": {
+        "nodes": [
+          {
+            "id": "gid://shopify/MailingAddress/9876543100?model_name=CustomerAddress&customer_access_token=shopify-session-secret",
+            "firstName": "Sara",
+            "lastName": "Ali",
+            "address1": "Corniche Road",
+            "address2": "",
+            "city": "Abu Dhabi",
+            "company": null,
+            "province": "Abu Dhabi",
+            "provinceCode": "AZ",
+            "countryCodeV2": "AE",
+            "zip": "",
+            "phone": null
+          },
+          {
+            "id": "gid://shopify/MailingAddress/9876543210?model_name=CustomerAddress&customer_access_token=shopify-session-secret",
+            "firstName": "Sara",
+            "lastName": "Ali",
+            "address1": "Building 12, Al Wasl Road",
+            "address2": "Apartment 1404",
+            "city": "Dubai",
+            "company": "Jumeirah 1",
+            "province": "Dubai",
+            "provinceCode": "DU",
+            "countryCodeV2": "AE",
+            "zip": null,
+            "phone": "+971501234567"
+          },
+          {
+            "id": "gid://shopify/MailingAddress/9876543299?model_name=CustomerAddress&customer_access_token=shopify-session-secret",
+            "firstName": "Sara",
+            "lastName": "Ali",
+            "address1": "King Fahd Road, Al Olaya",
+            "address2": null,
+            "city": "Riyadh",
+            "company": null,
+            "province": null,
+            "provinceCode": null,
+            "countryCodeV2": "SA",
+            "zip": "12214",
+            "phone": "0551234567"
+          }
+        ]
+      }
+    }
+  }
+}

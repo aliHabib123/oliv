@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/landing-pages/v1/products.schema.json",
+  "title": "GET /v1/landing-pages/{handle}/products (v1) response",
+  "description": "The landing page's products, always within the page's scope. Exactly the catalog product page (catalog/v1/product_page.schema.json, the same product cards and paging as GET /v1/catalog/products); `facets` is always [] here (the page's filters are the chips). Query: `category` (optional, one id from products.filters.categories), `brand` (optional, one id from products.filters.brands; both together narrow by both), `sort` (optional: default, best_selling, newest, price_asc, price_desc, title_asc, title_desc; default is the store's order), `first` (1..100, default 20) and `after` (page.end_cursor of the previous page). A category or brand that is not one of the page's chips is 422 validation_failed (errors.category / errors.brand). Unknown, unpublished or out-of-dates handle: 404 not_found, like the page.",
+  "allOf": [{ "$ref": "../../catalog/v1/product_page.schema.json" }],
+  "properties": {
+    "facets": { "type": "array", "maxItems": 0 }
+  }
+}

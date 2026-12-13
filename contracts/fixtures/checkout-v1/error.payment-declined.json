@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "payment_declined",
+  "message": "The payment was declined. Try another card or payment method."
+}

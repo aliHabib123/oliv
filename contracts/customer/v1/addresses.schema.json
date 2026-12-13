@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/addresses.schema.json",
+  "title": "Customer addresses v1",
+  "description": "Response of GET /v1/customer/addresses and of every address write (POST /v1/customer/addresses/create, /update, /delete, /set-default): always the full list, default first, then newest first. Not paged (at most 100). At most one address has is_default true, and when the list is not empty exactly one does. address_id is the id of the address just created or updated (present on create and update only).",
+  "type": "object",
+  "required": ["ok", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "data": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "common.schema.json#/$defs/address" }
+    },
+    "address_id": { "$ref": "common.schema.json#/$defs/id" }
+  }
+}

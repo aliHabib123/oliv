@@ -1,0 +1,5 @@
+{
+  "data": {
+    "customerAccessTokenDelete": { "deletedAccessToken": "shopify-session-secret", "userErrors": [] }
+  }
+}

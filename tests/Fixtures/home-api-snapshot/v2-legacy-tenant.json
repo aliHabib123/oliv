@@ -1,0 +1,205 @@
+{
+    "ok": true,
+    "version": 2,
+    "theme": {
+        "key": "grocery",
+        "version": 1,
+        "name": "Grocery",
+        "tokens": {
+            "colors": {
+                "primary": "#1D1D1B",
+                "on_primary": "#FFFFFF",
+                "secondary": "#FFED00",
+                "on_secondary": "#1D1D1B",
+                "background": "#F9F9F9",
+                "surface": "#FFFFFF",
+                "on_surface": "#1D1D1B",
+                "text_primary": "#1D1D1B",
+                "text_secondary": "#777777",
+                "border": "#D9D9D9",
+                "accent": "#FFED00",
+                "sale": "#DA2929",
+                "success": "#008000",
+                "warning": "#F59E0B",
+                "error": "#DA2929",
+                "sale_surface": "#FFECEC",
+                "surface_variant": "#E9E9E9",
+                "info": "#004AB0",
+                "app_bar": "#1D1D1B",
+                "on_app_bar": "#FFFFFF"
+            },
+            "typography": {
+                "font_family": {
+                    "en": "Nunito Sans",
+                    "ar": "Cairo"
+                },
+                "scale": {
+                    "display": {
+                        "size": 24,
+                        "weight": 800,
+                        "line_height": 1.17
+                    },
+                    "headline": {
+                        "size": 20,
+                        "weight": 800,
+                        "line_height": 1.2
+                    },
+                    "title": {
+                        "size": 16,
+                        "weight": 800,
+                        "line_height": 1.25
+                    },
+                    "body": {
+                        "size": 14,
+                        "weight": 400,
+                        "line_height": 1.29
+                    },
+                    "label": {
+                        "size": 12,
+                        "weight": 800,
+                        "line_height": 1.33
+                    },
+                    "caption": {
+                        "size": 10,
+                        "weight": 400,
+                        "line_height": 1.2
+                    },
+                    "button": {
+                        "size": 14,
+                        "weight": 800,
+                        "line_height": 1.29
+                    },
+                    "button_small": {
+                        "size": 12,
+                        "weight": 800,
+                        "line_height": 1.33
+                    }
+                }
+            },
+            "radius": {
+                "sm": 4,
+                "md": 8,
+                "lg": 12,
+                "pill": 999
+            },
+            "spacing": {
+                "xs": 4,
+                "sm": 8,
+                "md": 12,
+                "lg": 16,
+                "xl": 24
+            },
+            "section_gap": "xl",
+            "font_weights": {
+                "heading": 800,
+                "price": 800,
+                "button": 800
+            },
+            "color_roles": {
+                "selected_tab": "primary",
+                "price": "text_primary",
+                "button": "primary"
+            },
+            "elevation": {
+                "card": {
+                    "x": 0,
+                    "y": 4,
+                    "blur": 7,
+                    "spread": -1,
+                    "color": "#6363630A"
+                },
+                "bar": {
+                    "x": 0,
+                    "y": -4,
+                    "blur": 7,
+                    "spread": -1,
+                    "color": "#6363630A"
+                }
+            }
+        },
+        "image_ratios": {
+            "hero": "12:5",
+            "banner": "7:3",
+            "banner_half": "9:5",
+            "tile": "1:1",
+            "logo": "1:1",
+            "product": "9:8",
+            "product_gallery": "3:2",
+            "banner_strip": "11:3",
+            "banner_third": "6:5",
+            "tile_wide": "7:5",
+            "tile_portrait": "14:15",
+            "welcome": "3:4"
+        },
+        "allowed_sections": [
+            {
+                "type": "announcement_bar",
+                "max": 1
+            },
+            {
+                "type": "hero",
+                "max": 2
+            },
+            {
+                "type": "tile_rail",
+                "max": 3
+            },
+            {
+                "type": "shop_by_category",
+                "max": 2
+            },
+            {
+                "type": "shop_by_brand",
+                "max": 1
+            },
+            {
+                "type": "product_rail",
+                "max": 8
+            },
+            {
+                "type": "promo_banner",
+                "max": 4
+            },
+            {
+                "type": "banner_pair",
+                "max": 2
+            },
+            {
+                "type": "banner_grid",
+                "max": 4
+            }
+        ],
+        "default_order": [
+            "hero",
+            "tile_rail",
+            "shop_by_category",
+            "product_rail",
+            "promo_banner",
+            "product_rail",
+            "banner_grid",
+            "product_rail",
+            "promo_banner",
+            "product_rail"
+        ]
+    },
+    "sections": [
+        {
+            "id": "sec_1",
+            "type": "promo_banner",
+            "version": 1,
+            "visible": true,
+            "props": {
+                "image": {
+                    "url": "https://cdn.test/storage/home-layout/legacy.jpg",
+                    "ratio": "banner"
+                },
+                "title": {
+                    "en": "Legacy"
+                },
+                "text": {
+                    "en": "From tenants.home_layout"
+                }
+            }
+        }
+    ]
+}

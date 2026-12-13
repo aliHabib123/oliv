@@ -1,0 +1,6 @@
+{
+    "ok": false,
+    "error": "psp_not_configured",
+    "message": "Tamara is not set up for this store.",
+    "fallback_checkout_url": null
+}

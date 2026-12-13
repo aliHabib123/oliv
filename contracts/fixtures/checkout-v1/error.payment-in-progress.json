@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "error": "payment_in_progress",
+  "message": "A payment for this checkout is already being processed.",
+  "retry_after": 5
+}

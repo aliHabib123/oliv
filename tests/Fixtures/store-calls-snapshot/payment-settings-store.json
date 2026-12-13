@@ -1,0 +1,17 @@
+{
+    "ok": true,
+    "payment_settings": {
+        "currency_code": "AED",
+        "country_code": "AE",
+        "accepted_card_brands": [
+            "VISA",
+            "MASTERCARD",
+            "AMERICAN_EXPRESS"
+        ],
+        "supported_digital_wallets": [
+            "APPLE_PAY",
+            "GOOGLE_PAY"
+        ],
+        "payment_methods": []
+    }
+}

@@ -1,0 +1,20 @@
+{
+  "data": {
+    "localization": {
+      "language": { "isoCode": "AR", "endonymName": "العربية" },
+      "availableLanguages": [
+        { "isoCode": "EN", "endonymName": "English" },
+        { "isoCode": "AR", "endonymName": "العربية" },
+        { "isoCode": "PT_BR", "endonymName": "português (Brasil)" }
+      ]
+    },
+    "shop": {
+      "paymentSettings": {
+        "acceptedCardBrands": ["VISA", "MASTERCARD", "AMERICAN_EXPRESS"],
+        "countryCode": "AE",
+        "currencyCode": "AED",
+        "supportedDigitalWallets": ["APPLE_PAY", "GOOGLE_PAY"]
+      }
+    }
+  }
+}

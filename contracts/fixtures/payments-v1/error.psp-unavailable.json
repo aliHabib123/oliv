@@ -1,0 +1,7 @@
+{
+    "ok": false,
+    "error": "psp_unavailable",
+    "message": "Tamara could not be reached. Try again shortly.",
+    "retry_after": 5,
+    "fallback_checkout_url": null
+}

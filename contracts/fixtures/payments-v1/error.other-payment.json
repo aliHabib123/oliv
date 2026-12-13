@@ -1,0 +1,5 @@
+{
+    "ok": false,
+    "error": "payment_in_progress",
+    "message": "Another payment is already on this session."
+}

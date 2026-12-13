@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "version": 1,
+  "enabled": true,
+  "preset": "single_hero",
+  "screens": [
+    {
+      "image": { "url": "https://cdn.yottocode.com/maison-lumiere/welcome/hero.jpg", "ratio": "welcome", "alt": { "fr": "Une vitrine de la boutique" } },
+      "title": { "fr": "Bienvenue chez Maison Lumière", "en": "Welcome to Maison Lumière" },
+      "text": { "fr": "De nouvelles pièces chaque semaine, livrées chez vous." },
+      "button_label": { "fr": "Commencer", "en": "Start shopping" }
+    }
+  ]
+}

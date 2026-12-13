@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/banner_grid.schema.json",
+  "title": "Banner grid v1",
+  "description": "Added in sections v1.1 (card M3.1). Image banners in rows of 1 to 3 (mosaic, bento, 2-column grid). Each row is one line; items in a row share its width by flex and follow reading direction, so they swap in Arabic. Suggested ratios: banner_strip for a row of 1, banner_half for 2, banner_third for 3.",
+  "allOf": [{ "$ref": "section.schema.json" }],
+  "properties": {
+    "type": { "const": "banner_grid" },
+    "version": { "const": 1 },
+    "props": {
+      "type": "object",
+      "required": ["rows"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+        "see_all": { "$ref": "common.schema.json#/$defs/link", "description": "Target of the 'See all' action; hidden when absent." },
+        "gap": {
+          "type": "string",
+          "enum": ["none", "xs", "sm", "md"],
+          "description": "Space between items and rows, as a theme spacing token (none = 0). App default when absent: sm."
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": ["items"],
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "required": ["image"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "image": { "$ref": "common.schema.json#/$defs/image" },
+                    "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+                    "link": { "$ref": "common.schema.json#/$defs/link" },
+                    "flex": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "Share of the row's width relative to the other items in the row (e.g. 2 and 3 give 40% / 60%). App default when absent: 1. Row height comes from the row's first item (its width at its image ratio); the other items in the row are cover-cropped to that height."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

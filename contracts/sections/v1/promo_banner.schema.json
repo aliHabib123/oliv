@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/promo_banner.schema.json",
+  "title": "Promo banner v1",
+  "description": "Single promotional image with optional title, text and call to action. Replaces the legacy 'promo_card' and 'mini_banner' blocks (mini_banner = image + link only).",
+  "allOf": [{ "$ref": "section.schema.json" }],
+  "properties": {
+    "type": { "const": "promo_banner" },
+    "version": { "const": 1 },
+    "props": {
+      "type": "object",
+      "required": ["image"],
+      "additionalProperties": false,
+      "dependentRequired": { "cta_label": ["link"] },
+      "properties": {
+        "image": { "$ref": "common.schema.json#/$defs/image" },
+        "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+        "text": { "$ref": "common.schema.json#/$defs/localized_text" },
+        "cta_label": { "$ref": "common.schema.json#/$defs/localized_text" },
+        "link": { "$ref": "common.schema.json#/$defs/link" }
+      }
+    }
+  }
+}

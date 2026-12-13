@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "data": {
+    "default_language": "fr",
+    "languages": [
+      { "code": "fr", "name": "Français" },
+      { "code": "en", "name": "English" }
+    ]
+  }
+}

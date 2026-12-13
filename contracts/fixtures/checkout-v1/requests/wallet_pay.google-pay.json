@@ -1,0 +1,6 @@
+{
+  "session_id": "7d0c2a1e-5b3f-4c8e-9a6d-2f1b0e4c7a91",
+  "psp_type": "tap",
+  "wallet": "google_pay",
+  "token": "{\"signature\":\"MEUCIQDexampleSignatureVv0Q==\",\"intermediateSigningKey\":{\"signedKey\":\"{\\\"keyValue\\\":\\\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEexample==\\\",\\\"keyExpiration\\\":\\\"1798761600000\\\"}\",\"signatures\":[\"MEYCIQCexampleIntermediate==\"]},\"protocolVersion\":\"ECv2\",\"signedMessage\":\"{\\\"encryptedMessage\\\":\\\"exampleEncrypted==\\\",\\\"ephemeralPublicKey\\\":\\\"BExampleKey==\\\",\\\"tag\\\":\\\"exampleTag==\\\"}\"}"
+}

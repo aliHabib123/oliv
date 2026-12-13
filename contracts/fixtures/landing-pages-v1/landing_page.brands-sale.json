@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "version": 1,
+  "handle": "brands-sale",
+  "title": {
+    "en": "Brand sale"
+  },
+  "banner": {
+    "image": {
+      "url": "https://cdn.example.com/yottocode/demo/landing-brands-sale.jpg",
+      "ratio": "banner"
+    },
+    "title": {
+      "en": "Up to 40% off our top brands",
+      "ar": "خصم حتى 40٪ على أفضل علاماتنا"
+    }
+  },
+  "sections": [],
+  "products": {
+    "filters": {
+      "categories": [],
+      "brands": [
+        {
+          "id": "Atelier Noor",
+          "name": "Atelier Noor"
+        },
+        {
+          "id": "Sahara Studio",
+          "name": "Sahara Studio"
+        },
+        {
+          "id": "Maison Lina",
+          "name": "Maison Lina"
+        }
+      ]
+    }
+  },
+  "starts_at": null,
+  "ends_at": "2026-12-31T23:59:59Z"
+}

@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\Home\HomeTabCache;
+use App\Services\Home\ThemeBranding;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class AppConfiguration extends Model
 {
@@ -15,6 +18,24 @@ class AppConfiguration extends Model
     protected $casts = [
         'config' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        // /v1/home caches the theme with the client's brand colours applied.
+        static::saved(function (AppConfiguration $configuration): void {
+            $before = json_decode((string) $configuration->getRawOriginal('config'), true);
+            $before = is_array($before['basic'] ?? null) ? $before['basic'] : [];
+            $after = $configuration->getBasicSettings();
+
+            if (ThemeBranding::fromBasic($before) !== ThemeBranding::fromBasic(is_array($after) ? $after : [])) {
+                DB::afterCommit(fn () => HomeTabCache::forgetTenant($configuration->tenant_id));
+            }
+        });
+
+        static::deleted(function (AppConfiguration $configuration): void {
+            DB::afterCommit(fn () => HomeTabCache::forgetTenant($configuration->tenant_id));
+        });
+    }
 
     public function tenant(): BelongsTo
     {

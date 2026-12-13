@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "token_invalid",
+  "message": "Your session has ended. Please sign in again."
+}

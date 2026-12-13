@@ -1,0 +1,124 @@
+{
+  "id": "sec_grid_discover",
+  "type": "banner_grid",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "title": {
+      "en": "Discover more",
+      "ar": "اكتشف المزيد"
+    },
+    "gap": "sm",
+    "rows": [
+      {
+        "items": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-strip-weekend.jpg",
+              "ratio": "banner_strip"
+            },
+            "link": {
+              "type": "collection",
+              "value": "weekend-offers"
+            }
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-half-snacks.jpg",
+              "ratio": "banner_half"
+            },
+            "link": {
+              "type": "category",
+              "value": "snacks"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-half-drinks.jpg",
+              "ratio": "banner_half"
+            },
+            "link": {
+              "type": "category",
+              "value": "beverages"
+            }
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-baby.jpg",
+              "ratio": "banner_third"
+            },
+            "title": {
+              "en": "Baby",
+              "ar": "الأطفال"
+            },
+            "link": {
+              "type": "category",
+              "value": "baby"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-pets.jpg",
+              "ratio": "banner_third"
+            },
+            "title": {
+              "en": "Pets",
+              "ar": "الحيوانات الأليفة"
+            },
+            "link": {
+              "type": "category",
+              "value": "pets"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-home.jpg",
+              "ratio": "banner_third"
+            },
+            "title": {
+              "en": "Home care"
+            },
+            "link": {
+              "type": "category",
+              "value": "home-care"
+            }
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-bento-coffee.jpg",
+              "ratio": "banner_half"
+            },
+            "link": {
+              "type": "collection",
+              "value": "coffee"
+            },
+            "flex": 2
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/grid-bento-breakfast.jpg",
+              "ratio": "banner_half"
+            },
+            "link": {
+              "type": "collection",
+              "value": "breakfast"
+            },
+            "flex": 3
+          }
+        ]
+      }
+    ]
+  }
+}

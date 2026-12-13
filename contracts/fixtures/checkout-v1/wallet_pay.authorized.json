@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "transaction_id": 4190,
+  "status": "authorized",
+  "psp_type": "aps",
+  "wallet": "apple_pay",
+  "redirect_url": null
+}

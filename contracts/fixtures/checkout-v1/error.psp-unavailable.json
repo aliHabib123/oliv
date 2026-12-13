@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "error": "psp_unavailable",
+  "message": "The payment provider could not be reached. Try again shortly.",
+  "retry_after": 5
+}

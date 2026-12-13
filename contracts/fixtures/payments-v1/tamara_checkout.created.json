@@ -1,0 +1,7 @@
+{
+    "ok": true,
+    "transaction_id": 41,
+    "order_id": "8d1c2f4e-3b6a-4c1d-9e7f-2a5b6c7d8e9f",
+    "checkout_url": "https://checkout-sandbox.tamara.co/checkout/8d1c2f4e-3b6a-4c1d-9e7f-2a5b6c7d8e9f?locale=en_US",
+    "psp_type": "tamara"
+}

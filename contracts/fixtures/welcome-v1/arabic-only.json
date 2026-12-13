@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "version": 1,
+  "enabled": true,
+  "preset": "single_hero",
+  "screens": [
+    {
+      "image": { "url": "https://cdn.yottocode.com/dar-alward/welcome/hero.jpg", "ratio": "welcome" },
+      "title": { "ar": "أهلاً بك في دار الورد" },
+      "text": { "ar": "تشكيلات جديدة كل أسبوع تصلك حتى باب بيتك." },
+      "button_label": { "ar": "ابدأ التسوق" }
+    }
+  ]
+}

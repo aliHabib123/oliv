@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/payments/v1/tamara_checkout.schema.json",
+  "title": "POST /v1/payments/tamara/initialize 200 answer",
+  "description": "The Tamara checkout of the session, created by the server with the client's Tamara token (the app never sees it). The amount, lines, consumer and addresses come from the session. Open checkout_url in a web view; Tamara returns to checkout.return_urls.tamara (success, cancel, failure) from /v1/app-config, matched by prefix. On any of them call POST /v1/checkout/confirm, which verifies with Tamara (the return URL itself proves nothing). A repeat call for the session answers the same checkout (same transaction_id, order_id and checkout_url) while its payment is open; it never creates a second Tamara order.",
+  "type": "object",
+  "required": ["ok", "transaction_id", "order_id", "checkout_url", "psp_type"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "transaction_id": { "type": "integer", "minimum": 1, "description": "The pending payment on the session." },
+    "order_id": { "type": "string", "minLength": 1, "description": "Tamara's order id. For support and logs only; the app needs nothing but checkout_url." },
+    "checkout_url": { "type": "string", "pattern": "^https://" },
+    "psp_type": { "const": "tamara" }
+  }
+}

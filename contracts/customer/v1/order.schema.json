@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/order.schema.json",
+  "title": "Customer order v1",
+  "description": "Response of GET /v1/customer/order?id=<id>: one of the signed-in shopper's orders. 404 not_found when the order doesn't exist or isn't theirs. `data` is the commerce-layer order (CommerceOrder from card 2.1, the same object as `data` in /v1/orders/{id}/status) with these additions: tracking_status, discount, payment_method, billing_address, and per line product_id, image, options and unit_price. Addresses use the saved-address keys (zip, country_code, province_code), not the 2.1 DTO's postal_code/country.",
+  "type": "object",
+  "required": ["ok", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "data": { "$ref": "#/$defs/order" }
+  },
+  "$defs": {
+    "order": {
+      "type": "object",
+      "required": ["id", "number", "created_at", "cancelled_at", "cancel_reason", "payment_status", "fulfillment_status", "tracking_status", "total", "subtotal", "shipping", "tax", "discount", "payment_method", "email", "phone", "shipping_address", "billing_address", "lines", "shipments"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "number": { "type": "string", "minLength": 1, "description": "The order number shoppers see, e.g. #1142." },
+        "created_at": { "$ref": "common.schema.json#/$defs/utc_datetime" },
+        "cancelled_at": { "$ref": "common.schema.json#/$defs/utc_datetime_or_null" },
+        "cancel_reason": { "$ref": "common.schema.json#/$defs/cancel_reason" },
+        "payment_status": { "$ref": "common.schema.json#/$defs/payment_status" },
+        "fulfillment_status": { "$ref": "common.schema.json#/$defs/fulfillment_status" },
+        "tracking_status": { "$ref": "common.schema.json#/$defs/tracking_status" },
+        "total": { "$ref": "common.schema.json#/$defs/money" },
+        "subtotal": { "$ref": "common.schema.json#/$defs/money_or_null", "description": "Lines after line discounts, before shipping and tax." },
+        "shipping": { "$ref": "common.schema.json#/$defs/money_or_null" },
+        "tax": { "$ref": "common.schema.json#/$defs/money_or_null" },
+        "discount": { "$ref": "common.schema.json#/$defs/money_or_null", "description": "Total discounts, a positive amount; null or 0 when none." },
+        "payment_method": { "type": ["string", "null"], "description": "Display name of how it was paid (e.g. 'Cash on Delivery', 'Tabby'), as known to the store or our checkout; null when unknown." },
+        "email": { "type": ["string", "null"] },
+        "phone": { "type": ["string", "null"] },
+        "shipping_address": { "$ref": "common.schema.json#/$defs/postal_address_or_null" },
+        "billing_address": { "$ref": "common.schema.json#/$defs/postal_address_or_null" },
+        "lines": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/order_line" }
+        },
+        "shipments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/shipment" }
+        }
+      }
+    },
+    "order_line": {
+      "description": "product_id and variant_id are null when the product was deleted from the store since; the app then shows the line without a link. options is the variant's option name => value, always an object ({} when none).",
+      "type": "object",
+      "required": ["title", "variant_title", "quantity", "sku", "product_id", "variant_id", "image", "options", "unit_price", "total"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "variant_title": { "type": ["string", "null"] },
+        "quantity": { "type": "integer", "minimum": 0 },
+        "sku": { "type": ["string", "null"] },
+        "product_id": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/$defs/id" }
+          ]
+        },
+        "variant_id": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/$defs/id" }
+          ]
+        },
+        "image": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/$defs/commerce_image" }
+          ]
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "unit_price": { "$ref": "common.schema.json#/$defs/money_or_null", "description": "Price of one unit before discounts." },
+        "total": { "$ref": "common.schema.json#/$defs/money_or_null", "description": "Line total after discounts." }
+      }
+    },
+    "shipment": {
+      "description": "Same as CommerceOrder shipments (card 2.1). status is the store's shipment status, lower case (e.g. success, cancelled).",
+      "type": "object",
+      "required": ["id", "status", "tracking", "items", "created_at", "updated_at", "delivered_at", "estimated_delivery_at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "status": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "tracking": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["company", "number", "url"],
+            "additionalProperties": false,
+            "properties": {
+              "company": { "type": ["string", "null"] },
+              "number": { "type": ["string", "null"] },
+              "url": {
+                "anyOf": [
+                  { "type": "null" },
+                  { "type": "string", "format": "uri", "pattern": "^https?://" }
+                ]
+              }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["title", "quantity"],
+            "additionalProperties": false,
+            "properties": {
+              "title": { "type": "string" },
+              "quantity": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "created_at": { "$ref": "common.schema.json#/$defs/utc_datetime_or_null" },
+        "updated_at": { "$ref": "common.schema.json#/$defs/utc_datetime_or_null" },
+        "delivered_at": { "$ref": "common.schema.json#/$defs/utc_datetime_or_null" },
+        "estimated_delivery_at": { "$ref": "common.schema.json#/$defs/utc_datetime_or_null" }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "data": {
+    "products": {
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "dmVuZG9ycw=="
+      },
+      "nodes": [
+        {
+          "vendor": "Maison Nour"
+        },
+        {
+          "vendor": "arabian oud"
+        },
+        {
+          "vendor": "Arabian Oud"
+        },
+        {
+          "vendor": ""
+        },
+        {
+          "vendor": "Zeta"
+        }
+      ]
+    }
+  }
+}

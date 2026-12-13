@@ -19,38 +19,20 @@
     </header>
 
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
-        <div class="max-w-3xl mx-auto">
+        <div class="max-w-4xl mx-auto">
 
-            {{-- Step indicator (step 4 active) --}}
-            <div class="flex items-center justify-center gap-2 mb-8 text-xs font-medium text-gray-500">
-                @php $steps = ['Connect store', 'Branding', 'Categories', 'Store info', 'Finish']; $current = 3; @endphp
-                @foreach ($steps as $i => $label)
-                    <div class="flex items-center gap-2">
-                        <span class="flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold
-                            {{ $i <= $current ? 'text-white' : 'bg-gray-200 text-gray-500' }}"
-                            @if($i <= $current) style="background-color: {{ $i < $current ? '#10b981' : 'var(--yc-blue-strong)' }};" @endif>
-                            @if($i < $current)
-                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
-                            @else
-                                {{ $i + 1 }}
-                            @endif
-                        </span>
-                        <span class="{{ $i === $current ? 'text-gray-900' : '' }} hidden sm:inline">{{ $label }}</span>
-                    </div>
-                    @if (! $loop->last)
-                        <span class="w-6 h-px bg-gray-200"></span>
-                    @endif
-                @endforeach
-            </div>
+            @include('onboarding.partials.steps', ['current' => 4])
 
             <div class="text-center mb-6">
                 <h1 class="text-2xl font-bold text-gray-900">Add your store info</h1>
-                <p class="text-gray-500 mt-1">Contact details, social links and policies. All optional — you can add these later.</p>
+                <p class="text-gray-500 mt-1" data-step-description>Your contact details, social links and policy pages show on the app's More tab, under Help and support, Follow us on and Privacy policy. Everything is optional and you can add it later in the portal.</p>
             </div>
 
-            <form method="POST" action="{{ route('onboarding.store-info.save', $tenant) }}" id="storeInfoForm">
+            <form method="POST" action="{{ $saveUrl }}" id="storeInfoForm" data-wizard-form>
                 @csrf
 
+                <div class="yc-wizard-layout">
+                <div>
                 {{-- Contact --}}
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8 mb-5">
                     <h2 class="text-sm font-semibold text-gray-900 mb-4">Contact</h2>
@@ -66,7 +48,7 @@
                         </div>
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-medium text-gray-600 mb-1">Address</label>
-                            <textarea name="contact[address]" rows="2" placeholder="123 Fashion St, City, Country" class="fld">{{ old('contact.address', $contact['address'] ?? '') }}</textarea>
+                            <textarea name="contact[address]" rows="2" placeholder="123 Main St, City, Country" class="fld">{{ old('contact.address', $contact['address'] ?? '') }}</textarea>
                         </div>
                     </div>
                 </div>
@@ -99,6 +81,11 @@
                     </div>
                 </div>
 
+                </div>
+
+                @include('onboarding.preview.store-info', ['screen' => $screen, 'appName' => $appName, 'info' => $info])
+                </div>
+
                 <div class="mt-6 flex items-center justify-between gap-4">
                     <a href="{{ \App\Http\Controllers\Onboarding\CategoriesController::signedShowUrl($tenant) }}"
                         class="text-sm font-medium text-gray-500 hover:text-gray-700 transition">← Back</a>
@@ -122,5 +109,6 @@
             &copy; {{ date('Y') }} Powered by <a href="https://yottocode.com" target="_blank" class="font-medium" style="color: var(--yc-blue-strong);">YottoCode</a>
         </div>
     </footer>
+    <script src="{{ asset('js/onboarding-preview.js') }}?v={{ @filemtime(public_path('js/onboarding-preview.js')) }}" defer></script>
 </body>
 </html>

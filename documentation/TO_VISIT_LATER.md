@@ -7,6 +7,10 @@ Not blocking v1. Revisit before the relevant feature is built.
 
 ## 1. Per-tenant push notifications (OneSignal)
 
+**Resolved by card 3.20 (4 Dec):** OneSignal is gone. Each client has its own Firebase project, created by us; staff
+enter its server key and app files on the Client form, and pushes go through FCM HTTP v1. The notes below are kept for
+history.
+
 **Current state:** OneSignal is configured **globally** via env
 (`ONESIGNAL_APP_ID`, `ONESIGNAL_API_KEY` in `config/services.php`). Not per-tenant.
 

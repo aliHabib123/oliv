@@ -7,10 +7,12 @@ use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 class StoreInfoOnboardingTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -25,6 +27,7 @@ class StoreInfoOnboardingTest extends TestCase
             'shopify_shop_domain' => 'mystore.myshopify.com',
             'shopify_admin_token' => 'shpat_x',
         ]);
+        $this->seedConfig($this->tenant);
     }
 
     public function test_show_requires_signed_url(): void
@@ -49,7 +52,7 @@ class StoreInfoOnboardingTest extends TestCase
 
     public function test_save_persists_info_and_completes_onboarding(): void
     {
-        $this->post(route('onboarding.store-info.save', $this->tenant), [
+        $this->post(StoreInfoController::signedSaveUrl($this->tenant), [
             'contact' => ['email' => 'shop@example.com', 'phone' => '+97150000000'],
             'social_media' => ['instagram' => 'https://instagram.com/shop'],
             'static_pages' => ['privacy_policy' => 'https://shop.com/privacy'],
@@ -64,7 +67,7 @@ class StoreInfoOnboardingTest extends TestCase
 
     public function test_save_allows_skipping_all_fields(): void
     {
-        $this->post(route('onboarding.store-info.save', $this->tenant), [])
+        $this->post(StoreInfoController::signedSaveUrl($this->tenant), [])
             ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/finish');
 
         $config = AppConfiguration::where('tenant_id', $this->tenant->id)->first()->config;
@@ -74,11 +77,26 @@ class StoreInfoOnboardingTest extends TestCase
     public function test_save_rejects_invalid_email_and_url(): void
     {
         $this->from(StoreInfoController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.store-info.save', $this->tenant), [
+            ->post(StoreInfoController::signedSaveUrl($this->tenant), [
                 'contact' => ['email' => 'not-an-email'],
                 'social_media' => ['facebook' => 'not-a-url'],
             ])
             ->assertSessionHasErrors(['contact.email', 'social_media.facebook']);
+    }
+
+    public function test_save_rejects_page_links_that_are_not_https(): void
+    {
+        $this->from(StoreInfoController::signedShowUrl($this->tenant))
+            ->post(StoreInfoController::signedSaveUrl($this->tenant), [
+                'static_pages' => ['privacy_policy' => 'http://shop.com/privacy', 'about_us' => 'ftp://shop.com/about', 'return_policy' => 'https://shop.com/returns'],
+            ])
+            ->assertSessionHasErrors([
+                'static_pages.privacy_policy' => 'Use a secure link that starts with https://.',
+                'static_pages.about_us' => 'Use a secure link that starts with https://.',
+            ])
+            ->assertSessionDoesntHaveErrors(['static_pages.return_policy']);
+
+        $this->assertSame(['onboarding' => ['template' => ['preset_id' => 1]]], AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config);
     }
 
     public function test_finish_requires_signed_url(): void
@@ -88,10 +106,7 @@ class StoreInfoOnboardingTest extends TestCase
 
     public function test_finish_renders_completion(): void
     {
-        AppConfiguration::create([
-            'tenant_id' => $this->tenant->id,
-            'config' => ['basic' => ['app_name' => 'Cela Vogue']],
-        ]);
+        $this->seedConfig($this->tenant->id, ['basic' => ['app_name' => 'Cela Vogue']]);
 
         $this->get(FinishController::signedShowUrl($this->tenant))
             ->assertOk()

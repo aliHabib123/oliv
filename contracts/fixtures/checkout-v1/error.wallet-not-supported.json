@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "wallet_not_supported",
+  "message": "This payment method cannot be used with this wallet."
+}

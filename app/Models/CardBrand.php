@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\StoredImage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -32,8 +33,6 @@ class CardBrand extends Model
             return null;
         }
 
-        return str_starts_with($this->image, 'http')
-            ? $this->image
-            : asset('storage/' . $this->image);
+        return StoredImage::url($this->image);
     }
 }

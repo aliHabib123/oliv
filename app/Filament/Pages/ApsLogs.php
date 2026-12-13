@@ -2,23 +2,23 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Navigation\NavigationGroups;
 use BackedEnum;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\File;
-use UnitEnum;
 
 class ApsLogs extends Page
 {
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
 
-    protected static string | UnitEnum | null $navigationGroup = 'System';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::SYSTEM;
 
-    protected static ?string $navigationLabel = 'APS Logs';
-
-    protected static ?string $title = 'Amazon Payment Services Logs';
+    protected static ?string $navigationLabel = 'APS logs';
 
     protected static ?int $navigationSort = 99;
+
+    protected static ?string $title = 'Amazon Payment Services Logs';
 
     protected string $view = 'filament.pages.aps-logs';
 
@@ -40,8 +40,9 @@ class ApsLogs extends Page
             return false;
         }
 
-        if (method_exists($user, 'hasAnyRole')) {
-            return $user->hasAnyRole(['super_admin', 'owner', 'admin']);
+        // Staff only: aps.log is one file for every client (card 2.3 moved it out of client sidebars).
+        if (method_exists($user, 'hasRole')) {
+            return $user->hasRole('super_admin');
         }
 
         return false;
@@ -53,6 +54,7 @@ class ApsLogs extends Page
 
         if (! File::exists($logPath)) {
             $this->logContent = 'No APS logs found yet.';
+
             return;
         }
 

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/wishlist.schema.json",
+  "title": "Customer wishlist v1",
+  "description": "Response of GET /v1/customer/wishlist, POST /v1/customer/wishlist/add and POST /v1/customer/wishlist/remove: the signed-in shopper's saved product ids, most recently added first. Stored by YottoCode (not the store platform), per client and customer, so it works the same on every platform. Ids only: the app loads the products with GET /v1/catalog/products/by-ids, which skips products that no longer exist. At most 500 ids. Guests keep their wishlist on the device; after sign-in the app sends the device list to /add once to merge it.",
+  "type": "object",
+  "required": ["ok", "product_ids"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "product_ids": {
+      "type": "array",
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/id" }
+    }
+  }
+}

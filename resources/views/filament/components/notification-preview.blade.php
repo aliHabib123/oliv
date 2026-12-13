@@ -4,7 +4,8 @@
         @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap');
 
         .notification-scroll {
-            height: 100%;
+            flex: 1 1 auto;
+            min-height: 0;
             overflow-y: auto;
             overflow-x: hidden;
             background: #f9fafb;
@@ -30,16 +31,8 @@
     </style>
 
     <x-filament::section>
-        <div style="display: flex; justify-content: center; align-items: center; padding: 2rem; background: #f3f4f6; border-radius: 0.5rem; height: 770px; overflow: hidden;">
-            {{-- iPhone Mockup Container --}}
-            <div style="position: relative; width: 375px; height: 730px; flex-shrink: 0;">
-                {{-- iPhone Frame Image --}}
-                <img src="{{ asset('img/apple-iphone-13-pro-max-2021-medium.png') }}"
-                     alt="iPhone Frame"
-                     style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none;">
-
-                {{-- Screen Content Area --}}
-                <div style="position: absolute; top: 15px; left: 16px; right: 16px; bottom: 15px; background: white; border-radius: 40px; overflow: hidden; z-index: 1;">
+        <div class="yc-preview">
+            <x-phone-frame :plain="true">
                     <div class="notification-scroll" :style="isUpdating ? 'opacity: 0.6' : ''">
                         @php
                             $messageType = $notificationData['message_type'] ?? 'center';
@@ -81,7 +74,7 @@
                         @endphp
 
                         {{-- Notification Container --}}
-                        <div style="display: flex; flex-direction: column; height: 100%; {{ $containerStyle }}">
+                        <div style="display: flex; flex-direction: column; min-height: 100%; {{ $containerStyle }}">
                             {{-- Notification Card --}}
                             <div style="background: {{ $bgColor }}; padding: 1.5rem; {{ $notificationStyle }} box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
                                 {{-- Close Button --}}
@@ -135,8 +128,7 @@
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
+            </x-phone-frame>
         </div>
     </x-filament::section>
 </div>

@@ -1,0 +1,9 @@
+{
+  "apple_pay": {
+    "psp_type": "aps",
+    "merchant_id": "merchant.com.sahara.studio",
+    "country_code": "SA",
+    "supported_networks": ["visa", "masterCard", "amex", "mada"],
+    "merchant_capabilities": ["supports3DS"]
+  }
+}

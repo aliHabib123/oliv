@@ -12,12 +12,16 @@ enum PaymentGatewayType: string
     case AMAZON_PAYMENT_SERVICES = 'amazon_payment_services';
     case TAP = 'tap';
 
+    public const APPLE_PAY = 'apple_pay';
+
+    public const GOOGLE_PAY = 'google_pay';
+
     /**
      * Get human-readable label for this gateway.
      */
     public function getLabel(): string
     {
-        return match($this) {
+        return match ($this) {
             self::TABBY => 'Tabby',
             self::TAMARA => 'Tamara',
             self::STRIPE => 'Stripe',
@@ -34,7 +38,7 @@ enum PaymentGatewayType: string
      */
     public function getFieldDefinitions(): array
     {
-        return match($this) {
+        return match ($this) {
             self::TABBY => [
                 'public_key' => [
                     'label' => 'Public Key',
@@ -64,7 +68,7 @@ enum PaymentGatewayType: string
                     'label' => 'API Token',
                     'type' => 'password',
                     'required' => true,
-                    'public' => true,
+                    'public' => false, // server-side only: grants Tamara's merchant API
                     'hint' => 'Your Tamara API authentication token',
                 ],
                 'merchant_url' => [
@@ -75,11 +79,11 @@ enum PaymentGatewayType: string
                     'hint' => 'Optional merchant website URL',
                 ],
                 'notification_webhook_id' => [
-                    'label' => 'Notification Webhook ID',
+                    'label' => 'Notification Token',
                     'type' => 'text',
                     'required' => false,
                     'public' => false,
-                    'hint' => 'Webhook ID for payment notifications',
+                    'hint' => 'Notification token from the Tamara Partner Portal, used to verify webhook signatures',
                 ],
             ],
 
@@ -153,7 +157,7 @@ enum PaymentGatewayType: string
                     'label' => 'Access Code',
                     'type' => 'password',
                     'required' => true,
-                    'public' => true,
+                    'public' => false, // server-side only: the app gets an SDK token instead
                     'hint' => 'Your APS access code',
                 ],
                 'sha_request_phrase' => [
@@ -162,13 +166,6 @@ enum PaymentGatewayType: string
                     'required' => true,
                     'public' => false,
                     'hint' => 'SHA request phrase for signature generation',
-                ],
-                'sha_response_phrase' => [
-                    'label' => 'SHA Response Phrase',
-                    'type' => 'password',
-                    'required' => true,
-                    'public' => false,
-                    'hint' => 'SHA response phrase for signature verification',
                 ],
                 'sha_type' => [
                     'label' => 'SHA Type',
@@ -211,7 +208,8 @@ enum PaymentGatewayType: string
     public function getRequiredFields(): array
     {
         $definitions = $this->getFieldDefinitions();
-        return array_keys(array_filter($definitions, fn($def) => $def['required']));
+
+        return array_keys(array_filter($definitions, fn ($def) => $def['required']));
     }
 
     /**
@@ -220,7 +218,8 @@ enum PaymentGatewayType: string
     public function getPublicFields(): array
     {
         $definitions = $this->getFieldDefinitions();
-        return array_keys(array_filter($definitions, fn($def) => $def['public']));
+
+        return array_keys(array_filter($definitions, fn ($def) => $def['public']));
     }
 
     /**
@@ -229,7 +228,8 @@ enum PaymentGatewayType: string
     public function getPrivateFields(): array
     {
         $definitions = $this->getFieldDefinitions();
-        return array_keys(array_filter($definitions, fn($def) => !$def['public']));
+
+        return array_keys(array_filter($definitions, fn ($def) => ! $def['public']));
     }
 
     /**
@@ -237,7 +237,7 @@ enum PaymentGatewayType: string
      */
     public function getApiUrl(bool $isTestMode): string
     {
-        return match($this) {
+        return match ($this) {
             self::TABBY => 'https://api.tabby.ai',
             self::TAMARA => $isTestMode
                 ? 'https://api-sandbox.tamara.co'
@@ -266,7 +266,25 @@ enum PaymentGatewayType: string
     public static function options(): array
     {
         return collect(self::cases())
-            ->mapWithKeys(fn(self $type) => [$type->value => $type->getLabel()])
+            ->mapWithKeys(fn (self $type) => [$type->value => $type->getLabel()])
+            ->all();
+    }
+
+    /**
+     * Card 6.2: providers a client can add now. Stripe, PayPal and Telr have no "Test connection",
+     * so they can't count towards Ready to publish; gateways already saved with them keep working.
+     */
+    public function canBeAdded(): bool
+    {
+        return ! in_array($this, [self::STRIPE, self::PAYPAL, self::TELR], true);
+    }
+
+    /** options() limited to the providers a client can add (canBeAdded()). */
+    public static function addableOptions(): array
+    {
+        return collect(self::cases())
+            ->filter(fn (self $type) => $type->canBeAdded())
+            ->mapWithKeys(fn (self $type) => [$type->value => $type->getLabel()])
             ->all();
     }
 
@@ -275,7 +293,7 @@ enum PaymentGatewayType: string
      */
     public function supportsApplePay(): bool
     {
-        return match($this) {
+        return match ($this) {
             self::AMAZON_PAYMENT_SERVICES, self::TAP, self::STRIPE => true,
             default => false,
         };
@@ -286,7 +304,7 @@ enum PaymentGatewayType: string
      */
     public function supportsGooglePay(): bool
     {
-        return match($this) {
+        return match ($this) {
             self::AMAZON_PAYMENT_SERVICES, self::TAP, self::STRIPE => true,
             default => false,
         };
@@ -301,31 +319,49 @@ enum PaymentGatewayType: string
             return [];
         }
 
-        return match($this) {
+        return match ($this) {
             self::AMAZON_PAYMENT_SERVICES => [
                 'apple_pay_merchant_id' => [
                     'label' => 'Apple Pay Merchant ID',
                     'type' => 'text',
                     'required' => true,
+                    'public' => true,
                     'hint' => 'Your Apple Developer Merchant ID',
                 ],
                 'apple_pay_certificate' => [
                     'label' => 'Apple Pay Certificate',
                     'type' => 'textarea',
-                    'required' => true,
-                    'hint' => 'PEM-encoded merchant identity certificate',
+                    'required' => false,
+                    'public' => false,
+                    'hint' => 'Only for Apple Pay on the web: PEM-encoded merchant identity certificate (not needed for the mobile apps)',
                 ],
                 'apple_pay_key' => [
                     'label' => 'Apple Pay Private Key',
                     'type' => 'textarea',
-                    'required' => true,
-                    'hint' => 'PEM-encoded private key for the certificate',
+                    'required' => false,
+                    'public' => false,
+                    'hint' => 'Only for Apple Pay on the web: PEM-encoded private key for the certificate',
                 ],
                 'apple_pay_domain' => [
                     'label' => 'Verified Domain',
                     'type' => 'text',
-                    'required' => true,
-                    'hint' => 'Domain verified with Apple Pay',
+                    'required' => false,
+                    'public' => false,
+                    'hint' => 'Only for Apple Pay on the web: domain verified with Apple Pay',
+                ],
+                'apple_pay_access_code' => [
+                    'label' => 'Apple Pay Access Code',
+                    'type' => 'text',
+                    'required' => false,
+                    'public' => false,
+                    'hint' => 'APS Apple Pay access code, if APS gave you a separate one (else the main access code is used)',
+                ],
+                'apple_pay_sha_request_phrase' => [
+                    'label' => 'Apple Pay SHA Request Phrase',
+                    'type' => 'text',
+                    'required' => false,
+                    'public' => false,
+                    'hint' => 'APS Apple Pay SHA request phrase, if separate (else the main one is used)',
                 ],
             ],
 
@@ -334,12 +370,14 @@ enum PaymentGatewayType: string
                     'label' => 'Apple Pay Merchant ID',
                     'type' => 'text',
                     'required' => true,
+                    'public' => true,
                     'hint' => 'Your Apple Developer Merchant ID (provided by Tap)',
                 ],
                 'apple_pay_domain' => [
                     'label' => 'Verified Domain',
                     'type' => 'text',
                     'required' => true,
+                    'public' => false,
                     'hint' => 'Domain verified with Apple Pay via Tap',
                 ],
             ],
@@ -349,6 +387,7 @@ enum PaymentGatewayType: string
                     'label' => 'Verified Domain',
                     'type' => 'text',
                     'required' => true,
+                    'public' => false,
                     'hint' => 'Domain registered in Stripe Dashboard for Apple Pay',
                 ],
             ],
@@ -366,18 +405,20 @@ enum PaymentGatewayType: string
             return [];
         }
 
-        return match($this) {
+        return match ($this) {
             self::AMAZON_PAYMENT_SERVICES => [
                 'google_pay_merchant_id' => [
                     'label' => 'Google Pay Merchant ID',
                     'type' => 'text',
                     'required' => true,
+                    'public' => true,
                     'hint' => 'Your Google Pay Merchant ID',
                 ],
                 'google_pay_merchant_name' => [
                     'label' => 'Merchant Display Name',
                     'type' => 'text',
                     'required' => true,
+                    'public' => true,
                     'hint' => 'Name displayed to customers during payment',
                 ],
             ],
@@ -387,6 +428,7 @@ enum PaymentGatewayType: string
                     'label' => 'Google Pay Merchant ID',
                     'type' => 'text',
                     'required' => false,
+                    'public' => true,
                     'hint' => 'Optional: Tap handles Google Pay integration',
                 ],
             ],
@@ -395,5 +437,55 @@ enum PaymentGatewayType: string
 
             default => [],
         };
+    }
+
+    /**
+     * Wallets the server can charge with a wallet token (POST /v1/checkout/wallet-pay). A wallet
+     * the gateway supports but that isn't listed here is not offered to the app.
+     */
+    public function chargeableWallets(): array
+    {
+        return match ($this) {
+            self::TAP => [self::APPLE_PAY, self::GOOGLE_PAY],
+            self::AMAZON_PAYMENT_SERVICES => [self::APPLE_PAY],
+            default => [],
+        };
+    }
+
+    /**
+     * Google's gateway id for Google Pay PAYMENT_GATEWAY tokenization, and the public config
+     * field holding our merchant id at that gateway.
+     *
+     * @return array{gateway: string, merchant_id_field: string}|null
+     */
+    public function googlePayTokenization(): ?array
+    {
+        return match ($this) {
+            self::TAP => ['gateway' => 'tappayments', 'merchant_id_field' => 'merchant_id'],
+            default => null,
+        };
+    }
+
+    /**
+     * Wallet config fields that are safe to expose in the public API.
+     */
+    public function getPublicWalletFields(): array
+    {
+        $definitions = [...$this->getApplePayFields(), ...$this->getGooglePayFields()];
+
+        return array_keys(array_filter($definitions, fn ($def) => $def['public'] ?? false));
+    }
+
+    /**
+     * The name the checkout endpoints use for this gateway (psp_type).
+     */
+    public function checkoutPspType(): string
+    {
+        return $this === self::AMAZON_PAYMENT_SERVICES ? 'aps' : $this->value;
+    }
+
+    public static function fromCheckoutPspType(string $pspType): ?self
+    {
+        return $pspType === 'aps' ? self::AMAZON_PAYMENT_SERVICES : self::tryFrom($pspType);
     }
 }

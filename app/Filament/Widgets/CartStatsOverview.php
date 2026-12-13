@@ -3,16 +3,19 @@
 namespace App\Filament\Widgets;
 
 use App\Models\CartEvent;
-use App\Models\CheckoutEvent;
+use App\Models\CheckoutSession;
+use App\Models\User;
+use App\Services\Commerce\Data\Money;
+use App\Services\Overview\ClientOverview;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CartStatsOverview extends BaseWidget
 {
     protected function getStats(): array
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = auth()->user();
 
         if (! $user || ! method_exists($user, 'tenant')) {
@@ -31,28 +34,19 @@ class CartStatsOverview extends BaseWidget
             ->where('created_at', '>=', now()->subDays(30))
             ->sum('quantity');
 
-        // Total checkouts created (last 30 days)
-        $totalCheckouts = CheckoutEvent::where('tenant_id', $tenant->id)
-            ->where('event_type', 'checkout_created')
+        // Native checkouts started (last 30 days)
+        $totalCheckouts = CheckoutSession::where('tenant_id', $tenant->id)
             ->where('created_at', '>=', now()->subDays(30))
             ->count();
 
-        // Total completed orders (last 30 days)
-        $completedOrders = CheckoutEvent::where('tenant_id', $tenant->id)
-            ->where('event_type', 'order_completed')
-            ->where('created_at', '>=', now()->subDays(30))
-            ->count();
+        // App orders and their value, as on the Overview (last 30 days)
+        $sales = app(ClientOverview::class)->sales($tenant, 30);
+        $completedOrders = $sales['orders']['current'];
 
         // Conversion rate
         $conversionRate = $totalCheckouts > 0
             ? round(($completedOrders / $totalCheckouts) * 100, 1)
             : 0;
-
-        // Total order value (last 30 days)
-        $totalOrderValue = CheckoutEvent::where('tenant_id', $tenant->id)
-            ->where('event_type', 'order_completed')
-            ->where('created_at', '>=', now()->subDays(30))
-            ->sum('total_price');
 
         return [
             Stat::make('Items Added to Cart', $totalItemsAdded)
@@ -70,8 +64,10 @@ class CartStatsOverview extends BaseWidget
                 ->descriptionIcon('heroicon-m-check-circle')
                 ->color('success'),
 
-            Stat::make('Total Order Value', '$' . number_format($totalOrderValue, 2))
-                ->description('Last 30 days')
+            Stat::make('Total Order Value', $sales['currency'].' '.number_format((float) $sales['revenue']['current'], Money::exponent($sales['currency'])))
+                ->description($sales['other_currency_orders'] > 0
+                    ? 'Last 30 days; '.$sales['other_currency_orders'].' '.Str::plural('order', $sales['other_currency_orders']).' in other currencies not included'
+                    : 'Last 30 days')
                 ->descriptionIcon('heroicon-m-currency-dollar')
                 ->color('warning'),
         ];

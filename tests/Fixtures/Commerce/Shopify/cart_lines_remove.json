@@ -1,0 +1,24 @@
+{
+  "data": {
+    "cartLinesRemove": {
+      "cart": {
+        "id": "gid://shopify/Cart/Z2NwLXVzLWVhc3QxOjAxSjk?key=abc123",
+        "totalQuantity": 0,
+        "cost": {
+          "subtotalAmount": {
+            "amount": "0.0",
+            "currencyCode": "AED"
+          },
+          "totalAmount": {
+            "amount": "0.0",
+            "currencyCode": "AED"
+          }
+        },
+        "lines": {
+          "nodes": []
+        }
+      },
+      "userErrors": []
+    }
+  }
+}

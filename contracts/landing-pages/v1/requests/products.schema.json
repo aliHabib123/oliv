@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/landing-pages/v1/requests/products.schema.json",
+  "title": "GET /v1/landing-pages/{handle}/products query (v1)",
+  "description": "The query string as an object (each key is one query parameter; ids are URL-encoded by the app). All optional. category and brand are one chip id each (from products.filters of the page); sending both narrows by both. sort, first and after are the same as GET /v1/catalog/products. Repeat category, brand and sort unchanged when sending `after`.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "category": { "$ref": "../../../customer/v1/common.schema.json#/$defs/id" },
+    "brand": { "$ref": "../../../customer/v1/common.schema.json#/$defs/id" },
+    "sort": { "enum": ["default", "best_selling", "newest", "price_asc", "price_desc", "title_asc", "title_desc"] },
+    "first": { "type": "integer", "minimum": 1, "maximum": 100 },
+    "after": { "type": "string", "minLength": 1, "maxLength": 255 }
+  }
+}

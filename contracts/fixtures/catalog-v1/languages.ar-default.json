@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "data": {
+    "default_language": "ar",
+    "languages": [
+      { "code": "ar", "name": "العربية" },
+      { "code": "fr", "name": "Français" },
+      { "code": "en-GB", "name": "English (UK)" },
+      { "code": "en", "name": "English" }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "transaction_id": 4182,
+  "status": "captured",
+  "psp_type": "tap",
+  "wallet": "apple_pay",
+  "redirect_url": null
+}

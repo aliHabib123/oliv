@@ -107,6 +107,35 @@ The system supports a **SDK-based checkout flow** where the mobile app handles p
 
 ---
 
+### 2b. Apple Pay / Google Pay (instead of Record Payment)
+
+**Endpoint:** `POST /v1/checkout/wallet-pay` (card 3.9; contract `contracts/checkout/v1`)
+
+The wallet sheet gives the app a token; the server charges it, so there is no PSP SDK step and no record-payment call.
+
+```json
+{
+  "session_id": "uuid-here",
+  "psp_type": "tap",
+  "wallet": "apple_pay",
+  "token": { "paymentData": { "version": "EC_v1", "data": "...", "signature": "...", "header": { "...": "..." } }, "paymentMethod": { "...": "..." } }
+}
+```
+
+- Google Pay: `token` is `paymentMethodData.tokenizationData.token`, the JSON string as Google returns it.
+- Which PSP takes which wallet, with the Apple merchant id and the Google Pay gateway ids: `/v1/payment-settings` `payment_methods[].wallets`. Today: Tap (Apple Pay, Google Pay), APS (Apple Pay). Others answer `422 wallet_not_supported`.
+- The amount is always the session's. Tap: wallet token -> `POST /v2/tokens` -> charge in major units. APS: `PURCHASE` with `digital_wallet=APPLE_PAY`, amount in minor units, a new merchant reference per attempt.
+- `200 {ok, transaction_id, status, psp_type, wallet, redirect_url}`: `captured`/`authorized` -> call confirm. `pending` -> open `redirect_url` (3-D Secure), then confirm.
+- `402 payment_declined`: session stays open, the shopper can try again (only explicit PSP declines fail an attempt). `502 psp_error`: setup problem. `409 session_not_payable` / `payment_in_progress`.
+- `503 psp_unavailable` (Retry-After): the PSP was unreachable or its answer to the charge unclear. The attempt stays `pending` under our reference (`yc_...`, flag `outcome_unknown`). The next wallet-pay for the session first looks it up (Tap: charge list by `reference.transaction`; APS: CHECK_STATUS by `merchant_reference`): paid there -> that is the answer, no second charge; not found -> failed and charged again, but only 90 s after the attempt (it may still be in flight). Confirm on a Tap attempt like this looks it up the same way, and `checkout:expire-sessions` settles one left on an expired session the same way (paid -> order; declined or not found -> attempt failed, session expired; lookup down -> asked again, flagged for staff at the cap). The attempt carries `outcome_unknown` from creation until the PSP answers clearly, so an unexpected error during the charge also leaves it pending (503), never failed (card 3.13).
+- One payment per session: a repeat call answers the payment already on it; a 3-D Secure payment still pending is asked again first (failed or abandoned at the PSP: the new token is charged). No new charge with under 2 minutes left on the session (`409 session_expiring`). Tokens are never logged or stored.
+- Tap callbacks find their transaction by charge id, or for an unsettled wallet attempt by `reference.transaction`. A declined, cancelled or abandoned (3-D Secure) callback for a wallet attempt fails that attempt only; the session stays open for another wallet-pay (card 3.13).
+- Tap callbacks and `/v1/payments/tap/initialize` write only a whitelist of charge fields to `psp_session_data` (card 3.16; `TapService::CHARGE_FIELDS`): `id`, `status`, `amount`, `currency`, `threeDSecure`, `reference.{transaction,order,payment,gateway,acquirer,track}`, `response.{code,message}`, `transaction.{created,url}`, scalar values only. Nothing reads them; they are kept for staff. The fields the server writes (`wallet`, `wallet_reference`, `outcome_unknown`, `redirect_url`, `psp_status`) are never overwritten by a callback, and card and customer details from the callback are not stored.
+- Paid answers are recorded with `recordPaid()` like record-payment; paid on a session closed meanwhile -> `paidOnClosedSession()` (order placed, staff alerted).
+- The old `/v1/payments/tap/apple-pay`, `/v1/payments/aps/apple-pay`, `/aps/apple-pay/session` and the APS hosted page `/v1/payments/aps/initialize` were removed in card 3.13.
+
+---
+
 ### 3. Confirm Checkout
 
 **Endpoint:** `POST /v1/checkout/confirm`
@@ -129,11 +158,18 @@ The system supports a **SDK-based checkout flow** where the mobile app handles p
 ```json
 {
   "ok": true,
-  "shopify_order_id": "gid://shopify/Order/123",
-  "shopify_order_name": "#1001",
+  "order_id": "gid://shopify/Order/123",
+  "order_number": "#1001",
   "status": "order_created"
 }
 ```
+
+**Other responses:**
+- `402`: the payment provider declined, rejected, cancelled or expired the payment (`psp_status: "failed"`), does not know the transaction, or there is no payment to verify. `"error": "payment_expired"`: the payment was still pending when the session expired (30 minutes after creation). Final.
+- `409` with `"error": "payment_pending"` and a `Retry-After` header: the provider still reports the payment as pending. The session stays open; call confirm again after `Retry-After` seconds, at most 10 times, then stop and tell the shopper the payment is still processing. After the session expires this becomes `402 payment_expired`. A `409` with `current_status` means the session can't be confirmed any more (failed or expired).
+- `502` with `"error": "psp_error"`: the client's payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not the shopper's decline. Details are logged with the tenant id and PSP name.
+- `503` with `"error": "psp_unavailable"` and a `Retry-After` header: the payment provider could not be reached (timeout, connection error or provider 5xx). The session stays open; call confirm again after `Retry-After` seconds, at most 10 times.
+- `202` with `"status": "processing"`: payment verified, order creation in progress or queued for retry (also when another confirm for the same session is finishing it). Call confirm again to get the order.
 
 ---
 
@@ -165,14 +201,23 @@ payment_initiated → expired (terminal)
 | **Tap** | Cards | ✅ Mobile SDK creates charge |
 | **APS (PayFort)** | Cards | ✅ SDK with tokenization |
 | **Tabby** | BNPL | WebView redirect |
-| **Tamara** | BNPL | WebView redirect |
+| **Tamara** | BNPL | WebView redirect; the server creates the checkout (below) |
+
+### Tamara (card 3.11)
+
+The app never holds Tamara's token. After step 1 it calls `POST /v1/payments/tamara/initialize {session_id, language?}`:
+the server builds the Tamara order from the session (amount, lines priced by the store, consumer, addresses, return and
+notification URLs), calls Tamara with the client's server-side token, records a pending payment and answers
+`{transaction_id, order_id, checkout_url}`. A repeat call answers the same open checkout. The app opens `checkout_url`,
+and on a `checkout.return_urls.tamara` page calls confirm (step 4). `record-payment` refuses a Tamara order the server did
+not create. Contract: `contracts/payments/v1`.
 
 ---
 
 ## TODO Items
 
 - [x] Implement `/v1/checkout/record-payment` endpoint
-- [x] Add Tap/APS verification to `verifyWithPsp()`
+- [x] Add Tap/APS verification (`PaymentVerifier`)
 - [ ] Add cart clearing after order creation in `confirm()`
 - [ ] Add Google Pay support
 
@@ -182,6 +227,8 @@ payment_initiated → expired (terminal)
 
 - `app/Http/Controllers/Api/CheckoutSessionController.php`
 - `app/Services/Checkout/CheckoutSessionService.php`
+- `app/Services/Checkout/PaymentVerifier.php` (PSP status check shared by record-payment, confirm and reconciliation)
+- `app/Services/Checkout/CheckoutReconciler.php` (`checkout:expire-sessions`)
 - `app/Models/CheckoutSession.php`
 - `app/Models/PaymentTransaction.php`
 
@@ -192,3 +239,16 @@ payment_initiated → expired (terminal)
 - **Idempotency:** Both session creation and confirm are idempotent
 - **Fallback:** If Shopify order creation fails, it's queued for retry via `CreateShopifyOrderJob`
 - **Session expiry:** Sessions expire after 30 minutes
+- **Reconciliation (card 3.6):** every 5 minutes `checkout:expire-sessions` asks the PSP about every open payment of each `payment_initiated` session past `expires_at` before expiring it (an earlier attempt may be the charged one). Paid → the order is placed as confirm would (one order per session, safe alongside a concurrent confirm). Declined or unknown to the PSP → expired. PSP still pending, PSP unreachable, APS system error, credentials rejected or an unknown status → kept open and asked again; after 12 runs the session is flagged (`needs_review_at`) and staff get an admin-panel notification. `authorized`/`captured` sessions past expiry that nobody confirmed get their order too. A payment the PSP reports paid after the session expired or failed (confirm, record-payment, any webhook/callback, the reconciler) reopens the session, places the order and alerts staff (`review_reason` `paid_after_close`) (Tamara is the exception: its payment is only taken once we authorise it, so it isn't, card 3.16). A failed payment only fails the session if it is the latest one and no other payment on the session is paid. A session flagged while its payment was open (`psp_unreachable`, `psp_answer_unclear`, `psp_still_pending`) that is later reported paid has its flag lifted (`paid_after_flag`), gets its order (straight away from a webhook/callback, else via confirm or the next run) and staff are told not to create it by hand. A paid session whose store order fails after all retries is failed as `order_failed` and handed to staff; a later paid report only alerts and never places an order. Confirm on such a session answers `409 order_with_store`. An order that exists but could not be marked paid after all retries is flagged `mark_paid_failed` (status unchanged) and staff are alerted. Each payment is verified with its own PSP (a session can hold Tabby and Tap payments).
+- **Paid amount check (card 3.12):** `verifyPayment()` of Tabby, Tamara, Tap and APS returns `PspPaymentStatus {status, amount, currency}` (amount as a decimal string with the currency's decimals; APS reports minor units, the others decimals). Confirm, record-payment, the reconciler, the Tabby/Tamara webhooks, the Tap callback and wallet-pay (charge answer, earlier-attempt lookup, 3-D Secure recheck) compare it with the session total at the currency's exponent. A mismatch flags the session `amount_mismatch` (`needs_review_at`, status unchanged), alerts staff and never places the order (the order lock re-checks the flag; a flagged session is never reopened or handed over as `order_failed`); confirm answers `409 payment_review`.
+  - **Fails closed:** a status call (confirm, record-payment, the reconciler, Tap verify, wallet recheck) that reports the payment paid with no amount, or a zero one, is *not verified*: nothing is recorded, confirm answers `409 payment_pending` (retry), and the reconciler asks again on each run and at the cap flags `psp_answer_unclear` with a staff alert. No order is ever placed on a paid status alone. Signed callbacks (Tabby webhook body, Tap hashstring) use their signed amount; one without an amount is let through and logged at warning.
+  - **Tamara:** the notification has no amount, so the webhook reads the order from Tamara; if Tamara can't be asked or gives no amount, nothing changes and the webhook answers 503 so Tamara retries.
+  - **Tamara authorise (card 3.13):** an order Tamara reports `approved` (shopper finished the Tamara checkout) is not paid yet: the server calls `POST /orders/{id}/authorise` (idempotent at Tamara) and counts it paid only on an `authorised` answer (`fully_captured` with auto-capture). This happens wherever the status is read (confirm, the webhook, the reconciler), so once per order: afterwards Tamara reports `authorised` and authorise isn't called again. Tamara unreachable -> confirm 503 / webhook 503 / reconciler retries. Refused or another status -> not paid: confirm 409 `payment_pending`, webhook 503, the reconciler retries and flags `psp_answer_unclear` at the cap. An approved order whose total isn't the checkout total is never authorised; it is flagged `amount_mismatch` as above.
+  - **Tamara authorise only while payable (card 3.16):** the server authorises an approved order only while its session still takes payments (`pending`, `payment_initiated`, `awaiting_confirmation`, not flagged `amount_mismatch`; `CheckoutSession::acceptsPayment()`), re-read just before the call. Otherwise (the session has an order, is `authorized`/`captured` by another payment, or is `expired`/`failed`) the order is left unauthorised, so the shopper isn't charged and the approval lapses: the Tamara payment is failed (`failure_reason` "Not taken: ..."), staff are alerted once, and a closed session (`order_created`, `expired`, `failed`) with no review flag yet is flagged `payment_not_taken`. An `authorized`/`captured` session is not flagged, so its order is still placed. A session already flagged `amount_mismatch` gets no second alert. Confirm on such a session answers `402` with `psp_status: failed`; the webhook answers 200 and later notifications for the failed payment are ignored. A Tamara payment already recorded authorised is authorised again without a fuss (idempotent; Tamara's order read can lag). If another payment of the session is recorded paid while Tamara authorises, staff get a "Checkout paid twice" alert to release one.
+  - **APS:** the CHECK_STATUS answer must carry one of the merchant references the server issued for the session (sdk-token, wallet attempt; never an id the app recorded, card 3.13) and, when asked by fort id, the same `fort_id`; otherwise it is not verified. The amount is read from `authorized_amount` / `captured_amount` (`AmazonPaymentService::CHECK_STATUS_AMOUNT_FIELDS`) in the session currency's exponent. **These fields are not yet confirmed in the APS sandbox: until they are, an APS payment whose CHECK_STATUS has no such amount (or no `merchant_reference`) is flagged `psp_answer_unclear` for staff instead of getting its order automatically.**
+  - A `mark_paid_failed` flag is cleared once the session reaches `order_created`.
+- **APS SDK flow:** `/v1/payments/aps/sdk-token` records a pending payment and returns a server `merchant_reference` (`yc_…`, new per call) for the app to pass to the SDK; an app-chosen reference is no longer accepted (ignored, card 3.13). There is no APS callback: `POST /v1/payments/aps/callback` was removed in card 3.16 (404). Only the removed hosted page, `aps/initialize` and Apple Pay flows sent APS a `return_url` pointing at it; the SDK flow sends none (SDK_TOKEN has no return URL and the app's `FortRequest` has no such field), so the result reaches the server through confirm, record-payment or the reconciler (CHECK_STATUS).
+- **One payment, one checkout (card 3.13):** `payment_transactions` is unique on `(tenant_id, psp_type, psp_transaction_id)`, and record-payment answers `409 payment_already_used` for an id already on another session of the client (the APS short and long psp_type names count as one). APS wallet attempts are checked with the Apple Pay access code and phrase when the gateway has them. APS payments without a numeric fort id are checked by merchant reference; APS "order not found" (036) counts as not paid.
+- **Refunds (card 3.14):** not part of the mobile API; `POST /v1/payments/tap/refund` was removed (404). `TapService::createRefund()` (charge's currency and decimals) stays for a future staff-only portal action.
+- **Staff alerts:** a PSP rejecting a client's credentials (HTTP 401/403, APS signature/merchant/access-code errors) notifies staff (super_admin, admin panel bell) once per gateway every 6 hours. A captured payment on a closed session and an order that failed after all retries also alert staff.
+- **APS system errors** (response message codes 006, 071, 777–781, 784) are temporary: confirm answers 503 `psp_unavailable`, the reconciler asks again.

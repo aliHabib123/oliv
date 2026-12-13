@@ -1,0 +1,75 @@
+{
+    "ok": true,
+    "config": {
+        "basic": {
+            "app_name": "Fresh Market",
+            "primary_color": "#0b5fff",
+            "secondary_color": "#FF6B00"
+        },
+        "contact": {
+            "email": "orders@freshmarket.example"
+        },
+        "static_pages": {
+            "privacy_policy": "https://freshmarket.example/privacy",
+            "return_policy": null,
+            "shipping_policy": "https://freshmarket.example/shipping",
+            "payment_policy": null,
+            "about_us": "https://freshmarket.example/about",
+            "terms_and_conditions": "https://freshmarket.example/terms",
+            "faq": "https://freshmarket.example/faq",
+            "contact_us": "https://freshmarket.example/contact"
+        },
+        "checkout": {
+            "currency": "AED",
+            "minimum_order_amount": 6000,
+            "free_delivery_threshold": 15000,
+            "guest_email": "orders@freshmarket.example",
+            "return_urls": {
+                "tabby": {
+                    "success": "https://yottocode.com/payments/tabby/success",
+                    "cancel": "https://yottocode.com/payments/tabby/cancel",
+                    "failure": "https://yottocode.com/payments/tabby/failure"
+                },
+                "tamara": {
+                    "success": "https://yottocode.com/payments/tamara/success",
+                    "cancel": "https://yottocode.com/payments/tamara/cancel",
+                    "failure": "https://yottocode.com/payments/tamara/failure"
+                },
+                "tap": {
+                    "redirect": "https://yottocode.com/payments/tap/redirect"
+                }
+            }
+        },
+        "store": {
+            "delivery_eta_text": {
+                "en": "Delivery in 60 minutes",
+                "ar": "التوصيل خلال 60 دقيقة"
+            }
+        },
+        "theme": {
+            "key": "grocery",
+            "colors": {
+                "primary": "#0B5FFF",
+                "on_primary": "#FFFFFF",
+                "secondary": "#FF6B00",
+                "on_secondary": "#000000",
+                "background": "#F9F9F9",
+                "surface": "#FFFFFF",
+                "on_surface": "#1D1D1B",
+                "text_primary": "#1D1D1B",
+                "text_secondary": "#777777",
+                "border": "#D9D9D9",
+                "accent": "#FF6B00",
+                "sale": "#DA2929",
+                "success": "#008000",
+                "warning": "#F59E0B",
+                "error": "#DA2929",
+                "sale_surface": "#FFECEC",
+                "surface_variant": "#E9E9E9",
+                "info": "#004AB0",
+                "app_bar": "#0B5FFF",
+                "on_app_bar": "#FFFFFF"
+            }
+        }
+    }
+}

@@ -15,12 +15,14 @@ class Subscription extends Model
         'selected_addons',
         'status',
         'stripe_subscription_id',
+        'activated_at',
         'subscribed_at',
         'expires_at',
     ];
 
     protected $casts = [
         'subscribed_at' => 'datetime',
+        'activated_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
 

@@ -5,14 +5,14 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
 class FinishController extends Controller
 {
     /**
-     * Step 5 of onboarding — completion screen.
+     * Step 6 of onboarding — completion screen.
      */
     public function show(Tenant $tenant): View|RedirectResponse
     {
@@ -31,6 +31,6 @@ class FinishController extends Controller
 
     public static function signedShowUrl(Tenant $tenant): string
     {
-        return URL::signedRoute('onboarding.finish.show', ['tenant' => $tenant->id]);
+        return OnboardingLink::to('onboarding.finish.show', $tenant);
     }
 }

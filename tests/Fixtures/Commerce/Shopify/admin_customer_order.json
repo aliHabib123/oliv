@@ -1,0 +1,91 @@
+{
+  "data": {
+    "order": {
+      "id": "gid://shopify/Order/5801234567890",
+      "name": "#1142",
+      "createdAt": "2026-11-20T08:14:03Z",
+      "displayFinancialStatus": "PAID",
+      "displayFulfillmentStatus": "FULFILLED",
+      "cancelledAt": null,
+      "cancelReason": null,
+      "totalPriceSet": { "shopMoney": { "amount": "389.0", "currencyCode": "AED" } },
+      "subtotalPriceSet": { "shopMoney": { "amount": "364.0", "currencyCode": "AED" } },
+      "totalShippingPriceSet": { "shopMoney": { "amount": "25.0", "currencyCode": "AED" } },
+      "totalTaxSet": { "shopMoney": { "amount": "0.0", "currencyCode": "AED" } },
+      "totalDiscountsSet": { "shopMoney": { "amount": "40.0", "currencyCode": "AED" } },
+      "paymentGatewayNames": ["manual", "Cash on Delivery (COD)"],
+      "customer": { "id": "gid://shopify/Customer/7712345678901" },
+      "email": "sara.ali@example.com",
+      "phone": "+971501234567",
+      "shippingAddress": {
+        "firstName": "Sara",
+        "lastName": "Ali",
+        "address1": "Building 12, Al Wasl Road",
+        "address2": "Apartment 1404",
+        "city": "Dubai",
+        "company": "Jumeirah 1",
+        "province": "Dubai",
+        "provinceCode": "DU",
+        "country": "United Arab Emirates",
+        "countryCodeV2": "AE",
+        "zip": null,
+        "phone": "+971501234567"
+      },
+      "billingAddress": null,
+      "fulfillments": [
+        {
+          "id": "gid://shopify/Fulfillment/4901234567",
+          "status": "SUCCESS",
+          "createdAt": "2026-11-20T14:02:00Z",
+          "updatedAt": "2026-11-21T09:45:12Z",
+          "deliveredAt": "2026-11-21T09:45:12Z",
+          "estimatedDeliveryAt": null,
+          "trackingInfo": [
+            { "company": "Aramex", "number": "34567890123", "url": "https://www.aramex.com/track/results?ShipmentNumber=34567890123" }
+          ],
+          "fulfillmentLineItems": {
+            "edges": [
+              { "node": { "lineItem": { "title": "Linen Wrap Abaya", "quantity": 1 }, "quantity": 1 } },
+              { "node": { "lineItem": { "title": "Silk Hijab", "quantity": 2 }, "quantity": 2 } }
+            ]
+          }
+        }
+      ],
+      "lineItems": {
+        "edges": [
+          {
+            "node": {
+              "title": "Linen Wrap Abaya",
+              "variantTitle": "Sand / M",
+              "sku": "ABY-LIN-SND-M",
+              "quantity": 1,
+              "originalTotalSet": { "shopMoney": { "amount": "299.0", "currencyCode": "AED" } },
+              "discountedTotalSet": { "shopMoney": { "amount": "259.0", "currencyCode": "AED" } },
+              "originalUnitPriceSet": { "shopMoney": { "amount": "299.0", "currencyCode": "AED" } },
+              "product": { "id": "gid://shopify/Product/8123456789012" },
+              "variant": {
+                "id": "gid://shopify/ProductVariant/45123456789012",
+                "selectedOptions": [ { "name": "Color", "value": "Sand" }, { "name": "Size", "value": "M" } ]
+              },
+              "image": { "url": "https://cdn.shopify.com/s/files/abaya-sand.jpg", "altText": "Linen Wrap Abaya in sand", "width": 1200, "height": 1600 }
+            }
+          },
+          {
+            "node": {
+              "title": "Silk Hijab",
+              "variantTitle": null,
+              "sku": null,
+              "quantity": 2,
+              "originalTotalSet": { "shopMoney": { "amount": "105.0", "currencyCode": "AED" } },
+              "discountedTotalSet": { "shopMoney": { "amount": "105.0", "currencyCode": "AED" } },
+              "originalUnitPriceSet": { "shopMoney": { "amount": "52.5", "currencyCode": "AED" } },
+              "product": null,
+              "variant": null,
+              "image": null
+            }
+          }
+        ]
+      }
+    }
+  }
+}

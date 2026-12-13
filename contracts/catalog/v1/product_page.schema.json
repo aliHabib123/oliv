@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/catalog/v1/product_page.schema.json",
+  "title": "Catalog product page v1",
+  "description": "A page of products (OpenAPI CommerceProductPage): the response of GET /v1/catalog/products and GET /v1/catalog/search, and since card 3.21 of GET /v1/landing-pages/{handle}/products. Written down in card 3.21 from what the API already serves; no shape change. Cursor paging: while page.has_next_page is true, send page.end_cursor back as `after` with the same other parameters. total_count is null when the store can't count. facets may be empty.",
+  "type": "object",
+  "required": ["ok", "data", "page", "facets", "total_count"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "data": { "type": "array", "items": { "$ref": "product.schema.json" } },
+    "page": { "$ref": "../../customer/v1/common.schema.json#/$defs/page_info" },
+    "facets": { "type": "array", "items": { "$ref": "#/$defs/facet" } },
+    "total_count": { "type": ["integer", "null"], "minimum": 0 }
+  },
+  "$defs": {
+    "facet": {
+      "description": "A filter the store offers on this list (OpenAPI CommerceFacet). Apply a value by sending its token as facet[] (catalog endpoints only).",
+      "type": "object",
+      "required": ["id", "label", "type", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "type": { "enum": ["list", "price_range", "boolean"] },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "token", "count"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "token": { "type": "string" },
+              "count": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

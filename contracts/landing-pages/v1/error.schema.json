@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/landing-pages/v1/error.schema.json",
+  "title": "Landing page endpoints error v1",
+  "description": "Every non-2xx answer of GET /v1/landing-pages/{handle} and GET /v1/landing-pages/{handle}/products from a resolved client; the same shape as customer/v1/error.schema.json (the app branches on `error`, never on `message`). Codes: 404 not_found (no page with this handle, unpublished, or outside starts_at/ends_at: the app shows a 'this page is no longer available' screen); 422 validation_failed (`errors` per query field: category, brand, sort, first, after, country); 429 rate_limited (`retry_after`); 503 store_unavailable (products only: the store could not be reached). An unknown or inactive X-App-Key keeps the middleware's existing 404 answer, which is outside this contract. New codes may be added; treat an unknown one by its HTTP status.",
+  "allOf": [{ "$ref": "../../customer/v1/error.schema.json" }],
+  "properties": {
+    "error": { "enum": ["not_found", "validation_failed", "rate_limited", "store_unavailable"] }
+  }
+}

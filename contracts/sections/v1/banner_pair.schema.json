@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/sections/v1/banner_pair.schema.json",
+  "title": "Banner pair v1",
+  "description": "Two image banners side by side (start/end follow reading direction, so they swap in Arabic).",
+  "allOf": [{ "$ref": "section.schema.json" }],
+  "properties": {
+    "type": { "const": "banner_pair" },
+    "version": { "const": 1 },
+    "props": {
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["image"],
+            "additionalProperties": false,
+            "properties": {
+              "image": { "$ref": "common.schema.json#/$defs/image" },
+              "title": { "$ref": "common.schema.json#/$defs/localized_text" },
+              "link": { "$ref": "common.schema.json#/$defs/link" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

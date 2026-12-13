@@ -1,0 +1,66 @@
+{
+  "id": "sec_tiles",
+  "type": "tile_rail",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "label_style": "below",
+    "items": [
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/grocery/tile-deals.jpg",
+          "ratio": "tile_portrait"
+        },
+        "title": {
+          "en": "Deals",
+          "ar": "العروض"
+        },
+        "link": {
+          "type": "collection",
+          "value": "daily-deals"
+        }
+      },
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/grocery/tile-house-brands.jpg",
+          "ratio": "tile_portrait"
+        },
+        "title": {
+          "en": "House brands",
+          "ar": "علاماتنا"
+        },
+        "link": {
+          "type": "collection",
+          "value": "house-brands"
+        }
+      },
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/grocery/tile-bakery.jpg",
+          "ratio": "tile_portrait"
+        },
+        "title": {
+          "en": "Fresh bakery",
+          "ar": "مخبز طازج"
+        },
+        "link": {
+          "type": "category",
+          "value": "bakery"
+        }
+      },
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/grocery/tile-organic.jpg",
+          "ratio": "tile_portrait"
+        },
+        "title": {
+          "en": "Organic"
+        },
+        "link": {
+          "type": "collection",
+          "value": "organic"
+        }
+      }
+    ]
+  }
+}

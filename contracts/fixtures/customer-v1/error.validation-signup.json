@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "error": "validation_failed",
+  "message": "Please check the highlighted fields.",
+  "errors": {
+    "email": ["An account with this email already exists."],
+    "password": ["The password must be at least 8 characters."]
+  }
+}

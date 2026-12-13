@@ -2,38 +2,56 @@
 
 namespace App\Filament\Pages;
 
-use Filament\Actions\Action;
+use App\Filament\Navigation\NavigationGroups;
+use App\Livewire\NotificationPreview;
+use App\Support\StoredImage;
 use Filament\Forms;
-use Filament\Pages\Page;
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Livewire as LivewireComponent;
+use Filament\Schemas\Components\Section;
 
 class Notifications extends Page implements HasForms
 {
     use InteractsWithForms;
 
-    protected static ?string $navigationLabel = 'In-App Notifications';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-bottom-center-text';
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-bell';
+    protected static string|\UnitEnum|null $navigationGroup = NavigationGroups::MARKETING;
+
+    protected static ?string $navigationLabel = 'In-app messages';
+
+    protected static ?int $navigationSort = 2;
+
+    /** Client sidebar only; staff opening it keep the old behaviour. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return NavigationGroups::isClient() && static::canAccess();
+    }
 
     protected string $view = 'filament.pages.notifications';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Messaging';
-
-    protected static int | null $navigationSort = 1;
-
     public ?string $message_type = 'center';
+
     public ?string $message_heading = 'Heading';
+
     public ?string $body_text = '';
+
     public ?string $button_text = 'Click Me';
+
     public array|string|null $image_url = null;
+
     public ?string $background_color = '#F8F8F8';
+
     public ?string $heading_color = '#222222';
+
     public ?string $body_color = '#999999';
+
     public ?string $button_background = '#1f8feb';
+
     public ?string $button_text_color = '#ffffff';
 
     public function mount(): void
@@ -43,7 +61,7 @@ class Notifications extends Page implements HasForms
 
     protected function getImageUrl()
     {
-        if (!$this->image_url) {
+        if (! $this->image_url) {
             return null;
         }
 
@@ -68,13 +86,13 @@ class Notifications extends Page implements HasForms
 
             // Check if it's a string path (permanent storage)
             if (is_string($firstFile)) {
-                return asset('storage/' . $firstFile);
+                return StoredImage::url($firstFile);
             }
         }
 
         // Handle string path (permanent storage)
         if (is_string($this->image_url)) {
-            return asset('storage/' . $this->image_url);
+            return StoredImage::url($this->image_url);
         }
 
         return null;
@@ -164,7 +182,7 @@ class Notifications extends Page implements HasForms
                                     // State is a TemporaryUploadedFile object
                                     if (is_object($state) && method_exists($state, 'temporaryUrl')) {
                                         $imageUrl = $state->temporaryUrl();
-                                    } elseif (is_array($state) && !empty($state)) {
+                                    } elseif (is_array($state) && ! empty($state)) {
                                         // Handle array of files (multi-upload)
                                         $firstFile = $state[0] ?? null;
                                         if (is_object($firstFile) && method_exists($firstFile, 'temporaryUrl')) {
@@ -311,7 +329,7 @@ class Notifications extends Page implements HasForms
                         ])
                         ->columnSpan(1),
 
-                    LivewireComponent::make(\App\Livewire\NotificationPreview::class)
+                    LivewireComponent::make(NotificationPreview::class)
                         ->key('notification-preview')
                         ->data(fn () => [
                             'notificationData' => [
@@ -348,7 +366,7 @@ class Notifications extends Page implements HasForms
     public function submit(): void
     {
         // Handle notification sending logic here
-        \Filament\Notifications\Notification::make()
+        Notification::make()
             ->title('Notification Sent')
             ->success()
             ->send();

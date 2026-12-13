@@ -1,0 +1,6 @@
+{
+    "ok": false,
+    "error": "session_not_payable",
+    "message": "This checkout session can no longer be paid.",
+    "current_status": "expired"
+}

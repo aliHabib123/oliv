@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Services\Billing;
+
+use App\Mail\WelcomeEmail;
+use App\Models\Addon;
+use App\Models\Subscription;
+use App\Models\TenantAddon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+
+/**
+ * Card 6.8: activates a sign-up once Stripe says its Checkout session is paid: the subscription
+ * and the client become active, the chosen add-ons are recorded and the owner gets the welcome
+ * email. Both the Stripe webhook (checkout.session.completed) and the success page call it, in
+ * whichever order they arrive; only the first activates, so the welcome email goes out once.
+ */
+class SubscriptionActivation
+{
+    public function __construct(private StripeBilling $stripe) {}
+
+    /** True when this call activated the subscription; false when unpaid or already active. */
+    public function activate(object $session): bool
+    {
+        if (! StripeBilling::isPaid($session)) {
+            return false;
+        }
+
+        $subscription = Subscription::query()
+            ->whereKey($session->metadata->subscription_id ?? null)
+            ->where('tenant_id', $session->metadata->tenant_id ?? null)
+            ->first();
+
+        if (! $subscription) {
+            Log::error('Stripe checkout session has no matching sign-up', ['session_id' => $session->id ?? null]);
+
+            return false;
+        }
+
+        if ($subscription->status !== 'pending_payment') {
+            return false;
+        }
+
+        $addonItems = $this->addonItems($subscription, $session->subscription ?? null);
+
+        $activated = DB::transaction(function () use ($subscription, $session, $addonItems): bool {
+            $locked = Subscription::whereKey($subscription->id)->lockForUpdate()->first();
+
+            if ($locked->status !== 'pending_payment') {
+                return false;
+            }
+
+            $locked->update([
+                'status' => 'active',
+                'stripe_subscription_id' => $session->subscription ?? null,
+                'activated_at' => now(),
+            ]);
+            $locked->tenant->update(['status' => 'active']);
+
+            foreach ($addonItems as $addonId => $stripeItemId) {
+                TenantAddon::create([
+                    'tenant_id' => $locked->tenant_id,
+                    'addon_id' => $addonId,
+                    'stripe_subscription_item_id' => $stripeItemId,
+                    'status' => 'active',
+                    'subscribed_at' => now(),
+                    'expires_at' => null,
+                ]);
+            }
+
+            return true;
+        });
+
+        if (! $activated) {
+            return false;
+        }
+
+        Log::info('Subscription activated', [
+            'subscription_id' => $subscription->id,
+            'stripe_subscription_id' => $session->subscription ?? null,
+        ]);
+
+        $this->sendWelcome($subscription->fresh('tenant'));
+
+        return true;
+    }
+
+    /**
+     * The chosen add-ons, each with its Stripe subscription item (matched by product name).
+     *
+     * @return array<int, string|null> addon id => Stripe subscription item id
+     */
+    private function addonItems(Subscription $subscription, ?string $stripeSubscriptionId): array
+    {
+        $addonIds = json_decode($subscription->selected_addons ?? '[]', true) ?: [];
+        $addons = Addon::whereIn('id', $addonIds)->get()->keyBy('id');
+
+        if ($addons->isEmpty()) {
+            return [];
+        }
+
+        $itemsByProductName = [];
+
+        foreach ($stripeSubscriptionId ? $this->stripe->subscription($stripeSubscriptionId)->items->data : [] as $item) {
+            $product = $item->price->product ?? null;
+
+            if (is_string($product)) {
+                $itemsByProductName[$this->stripe->productName($product)] ??= $item->id;
+            }
+        }
+
+        $items = [];
+
+        foreach ($addonIds as $addonId) {
+            if ($addon = $addons[$addonId] ?? null) {
+                $items[(int) $addonId] = $itemsByProductName[$addon->name] ?? null;
+            }
+        }
+
+        return $items;
+    }
+
+    private function sendWelcome(Subscription $subscription): void
+    {
+        $owners = $subscription->tenant->owners()->get();
+
+        if ($owners->isEmpty()) {
+            Log::warning('Subscription activated; the client has no owner to welcome', ['tenant_id' => $subscription->tenant_id]);
+        }
+
+        foreach ($owners as $owner) {
+            Mail::to($owner)->queue(new WelcomeEmail($subscription->tenant, $owner->name));
+        }
+    }
+}

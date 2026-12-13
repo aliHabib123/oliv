@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "session_expiring",
+  "message": "This checkout is about to expire. Start a new checkout."
+}

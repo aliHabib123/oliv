@@ -1,0 +1,668 @@
+{
+  "ok": true,
+  "version": 2,
+  "theme": {
+    "key": "grocery",
+    "version": 1,
+    "name": "Grocery",
+    "tokens": {
+      "colors": {
+        "primary": "#1D1D1B",
+        "on_primary": "#FFFFFF",
+        "secondary": "#FFED00",
+        "on_secondary": "#1D1D1B",
+        "background": "#F9F9F9",
+        "surface": "#FFFFFF",
+        "on_surface": "#1D1D1B",
+        "text_primary": "#1D1D1B",
+        "text_secondary": "#777777",
+        "border": "#D9D9D9",
+        "accent": "#FFED00",
+        "sale": "#DA2929",
+        "success": "#008000",
+        "warning": "#F59E0B",
+        "error": "#DA2929",
+        "sale_surface": "#FFECEC",
+        "surface_variant": "#E9E9E9",
+        "info": "#004AB0",
+        "app_bar": "#1D1D1B",
+        "on_app_bar": "#FFFFFF"
+      },
+      "typography": {
+        "font_family": {
+          "en": "Nunito Sans",
+          "ar": "Cairo"
+        },
+        "scale": {
+          "display": {
+            "size": 24,
+            "weight": 800,
+            "line_height": 1.17
+          },
+          "headline": {
+            "size": 20,
+            "weight": 800,
+            "line_height": 1.2
+          },
+          "title": {
+            "size": 16,
+            "weight": 800,
+            "line_height": 1.25
+          },
+          "body": {
+            "size": 14,
+            "weight": 400,
+            "line_height": 1.29
+          },
+          "label": {
+            "size": 12,
+            "weight": 800,
+            "line_height": 1.33
+          },
+          "caption": {
+            "size": 10,
+            "weight": 400,
+            "line_height": 1.2
+          },
+          "button": {
+            "size": 14,
+            "weight": 800,
+            "line_height": 1.29
+          },
+          "button_small": {
+            "size": 12,
+            "weight": 800,
+            "line_height": 1.33
+          }
+        }
+      },
+      "radius": {
+        "sm": 4,
+        "md": 8,
+        "lg": 12,
+        "pill": 999
+      },
+      "spacing": {
+        "xs": 4,
+        "sm": 8,
+        "md": 12,
+        "lg": 16,
+        "xl": 24
+      },
+      "section_gap": "xl",
+      "font_weights": {
+        "heading": 800,
+        "price": 800,
+        "button": 800
+      },
+      "color_roles": {
+        "selected_tab": "primary",
+        "price": "text_primary",
+        "button": "primary"
+      },
+      "elevation": {
+        "card": {
+          "x": 0,
+          "y": 4,
+          "blur": 7,
+          "spread": -1,
+          "color": "#6363630A"
+        },
+        "bar": {
+          "x": 0,
+          "y": -4,
+          "blur": 7,
+          "spread": -1,
+          "color": "#6363630A"
+        }
+      }
+    },
+    "image_ratios": {
+      "hero": "12:5",
+      "banner": "7:3",
+      "banner_half": "9:5",
+      "tile": "1:1",
+      "logo": "1:1",
+      "product": "9:8",
+      "product_gallery": "3:2",
+      "banner_strip": "11:3",
+      "banner_third": "6:5",
+      "tile_wide": "7:5",
+      "tile_portrait": "14:15",
+      "welcome": "3:4"
+    },
+    "allowed_sections": [
+      {
+        "type": "announcement_bar",
+        "max": 1
+      },
+      {
+        "type": "hero",
+        "max": 2
+      },
+      {
+        "type": "tile_rail",
+        "max": 3
+      },
+      {
+        "type": "shop_by_category",
+        "max": 2
+      },
+      {
+        "type": "shop_by_brand",
+        "max": 1
+      },
+      {
+        "type": "product_rail",
+        "max": 8
+      },
+      {
+        "type": "promo_banner",
+        "max": 4
+      },
+      {
+        "type": "banner_pair",
+        "max": 2
+      },
+      {
+        "type": "banner_grid",
+        "max": 4
+      }
+    ],
+    "default_order": [
+      "hero",
+      "tile_rail",
+      "shop_by_category",
+      "product_rail",
+      "promo_banner",
+      "product_rail",
+      "banner_grid",
+      "product_rail",
+      "promo_banner",
+      "product_rail"
+    ]
+  },
+  "sections": [
+    {
+      "id": "sec_hero",
+      "type": "hero",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "slides": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/hero-fresh.jpg",
+              "ratio": "hero"
+            },
+            "title": {
+              "en": "Fresh from the farm",
+              "ar": "طازج من المزرعة"
+            },
+            "cta_label": {
+              "en": "Order now",
+              "ar": "اطلب الآن"
+            },
+            "link": {
+              "type": "category",
+              "value": "fruits-vegetables"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/hero-weekly.jpg",
+              "ratio": "hero"
+            },
+            "link": {
+              "type": "collection",
+              "value": "weekly-offers"
+            }
+          }
+        ],
+        "autoplay_seconds": 5,
+        "style": "full"
+      }
+    },
+    {
+      "id": "sec_tiles",
+      "type": "tile_rail",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "label_style": "below",
+        "items": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-deals.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "Deals",
+              "ar": "العروض"
+            },
+            "link": {
+              "type": "collection",
+              "value": "daily-deals"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-house-brands.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "House brands",
+              "ar": "علاماتنا"
+            },
+            "link": {
+              "type": "collection",
+              "value": "house-brands"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-bakery.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "Fresh bakery",
+              "ar": "مخبز طازج"
+            },
+            "link": {
+              "type": "category",
+              "value": "bakery"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/tile-organic.jpg",
+              "ratio": "tile_portrait"
+            },
+            "title": {
+              "en": "Organic"
+            },
+            "link": {
+              "type": "collection",
+              "value": "organic"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sec_categories",
+      "type": "shop_by_category",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Shop by category",
+          "ar": "تسوق حسب الفئة"
+        },
+        "layout": "grid",
+        "columns": 4,
+        "show_view_all": true,
+        "items": [
+          {
+            "link": {
+              "type": "category",
+              "value": "fruits-vegetables"
+            },
+            "title": {
+              "en": "Fruits & vegetables",
+              "ar": "فواكه وخضروات"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-fruits.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "dairy-eggs"
+            },
+            "title": {
+              "en": "Dairy & eggs",
+              "ar": "ألبان وبيض"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-dairy.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "bakery"
+            },
+            "title": {
+              "en": "Bakery",
+              "ar": "مخبوزات"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-bakery.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "beverages"
+            },
+            "title": {
+              "en": "Beverages",
+              "ar": "مشروبات"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-drinks.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "meat-poultry"
+            },
+            "title": {
+              "en": "Meat & poultry",
+              "ar": "لحوم ودواجن"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-meat.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "snacks"
+            },
+            "title": {
+              "en": "Snacks",
+              "ar": "وجبات خفيفة"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-snacks.png",
+              "ratio": "tile"
+            }
+          },
+          {
+            "link": {
+              "type": "category",
+              "value": "frozen"
+            },
+            "title": {
+              "en": "Frozen"
+            },
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/cat-frozen.png",
+              "ratio": "tile"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sec_rail_new",
+      "type": "product_rail",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "New arrivals",
+          "ar": "وصل حديثاً"
+        },
+        "source": {
+          "type": "newest"
+        },
+        "limit": 10,
+        "see_all": {
+          "type": "collection",
+          "value": "new-arrivals"
+        },
+        "layout": "card"
+      }
+    },
+    {
+      "id": "sec_promo_ramadan",
+      "type": "promo_banner",
+      "version": 1,
+      "visible": true,
+      "schedule": {
+        "starts_at": "2027-02-08T00:00:00Z",
+        "ends_at": null
+      },
+      "props": {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/grocery/promo-ramadan.jpg",
+          "ratio": "banner"
+        },
+        "title": {
+          "en": "Ramadan essentials",
+          "ar": "مستلزمات رمضان"
+        },
+        "cta_label": {
+          "en": "Stock up",
+          "ar": "تسوق الآن"
+        },
+        "link": {
+          "type": "collection",
+          "value": "ramadan"
+        }
+      }
+    },
+    {
+      "id": "sec_rail_deals",
+      "type": "product_rail",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Deals you can't miss!",
+          "ar": "عروض لا تفوتها!"
+        },
+        "source": {
+          "type": "collection",
+          "value": "daily-deals"
+        },
+        "limit": 12,
+        "see_all": {
+          "type": "collection",
+          "value": "daily-deals"
+        },
+        "countdown_ends_at": "2027-02-28T20:00:00Z",
+        "background": "sale_surface"
+      }
+    },
+    {
+      "id": "sec_grid_discover",
+      "type": "banner_grid",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Discover more",
+          "ar": "اكتشف المزيد"
+        },
+        "gap": "sm",
+        "rows": [
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-strip-weekend.jpg",
+                  "ratio": "banner_strip"
+                },
+                "link": {
+                  "type": "collection",
+                  "value": "weekend-offers"
+                }
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-half-snacks.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "snacks"
+                }
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-half-drinks.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "beverages"
+                }
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-baby.jpg",
+                  "ratio": "banner_third"
+                },
+                "title": {
+                  "en": "Baby",
+                  "ar": "الأطفال"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "baby"
+                }
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-pets.jpg",
+                  "ratio": "banner_third"
+                },
+                "title": {
+                  "en": "Pets",
+                  "ar": "الحيوانات الأليفة"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "pets"
+                }
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-third-home.jpg",
+                  "ratio": "banner_third"
+                },
+                "title": {
+                  "en": "Home care"
+                },
+                "link": {
+                  "type": "category",
+                  "value": "home-care"
+                }
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-bento-coffee.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "collection",
+                  "value": "coffee"
+                },
+                "flex": 2
+              },
+              {
+                "image": {
+                  "url": "https://cdn.example.com/yottocode/demo/grocery/grid-bento-breakfast.jpg",
+                  "ratio": "banner_half"
+                },
+                "link": {
+                  "type": "collection",
+                  "value": "breakfast"
+                },
+                "flex": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sec_rail_dairy",
+      "type": "product_rail",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Dairy",
+          "ar": "ألبان"
+        },
+        "source": {
+          "type": "category",
+          "value": "dairy-eggs"
+        },
+        "limit": 10,
+        "layout": "compact"
+      }
+    },
+    {
+      "id": "sec_hero_offers",
+      "type": "hero",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "slides": [
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/offer-fruit.jpg",
+              "ratio": "banner"
+            },
+            "link": {
+              "type": "collection",
+              "value": "fruit-offers"
+            }
+          },
+          {
+            "image": {
+              "url": "https://cdn.example.com/yottocode/demo/grocery/offer-cleaning.jpg",
+              "ratio": "banner"
+            },
+            "link": {
+              "type": "collection",
+              "value": "cleaning-offers"
+            }
+          }
+        ],
+        "style": "peek"
+      }
+    },
+    {
+      "id": "sec_rail_snacks",
+      "type": "product_rail",
+      "version": 1,
+      "visible": true,
+      "props": {
+        "title": {
+          "en": "Snacks"
+        },
+        "source": {
+          "type": "category",
+          "value": "snacks"
+        },
+        "limit": 8
+      }
+    }
+  ]
+}

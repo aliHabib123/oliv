@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Oliv-Tech is a Laravel 12 multi-tenant SaaS that lets businesses run mobile e-commerce apps backed by Shopify. There are two distinct surfaces in one codebase:
+YottoCode is a Laravel 12 multi-tenant SaaS that lets businesses run mobile e-commerce apps backed by Shopify. There are two distinct surfaces in one codebase:
 
 1. **Mobile app API** (`routes/api.php`, `app/Http/Controllers/Api/`) — the JSON backend consumed by tenant mobile apps. Catalog/orders live in Shopify; this layer adds carts, native checkout, multiple regional payment service providers (PSPs), push notifications, and per-tenant content/config.
 2. **Filament admin panel + subscription billing** (`routes/web.php`, `app/Filament/`, `SubscriptionController`) — staff manage tenants/packages/addons; tenants sign up and pay for the *platform subscription* via Stripe. This Stripe billing is unrelated to the customer-facing checkout PSPs in surface #1.
@@ -57,7 +57,7 @@ POST /v1/checkout/confirm        → verify with PSP, create Shopify order, clea
 
 - **Shopify** (`app/Services/Shopify/`): `ShopifyStorefrontService` (catalog), `ShopifyAdminService` (orders), `ShopifyAdminTokenService` (admin token refresh; tokens stored on `Tenant` with an expiry). Inbound Shopify webhooks in `ShopifyWebhookController`.
 - **Multi-country pricing**: `Country`, `PackagePricing`, `AddonPricing` models + `CountryPricingService` resolve subscription prices and Stripe price IDs per country (US/AE/SA/QA/GB/EU). See `COUNTRY_PRICING_IMPLEMENTATION.md`.
-- **Push**: `app/Services/OneSignal/OneSignalService.php`, `DeviceToken` model.
+- **Push**: `app/Services/Push/`: `PushSender` (portal sends; large audiences go out as queued `SendPushBatch` jobs) and `Firebase/FirebaseMessaging.php` (FCM HTTP v1). Each client has its own Firebase project; staff enter its server key and app files on the Client form (Firebase section) and export the app files for builds with `php artisan client:firebase-files`. `DeviceToken` holds FCM registration tokens. OneSignal has been removed.
 - **Cart**: `app/Services/Cart/CartService.php`, with `Cart`/`CartEvent`/`CheckoutEvent` logging activity.
 
 ## Deployment
@@ -67,3 +67,12 @@ CI deploys on push to the **`release`** branch only (`.github/workflows/deploy.y
 ## Reference docs in-repo
 
 `PROJECT_INDEX.md` (full model/route/controller map), `API_DOCUMENTATION.md` (endpoint request/response examples), `documentation/` (checkout flow, Apple Pay setup, mobile SDK guide, Postman guide), `.kiro/specs/` (native-checkout feature specs).
+
+## Two-repo workflow (roadmap, agents, skills)
+
+The mobile app lives in `~/projects/yottocode-app` (its own CLAUDE.md). Work is planned in `documentation/ROADMAP.md` with status in `documentation/ROADMAP_STATUS.md` and daily updates in `documentation/daily-updates/`.
+
+- Agents (`.claude/agents/`): `backend-dev`, `portal-ui`, `flutter-dev`, `contract-keeper` (API ↔ app JSON contract in `contracts/`), `qa-reviewer` (read-only gate).
+- Skills (`.claude/skills/`): `next-card` (one unattended work cycle; run as `/loop /next-card`), `daily-update`, `section-type`, `new-theme`, `commerce-adapter`, `figma-to-flutter`.
+- All work happens directly on `main` in both repos, committed locally. No card branches or worktrees. Nothing is pushed and no PRs are opened without Ali. Either checkout may hold Ali's uncommitted work: check `git status` first, stage only your own files by name, and never stash, reset or overwrite his changes.
+- The product is named **YottoCode** (formerly Oliv). Don't introduce "Oliv" anywhere; in code the account model stays `Tenant`, on screen it's "Client".

@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "wishlist_full",
+  "message": "Your wishlist is full. Remove some items to add more."
+}

@@ -1,0 +1,10 @@
+{
+  "ok": false,
+  "error": "validation_failed",
+  "message": "The selected brand is invalid.",
+  "errors": {
+    "brand": [
+      "The selected brand is invalid."
+    ]
+  }
+}

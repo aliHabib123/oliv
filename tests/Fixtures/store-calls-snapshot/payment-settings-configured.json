@@ -1,0 +1,43 @@
+{
+    "ok": true,
+    "payment_settings": {
+        "currency_code": "AED",
+        "country_code": "AE",
+        "accepted_card_brands": [
+            {
+                "slug": "visa",
+                "name": "Visa",
+                "image_url": null
+            }
+        ],
+        "supported_digital_wallets": {
+            "apple_pay": "tabby"
+        },
+        "payment_methods": [
+            {
+                "type": "tabby",
+                "display_name": "Tabby",
+                "is_test_mode": true,
+                "config": {
+                    "public_key": "pk_test_public"
+                },
+                "supports_apple_pay": true,
+                "supports_google_pay": false,
+                "wallets": [],
+                "apple_pay_config": {
+                    "merchant_id": "merchant.acme",
+                    "supported_networks": [
+                        "visa",
+                        "masterCard",
+                        "amex",
+                        "mada"
+                    ],
+                    "merchant_capabilities": [
+                        "supports3DS"
+                    ],
+                    "country_code": "AE"
+                }
+            }
+        ]
+    }
+}

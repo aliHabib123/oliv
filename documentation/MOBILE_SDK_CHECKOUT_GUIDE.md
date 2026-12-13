@@ -4,26 +4,10 @@ This guide explains how to integrate the native SDK checkout flow for mobile app
 
 ---
 
-## Checkout Flow Options
+## Checkout
 
-| Endpoint | Purpose | Payment Handling |
-|----------|---------|------------------|
-| `/v1/checkout/create` | **Shopify Native Checkout** | Redirects to Shopify's checkout page (`webUrl`) |
-| `/v1/checkout/session` | **Native SDK Checkout** | Mobile SDK handles payment (Tap, APS, Tabby, Tamara) |
-
-### When to use which:
-
-**`/v1/checkout/create` (Legacy/WebView)**
-- User is redirected to Shopify's web checkout
-- Payment handled by Shopify
-- Returns `checkout_url` → open in WebView
-- Less control, but simpler
-
-**`/v1/checkout/session` (Native SDK Flow)**
-- Payment handled inside the app via PSP SDK
-- Full control over UX
-- Better for native mobile experience
-- Supports: Tap SDK, APS SDK, Apple Pay, Tabby, Tamara
+Checkout is native: `/v1/checkout/session` starts it and the mobile SDK handles payment inside the app
+(Tap, APS, Tabby, Tamara). The store's hosted web checkout (`/v1/checkout/create`) was removed.
 
 ---
 
@@ -146,9 +130,12 @@ Before initializing the APS SDK, you must request an SDK token from the server.
   "ok": true,
   "sdk_token": "token-from-aps",
   "merchant_identifier": "merchant_id",
-  "access_code": "access_code"
+  "merchant_reference": "yc_3f2b9c0e8a7d4e1f9b6c5a4d3e2f1a0b"
 }
 ```
+
+Pass `merchant_reference` to the SDK as the payment's merchant reference and to record-payment as `psp_transaction_id`.
+It is new on every call; the server ignores a reference chosen by the app.
 
 **Step 2b: Initialize APS SDK with token**
 
@@ -157,7 +144,6 @@ Before initializing the APS SDK, you must request an SDK token from the server.
 let fortRequest = FORTRequest()
 fortRequest.sdkToken = sdkTokenResponse.sdkToken
 fortRequest.merchantIdentifier = sdkTokenResponse.merchantIdentifier
-fortRequest.accessCode = sdkTokenResponse.accessCode
 fortRequest.amount = "15000" // in fils
 fortRequest.currency = "AED"
 // ... configure request
@@ -169,7 +155,6 @@ fortRequest.currency = "AED"
 val fortRequest = FortRequest()
 fortRequest.sdkToken = sdkTokenResponse.sdkToken
 fortRequest.merchantIdentifier = sdkTokenResponse.merchantIdentifier
-fortRequest.accessCode = sdkTokenResponse.accessCode
 fortRequest.amount = "15000"
 fortRequest.currency = "AED"
 // On success, you'll receive a fort_id
@@ -241,8 +226,8 @@ Content-Type: application/json
 ```json
 {
   "ok": true,
-  "shopify_order_id": "gid://shopify/Order/123456",
-  "shopify_order_name": "#1001",
+  "order_id": "gid://shopify/Order/123456",
+  "order_number": "#1001",
   "status": "order_created"
 }
 ```
@@ -308,7 +293,12 @@ request.addHeader("Idempotency-Key", idempotencyKey)
 | 404 | Session not found | Create a new session |
 | 409 | Session state conflict | Check session status |
 | 422 | Validation error | Fix request parameters |
-| 402 | Payment not authorized | Payment failed, show error |
+| 402 | Payment not authorized (or `payment_expired`) | Payment failed, show error. Final for this session |
+| 409 | `order_with_store` on confirm: payment received, the store order could not be created and the store completes it by hand | Show the `message` as a success-with-delay notice. Final: don't retry or charge again |
+| 409 | `payment_review` on confirm: the provider reports a paid amount or currency other than the checkout total; no order is placed and the store checks the payment | Show the `message`. Final: don't retry confirm or charge again |
+| 409 | `payment_pending` on confirm: payment still pending at the provider, or reported paid without an amount the server can check | Not a refusal. Wait `Retry-After` seconds and call confirm again with the same session, at most 10 times; then show "payment still processing". Becomes `402 payment_expired` once the session expires |
+| 502 | `psp_error` on confirm: the store's payment setup is broken or the provider returned an unknown status | Show a contact-the-store message; don't retry automatically |
+| 503 | `psp_unavailable` on confirm: payment provider unreachable | Not a refusal. Wait `Retry-After` seconds and call confirm again with the same session, at most 10 times; then show "payment still processing" |
 
 ---
 

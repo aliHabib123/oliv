@@ -8,10 +8,12 @@ use App\Models\Tenant;
 use App\Services\Shopify\ShopifyAdminService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery\MockInterface;
+use Tests\Support\ChoosesTemplate;
 use Tests\TestCase;
 
 class CategoriesOnboardingTest extends TestCase
 {
+    use ChoosesTemplate;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -26,6 +28,7 @@ class CategoriesOnboardingTest extends TestCase
             'shopify_shop_domain' => 'mystore.myshopify.com',
             'shopify_admin_token' => 'shpat_x',
         ]);
+        $this->seedConfig($this->tenant);
     }
 
     private function collections(): array
@@ -64,7 +67,7 @@ class CategoriesOnboardingTest extends TestCase
     public function test_save_requires_a_selection(): void
     {
         $this->from(CategoriesController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.categories.save', $this->tenant), [])
+            ->post(CategoriesController::signedSaveUrl($this->tenant), [])
             ->assertSessionHasErrors('selected_ids');
     }
 
@@ -81,7 +84,7 @@ class CategoriesOnboardingTest extends TestCase
                 ->andReturn(['menu_id' => 'gid://shopify/Menu/9']);
         });
 
-        $this->post(route('onboarding.categories.save', $this->tenant), [
+        $this->post(CategoriesController::signedSaveUrl($this->tenant), [
             'selected_ids' => ['gid://shopify/Collection/2', 'gid://shopify/Collection/1'],
         ])->assertRedirectContains('/onboarding/'.$this->tenant->id.'/store-info');
 
@@ -101,7 +104,7 @@ class CategoriesOnboardingTest extends TestCase
         });
 
         $this->from(CategoriesController::signedShowUrl($this->tenant))
-            ->post(route('onboarding.categories.save', $this->tenant), [
+            ->post(CategoriesController::signedSaveUrl($this->tenant), [
                 'selected_ids' => ['gid://shopify/Collection/1'],
             ])
             ->assertSessionHasErrors('selected_ids');

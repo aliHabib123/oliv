@@ -10,6 +10,7 @@ class Cart extends Model
     protected $fillable = [
         'tenant_id',
         'shopify_customer_id',
+        'customer_id',
         'device_id',
         'shopify_cart_id',
         'cart_data',
@@ -34,6 +35,7 @@ class Cart extends Model
     public function getTotalQuantity(): int
     {
         $lines = $this->getLineItems();
+
         return array_sum(array_column($lines, 'quantity'));
     }
 }

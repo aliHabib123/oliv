@@ -1,0 +1,73 @@
+{
+  "id": "sec_hero",
+  "type": "hero",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "slides": [
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/hero-winter.jpg",
+          "ratio": "hero",
+          "alt": {
+            "en": "Model wearing a camel wool coat",
+            "ar": "عارضة ترتدي معطفاً صوفياً"
+          }
+        },
+        "badge": {
+          "en": "New in",
+          "ar": "جديد"
+        },
+        "title": {
+          "en": "The winter edit",
+          "ar": "تشكيلة الشتاء"
+        },
+        "subtitle": {
+          "en": "Coats, knits and boots",
+          "ar": "معاطف وتريكو وأحذية"
+        },
+        "cta_label": {
+          "en": "Shop now",
+          "ar": "تسوق الآن"
+        },
+        "link": {
+          "type": "collection",
+          "value": "winter-edit"
+        }
+      },
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/hero-abayas.jpg",
+          "ratio": "hero"
+        },
+        "title": {
+          "en": "Abayas",
+          "ar": "عبايات"
+        },
+        "link": {
+          "type": "category",
+          "value": "abayas"
+        }
+      },
+      {
+        "image": {
+          "url": "https://cdn.example.com/yottocode/demo/hero-back-to-school.jpg",
+          "ratio": "hero"
+        },
+        "title": {
+          "en": "Back to school",
+          "ar": "العودة إلى المدارس"
+        },
+        "cta_label": {
+          "en": "Shop the edit",
+          "ar": "تسوق التشكيلة"
+        },
+        "link": {
+          "type": "landing_page",
+          "value": "back-to-school"
+        }
+      }
+    ],
+    "autoplay_seconds": 6
+  }
+}

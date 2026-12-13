@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/wishlist_change.schema.json",
+  "title": "POST /v1/customer/wishlist/add and /remove body",
+  "description": "1-100 product ids per call. add is idempotent (ids already saved stay where they are; new ones go first in the order sent) and is also how the app merges the guest wishlist after sign-in. remove ignores ids that aren't saved. Ids aren't checked against the store. Answers wishlist.schema.json; add past 500 saved ids is 422 wishlist_full and saves nothing.",
+  "type": "object",
+  "required": ["product_ids"],
+  "additionalProperties": false,
+  "properties": {
+    "product_ids": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": { "$ref": "../common.schema.json#/$defs/id" }
+    }
+  }
+}

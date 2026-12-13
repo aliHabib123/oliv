@@ -1,0 +1,46 @@
+{
+    "ok": true,
+    "config": {
+        "basic": {
+            "app_name": "Maison"
+        },
+        "checkout": {
+            "guest_email": "info@yottocode.com",
+            "return_urls": {
+                "tabby": {
+                    "success": "https://yottocode.com/payments/tabby/success",
+                    "cancel": "https://yottocode.com/payments/tabby/cancel",
+                    "failure": "https://yottocode.com/payments/tabby/failure"
+                },
+                "tamara": {
+                    "success": "https://yottocode.com/payments/tamara/success",
+                    "cancel": "https://yottocode.com/payments/tamara/cancel",
+                    "failure": "https://yottocode.com/payments/tamara/failure"
+                },
+                "tap": {
+                    "redirect": "https://yottocode.com/payments/tap/redirect"
+                }
+            }
+        },
+        "theme": {
+            "key": "fashion",
+            "colors": {
+                "primary": "#252621",
+                "on_primary": "#FFFFFF",
+                "secondary": "#B98B69",
+                "on_secondary": "#FFFFFF",
+                "background": "#FFFFFF",
+                "surface": "#F7F5F2",
+                "on_surface": "#252621",
+                "text_primary": "#252621",
+                "text_secondary": "#6E6B66",
+                "border": "#E4E0DA",
+                "accent": "#B98B69",
+                "sale": "#C0392B",
+                "success": "#2E7D32",
+                "warning": "#ED6C02",
+                "error": "#D32F2F"
+            }
+        }
+    }
+}

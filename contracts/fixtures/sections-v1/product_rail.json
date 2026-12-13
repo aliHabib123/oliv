@@ -1,0 +1,20 @@
+{
+  "id": "sec_rail_new",
+  "type": "product_rail",
+  "version": 1,
+  "visible": true,
+  "props": {
+    "title": {
+      "en": "New arrivals",
+      "ar": "وصل حديثاً"
+    },
+    "source": {
+      "type": "newest"
+    },
+    "limit": 10,
+    "see_all": {
+      "type": "collection",
+      "value": "new-arrivals"
+    }
+  }
+}

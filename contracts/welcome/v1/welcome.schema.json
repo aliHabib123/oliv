@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/welcome/v1/welcome.schema.json",
+  "title": "Welcome screens v1",
+  "description": "The first-launch intro screens of a client's app (GET /v1/welcome; also the stored shape the portal edits). Content only: layout, colors and fonts come from the theme. One of three presets: single_hero (one screen with a button), carousel (3 slides), benefits (a title, intro text and 3-6 icon items). When enabled is false the app skips the welcome screens; preset is null only when the client has never set them up. Text is localized_text, a map of the client's language codes to text ({\"fr\": ..., \"en\": ...}) with the client's default language always present; images are absolute URLs with the theme ratio name they were cropped to (the themes define `welcome`). Icons are keys from a fixed set, never URLs; apps draw an icon they do not know as `check`.",
+  "type": "object",
+  "required": ["version", "enabled", "preset", "screens"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "type": "boolean", "description": "Present in the API response only." },
+    "version": { "const": 1 },
+    "enabled": { "type": "boolean" },
+    "preset": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/preset" }
+      ]
+    },
+    "screens": {
+      "description": "single_hero: exactly 1 single_hero screen. carousel: exactly 3 slides (apps should render however many arrive, so the count can be relaxed later without a new version). benefits: exactly 1 benefits screen. preset null: empty.",
+      "type": "array"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["preset"], "properties": { "preset": { "const": "single_hero" } } },
+      "then": { "properties": { "screens": { "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/single_hero_screen" } } } }
+    },
+    {
+      "if": { "required": ["preset"], "properties": { "preset": { "const": "carousel" } } },
+      "then": { "properties": { "screens": { "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/carousel_slide" } } } }
+    },
+    {
+      "if": { "required": ["preset"], "properties": { "preset": { "const": "benefits" } } },
+      "then": { "properties": { "screens": { "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/benefits_screen" } } } }
+    },
+    {
+      "if": { "required": ["preset"], "properties": { "preset": { "type": "null" } } },
+      "then": { "properties": { "enabled": { "const": false }, "screens": { "maxItems": 0 } } }
+    }
+  ],
+  "$defs": {
+    "preset": {
+      "type": "string",
+      "enum": ["single_hero", "carousel", "benefits"]
+    },
+    "text": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" },
+    "image": { "$ref": "../../sections/v1/common.schema.json#/$defs/image" },
+    "icon_key": {
+      "description": "A built-in icon. truck = delivery, return = returns/exchanges, secure = secure payment, wallet = cash on delivery / instalments, gift = gifts/rewards, star = quality, support = customer support, clock = fast service, tag = prices/deals, leaf = fresh/natural, heart = care, check = anything else (the default).",
+      "type": "string",
+      "enum": ["truck", "return", "secure", "wallet", "gift", "star", "support", "clock", "tag", "leaf", "heart", "check"]
+    },
+    "single_hero_screen": {
+      "description": "One full screen: image on top, title, text and a button that closes the welcome screens.",
+      "type": "object",
+      "required": ["image", "title", "text", "button_label"],
+      "additionalProperties": false,
+      "properties": {
+        "image": { "$ref": "#/$defs/image" },
+        "title": { "$ref": "#/$defs/text" },
+        "text": { "$ref": "#/$defs/text" },
+        "button_label": { "$ref": "#/$defs/text" }
+      }
+    },
+    "carousel_slide": {
+      "description": "One swipeable slide. The app adds its own Skip / Next / Get started controls.",
+      "type": "object",
+      "required": ["image", "title", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "image": { "$ref": "#/$defs/image" },
+        "title": { "$ref": "#/$defs/text" },
+        "text": { "$ref": "#/$defs/text" }
+      }
+    },
+    "benefits_screen": {
+      "description": "A title, intro text and a list of benefits. image is optional (welcome screens migrated from the old intro keep their banner here).",
+      "type": "object",
+      "required": ["title", "text", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "image": { "$ref": "#/$defs/image" },
+        "title": { "$ref": "#/$defs/text" },
+        "text": { "$ref": "#/$defs/text" },
+        "items": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/benefit" }
+        }
+      }
+    },
+    "benefit": {
+      "description": "text is optional: benefits migrated from the old intro only had a title.",
+      "type": "object",
+      "required": ["icon", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "icon": { "$ref": "#/$defs/icon_key" },
+        "title": { "$ref": "#/$defs/text" },
+        "text": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

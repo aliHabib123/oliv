@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/profile_update.schema.json",
+  "title": "POST /v1/customer/profile/update body",
+  "description": "Partial update: only the keys sent change. phone null removes the phone. Changing the password needs current_password (checked by signing in with it; a wrong one is 422 errors.current_password), revokes every earlier token and returns a new one in profile.schema.json. Changing the email keeps the session. Answers profile.schema.json.",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": false,
+  "dependentRequired": {
+    "password": ["current_password"],
+    "current_password": ["password"]
+  },
+  "properties": {
+    "first_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "last_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "email": { "$ref": "../common.schema.json#/$defs/email" },
+    "phone": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "../common.schema.json#/$defs/phone_e164" }
+      ]
+    },
+    "accepts_marketing": { "type": "boolean" },
+    "password": { "type": "string", "minLength": 8, "maxLength": 40 },
+    "current_password": { "type": "string", "minLength": 1, "maxLength": 255 }
+  }
+}

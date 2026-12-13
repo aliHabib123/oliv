@@ -5,6 +5,8 @@ namespace App\Services\Shopify;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
+use App\Services\Commerce\Exceptions\NotFoundException;
+use App\Support\StoreTimeout;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -58,11 +60,18 @@ class ShopifyAdminService
             'email' => $session->customer_email,
             'currency' => $session->currency,
             'note' => "Native checkout session: {$session->session_uuid}",
+            // Lets a future lookup-before-create find an order whose response was lost.
+            'sourceIdentifier' => $session->session_uuid,
         ];
 
         // Only include phone if valid
         if ($phone) {
             $orderInput['phone'] = $phone;
+        }
+
+        // A signed-in shopper's order shows in their order history.
+        if ($session->customer_id) {
+            $orderInput['customer'] = ['toAssociate' => ['id' => $session->customer_id]];
         }
 
         $variables = [
@@ -77,14 +86,15 @@ class ShopifyAdminService
             'tenant_id' => $tenant->id,
             'line_items_count' => count($lineItems),
             'currency' => $session->currency,
-            'customer_email' => $session->customer_email,
         ]);
 
         $data = $this->adminGraphql($tenant, $mutation, $variables);
 
+        // Ids only: no shopper details in logs (card 3.14).
         Log::info('Shopify orderCreate response', [
             'session_uuid' => $session->session_uuid,
-            'response' => $data,
+            'order_id' => $data['orderCreate']['order']['id'] ?? null,
+            'order_name' => $data['orderCreate']['order']['name'] ?? null,
         ]);
 
         $errors = $data['orderCreate']['userErrors'] ?? [];
@@ -160,7 +170,8 @@ class ShopifyAdminService
      *   tracking_status: string,
      *   fulfillments: array,
      *   total: array,
-     *   email: ?string
+     *   email: ?string,
+     *   phone: ?string
      * }
      */
     public function getOrderStatus(Tenant $tenant, string $shopifyOrderId): array
@@ -187,17 +198,18 @@ class ShopifyAdminService
                     totalTaxSet {
                         shopMoney { amount currencyCode }
                     }
+                    totalDiscountsSet {
+                        shopMoney { amount currencyCode }
+                    }
+                    paymentGatewayNames
+                    customer { id }
                     email
+                    phone
                     shippingAddress {
-                        firstName
-                        lastName
-                        address1
-                        address2
-                        city
-                        province
-                        country
-                        zip
-                        phone
+                        ...OrderAddress
+                    }
+                    billingAddress {
+                        ...OrderAddress
                     }
                     fulfillments {
                         id
@@ -233,10 +245,37 @@ class ShopifyAdminService
                                 originalTotalSet {
                                     shopMoney { amount currencyCode }
                                 }
+                                discountedTotalSet {
+                                    shopMoney { amount currencyCode }
+                                }
+                                originalUnitPriceSet {
+                                    shopMoney { amount currencyCode }
+                                }
+                                product { id }
+                                variant {
+                                    id
+                                    selectedOptions { name value }
+                                }
+                                image { url altText width height }
                             }
                         }
                     }
                 }
+            }
+
+            fragment OrderAddress on MailingAddress {
+                firstName
+                lastName
+                address1
+                address2
+                city
+                company
+                province
+                provinceCode
+                country
+                countryCodeV2
+                zip
+                phone
             }
         GRAPHQL;
 
@@ -244,7 +283,7 @@ class ShopifyAdminService
 
         $order = $data['order'] ?? null;
         if (! $order) {
-            throw new \RuntimeException('Order not found: '.$shopifyOrderId);
+            throw new NotFoundException('Order not found: '.$shopifyOrderId);
         }
 
         $fulfillments = collect($order['fulfillments'] ?? [])->map(fn ($f) => [
@@ -282,19 +321,224 @@ class ShopifyAdminService
                 'shipping' => $order['totalShippingPriceSet']['shopMoney']['amount'] ?? '0',
                 'tax' => $order['totalTaxSet']['shopMoney']['amount'] ?? '0',
                 'total' => $order['totalPriceSet']['shopMoney']['amount'] ?? '0',
+                'discount' => $order['totalDiscountsSet']['shopMoney']['amount'] ?? null,
                 'currency' => $order['totalPriceSet']['shopMoney']['currencyCode'] ?? 'AED',
             ],
+            'payment_gateways' => $order['paymentGatewayNames'] ?? [],
+            'customer_id' => $order['customer']['id'] ?? null,
             'email' => $order['email'] ?? null,
+            'phone' => $order['phone'] ?? null,
             'shipping_address' => $order['shippingAddress'] ?? null,
+            'billing_address' => $order['billingAddress'] ?? null,
             'line_items' => collect($order['lineItems']['edges'] ?? [])->map(fn ($edge) => [
                 'title' => $edge['node']['title'],
                 'variant_title' => $edge['node']['variantTitle'] ?? null,
                 'sku' => $edge['node']['sku'] ?? null,
                 'quantity' => $edge['node']['quantity'],
-                'total' => $edge['node']['originalTotalSet']['shopMoney']['amount'] ?? '0',
+                'total' => $edge['node']['discountedTotalSet']['shopMoney']['amount'] ?? $edge['node']['originalTotalSet']['shopMoney']['amount'] ?? '0',
+                'unit_price' => $edge['node']['originalUnitPriceSet']['shopMoney']['amount'] ?? null,
+                'product_id' => $edge['node']['product']['id'] ?? null,
+                'variant_id' => $edge['node']['variant']['id'] ?? null,
+                'options' => $edge['node']['variant']['selectedOptions'] ?? [],
+                'image' => $edge['node']['image'] ?? null,
             ])->all(),
             'fulfillments' => $fulfillments,
         ];
+    }
+
+    /**
+     * Ids of the given orders that have at least one delivered fulfillment.
+     *
+     * @param  list<string>  $orderIds
+     * @return list<string>
+     */
+    public function deliveredOrderIds(Tenant $tenant, array $orderIds): array
+    {
+        if ($orderIds === []) {
+            return [];
+        }
+
+        $query = <<<'GRAPHQL'
+            query orderDeliveries($ids: [ID!]!) {
+                nodes(ids: $ids) {
+                    ... on Order {
+                        id
+                        fulfillments(first: 20) { deliveredAt }
+                    }
+                }
+            }
+        GRAPHQL;
+
+        $data = $this->adminGraphql($tenant, $query, ['ids' => array_values($orderIds)]);
+
+        return collect($data['nodes'] ?? [])
+            ->filter(fn ($node) => is_array($node) && collect($node['fulfillments'] ?? [])->contains(fn ($f) => ! empty($f['deliveredAt'])))
+            ->pluck('id')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * File a customer data erasure request (Shopify carries it out after its waiting period).
+     *
+     * @throws \RuntimeException
+     */
+    public function requestCustomerDataErasure(Tenant $tenant, string $customerId): void
+    {
+        $mutation = <<<'GRAPHQL'
+            mutation customerRequestDataErasure($customerId: ID!) {
+                customerRequestDataErasure(customerId: $customerId) {
+                    customerId
+                    userErrors { field message code }
+                }
+            }
+        GRAPHQL;
+
+        $data = $this->adminGraphql($tenant, $mutation, ['customerId' => $customerId]);
+
+        // Already gone is what was asked for.
+        $errors = collect($data['customerRequestDataErasure']['userErrors'] ?? [])
+            ->reject(fn ($error) => ($error['code'] ?? null) === 'DOES_NOT_EXIST');
+
+        if ($errors->isNotEmpty()) {
+            throw new \RuntimeException('Shopify customerRequestDataErasure failed: '.$errors->pluck('message')->implode(', '));
+        }
+    }
+
+    /**
+     * Customer nodes matching a Shopify customer search string, most recently updated first.
+     * Needs the `read_customers` scope.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function searchCustomers(Tenant $tenant, string $query, int $first = 20): array
+    {
+        $graphql = <<<'GRAPHQL'
+            query searchCustomers($query: String!, $first: Int!) {
+                customers(first: $first, query: $query, sortKey: UPDATED_AT, reverse: true) {
+                    nodes {
+                        id
+                        firstName
+                        lastName
+                        defaultEmailAddress { emailAddress }
+                        defaultPhoneNumber { phoneNumber }
+                    }
+                }
+            }
+        GRAPHQL;
+
+        $data = $this->adminGraphql($tenant, $graphql, ['query' => $query, 'first' => $first]);
+
+        return array_values(array_filter($data['customers']['nodes'] ?? [], 'is_array'));
+    }
+
+    /**
+     * Make the app's subscriptions match `$uris` (topic => callback URL), idempotently: one already
+     * at the URL is kept, one for the topic at another URL is moved to it, otherwise one is created.
+     * Lists only this app's subscriptions, so other apps on the shop are untouched.
+     *
+     * @param  array<string, string>  $uris  e.g. ['ORDERS_CREATE' => 'https://…/api/webhooks/shopify/orders/create']
+     * @return array<string, string> topic => 'kept' | 'updated' | 'created'
+     *
+     * @throws \RuntimeException
+     */
+    public function syncWebhookSubscriptions(Tenant $tenant, array $uris): array
+    {
+        $query = <<<'GRAPHQL'
+            query webhookSubscriptions($topics: [WebhookSubscriptionTopic!]) {
+                webhookSubscriptions(first: 100, topics: $topics) {
+                    nodes { id topic uri }
+                }
+            }
+        GRAPHQL;
+
+        $existing = collect($this->adminGraphql($tenant, $query, ['topics' => array_keys($uris)])['webhookSubscriptions']['nodes'] ?? [])
+            ->groupBy('topic');
+
+        $result = [];
+
+        foreach ($uris as $topic => $uri) {
+            $subscriptions = $existing->get($topic, collect());
+            $input = ['uri' => $uri, 'format' => 'JSON'];
+
+            if ($subscriptions->contains('uri', $uri)) {
+                $result[$topic] = 'kept';
+            } elseif ($subscriptions->isNotEmpty()) {
+                $this->webhookMutation($tenant, 'webhookSubscriptionUpdate', <<<'GRAPHQL'
+                    mutation webhookSubscriptionUpdate($id: ID!, $webhookSubscription: WebhookSubscriptionInput!) {
+                        webhookSubscriptionUpdate(id: $id, webhookSubscription: $webhookSubscription) {
+                            webhookSubscription { id }
+                            userErrors { field message }
+                        }
+                    }
+                GRAPHQL, ['id' => $subscriptions->first()['id'], 'webhookSubscription' => $input]);
+                $result[$topic] = 'updated';
+            } else {
+                $this->webhookMutation($tenant, 'webhookSubscriptionCreate', <<<'GRAPHQL'
+                    mutation webhookSubscriptionCreate($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) {
+                        webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) {
+                            webhookSubscription { id }
+                            userErrors { field message }
+                        }
+                    }
+                GRAPHQL, ['topic' => $topic, 'webhookSubscription' => $input]);
+                $result[$topic] = 'created';
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Card 6.6: delete the app's subscriptions for these topics. Lists only this app's
+     * subscriptions, so other apps on the shop are untouched. A subscription already gone counts
+     * as deleted.
+     *
+     * @param  list<string>  $topics  e.g. ['ORDERS_CREATE']
+     * @return list<string> the topics that had a subscription
+     *
+     * @throws \RuntimeException
+     */
+    public function deleteWebhookSubscriptions(Tenant $tenant, array $topics): array
+    {
+        $query = <<<'GRAPHQL'
+            query webhookSubscriptions($topics: [WebhookSubscriptionTopic!]) {
+                webhookSubscriptions(first: 100, topics: $topics) {
+                    nodes { id topic uri }
+                }
+            }
+        GRAPHQL;
+
+        $existing = collect($this->adminGraphql($tenant, $query, ['topics' => $topics])['webhookSubscriptions']['nodes'] ?? [])
+            ->filter(fn ($node) => is_array($node) && in_array($node['topic'] ?? null, $topics, true));
+
+        foreach ($existing as $subscription) {
+            $this->webhookMutation($tenant, 'webhookSubscriptionDelete', <<<'GRAPHQL'
+                mutation webhookSubscriptionDelete($id: ID!) {
+                    webhookSubscriptionDelete(id: $id) {
+                        deletedWebhookSubscriptionId
+                        userErrors { field message }
+                    }
+                }
+            GRAPHQL, ['id' => $subscription['id']]);
+        }
+
+        return $existing->pluck('topic')->unique()->values()->all();
+    }
+
+    private function webhookMutation(Tenant $tenant, string $root, string $mutation, array $variables): void
+    {
+        $payload = $this->adminGraphql($tenant, $mutation, $variables)[$root] ?? null;
+
+        // Shopify answers a concurrent duplicate with "Address for this topic has already been taken",
+        // and a subscription deleted meanwhile with "Webhook subscription does not exist".
+        $errors = collect($payload['userErrors'] ?? [])
+            ->reject(fn ($error) => str_contains(strtolower((string) ($error['message'] ?? '')), 'already been taken')
+                || ($root === 'webhookSubscriptionDelete' && str_contains(strtolower((string) ($error['message'] ?? '')), 'does not exist')));
+
+        if (! is_array($payload) || $errors->isNotEmpty()) {
+            throw new \RuntimeException("Shopify {$root} failed: ".($errors->pluck('message')->implode(', ') ?: 'no result'));
+        }
     }
 
     /**
@@ -318,7 +562,8 @@ class ShopifyAdminService
             }
         GRAPHQL;
 
-        $data = $this->adminGraphql($tenant, $query, ['query' => "name:#{$orderName}"]);
+        // Quoted and escaped so the name can't add search terms.
+        $data = $this->adminGraphql($tenant, $query, ['query' => 'name:"#'.addcslashes($orderName, '"\\').'"']);
 
         $edges = $data['orders']['edges'] ?? [];
         if (empty($edges)) {
@@ -346,7 +591,7 @@ class ShopifyAdminService
             Log::error('Shopify Admin API: no valid token available', [
                 'tenant_id' => $tenant->id,
             ]);
-            throw new \RuntimeException('Unable to get valid Shopify Admin API token for tenant '.$tenant->id);
+            throw new ShopifyAuthException('Unable to get valid Shopify Admin API token for tenant '.$tenant->id);
         }
 
         $endpoint = sprintf('https://%s/admin/api/%s/graphql.json', $domain, self::API_VERSION);
@@ -354,8 +599,6 @@ class ShopifyAdminService
         Log::info('Shopify Admin API request', [
             'tenant_id' => $tenant->id,
             'endpoint' => $endpoint,
-            'has_token' => ! empty($token),
-            'token_preview' => substr($token, 0, 10).'...',
         ]);
 
         try {
@@ -363,7 +606,7 @@ class ShopifyAdminService
                 'X-Shopify-Access-Token' => $token,
                 'Content-Type' => 'application/json',
             ])
-                ->timeout(30)
+                ->timeout(StoreTimeout::seconds(30))
                 ->post($endpoint, [
                     'query' => $query,
                     'variables' => $variables,
@@ -382,7 +625,9 @@ class ShopifyAdminService
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
-            throw new \RuntimeException('Shopify Admin API returned '.$response->status());
+            $message = 'Shopify Admin API returned '.$response->status();
+
+            throw in_array($response->status(), [401, 403], true) ? new ShopifyAuthException($message) : new \RuntimeException($message);
         }
 
         $json = $response->json();
@@ -392,7 +637,10 @@ class ShopifyAdminService
                 'tenant_id' => $tenant->id,
                 'errors' => $json['errors'],
             ]);
-            throw new \RuntimeException('Shopify Admin GraphQL errors: '.json_encode($json['errors']));
+            $denied = collect($json['errors'])->contains(fn ($error): bool => ($error['extensions']['code'] ?? null) === 'ACCESS_DENIED');
+            $message = 'Shopify Admin GraphQL errors: '.json_encode($json['errors']);
+
+            throw $denied ? new ShopifyAuthException($message) : new \RuntimeException($message);
         }
 
         return $json['data'] ?? [];
@@ -406,6 +654,8 @@ class ShopifyAdminService
             'address1' => $address['address1'] ?? '',
             'address2' => $address['address2'] ?? '',
             'city' => $address['city'] ?? '',
+            // The free-text area goes where Shopify has room for it; saved addresses do the same.
+            'company' => $address['province'] ?? '',
             'provinceCode' => $address['province_code'] ?? '',
             'countryCode' => $address['country_code'] ?? 'AE',
             'zip' => $address['zip'] ?? '',
@@ -498,26 +748,41 @@ class ShopifyAdminService
     public function getMenuIdByHandle(Tenant $tenant, string $handle): ?string
     {
         $query = <<<'GRAPHQL'
-            query GetMenus($first: Int!) {
-                menus(first: $first) {
+            query GetMenus($first: Int!, $after: String) {
+                menus(first: $first, after: $after) {
                     edges { node { id handle } }
+                    pageInfo { hasNextPage endCursor }
                 }
             }
         GRAPHQL;
 
-        $data = $this->adminGraphql($tenant, $query, ['first' => 50]);
+        $after = null;
+        $pages = 0;
 
-        foreach ($data['menus']['edges'] ?? [] as $edge) {
-            if (($edge['node']['handle'] ?? null) === $handle) {
-                return $edge['node']['id'] ?? null;
+        // Walk every page: a store with many menus must never get a second menu with this handle.
+        // The page cap and the repeated-cursor check stop a misbehaving answer from looping forever.
+        do {
+            if (++$pages > 20) {
+                break;
             }
-        }
+
+            $menus = $this->adminGraphql($tenant, $query, ['first' => 250, 'after' => $after])['menus'] ?? [];
+
+            foreach ($menus['edges'] ?? [] as $edge) {
+                if (($edge['node']['handle'] ?? null) === $handle) {
+                    return $edge['node']['id'] ?? null;
+                }
+            }
+
+            $next = ($menus['pageInfo']['hasNextPage'] ?? false) ? ($menus['pageInfo']['endCursor'] ?? null) : null;
+            $after = $next === $after ? null : $next;
+        } while ($after !== null);
 
         return null;
     }
 
     /**
-     * Create or update the `flutter-menu` from a list of collections (ordered).
+     * Create or update the `flutter-menu` from a list of collections (ordered). The menu's items are replaced by the list.
      *
      * @param  array<int, array{id:string, title:string}>  $collections
      * @return array{menu_id:string}

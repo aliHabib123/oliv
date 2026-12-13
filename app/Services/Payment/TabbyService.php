@@ -6,6 +6,8 @@ use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Support\CurrencyExponent;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -15,6 +17,7 @@ class TabbyService
      * Initialize a Tabby payment session.
      *
      * @return array{payment_id: string, web_url: string, psp_session_data: array}
+     *
      * @throws PspApiException
      */
     public function initializePayment(CheckoutSession $session, PaymentGateway $gateway): array
@@ -42,7 +45,7 @@ class TabbyService
                 'session_uuid' => $session->session_uuid,
                 'error' => $e->getMessage(),
             ]);
-            throw new PspApiException('tabby', 'Connection error: ' . $e->getMessage(), null, 0, $e);
+            throw new PspApiException('tabby', 'Connection error: '.$e->getMessage(), null, 0, $e);
         }
 
         if (! $response->successful()) {
@@ -51,7 +54,7 @@ class TabbyService
                 'status' => $response->status(),
                 'body' => $response->json(),
             ]);
-            throw new PspApiException('tabby', 'API returned ' . $response->status(), $response->json());
+            throw new PspApiException('tabby', 'API returned '.$response->status(), $response->json());
         }
 
         $data = $response->json();
@@ -71,11 +74,9 @@ class TabbyService
     }
 
     /**
-     * Verify a Tabby payment status.
-     *
-     * @return string normalized status: authorized|captured|failed|pending
+     * Verify a Tabby payment status. Tabby reports amount and currency as decimals.
      */
-    public function verifyPayment(string $paymentId, PaymentGateway $gateway): string
+    public function verifyPayment(string $paymentId, PaymentGateway $gateway): PspPaymentStatus
     {
         $config = $gateway->getServerConfig();
         $secretKey = $config['secret_key'] ?? null;
@@ -95,12 +96,11 @@ class TabbyService
         Log::info('Tabby verifyPayment response', [
             'payment_id' => $paymentId,
             'http_status' => $response->status(),
-            'json_body' => $response->json(),
-            'url' => "{$baseUrl}/api/v2/payments/{$paymentId}",
+            'psp_status' => $response->json('status'),
         ]);
 
         if (! $response->successful()) {
-            throw new PspApiException('tabby', 'Verification failed with status ' . $response->status(), $response->json());
+            throw new PspApiException('tabby', 'Verification failed with status '.$response->status(), $response->json(), $response->status());
         }
 
         $data = $response->json();
@@ -112,20 +112,60 @@ class TabbyService
             'normalized_status' => $status,
         ]);
 
-        return match ($status) {
+        $status = match ($status) {
             'authorized', 'approved' => 'authorized',
             'closed', 'captured' => 'captured',
-            'rejected', 'expired', 'error' => 'failed',
-            default => 'pending',
+            'rejected', 'expired', 'error', 'canceled', 'cancelled' => 'failed',
+            'created', 'new' => 'pending',
+            default => throw $this->unknownStatus($paymentId, $data['status'] ?? null),
         };
+
+        return PspPaymentStatus::fromDecimal($status, $data['amount'] ?? null, $data['currency'] ?? null)->verified('tabby');
+    }
+
+    /**
+     * "Test connection" (card 4.2): lists at most one payment with the secret key. Tabby has one
+     * host for both environments; the key's sk_test_ prefix says which one it belongs to.
+     *
+     * @throws ConnectionException
+     */
+    public function testConnection(PaymentGateway $gateway): ConnectionTestResult
+    {
+        $secretKey = (string) $gateway->getServerConfig()['secret_key'];
+
+        if (str_starts_with($secretKey, 'sk_test_') !== $gateway->is_test_mode) {
+            return ConnectionTestResult::wrongMode('Tabby', 'secret key', $gateway->is_test_mode, 'sk_test_');
+        }
+
+        // Card 6.2: both keys must match Test Mode, or a live secret key with a sandbox public key would pass live.
+        if (str_starts_with((string) ($gateway->getServerConfig()['public_key'] ?? ''), 'pk_test_') !== $gateway->is_test_mode) {
+            return ConnectionTestResult::wrongMode('Tabby', 'public key', $gateway->is_test_mode, 'pk_test_');
+        }
+
+        $response = Http::withHeaders(['Authorization' => "Bearer {$secretKey}"])
+            ->timeout(15)
+            ->get(PaymentGatewayType::TABBY->getApiUrl($gateway->is_test_mode).'/api/v2/payments', ['limit' => 1]);
+
+        return match (true) {
+            $response->successful() => ConnectionTestResult::ok('Tabby', $gateway->is_test_mode),
+            in_array($response->status(), [401, 403], true) => ConnectionTestResult::rejected('Tabby', 'secret key', $gateway->is_test_mode),
+            default => ConnectionTestResult::unexpected('Tabby', $response, $response->json('error') ?? $response->json('message')),
+        };
+    }
+
+    private function unknownStatus(string $paymentId, mixed $status): PspApiException
+    {
+        Log::error('Tabby verifyPayment unknown status', ['payment_id' => $paymentId, 'psp_status' => $status]);
+
+        return new PspApiException('tabby', 'Unknown payment status');
     }
 
     private function buildCreateSessionPayload(CheckoutSession $session, array $config): array
     {
-        $lineItems = collect($session->line_items)->map(fn(array $item) => [
+        $lineItems = collect($session->line_items)->map(fn (array $item) => [
             'title' => $item['title'] ?? $item['variant_id'] ?? 'Item',
             'quantity' => $item['quantity'],
-            'unit_price' => number_format(($item['price'] ?? 0), 2, '.', ''),
+            'unit_price' => CurrencyExponent::format($item['price'] ?? 0, $session->currency),
             'category' => $item['category'] ?? 'general',
         ])->all();
 
@@ -137,7 +177,7 @@ class TabbyService
                     'email' => $session->customer_email,
                     'phone' => $session->customer_phone,
                     'name' => trim(
-                        ($session->shipping_address['first_name'] ?? '') . ' ' .
+                        ($session->shipping_address['first_name'] ?? '').' '.
                         ($session->shipping_address['last_name'] ?? '')
                     ),
                 ],
@@ -154,9 +194,9 @@ class TabbyService
             'lang' => 'en',
             'merchant_code' => $config['merchant_code'] ?? 'default',
             'merchant_urls' => [
-                'success' => config('app.url') . '/api/v1/payments/tabby/callback?status=success&session=' . $session->session_uuid,
-                'cancel' => config('app.url') . '/api/v1/payments/tabby/callback?status=cancel&session=' . $session->session_uuid,
-                'failure' => config('app.url') . '/api/v1/payments/tabby/callback?status=failure&session=' . $session->session_uuid,
+                'success' => PaymentReturnUrls::url('tabby', 'success'),
+                'cancel' => PaymentReturnUrls::url('tabby', 'cancel'),
+                'failure' => PaymentReturnUrls::url('tabby', 'failure'),
             ],
         ];
     }

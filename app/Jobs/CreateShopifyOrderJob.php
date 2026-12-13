@@ -2,10 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\InvalidStateTransitionException;
+use App\Exceptions\OrderPlacementInProgressException;
 use App\Models\CheckoutSession;
-use App\Models\ShopifyOrderMapping;
 use App\Services\Checkout\CheckoutSessionService;
-use App\Services\Shopify\ShopifyAdminService;
+use App\Services\StaffAlerts;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -25,17 +26,17 @@ class CreateShopifyOrderJob implements ShouldQueue
         private int $checkoutSessionId,
     ) {}
 
-    public function handle(ShopifyAdminService $shopifyAdmin, CheckoutSessionService $sessionService): void
+    public function handle(CheckoutSessionService $sessionService): void
     {
         $session = CheckoutSession::find($this->checkoutSessionId);
 
         if (! $session) {
             Log::error('CreateShopifyOrderJob: session not found', ['id' => $this->checkoutSessionId]);
+
             return;
         }
 
-        // Already has an order — skip
-        if ($session->shopifyOrderMapping) {
+        if ($session->isInState(CheckoutSession::STATUS_ORDER_CREATED)) {
             return;
         }
 
@@ -46,44 +47,56 @@ class CreateShopifyOrderJob implements ShouldQueue
                 'session_uuid' => $session->session_uuid,
                 'status' => $session->status,
             ]);
+
             return;
         }
 
-        $transaction = $session->paymentTransactions()->latest()->first();
+        $transaction = $session->paidTransaction();
         if (! $transaction) {
             Log::error('CreateShopifyOrderJob: no payment transaction found', [
                 'session_uuid' => $session->session_uuid,
             ]);
+
             return;
         }
 
-        $orderResult = $shopifyAdmin->createOrder($session);
-        $shopifyAdmin->markOrderAsPaid($orderResult['order_id'], $transaction);
+        // Reuses an order created on an earlier attempt; only marking it paid is retried.
+        try {
+            $mapping = $sessionService->finishOrder($session, $transaction);
+        } catch (OrderPlacementInProgressException) {
+            $this->release(30);
 
-        ShopifyOrderMapping::create([
-            'tenant_id' => $session->tenant_id,
-            'checkout_session_id' => $session->id,
-            'payment_transaction_id' => $transaction->id,
-            'shopify_order_id' => $orderResult['order_id'],
-            'shopify_order_name' => $orderResult['order_name'],
-            'shopify_order_data' => $orderResult['order_data'],
-        ]);
+            return;
+        } catch (InvalidStateTransitionException $e) {
+            Log::warning('CreateShopifyOrderJob: session moved on before the order was placed', ['session_uuid' => $session->session_uuid, 'error' => $e->getMessage()]);
 
-        $sessionService->transition($session->fresh(), CheckoutSession::STATUS_CAPTURED);
-        $sessionService->transition($session->fresh(), CheckoutSession::STATUS_ORDER_CREATED);
+            return;
+        }
 
         Log::info('CreateShopifyOrderJob: order created', [
             'session_uuid' => $session->session_uuid,
-            'shopify_order_id' => $orderResult['order_id'],
+            'order_id' => $mapping->shopify_order_id,
         ]);
     }
 
     public function failed(\Throwable $exception): void
     {
         $session = CheckoutSession::find($this->checkoutSessionId);
-        if ($session) {
-            $sessionService = app(CheckoutSessionService::class);
-            $sessionService->fail($session, 'Shopify order creation failed after retries: ' . $exception->getMessage());
+
+        // Handed to staff: a later confirm or webhook only alerts, never places a second order.
+        $handedOver = $session
+            ? app(CheckoutSessionService::class)->handOrderToStaff($session, 'Shopify order creation failed after retries: '.$exception->getMessage())
+            : null;
+
+        if ($handedOver) {
+            app(StaffAlerts::class)->send(
+                "order-failed:{$session->tenant_id}:{$session->id}",
+                'Paid checkout without an order',
+                $handedOver === CheckoutSession::REVIEW_MARK_PAID_FAILED
+                    ? "The store order {$session->shopifyOrderMapping?->shopify_order_name} for checkout {$session->session_uuid} was created but could not be marked paid after retries. The shopper has paid: mark the order paid in the store."
+                    : "The store order for checkout {$session->session_uuid} could not be created after retries. The shopper has paid: create the order by hand or refund.",
+                ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'review_reason' => $handedOver],
+            );
         }
 
         Log::error('CreateShopifyOrderJob: permanently failed', [
