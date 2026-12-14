@@ -115,6 +115,60 @@ class CountryPricingService
     }
 
     /**
+     * Whole months a plan's yearly price gives free against twelve monthly payments (14,289 a year
+     * against 1,299 a month is 1), or 0 when the saving isn't a whole number of months.
+     */
+    public function yearlyFreeMonths(float|string $monthlyPrice, float|string $yearlyPrice): int
+    {
+        $monthly = (float) $monthlyPrice;
+
+        if ($monthly <= 0) {
+            return 0;
+        }
+
+        $saved = $monthly * 12 - (float) $yearlyPrice;
+        $months = (int) round($saved / $monthly);
+
+        return $months >= 1 && abs($saved - $months * $monthly) < 1 ? $months : 0;
+    }
+
+    /**
+     * What the sign-up page shows for one plan priced in a country: both periods, the setup fee,
+     * the yearly price per month and its saving, and the first year in total for each period.
+     *
+     * @return array{monthly: float, yearly: float, setup_fee: float, yearly_per_month: float, yearly_saving_percent: int, yearly_free_months: int, first_year: array{monthly: float, yearly: float}}
+     */
+    public function planOffer(PackagePricing $pricing): array
+    {
+        $monthly = (float) $pricing->monthly_price;
+        $yearly = (float) $pricing->yearly_price;
+        $setupFee = (float) $pricing->setup_fee;
+
+        return [
+            'monthly' => $monthly,
+            'yearly' => $yearly,
+            'setup_fee' => $setupFee,
+            'yearly_per_month' => round($yearly / 12, 2),
+            'yearly_saving_percent' => $this->yearlySavingPercent($monthly, $yearly),
+            'yearly_free_months' => $this->yearlyFreeMonths($monthly, $yearly),
+            'first_year' => [
+                'monthly' => $monthly * 12 + $setupFee,
+                'yearly' => $yearly + $setupFee,
+            ],
+        ];
+    }
+
+    /**
+     * An amount for the sign-up page: whole amounts without decimals (1,299), others with two (185.55).
+     */
+    public static function displayAmount(float|string $amount): string
+    {
+        $amount = (float) $amount;
+
+        return number_format($amount, fmod($amount, 1.0) == 0.0 ? 0 : 2);
+    }
+
+    /**
      * An add-on's pricing for a country and billing period: the one-time price for an extra, else
      * the price for the period. Null when it can't be bought there (priced on request, inactive,
      * or not priced in the country).

@@ -252,9 +252,9 @@ class AddonExtrasTest extends TestCase
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee('AED 370.00 once')
+            ->assertSee('AED 370 one time')
             ->assertSee('AED 185.55 per hour')
-            ->assertSee('AED 99.00/month')
+            ->assertSee('AED 99 /month')
             ->assertSee('id="addon-hours-input-'.$this->extraWork->id.'"', false)
             ->assertDontSee('id="addon-hours-input-'.$this->storeAccounts->id.'"', false)
             ->assertSee('Custom integration')
@@ -263,7 +263,7 @@ class AddonExtrasTest extends TestCase
             ->assertDontSee('id="addon-toggle-'.$this->onRequest->id.'"', false)
             ->assertSee('id="addon-toggle-'.$this->storeAccounts->id.'"', false)
             ->assertDontSee('Not in AE')
-            ->assertSee('Due today (incl. one-time charges)');
+            ->assertSee('Due today');
     }
 
     #[DataProvider('periods')]

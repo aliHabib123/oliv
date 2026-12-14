@@ -4,15 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Package extends Model
 {
     protected $fillable = [
         'name',
+        'slug',
         'description',
         'price',
         'features',
         'is_active',
+        'is_popular',
         'sort_order',
     ];
 
@@ -20,7 +23,29 @@ class Package extends Model
         'price' => 'decimal:2',
         'features' => 'array',
         'is_active' => 'boolean',
+        'is_popular' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // Sign-up links name the plan (/subscriptions?plan=growth); a new plan gets one from its name.
+        static::creating(function (Package $package) {
+            if (blank($package->slug)) {
+                $slug = Str::slug((string) $package->name) ?: 'plan';
+                $package->slug = static::where('slug', $slug)->exists() ? $slug.'-'.Str::lower(Str::random(4)) : $slug;
+            }
+        });
+    }
+
+    /**
+     * The plan's features, one line each, in the order shown on the sign-up page.
+     *
+     * @return list<string>
+     */
+    public function featureList(): array
+    {
+        return array_values(array_filter(array_map('strval', $this->features ?? []), 'filled'));
+    }
 
     public function subscriptions(): HasMany
     {

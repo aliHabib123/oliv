@@ -13,6 +13,7 @@ use App\Services\Billing\StripeWebhookHandler;
 use App\Services\Billing\SubscriptionActivation;
 use App\Services\CountryPricingService;
 use App\Support\Onboarding\OnboardingLink;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -36,18 +37,18 @@ class SubscriptionController extends Controller
         $countries = $this->pricingService->getActiveCountries();
         $country = $this->pricingService->getCountry($currentCountry);
 
-        // Active plans priced in this country; the one asked for (?plan=id), else the first.
-        $plans = Package::where('is_active', true)
-            ->with(['pricing' => fn ($query) => $query->where('country_code', $currentCountry)->active()])
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get()
-            ->filter(fn (Package $plan) => $plan->pricing->isNotEmpty());
-        $package = $plans->firstWhere('id', (int) $request->query('plan')) ?? $plans->first();
+        // Active plans priced in this country, each with what its card shows.
+        $plans = $this->offeredPlans($currentCountry);
+        $offers = $plans->mapWithKeys(fn (Package $plan) => [$plan->id => $this->pricingService->planOffer($plan->pricing->first())]);
 
-        $packagePricing = $package ? $this->pricingService->getPackagePricing($package, $currentCountry, 'monthly') : null;
-        $yearlyPricing = $package ? $this->pricingService->getPackagePricing($package, $currentCountry, 'yearly') : null;
-        $yearlySaving = $package ? $this->pricingService->yearlySavingPercent($packagePricing['price'], $yearlyPricing['price']) : 0;
+        // The plan and period asked for (?plan=growth or ?plan=<id>, ?billing=yearly, or the
+        // form sent back with errors), else the popular plan (or the first) paid monthly.
+        $asked = (string) ($request->old('package_id') ?? $request->query('plan', ''));
+        $package = $plans->first(fn (Package $plan) => $asked !== '' && ($plan->slug === strtolower($asked) || (string) $plan->id === $asked))
+            ?? $plans->firstWhere('is_popular', true)
+            ?? $plans->first();
+        $period = $request->old('billing_period', $request->query('billing'));
+        $billingPeriod = in_array($period, ['monthly', 'yearly'], true) ? $period : 'monthly';
 
         // Add-ons buyable in this country (null price = not buyable there), and those priced on request.
         $addonPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'monthly');
@@ -56,22 +57,44 @@ class SubscriptionController extends Controller
             ->filter(fn (Addon $addon) => $addon->priced_on_request || isset($addonPricing[$addon->id]))
             ->values();
 
+        // Extras chosen before the form came back with errors: addon id => quantity.
+        $selectedAddons = collect((array) $request->old('selected_addons', []))
+            ->filter(fn ($quantity, $addonId) => isset($addonPricing[$addonId]) && is_numeric($quantity))
+            ->map(fn ($quantity) => (int) $quantity)
+            ->all();
+
         $currencySymbol = $country?->symbol ?? '';
 
         return view('subscriptions.index', compact(
             'plans',
+            'offers',
             'package',
+            'billingPeriod',
             'addons',
+            'selectedAddons',
             'countries',
             'currentCountry',
             'country',
-            'packagePricing',
-            'yearlyPricing',
-            'yearlySaving',
             'addonPricing',
             'addonYearlyPricing',
             'currencySymbol'
         ));
+    }
+
+    /**
+     * Active plans priced in a country, in their order, each with only that country's active pricing.
+     *
+     * @return Collection<int, Package>
+     */
+    private function offeredPlans(string $countryCode): Collection
+    {
+        return Package::where('is_active', true)
+            ->with(['pricing' => fn ($query) => $query->where('country_code', $countryCode)->active()])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Package $plan) => $plan->pricing->isNotEmpty())
+            ->values();
     }
 
     /**
@@ -98,7 +121,7 @@ class SubscriptionController extends Controller
     public function subscribe(Request $request)
     {
         $validated = $request->validate([
-            'package_id' => 'required|exists:packages,id',
+            'package_id' => 'required|integer',
             'full_name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'country_code' => 'required|string|max:10',
@@ -116,6 +139,13 @@ class SubscriptionController extends Controller
         // Validate pricing country exists
         if (! $this->pricingService->isValidCountry($validated['pricing_country'])) {
             return back()->withErrors(['pricing_country' => 'Invalid country selected']);
+        }
+
+        // Only a plan on offer can be bought: active and priced in the pricing country.
+        if (! $this->offeredPlans($validated['pricing_country'])->contains('id', (int) $validated['package_id'])) {
+            throw ValidationException::withMessages([
+                'package_id' => 'This plan isn\'t available in your region. Please choose another plan.',
+            ]);
         }
 
         $selectedAddons = $this->selectedAddons($validated['selected_addons'] ?? [], $validated['pricing_country'], $validated['billing_period']);

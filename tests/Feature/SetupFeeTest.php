@@ -27,7 +27,7 @@ class SetupFeeTest extends TestCase
             'name' => 'One price. Everything included.',
             'description' => 'Design, build, launch and ongoing support.',
             'price' => 1299,
-            'features' => ['Native iOS & Android apps' => ''],
+            'features' => ['Native iOS & Android apps'],
             'is_active' => true,
         ]);
 
@@ -71,9 +71,9 @@ class SetupFeeTest extends TestCase
         $this->withSession(['country' => 'AE'])
             ->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee('Plus one-time set-up fee:')
-            ->assertSee('AED 1,500')
-            ->assertSee('AED 2,799')
+            ->assertSee('+ AED 1,500 setup, one time')
+            ->assertSee('Native iOS &amp; Android apps', false)
+            ->assertSee('<strong id="due-today">AED 2,799</strong>', false)
             ->assertSee('No commissions on sales. No hidden fees. One simple 12 month term.')
             ->assertSee('After your first 12 months, cancel with 30 days notice.');
     }
@@ -85,7 +85,8 @@ class SetupFeeTest extends TestCase
         $this->withSession(['country' => 'AE'])
             ->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertDontSee('Plus one-time set-up fee:')
-            ->assertDontSee('Due today');
+            ->assertDontSee('setup, one time')
+            ->assertSee('id="summary-setup-line" hidden', false)
+            ->assertSee('<strong id="due-today">AED 1,299</strong>', false);
     }
 }

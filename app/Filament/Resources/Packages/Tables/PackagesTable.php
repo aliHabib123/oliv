@@ -18,9 +18,16 @@ class PackagesTable
                     ->searchable()
                     ->sortable(),
 
+                Tables\Columns\TextColumn::make('slug')
+                    ->label('Link name'),
+
                 Tables\Columns\TextColumn::make('price')
                     ->money('USD')
                     ->sortable(),
+
+                Tables\Columns\IconColumn::make('is_popular')
+                    ->boolean()
+                    ->label('Most popular'),
 
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean()
