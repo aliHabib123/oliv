@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AddonUnit;
 use App\Filament\Resources\AddonPricings\Pages\CreateAddonPricing;
+use App\Filament\Resources\Addons\Pages\ListAddons;
 use App\Filament\Resources\PackagePricings\Pages\CreatePackagePricing;
 use App\Models\Addon;
 use App\Models\AddonPricing;
@@ -51,7 +53,7 @@ class PlansSeederTest extends TestCase
                 'pricing' => $plan->pricing()->orderBy('country_code')->get(['country_code', 'monthly_price', 'yearly_price', 'setup_fee', 'is_active'])->toArray(),
             ])->all(),
             'addons' => Addon::orderBy('key')->get()->map(fn (Addon $addon) => [
-                ...$addon->only(['key', 'name', 'description', 'priced_on_request', 'is_active']),
+                ...$addon->only(['key', 'name', 'description', 'priced_on_request', 'is_active', 'sort_order']),
                 'billing_type' => $addon->billing_type->value,
                 'unit' => $addon->unit?->value,
                 'pricing' => $addon->countryPricing()->orderBy('country_code')->get(['country_code', 'price', 'monthly_price', 'yearly_price', 'is_active'])->toArray(),
@@ -90,11 +92,18 @@ class PlansSeederTest extends TestCase
         $this->assertSame([185.0, 370.0, 185.0], $extras->map(fn (Addon $addon) => (float) $addon->getPricingForCountry('AE')->price)->all());
         $this->assertSame('We open your Apple and Google accounts for you. Apple and Google fees are paid by you.', $extras[1]->description);
 
+        $this->assertSame([1, 2, 3], $extras->pluck('sort_order')->all());
+
         $onRequest = Addon::where('priced_on_request', true)->orderBy('id')->get();
         $this->assertSame(
             ['Advanced push notifications', 'Watermark removal', 'WhatsApp support', 'Custom integrations', 'Splash screen and home page design'],
             $onRequest->pluck('name')->all(),
         );
+        $this->assertSame([4, 5, 6, 7, 8], $onRequest->pluck('sort_order')->all());
+        // Not billed until a price is agreed: one-time, bought once, never recurring.
+        $this->assertTrue($onRequest->every(fn (Addon $addon) => $addon->isOneTime() && $addon->unit === AddonUnit::Once));
+
+        $this->assertSame(['AE'], Country::where('is_active', true)->pluck('code')->all());
         $this->assertSame(0, AddonPricing::whereIn('addon_id', $onRequest->modelKeys())->count());
         $this->assertSame(8, Addon::count());
     }
@@ -145,9 +154,10 @@ class PlansSeederTest extends TestCase
 
         $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
             ->expectsOutput('Country AE: unchanged')
+            ->expectsOutput('Country US: updated (is_active)')
             ->expectsOutput('Plan Growth: updated (name, description, features, is_active, sort_order, is_popular)')
             ->expectsOutput('Plan Growth AE price: created')
-            ->expectsOutput('Add-on Extra work: updated (name, description, unit)')
+            ->expectsOutput('Add-on Extra work: updated (name, description, unit, sort_order)')
             ->expectsOutput('Plan One price. Everything included. (one-price-everything-included): deleted, with 1 subscription')
             ->expectsOutput('Add-on Loyalty program: deleted, with 1 client add-on; 1 purchase kept without it')
             ->expectsOutput('Add-on No key: deleted, with 0 client add-ons; 0 purchases kept without it')
@@ -171,10 +181,11 @@ class PlansSeederTest extends TestCase
         $this->assertNull($purchase->addon_id);
         $this->assertSame(['Loyalty program', '370.00'], [$purchase->addon_name, $purchase->amount]);
 
-        // Prices outside AE stay, switched off; the US country row is left alone.
+        // Prices outside AE stay, switched off, and so does the US.
         $this->assertFalse($growthUs->refresh()->is_active);
         $this->assertFalse($extraWorkUs->refresh()->is_active);
-        $this->assertTrue($us->refresh()->is_active);
+        $this->assertFalse($us->refresh()->is_active);
+        $this->assertSame(['United States', 'USD', '$'], [$us->name, $us->currency, $us->symbol]);
     }
 
     public function test_a_second_run_changes_and_deletes_nothing(): void
@@ -185,6 +196,7 @@ class PlansSeederTest extends TestCase
         $ids = [Package::orderBy('id')->pluck('id')->all(), Addon::orderBy('id')->pluck('id')->all(), PackagePricing::orderBy('id')->pluck('id')->all(), AddonPricing::orderBy('id')->pluck('id')->all()];
 
         $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
+            ->expectsOutput('Country SA: unchanged')
             ->expectsOutput('Plan Starter: unchanged')
             ->expectsOutput('Plan Scale AE price: unchanged')
             ->expectsOutput('Add-on Extra store review round AE price: unchanged')
@@ -210,6 +222,7 @@ class PlansSeederTest extends TestCase
 
     public function test_the_sign_up_page_shows_the_seeded_plans_and_extras(): void
     {
+        Country::create(['code' => 'SA', 'name' => 'Saudi Arabia', 'currency' => 'SAR', 'symbol' => 'ر.س', 'is_active' => true, 'sort_order' => 3]);
         $this->seedPlans();
 
         $this->get(route('subscriptions.index'))
@@ -228,10 +241,25 @@ class PlansSeederTest extends TestCase
                 'Everything in Growth, plus',
                 '<li><strong>50,000</strong> monthly users</li>',
             ], false)
-            ->assertSeeInOrder(['Extra work', 'We open your store accounts', 'Extra store review round'])
-            ->assertSee('Splash screen and home page design')
+            ->assertSeeInOrder(['Extra work', 'We open your store accounts', 'Extra store review round', 'Advanced push notifications', 'Splash screen and home page design'])
+            ->assertDontSee('id="country-selector"', false)
             ->assertSee('<span class="yc-plan-badge">Most popular</span>', false)
             ->assertDontSee('د.إ');
+    }
+
+    public function test_add_ons_are_listed_in_staff_order(): void
+    {
+        $this->seedPlans();
+        Addon::where('key', 'store_review_round')->update(['sort_order' => 0]);
+
+        $this->get(route('subscriptions.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['Extra store review round', 'Extra work', 'We open your store accounts']);
+
+        $this->actingAs($this->makeStaff());
+        Livewire::test(ListAddons::class)
+            ->assertCanSeeTableRecords(Addon::ordered()->get(), inOrder: true)
+            ->assertTableColumnExists('sort_order');
     }
 
     public function test_staff_pricing_forms_show_the_on_screen_currency_label(): void

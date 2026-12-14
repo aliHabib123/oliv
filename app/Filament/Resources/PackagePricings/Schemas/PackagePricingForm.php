@@ -59,16 +59,6 @@ class PackagePricingForm
                     ->prefix(fn ($get) => self::priceLabel($get))
                     ->helperText('Charged once with the first payment. 0 for no setup fee'),
 
-                TextInput::make('stripe_monthly_price_id')
-                    ->label('Stripe Monthly Price ID')
-                    ->maxLength(255)
-                    ->helperText('From Stripe dashboard'),
-
-                TextInput::make('stripe_yearly_price_id')
-                    ->label('Stripe Yearly Price ID')
-                    ->maxLength(255)
-                    ->helperText('From Stripe dashboard'),
-
                 Toggle::make('is_active')
                     ->label('Active')
                     ->default(true)

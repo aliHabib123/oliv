@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * Run on production with `php artisan db:seed --class=PlansSeeder --force`; not part of
  * DatabaseSeeder. Plans are matched on slug and add-ons on key, so a second run changes nothing.
  * Every other plan and add-on is deleted, with its subscriptions and client add-ons (purchases
- * keep their history without the add-on), and prices outside AE are switched off.
+ * keep their history without the add-on), and every other country and its prices are switched off.
  */
 class PlansSeeder extends Seeder
 {
@@ -73,14 +73,14 @@ class PlansSeeder extends Seeder
         ],
     ];
 
-    /** One-time extras: key => name, unit, AE price, description. */
+    /** One-time extras, in the design's order: key => name, unit, AE price, description. */
     public const EXTRAS = [
         'extra_work' => ['Extra work', AddonUnit::Hour, 185, 'Banners, images, texts and features made just for you.'],
         'store_accounts' => ['We open your store accounts', AddonUnit::Once, 370, 'We open your Apple and Google accounts for you. Apple and Google fees are paid by you.'],
         'store_review_round' => ['Extra store review round', AddonUnit::Hour, 185, 'Only when a store rejects your app because of your own content, such as text or images.'],
     ];
 
-    /** Add-ons priced on request (no prices): key => name. */
+    /** Add-ons priced on request (no prices), listed after the extras: key => name. */
     public const ON_REQUEST = [
         'advanced_push' => 'Advanced push notifications',
         'watermark_removal' => 'Watermark removal',
@@ -97,7 +97,7 @@ class PlansSeeder extends Seeder
         $this->report = [];
 
         DB::transaction(function () {
-            $this->seedCountry();
+            $this->seedCountries();
             $this->seedPlans();
             $this->seedExtras();
             $this->seedOnRequest();
@@ -110,7 +110,8 @@ class PlansSeeder extends Seeder
         }
     }
 
-    private function seedCountry(): void
+    /** Prices are in AED only: AE is the one active country. */
+    private function seedCountries(): void
     {
         $country = Country::firstOrNew(['code' => self::COUNTRY]);
 
@@ -120,6 +121,11 @@ class PlansSeeder extends Seeder
 
         $country->is_active = true;
         $this->save($country, 'Country '.self::COUNTRY);
+
+        foreach (Country::where('code', '!=', self::COUNTRY)->orderBy('code')->get() as $other) {
+            $other->is_active = false;
+            $this->save($other, "Country {$other->code}");
+        }
     }
 
     private function seedPlans(): void
@@ -149,7 +155,8 @@ class PlansSeeder extends Seeder
 
     private function seedExtras(): void
     {
-        foreach (self::EXTRAS as $key => [$name, $unit, $price, $description]) {
+        foreach (array_keys(self::EXTRAS) as $i => $key) {
+            [$name, $unit, $price, $description] = self::EXTRAS[$key];
             $addon = Addon::firstOrNew(['key' => $key]);
             $addon->fill([
                 'name' => $name,
@@ -158,6 +165,7 @@ class PlansSeeder extends Seeder
                 'unit' => $unit,
                 'priced_on_request' => false,
                 'is_active' => true,
+                'sort_order' => $i + 1,
             ]);
             $this->save($addon, "Add-on {$name}");
 
@@ -170,9 +178,18 @@ class PlansSeeder extends Seeder
 
     private function seedOnRequest(): void
     {
-        foreach (self::ON_REQUEST as $key => $name) {
+        foreach (array_keys(self::ON_REQUEST) as $i => $key) {
+            $name = self::ON_REQUEST[$key];
             $addon = Addon::firstOrNew(['key' => $key]);
-            $addon->fill(['name' => $name, 'priced_on_request' => true, 'is_active' => true]);
+            // Not billed until a price is agreed; one-time, so the Extras page lists it to ask for one.
+            $addon->fill([
+                'name' => $name,
+                'billing_type' => AddonBillingType::OneTime,
+                'unit' => AddonUnit::Once,
+                'priced_on_request' => true,
+                'is_active' => true,
+                'sort_order' => count(self::EXTRAS) + $i + 1,
+            ]);
             $this->save($addon, "Add-on {$name} (on request)");
 
             // Priced on request means no price in any country.

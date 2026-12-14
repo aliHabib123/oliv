@@ -53,8 +53,10 @@ class AddonController extends Controller
 
         $addons = TenantAddon::where('tenant_id', $tenant->id)
             ->where('status', 'active')
-            ->with('addon:id,name,key,description')
+            ->with('addon:id,name,key,description,sort_order')
             ->get()
+            ->sortBy(fn (TenantAddon $tenantAddon) => [$tenantAddon->addon->sort_order, $tenantAddon->addon->id])
+            ->values()
             ->map(function ($tenantAddon) {
                 return [
                     'id' => $tenantAddon->addon->id,

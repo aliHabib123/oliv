@@ -40,6 +40,10 @@ class AddonsTable
                     ->boolean()
                     ->label('Active'),
 
+                Tables\Columns\TextColumn::make('sort_order')
+                    ->numeric()
+                    ->sortable(),
+
                 Tables\Columns\TextColumn::make('creator.name')
                     ->label('Created By')
                     ->sortable(),
@@ -68,6 +72,6 @@ class AddonsTable
                     DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('created_at', 'desc');
+            ->defaultSort(fn ($query) => $query->ordered());
     }
 }

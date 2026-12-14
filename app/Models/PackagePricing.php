@@ -15,8 +15,6 @@ class PackagePricing extends Model
         'monthly_price',
         'yearly_price',
         'setup_fee',
-        'stripe_monthly_price_id',
-        'stripe_yearly_price_id',
         'is_active',
     ];
 
@@ -59,14 +57,6 @@ class PackagePricing extends Model
     public function getPriceForPeriod(string $billingPeriod): float
     {
         return $billingPeriod === 'yearly' ? (float) $this->yearly_price : (float) $this->monthly_price;
-    }
-
-    /**
-     * Get Stripe price ID for specific billing period
-     */
-    public function getStripePriceId(string $billingPeriod): ?string
-    {
-        return $billingPeriod === 'yearly' ? $this->stripe_yearly_price_id : $this->stripe_monthly_price_id;
     }
 
     /**

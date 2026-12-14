@@ -15,8 +15,6 @@ class AddonPricing extends Model
         'price',
         'monthly_price',
         'yearly_price',
-        'stripe_monthly_price_id',
-        'stripe_yearly_price_id',
         'is_active',
     ];
 
@@ -32,7 +30,7 @@ class AddonPricing extends Model
         // One-time add-ons have one price; recurring ones a monthly and a yearly price.
         static::saving(function (AddonPricing $pricing) {
             if ($pricing->addon?->isOneTime()) {
-                $pricing->fill(['monthly_price' => null, 'yearly_price' => null, 'stripe_monthly_price_id' => null, 'stripe_yearly_price_id' => null]);
+                $pricing->fill(['monthly_price' => null, 'yearly_price' => null]);
             } else {
                 $pricing->price = null;
             }
@@ -75,14 +73,6 @@ class AddonPricing extends Model
         }
 
         return $billingPeriod === 'yearly' ? $this->yearly_price : $this->monthly_price;
-    }
-
-    /**
-     * Get Stripe price ID for specific billing period
-     */
-    public function getStripePriceId(string $billingPeriod): ?string
-    {
-        return $billingPeriod === 'yearly' ? $this->stripe_yearly_price_id : $this->stripe_monthly_price_id;
     }
 
     /**

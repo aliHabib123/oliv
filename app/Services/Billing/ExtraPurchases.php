@@ -49,7 +49,7 @@ class ExtraPurchases
         return Addon::where('is_active', true)
             ->where('billing_type', AddonBillingType::OneTime)
             ->with(['countryPricing' => fn ($query) => $query->where('country_code', $country)->active()->with('country')])
-            ->orderBy('name')
+            ->ordered()
             ->get()
             ->map(fn (Addon $addon) => ['addon' => $addon, 'pricing' => $this->pricing->getAddonPricing($addon, $country, 'monthly')])
             ->filter(fn (array $offer) => $offer['addon']->priced_on_request || $offer['pricing'])

@@ -24,6 +24,7 @@ class Addon extends Model
         'unit',
         'priced_on_request',
         'is_active',
+        'sort_order',
         'created_by',
     ];
 
@@ -32,6 +33,7 @@ class Addon extends Model
         'unit' => AddonUnit::class,
         'priced_on_request' => 'boolean',
         'is_active' => 'boolean',
+        'sort_order' => 'integer',
     ];
 
     protected $attributes = [
@@ -44,6 +46,12 @@ class Addon extends Model
         static::saving(function (Addon $addon) {
             $addon->unit = $addon->isOneTime() ? ($addon->unit ?? AddonUnit::Once) : null;
         });
+    }
+
+    /** In the order staff set (sort_order), as listed on the sign-up and Extras pages. */
+    public function scopeOrdered($query)
+    {
+        return $query->orderBy('sort_order')->orderBy('id');
     }
 
     public function isOneTime(): bool

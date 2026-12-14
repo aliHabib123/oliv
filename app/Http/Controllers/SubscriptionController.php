@@ -63,7 +63,7 @@ class SubscriptionController extends Controller
         // Add-ons buyable in this country (null price = not buyable there), and those priced on request.
         $addonPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'monthly');
         $addonYearlyPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'yearly');
-        $addons = Addon::where('is_active', true)->orderBy('id')->get()
+        $addons = Addon::where('is_active', true)->ordered()->get()
             ->filter(fn (Addon $addon) => $addon->priced_on_request || isset($addonPricing[$addon->id]))
             ->values();
 

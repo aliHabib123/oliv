@@ -58,18 +58,6 @@ class AddonPricingForm
                     ->prefix(fn (Get $get) => self::priceLabel($get))
                     ->helperText('Usually same as monthly × 12'),
 
-                TextInput::make('stripe_monthly_price_id')
-                    ->label('Stripe Monthly Price ID')
-                    ->maxLength(255)
-                    ->hidden(fn (Get $get) => self::isOneTime($get))
-                    ->helperText('From Stripe dashboard'),
-
-                TextInput::make('stripe_yearly_price_id')
-                    ->label('Stripe Yearly Price ID')
-                    ->maxLength(255)
-                    ->hidden(fn (Get $get) => self::isOneTime($get))
-                    ->helperText('From Stripe dashboard'),
-
                 Toggle::make('is_active')
                     ->label('Active')
                     ->default(true)

@@ -382,6 +382,27 @@ class ExtrasPageTest extends TestCase
             ->assertJsonMissingPath('addons.0.price');
     }
 
+    public function test_the_extras_page_and_the_app_api_list_add_ons_in_staff_order(): void
+    {
+        // Neither by name nor by id.
+        $this->storeAccounts->update(['sort_order' => 1]);
+        $this->onRequest->update(['sort_order' => 2]);
+        $this->extraWork->update(['sort_order' => 3]);
+        $this->loyalty->update(['sort_order' => 4]);
+
+        $this->actingAs($this->owner)->get('/admin/extras')
+            ->assertOk()
+            ->assertSeeInOrder(['We open your store accounts', 'Custom integration', 'Extra work']);
+
+        TenantAddon::create(['tenant_id' => $this->tenant->id, 'addon_id' => $this->loyalty->id, 'status' => 'active', 'subscribed_at' => now()]);
+        TenantAddon::create(['tenant_id' => $this->tenant->id, 'addon_id' => $this->onRequest->id, 'status' => 'active', 'subscribed_at' => now()]);
+
+        $this->getJson('/api/v1/addons', ['X-App-Key' => $this->tenant->app_key])
+            ->assertOk()
+            ->assertJsonPath('addons.0.id', $this->onRequest->id)
+            ->assertJsonPath('addons.1.id', $this->loyalty->id);
+    }
+
     private function completeWebhook(string $sessionId, int $amount, int $quantity, Addon $addon, string $eventId): void
     {
         $this->postStripeWebhook('checkout.session.completed', $this->stripeSession($sessionId, $amount, $quantity, $addon), $eventId)->assertOk();

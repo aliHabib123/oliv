@@ -48,16 +48,6 @@ class PackagePricingsTable
                     ->money(fn ($record) => $record->country->currency ?? 'USD')
                     ->sortable(),
 
-                TextColumn::make('stripe_monthly_price_id')
-                    ->label('Stripe Monthly ID')
-                    ->limit(20)
-                    ->toggleable(isToggledHiddenByDefault: true),
-
-                TextColumn::make('stripe_yearly_price_id')
-                    ->label('Stripe Yearly ID')
-                    ->limit(20)
-                    ->toggleable(isToggledHiddenByDefault: true),
-
                 IconColumn::make('is_active')
                     ->label('Active')
                     ->boolean()

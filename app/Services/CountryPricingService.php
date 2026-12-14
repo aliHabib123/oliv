@@ -55,7 +55,6 @@ class CountryPricingService
         }
 
         $price = $billingPeriod === 'yearly' ? $pricing->yearly_price : $pricing->monthly_price;
-        $stripePriceId = $pricing->getStripePriceId($billingPeriod);
 
         return [
             'price' => $price,
@@ -64,7 +63,6 @@ class CountryPricingService
             'currency' => $pricing->country->currency,
             'symbol' => $pricing->country->symbol,
             'label' => $pricing->country->priceLabel(),
-            'stripe_price_id' => $stripePriceId,
             'billing_period' => $billingPeriod,
         ];
     }
@@ -203,7 +201,6 @@ class CountryPricingService
             'currency' => $pricing->country->currency,
             'symbol' => $pricing->country->symbol,
             'label' => $pricing->country->priceLabel(),
-            'stripe_price_id' => $addon->isOneTime() ? null : $pricing->getStripePriceId($billingPeriod),
             'billing_period' => $billingPeriod,
             'one_time' => $addon->isOneTime(),
             'hourly' => $addon->isHourly(),

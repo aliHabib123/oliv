@@ -78,6 +78,12 @@ class AddonForm
                 Forms\Components\Toggle::make('is_active')
                     ->label('Active')
                     ->default(true),
+
+                Forms\Components\TextInput::make('sort_order')
+                    ->numeric()
+                    ->default(0)
+                    ->minValue(0)
+                    ->helperText('Lower numbers come first on the sign-up and Extras pages.'),
             ]);
     }
 
