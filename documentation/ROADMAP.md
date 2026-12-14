@@ -467,12 +467,12 @@ Extras (one-time, bought at sign-up or again any time from the dashboard): Extra
 - [x] Tests: each plan and period reaches Checkout with the right amount; query preselect; an inactive plan is refused. Screenshots in the card notes
 
 **7.4 Plans seeder for production `[API]`** — Ali, 14 Dec; needs 7.1, 7.2, 7.3
-- [ ] `PlansSeeder`, run on prod with `php artisan db:seed --class=PlansSeeder --force`: creates or updates Starter, Growth and Scale (name, description, features, sort order, AE prices from the table above), the three extras with their AE one-time prices, and the five priced-on-request add-ons
-- [ ] Deletes every other package and add-on (the placeholders), with their test subscriptions and client add-ons (Ali: prod has test data only); switches off plan and add-on pricing for countries other than AE; runs in one transaction and prints what it created, updated and deleted
-- [ ] The staff Plan pricing hint "Usually 30% off monthly price × 12" is reworded (the real saving is per plan, about 8%) (from 7.1 QA); the staff pricing forms show `Country::priceLabel()` instead of the stored symbol (from 7.3 QA)
-- [ ] Seed with `slug` (starter/growth/scale), `is_popular` (Growth only) and `features` as a plain list in the design's order (7.3 schema)
-- [ ] Safe to run again (same result on a second run); not called from `DatabaseSeeder`; the deploy step is added to `documentation/LAUNCH_CHECKLIST.md`
-- [ ] Tests: fresh database, database with placeholders and a test subscription, and a second run
+- [x] `PlansSeeder`, run on prod with `php artisan db:seed --class=PlansSeeder --force`: creates or updates Starter, Growth and Scale (name, description, features, sort order, AE prices from the table above), the three extras with their AE one-time prices, and the five priced-on-request add-ons
+- [x] Deletes every other package and add-on (the placeholders), with their test subscriptions and client add-ons (Ali: prod has test data only); switches off plan and add-on pricing for countries other than AE; runs in one transaction and prints what it created, updated and deleted
+- [x] The staff Plan pricing hint "Usually 30% off monthly price × 12" is reworded (the real saving is per plan, about 8%) (from 7.1 QA); the staff pricing forms show `Country::priceLabel()` instead of the stored symbol (from 7.3 QA)
+- [x] Seed with `slug` (starter/growth/scale), `is_popular` (Growth only) and `features` as a plain list in the design's order (7.3 schema)
+- [x] Safe to run again (same result on a second run); not called from `DatabaseSeeder`; the deploy step is added to `documentation/LAUNCH_CHECKLIST.md`
+- [x] Tests: fresh database, database with placeholders and a test subscription, and a second run
 
 ---
 
