@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Filament\Resources\PackagePricings\Pages\CreatePackagePricing;
 use App\Filament\Resources\PackagePricings\Pages\ListPackagePricings;
 use App\Http\Controllers\SubscriptionController;
+use App\Models\Addon;
+use App\Models\AddonPricing;
 use App\Models\Country;
 use App\Models\Package;
 use App\Models\PackagePricing;
@@ -13,6 +15,7 @@ use App\Models\Tenant;
 use App\Services\Billing\StripeBilling;
 use App\Services\CountryPricingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -95,6 +98,77 @@ class PlanPricingTest extends TestCase
 
         $this->assertCount(2, $this->checkout($this->signUp($this->starter, 'monthly'))['line_items']);
         $this->assertCount(1, $this->checkout($this->signUp($this->growth, 'monthly'))['line_items']);
+    }
+
+    public static function decimalPeriods(): array
+    {
+        return [
+            'monthly' => ['monthly', 1999, 1799],
+            'yearly' => ['yearly', 6499, 6599],
+        ];
+    }
+
+    #[DataProvider('decimalPeriods')]
+    public function test_decimal_prices_reach_stripe_in_exact_cents(string $period, int $planAmount, int $addonAmount): void
+    {
+        $plan = Package::create(['name' => 'Decimal', 'description' => '', 'price' => 0, 'features' => [], 'is_active' => true]);
+        // Amounts that a cast without rounding cuts a cent off (19.99 * 100 = 1998.9999...).
+        $this->price($plan, 'AE', 19.99, 64.99, 18.99);
+        $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'price' => 17.99, 'is_active' => true]);
+        AddonPricing::create(['addon_id' => $addon->id, 'country_code' => 'AE', 'monthly_price' => 17.99, 'yearly_price' => 65.99, 'is_active' => true]);
+
+        [$planLine, $addonLine, $setupFee] = $this->checkout($this->signUp($plan, $period, 'AE', [$addon->id]))['line_items'];
+
+        $this->assertSame($planAmount, $planLine['price_data']['unit_amount']);
+        $this->assertSame($addonAmount, $addonLine['price_data']['unit_amount']);
+        $this->assertSame(1899, $setupFee['price_data']['unit_amount']);
+    }
+
+    public function test_the_yearly_discount_is_the_plans_own(): void
+    {
+        // Starter: 12 x 1,299 = 15,588 a year against 14,289 yearly, 8% off; Growth 2,499 / 27,489, 8% off.
+        $this->price($this->growth, 'SA', 1000, 9000);
+
+        $this->get(SubscriptionController::paymentUrl($this->signUp($this->starter, 'yearly')))
+            ->assertOk()
+            ->assertSee('Yearly discount (8%)')
+            ->assertSee('AED 1,299.00')
+            ->assertDontSee('30%');
+
+        $this->withSession(['country' => 'SA'])
+            ->get(route('subscriptions.index'))
+            ->assertOk()
+            ->assertSee('Save 25% when you switch to yearly billing!')
+            ->assertSee('Yearly discount (25%)')
+            ->assertDontSee('30%');
+    }
+
+    public function test_no_discount_is_shown_when_yearly_saves_nothing(): void
+    {
+        $this->starter->pricingFor('AE')->update(['yearly_price' => 1299 * 12]);
+
+        $this->get(SubscriptionController::paymentUrl($this->signUp($this->starter, 'yearly')))
+            ->assertOk()
+            ->assertDontSee('Yearly discount');
+
+        $this->get(route('subscriptions.index'))
+            ->assertOk()
+            ->assertDontSee('Promotional Banner', false)
+            ->assertSee('id="savings-banner" class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg hidden"', false);
+    }
+
+    public function test_sign_up_page_reads_plan_pricing_in_a_fixed_number_of_queries(): void
+    {
+        foreach (range(1, 5) as $i) {
+            $this->price(Package::create(['name' => 'Plan '.$i, 'description' => '', 'price' => 0, 'features' => [], 'is_active' => true, 'sort_order' => 10 + $i]), 'AE', 100 * $i, 1000 * $i);
+        }
+
+        DB::enableQueryLog();
+        $this->get(route('subscriptions.index'))->assertOk();
+        $pricingQueries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], '"package_pricing"'));
+
+        // One eager load for every plan, then the chosen plan's monthly and yearly price.
+        $this->assertCount(3, $pricingQueries);
     }
 
     public function test_a_plan_without_pricing_for_the_country_gives_the_friendly_error(): void
@@ -219,14 +293,14 @@ class PlanPricingTest extends TestCase
         ]);
     }
 
-    private function signUp(Package $package, string $period, string $country = 'AE'): Subscription
+    private function signUp(Package $package, string $period, string $country = 'AE', array $addons = []): Subscription
     {
         return Subscription::create([
             'tenant_id' => Tenant::create(['name' => 'Client '.$package->name, 'email' => 'owner@client.test', 'status' => 'pending_payment'])->id,
             'package_id' => $package->id,
             'billing_period' => $period,
             'country_code' => $country,
-            'selected_addons' => json_encode([]),
+            'selected_addons' => json_encode($addons),
             'status' => 'pending_payment',
             'subscribed_at' => now(),
         ]);

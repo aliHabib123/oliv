@@ -31,23 +31,24 @@ class SubscriptionController extends Controller
 
     public function index(Request $request)
     {
-        $packages = Package::where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
-
         $addons = Addon::where('is_active', true)->get();
 
         $currentCountry = $this->pricingService->getCurrentCountry();
         $countries = $this->pricingService->getActiveCountries();
         $country = $this->pricingService->getCountry($currentCountry);
 
-        // The plan asked for (?plan=id), else the first plan priced in this country.
-        $plans = $packages->filter(fn (Package $plan) => $plan->pricingFor($currentCountry));
+        // Active plans priced in this country; the one asked for (?plan=id), else the first.
+        $plans = Package::where('is_active', true)
+            ->with(['pricing' => fn ($query) => $query->where('country_code', $currentCountry)->active()])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Package $plan) => $plan->pricing->isNotEmpty());
         $package = $plans->firstWhere('id', (int) $request->query('plan')) ?? $plans->first();
 
         $packagePricing = $package ? $this->pricingService->getPackagePricing($package, $currentCountry, 'monthly') : null;
         $yearlyPricing = $package ? $this->pricingService->getPackagePricing($package, $currentCountry, 'yearly') : null;
+        $yearlySaving = $package ? $this->pricingService->yearlySavingPercent($packagePricing['price'], $yearlyPricing['price']) : 0;
 
         // Get addon pricing for current country
         $addonPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'monthly');
@@ -63,6 +64,7 @@ class SubscriptionController extends Controller
             'country',
             'packagePricing',
             'yearlyPricing',
+            'yearlySaving',
             'addonPricing',
             'currencySymbol'
         ));
@@ -190,7 +192,7 @@ class SubscriptionController extends Controller
             }
 
             $interval = $subscription->billing_period === 'yearly' ? 'year' : 'month';
-            $unitAmount = (int) ($packagePricing['price'] * 100); // Convert to cents
+            $unitAmount = $this->pricingService->minorUnits($packagePricing['price']);
             $currency = strtolower($packagePricing['currency']);
 
             // Build line items array starting with the subscription package
@@ -227,7 +229,7 @@ class SubscriptionController extends Controller
                         continue; // Skip if pricing not available
                     }
 
-                    $addonAmount = (int) ($addonPricing['price'] * 100); // Convert to cents
+                    $addonAmount = $this->pricingService->minorUnits($addonPricing['price']);
                     $addonName = $addonPricing['addon']->name;
                     $addonDescription = $addonPricing['addon']->description;
 
@@ -290,6 +292,11 @@ class SubscriptionController extends Controller
                 }
             }
 
+            // The plan's monthly price, to show the yearly discount.
+            $monthlyPricing = $subscription->billing_period === 'yearly'
+                ? $this->pricingService->getPackagePricing($subscription->package, $countryCode, 'monthly')
+                : null;
+
             return view('subscriptions.payment', [
                 'tenant' => $tenant,
                 'subscription' => $subscription,
@@ -297,10 +304,8 @@ class SubscriptionController extends Controller
                 'stripePublicKey' => config('services.stripe.key'),
                 'country' => $country,
                 'packagePricing' => $packagePricing,
-                // The plan's monthly price, to show the yearly discount.
-                'monthlyPricing' => $subscription->billing_period === 'yearly'
-                    ? $this->pricingService->getPackagePricing($subscription->package, $countryCode, 'monthly')
-                    : null,
+                'monthlyPricing' => $monthlyPricing,
+                'yearlySaving' => $monthlyPricing ? $this->pricingService->yearlySavingPercent($monthlyPricing['price'], $packagePricing['price']) : 0,
                 'addonPricingData' => $addonPricingData,
             ]);
 

@@ -51,7 +51,7 @@
                         $periodLabel = $subscription->billing_period === 'yearly' ? 'year' : 'month';
                     @endphp
 
-                    @if($subscription->billing_period === 'yearly' && $monthlyPricing)
+                    @if($subscription->billing_period === 'yearly' && $yearlySaving > 0)
                         @php
                             $monthlyTotal = $monthlyPricing['price'] * 12;
                             $discount = $monthlyTotal - $packagePricing['price'];
@@ -61,7 +61,7 @@
                             <span class="text-gray-700">{{ $currencySymbol }} {{ number_format($monthlyTotal, 2) }}</span>
                         </div>
                         <div class="flex justify-between items-center mb-2">
-                            <span class="text-green-600 text-sm">Yearly discount (30%):</span>
+                            <span class="text-green-600 text-sm">Yearly discount ({{ $yearlySaving }}%):</span>
                             <span class="text-green-600">-{{ $currencySymbol }} {{ number_format($discount, 2) }}</span>
                         </div>
                     @endif

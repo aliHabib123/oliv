@@ -52,13 +52,15 @@
                 </div>
             </div>
 
+            @if($yearlySaving > 0)
             <!-- Promotional Banner -->
             <div class="mb-6 p-3 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg">
                 <div class="flex items-center justify-center space-x-2">
                     <span class="text-lg">💰</span>
-                    <p class="text-sm text-green-700 font-semibold">Save 30% when you switch to yearly billing!</p>
+                    <p class="text-sm text-green-700 font-semibold">Save {{ $yearlySaving }}% when you switch to yearly billing!</p>
                 </div>
             </div>
+            @endif
 
             @if($package)
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -110,8 +112,8 @@
                                 </ul>
                             @endif
 
-                            <div id="savings-banner" class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-                                <p class="text-sm text-green-700 font-semibold" id="savings-text">💰 Save 30% when you switch to yearly billing!</p>
+                            <div id="savings-banner" class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg {{ $yearlySaving > 0 ? '' : 'hidden' }}">
+                                <p class="text-sm text-green-700 font-semibold" id="savings-text">💰 Save {{ $yearlySaving }}% when you switch to yearly billing!</p>
                             </div>
                         </div>
 
@@ -170,7 +172,7 @@
                             </div>
 
                             <div id="yearly-discount-line" class="hidden justify-between text-sm">
-                                <span class="text-green-600">Yearly discount (30%)</span>
+                                <span class="text-green-600">Yearly discount ({{ $yearlySaving }}%)</span>
                                 <span class="font-medium text-green-600" id="discount-amount">-{{ $currencySymbol }} 0</span>
                             </div>
 
@@ -337,6 +339,7 @@
         let isYearly = false;
         const basePrice = {{ $monthlyPrice }};
         const yearlyPrice = {{ $yearlyPrice }};
+        const yearlySaving = {{ $yearlySaving }};
         const currencySymbol = '{{ $currencySymbol }}';
         const setupFee = {{ (float) $setupFee }};
         const selectedAddons = new Set();
@@ -376,16 +379,18 @@
                 circle.style.transform = 'translateX(1.25rem)';
                 periodLabel.textContent = 'Yearly';
                 periodText.textContent = '/year';
-                savingsText.textContent = '🎉 You\'re saving 30% with yearly billing!';
-                discountLine.classList.remove('hidden');
-                discountLine.classList.add('flex');
+                savingsText.textContent = '🎉 You\'re saving ' + yearlySaving + '% with yearly billing!';
+                if (yearlySaving > 0) {
+                    discountLine.classList.remove('hidden');
+                    discountLine.classList.add('flex');
+                }
                 billingInput.value = 'yearly';
             } else {
                 toggle.style.backgroundColor = '#e5e7eb';
                 circle.style.transform = 'translateX(0.25rem)';
                 periodLabel.textContent = 'Monthly';
                 periodText.textContent = '/month';
-                savingsText.textContent = '💰 Save 30% when you switch to yearly billing!';
+                savingsText.textContent = '💰 Save ' + yearlySaving + '% when you switch to yearly billing!';
                 discountLine.classList.remove('flex');
                 discountLine.classList.add('hidden');
                 billingInput.value = 'monthly';
@@ -427,7 +432,6 @@
                 // Show fixed yearly price in order summary
                 document.getElementById('summary-base').textContent = currencySymbol + ' ' + Math.round(yearlyPrice);
 
-                // Show discount line (label may still say 30%)
                 document.getElementById('discount-amount').textContent = '-' + currencySymbol + ' ' + Math.round(effectiveDiscount);
 
                 total = yearlyPrice;

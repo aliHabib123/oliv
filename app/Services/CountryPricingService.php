@@ -86,10 +86,32 @@ class CountryPricingService
                 'product_data' => [
                     'name' => 'One-time set-up fee',
                 ],
-                'unit_amount' => (int) round($setupFee * 100),
+                'unit_amount' => $this->minorUnits($setupFee),
             ],
             'quantity' => 1,
         ];
+    }
+
+    /**
+     * An amount in Stripe's minor units (cents), rounded: 19.99 is 1999, not 1998.
+     */
+    public function minorUnits(float|string $amount): int
+    {
+        return (int) round((float) $amount * 100);
+    }
+
+    /**
+     * Whole percent a plan's yearly price saves on twelve monthly payments, or 0.
+     */
+    public function yearlySavingPercent(float|string $monthlyPrice, float|string $yearlyPrice): int
+    {
+        $twelveMonths = (float) $monthlyPrice * 12;
+
+        if ($twelveMonths <= 0 || (float) $yearlyPrice >= $twelveMonths) {
+            return 0;
+        }
+
+        return (int) round(($twelveMonths - (float) $yearlyPrice) / $twelveMonths * 100);
     }
 
     /**
@@ -133,23 +155,6 @@ class CountryPricingService
 
             return [$addon->id => $pricing];
         })->toArray();
-    }
-
-    /**
-     * Calculate price with yearly discount
-     */
-    public function calculateYearlyDiscount(float $monthlyPrice): array
-    {
-        $yearlyPrice = $monthlyPrice * 12;
-        $discountPercentage = 30; // 30% discount for yearly
-        $discountedYearlyPrice = $yearlyPrice * (1 - $discountPercentage / 100);
-
-        return [
-            'monthly_total' => $yearlyPrice,
-            'yearly_price' => $discountedYearlyPrice,
-            'discount_amount' => $yearlyPrice - $discountedYearlyPrice,
-            'discount_percentage' => $discountPercentage,
-        ];
     }
 
     /**
