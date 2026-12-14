@@ -29,35 +29,40 @@ class SubscriptionController extends Controller
         private StripeBilling $stripe,
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
         $packages = Package::where('is_active', true)
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
 
         $addons = Addon::where('is_active', true)->get();
 
-        // Get current country from session or default to US
         $currentCountry = $this->pricingService->getCurrentCountry();
         $countries = $this->pricingService->getActiveCountries();
         $country = $this->pricingService->getCountry($currentCountry);
 
-        // Get package pricing for current country
-        $packagePricing = $this->pricingService->getPackagePricing($currentCountry, 'monthly');
+        // The plan asked for (?plan=id), else the first plan priced in this country.
+        $plans = $packages->filter(fn (Package $plan) => $plan->pricingFor($currentCountry));
+        $package = $plans->firstWhere('id', (int) $request->query('plan')) ?? $plans->first();
+
+        $packagePricing = $package ? $this->pricingService->getPackagePricing($package, $currentCountry, 'monthly') : null;
+        $yearlyPricing = $package ? $this->pricingService->getPackagePricing($package, $currentCountry, 'yearly') : null;
 
         // Get addon pricing for current country
         $addonPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'monthly');
 
-        // Currency symbol for backward compatibility
-        $currencySymbol = $country ? $country->symbol : '$';
+        $currencySymbol = $country?->symbol ?? '';
 
         return view('subscriptions.index', compact(
-            'packages',
+            'plans',
+            'package',
             'addons',
             'countries',
             'currentCountry',
             'country',
             'packagePricing',
+            'yearlyPricing',
             'addonPricing',
             'currencySymbol'
         ));
@@ -177,8 +182,8 @@ class SubscriptionController extends Controller
 
         try {
             // Get country-specific pricing
-            $countryCode = $subscription->country_code ?? 'US';
-            $packagePricing = $this->pricingService->getPackagePricing($countryCode, $subscription->billing_period);
+            $countryCode = $subscription->country_code ?? $this->pricingService->defaultCountry();
+            $packagePricing = $this->pricingService->getPackagePricing($subscription->package, $countryCode, $subscription->billing_period);
 
             if (! $packagePricing) {
                 return back()->withErrors(['error' => 'Pricing not available for selected country']);
@@ -292,6 +297,10 @@ class SubscriptionController extends Controller
                 'stripePublicKey' => config('services.stripe.key'),
                 'country' => $country,
                 'packagePricing' => $packagePricing,
+                // The plan's monthly price, to show the yearly discount.
+                'monthlyPricing' => $subscription->billing_period === 'yearly'
+                    ? $this->pricingService->getPackagePricing($subscription->package, $countryCode, 'monthly')
+                    : null,
                 'addonPricingData' => $addonPricingData,
             ]);
 

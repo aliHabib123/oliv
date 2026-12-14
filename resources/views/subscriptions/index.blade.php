@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Choose Your Package - YottoCode</title>
+    <title>Choose your plan - YottoCode</title>
     @include('partials.yottocode-head')
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -28,10 +28,8 @@
             @endif
 
             @php
-                $package = $packages->first();
-                $monthlyPrice = $packagePricing ? $packagePricing['price'] : 12.99;
-                $yearlyPricing = $country ? app(\App\Services\CountryPricingService::class)->getPackagePricing($currentCountry, 'yearly') : null;
-                $yearlyPrice = $yearlyPricing ? $yearlyPricing['price'] : 109.99;
+                $monthlyPrice = $packagePricing['price'] ?? 0;
+                $yearlyPrice = $yearlyPricing['price'] ?? 0;
                 $setupFee = $packagePricing['setup_fee'] ?? 0;
             @endphp
 
@@ -62,10 +60,21 @@
                 </div>
             </div>
 
+            @if($package)
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <!-- Left Column: Billing & Add-ons -->
                 <div class="lg:col-span-2 space-y-6">
-                    @if($package)
+                        @if($plans->count() > 1)
+                            <div class="bg-white rounded-lg shadow-lg p-6 flex items-center justify-between">
+                                <h2 class="text-xl font-bold text-gray-900">Plan</h2>
+                                <select id="plan-selector" class="w-64 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent">
+                                    @foreach($plans as $plan)
+                                        <option value="{{ $plan->id }}" {{ $plan->is($package) ? 'selected' : '' }}>{{ $plan->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+
                         <!-- Billing Period Card -->
                         <div class="bg-white rounded-lg shadow-lg p-6">
                             <div class="flex justify-between items-center mb-4">
@@ -147,7 +156,6 @@
                                 <p class="text-gray-500 text-center py-8">No add-ons available at this time.</p>
                             @endif
                         </div>
-                    @endif
                 </div>
 
                 <!-- Right Column: Registration Form & Order Summary -->
@@ -157,7 +165,7 @@
 
                         <div class="space-y-3 mb-6">
                             <div class="flex justify-between text-sm">
-                                <span class="text-gray-600">{{ $package->name ?? '' }}</span>
+                                <span class="text-gray-600">{{ $package->name }}</span>
                                 <span class="font-medium text-gray-900" id="summary-base">{{ $currencySymbol }} {{ number_format($monthlyPrice, 0) }}</span>
                             </div>
 
@@ -200,7 +208,7 @@
 
                 <form action="{{ route('subscriptions.subscribe') }}" method="POST" id="registration-form">
                     @csrf
-                    <input type="hidden" name="package_id" value="{{ $package->id ?? '' }}">
+                    <input type="hidden" name="package_id" value="{{ $package->id }}">
                     <input type="hidden" name="billing_period" id="billing_period_input" value="monthly">
                     <input type="hidden" name="selected_addons" id="selected_addons_input" value="">
                     <input type="hidden" name="pricing_country" id="pricing_country_input" value="{{ $currentCountry }}">
@@ -283,6 +291,11 @@
             </div>
         </div>
     </div>
+            @else
+                <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                    <p class="text-gray-700">Our plans aren't available in this region yet. Please choose another region or contact us.</p>
+                </div>
+            @endif
 
     <footer class="bg-white text-gray-800 py-4 mt-16" style="width: 100vw; position: relative; left: 50%; right: 50%; margin-left: -50vw; margin-right: -50vw; border-top: 1px solid #e5e7eb;">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -460,7 +473,15 @@
         }
 
         // Initialize pricing on load
-        updatePricing();
+        @if($package)
+            updatePricing();
+
+            document.getElementById('plan-selector')?.addEventListener('change', function(e) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('plan', e.target.value);
+                window.location.href = url.toString();
+            });
+        @endif
 
         // Addon modal functions
         function openAddonModal(addonId) {

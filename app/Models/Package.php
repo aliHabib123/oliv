@@ -27,13 +27,19 @@ class Package extends Model
         return $this->hasMany(Subscription::class);
     }
 
-    /**
-     * Get pricing for specific country
-     */
-    public function getPricingForCountry(string $countryCode): ?PackagePricing
+    public function pricing(): HasMany
     {
-        return PackagePricing::where('country_code', $countryCode)
-            ->where('is_active', true)
+        return $this->hasMany(PackagePricing::class);
+    }
+
+    /**
+     * This plan's active pricing in one country.
+     */
+    public function pricingFor(string $countryCode): ?PackagePricing
+    {
+        return $this->pricing()
+            ->where('country_code', $countryCode)
+            ->active()
             ->first();
     }
 }

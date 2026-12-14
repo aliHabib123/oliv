@@ -5,16 +5,22 @@ namespace App\Services;
 use App\Models\Addon;
 use App\Models\AddonPricing;
 use App\Models\Country;
+use App\Models\Package;
 use App\Models\PackagePricing;
 
 class CountryPricingService
 {
     /**
-     * Get country from session or default to US
+     * Get country from session or the default pricing country
      */
     public function getCurrentCountry(): string
     {
-        return session('country', 'US');
+        return session('country', $this->defaultCountry());
+    }
+
+    public function defaultCountry(): string
+    {
+        return config('yottocode.pricing_country', 'AE');
     }
 
     /**
@@ -34,11 +40,12 @@ class CountryPricingService
     }
 
     /**
-     * Get package pricing for specific country and billing period
+     * Get a plan's pricing for specific country and billing period
      */
-    public function getPackagePricing(string $countryCode, string $billingPeriod): ?array
+    public function getPackagePricing(Package|int $package, string $countryCode, string $billingPeriod): ?array
     {
-        $pricing = PackagePricing::where('country_code', $countryCode)
+        $pricing = PackagePricing::where('package_id', $package instanceof Package ? $package->id : $package)
+            ->where('country_code', $countryCode)
             ->where('is_active', true)
             ->with('country')
             ->first();

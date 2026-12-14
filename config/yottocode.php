@@ -19,6 +19,9 @@ return [
     /* Where clients write to YottoCode: named in the app status emails and set as their reply-to. */
     'support_email' => env('YOTTOCODE_SUPPORT_EMAIL') ?: 'info@yottocode.com',
 
+    /* Country whose plan prices the sign-up page shows until the visitor picks another. */
+    'pricing_country' => env('YOTTOCODE_PRICING_COUNTRY') ?: 'AE',
+
     /*
     | Days a client's app keeps working after their first failed subscription renewal (status
     | past_due). Paying ends the grace; after it the app API answers 404 until they pay.

@@ -13,6 +13,8 @@ class SetupFeeTest extends TestCase
 {
     use RefreshDatabase;
 
+    private Package $package;
+
     private PackagePricing $pricing;
 
     protected function setUp(): void
@@ -21,7 +23,7 @@ class SetupFeeTest extends TestCase
 
         Country::create(['code' => 'AE', 'name' => 'United Arab Emirates', 'currency' => 'AED', 'symbol' => 'AED', 'is_active' => true]);
 
-        Package::create([
+        $this->package = Package::create([
             'name' => 'One price. Everything included.',
             'description' => 'Design, build, launch and ongoing support.',
             'price' => 1299,
@@ -30,6 +32,7 @@ class SetupFeeTest extends TestCase
         ]);
 
         $this->pricing = PackagePricing::create([
+            'package_id' => $this->package->id,
             'country_code' => 'AE',
             'monthly_price' => 1299,
             'yearly_price' => 10999,
@@ -40,7 +43,7 @@ class SetupFeeTest extends TestCase
 
     public function test_package_pricing_includes_setup_fee(): void
     {
-        $pricing = app(CountryPricingService::class)->getPackagePricing('AE', 'monthly');
+        $pricing = app(CountryPricingService::class)->getPackagePricing($this->package, 'AE', 'monthly');
 
         $this->assertSame(1500.0, $pricing['setup_fee']);
     }
@@ -48,7 +51,7 @@ class SetupFeeTest extends TestCase
     public function test_setup_fee_line_item_is_one_time(): void
     {
         $service = app(CountryPricingService::class);
-        $lineItem = $service->getSetupFeeLineItem($service->getPackagePricing('AE', 'yearly'));
+        $lineItem = $service->getSetupFeeLineItem($service->getPackagePricing($this->package, 'AE', 'yearly'));
 
         $this->assertSame('aed', $lineItem['price_data']['currency']);
         $this->assertSame(150000, $lineItem['price_data']['unit_amount']);
@@ -60,7 +63,7 @@ class SetupFeeTest extends TestCase
         $this->pricing->update(['setup_fee' => 0]);
         $service = app(CountryPricingService::class);
 
-        $this->assertNull($service->getSetupFeeLineItem($service->getPackagePricing('AE', 'monthly')));
+        $this->assertNull($service->getSetupFeeLineItem($service->getPackagePricing($this->package, 'AE', 'monthly')));
     }
 
     public function test_subscription_page_shows_setup_fee_and_terms(): void

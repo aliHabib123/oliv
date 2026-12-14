@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\PackagePricings\Schemas;
 
 use App\Models\Country;
+use App\Models\Package;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
+use Illuminate\Validation\Rules\Unique;
 
 class PackagePricingForm
 {
@@ -14,12 +16,23 @@ class PackagePricingForm
     {
         return $schema
             ->components([
+                Select::make('package_id')
+                    ->label('Plan')
+                    ->options(Package::orderBy('sort_order')->orderBy('id')->pluck('name', 'id'))
+                    ->required()
+                    ->searchable(),
+
                 Select::make('country_code')
                     ->label('Country')
                     ->options(Country::pluck('name', 'code'))
                     ->required()
                     ->searchable()
-                    ->reactive(),
+                    ->reactive()
+                    ->unique(
+                        ignoreRecord: true,
+                        modifyRuleUsing: fn (Unique $rule, $get) => $rule->where('package_id', $get('package_id')),
+                    )
+                    ->validationMessages(['unique' => 'This plan already has a price for this country.']),
 
                 TextInput::make('monthly_price')
                     ->label('Monthly Price')

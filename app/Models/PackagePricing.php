@@ -10,6 +10,7 @@ class PackagePricing extends Model
     protected $table = 'package_pricing';
 
     protected $fillable = [
+        'package_id',
         'country_code',
         'monthly_price',
         'yearly_price',
@@ -25,6 +26,11 @@ class PackagePricing extends Model
         'setup_fee' => 'decimal:2',
         'is_active' => 'boolean',
     ];
+
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(Package::class);
+    }
 
     public function country(): BelongsTo
     {

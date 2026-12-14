@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PackagePricings\Tables;
 
 use App\Models\Country;
+use App\Models\Package;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -18,6 +19,11 @@ class PackagePricingsTable
     {
         return $table
             ->columns([
+                TextColumn::make('package.name')
+                    ->label('Plan')
+                    ->searchable()
+                    ->sortable(),
+
                 TextColumn::make('country.name')
                     ->label('Country')
                     ->searchable()
@@ -64,6 +70,10 @@ class PackagePricingsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('package_id')
+                    ->label('Plan')
+                    ->options(Package::orderBy('sort_order')->orderBy('id')->pluck('name', 'id')),
+
                 SelectFilter::make('country_code')
                     ->label('Country')
                     ->options(Country::pluck('name', 'code'))
@@ -80,6 +90,6 @@ class PackagePricingsTable
                     DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('country.name');
+            ->defaultSort('package.name');
     }
 }

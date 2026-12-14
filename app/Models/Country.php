@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Country extends Model
 {
@@ -21,9 +20,9 @@ class Country extends Model
         'is_active' => 'boolean',
     ];
 
-    public function packagePricing(): HasOne
+    public function packagePricing(): HasMany
     {
-        return $this->hasOne(PackagePricing::class, 'country_code', 'code');
+        return $this->hasMany(PackagePricing::class, 'country_code', 'code');
     }
 
     public function addonPricing(): HasMany
@@ -41,7 +40,7 @@ class Country extends Model
      */
     public function formatPrice(float $amount): string
     {
-        return $this->symbol . number_format($amount, 2);
+        return $this->symbol.number_format($amount, 2);
     }
 
     /**

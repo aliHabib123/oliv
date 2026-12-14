@@ -31,15 +31,8 @@
                     </div>
 
                     @php
-                        $currencySymbol = $country ? $country->symbol : '$';
+                        $currencySymbol = $country?->symbol ?? '';
                         $selectedAddons = json_decode($subscription->selected_addons, true) ?? [];
-
-                        // Get monthly pricing for discount calculation (if yearly)
-                        $monthlyPricing = null;
-                        if ($subscription->billing_period === 'yearly') {
-                            $monthlyPricing = app(\App\Services\CountryPricingService::class)
-                                ->getPackagePricing($subscription->country_code ?? 'US', 'monthly');
-                        }
 
                         // Calculate total
                         $packageTotal = $packagePricing['price'];

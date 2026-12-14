@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Addon;
 use App\Models\AddonPricing;
+use App\Models\Package;
 use App\Models\PackagePricing;
 use Illuminate\Database\Seeder;
 
@@ -14,7 +15,7 @@ class PricingSeeder extends Seeder
      */
     public function run(): void
     {
-        // Package pricing for each country
+        // Example pricing for each country, given to every active plan
         $packagePricing = [
             'US' => ['monthly' => 12.99, 'yearly' => 109.99, 'setup_fee' => 408],
             'AE' => ['monthly' => 47.65, 'yearly' => 479.99, 'setup_fee' => 1500],
@@ -24,16 +25,21 @@ class PricingSeeder extends Seeder
             'EU' => ['monthly' => 11.95, 'yearly' => 119.50, 'setup_fee' => 349],
         ];
 
-        foreach ($packagePricing as $countryCode => $prices) {
-            PackagePricing::updateOrCreate(
-                ['country_code' => $countryCode],
-                [
-                    'monthly_price' => $prices['monthly'],
-                    'yearly_price' => $prices['yearly'],
-                    'setup_fee' => $prices['setup_fee'],
-                    'is_active' => true,
-                ]
-            );
+        foreach (Package::where('is_active', true)->get() as $package) {
+            foreach ($packagePricing as $countryCode => $prices) {
+                PackagePricing::updateOrCreate(
+                    [
+                        'package_id' => $package->id,
+                        'country_code' => $countryCode,
+                    ],
+                    [
+                        'monthly_price' => $prices['monthly'],
+                        'yearly_price' => $prices['yearly'],
+                        'setup_fee' => $prices['setup_fee'],
+                        'is_active' => true,
+                    ]
+                );
+            }
         }
 
         // Addon pricing - get all addons and create pricing for each country
