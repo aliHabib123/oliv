@@ -135,7 +135,7 @@ class ExtrasPageTest extends TestCase
         $this->assertSame('aed', $line['price_data']['currency']);
         $this->assertSame(4, $line['quantity']);
         $this->assertArrayNotHasKey('recurring', $line['price_data']);
-        $this->assertSame(['purpose' => 'extra_purchase', 'tenant_id' => $this->tenant->id, 'addon_id' => $this->extraWork->id, 'quantity' => 4, 'user_id' => $this->owner->id], $checkout['metadata']);
+        $this->assertSame(['purpose' => 'extra_purchase', 'tenant_id' => $this->tenant->id, 'quantity' => 4, 'user_id' => $this->owner->id, 'addon_id' => (string) $this->extraWork->id, 'addon_name' => 'Extra work', 'unit' => 'hour'], $checkout['metadata']);
         $this->assertSame(Extras::getUrl().'?session_id={CHECKOUT_SESSION_ID}', $checkout['success_url']);
         $this->assertSame(Extras::getUrl().'?cancelled=1', $checkout['cancel_url']);
         $this->assertSame($this->owner->email, $checkout['customer_email']);
@@ -223,6 +223,31 @@ class ExtrasPageTest extends TestCase
 
         $this->assertSame(1, AddonPurchase::count());
         Mail::assertQueued(ExtraReceiptEmail::class, 1);
+    }
+
+    public static function changesMidPayment(): array
+    {
+        return [
+            'deleted' => [fn (Addon $addon) => $addon->delete(), null],
+            'switched to recurring' => [fn (Addon $addon) => $addon->update(['billing_type' => AddonBillingType::Recurring, 'name' => 'Renamed']), 'kept'],
+        ];
+    }
+
+    #[DataProvider('changesMidPayment')]
+    public function test_a_paid_extra_is_recorded_whatever_staff_did_to_it_mid_payment(\Closure $change, ?string $addonKept): void
+    {
+        $session = $this->stripeSession('cs_extra_1', 74220, 4, $this->extraWork);
+        $change($this->extraWork);
+
+        $this->postStripeWebhook('checkout.session.completed', $session, 'evt_1')->assertOk();
+        $this->postStripeWebhook('checkout.session.completed', $session, 'evt_2')->assertOk();
+
+        $purchase = AddonPurchase::sole();
+        $this->assertSame([$addonKept ? $this->extraWork->id : null, 'Extra work', AddonUnit::Hour, 4, '742.20', 'AED'], [
+            $purchase->addon_id, $purchase->addon_name, $purchase->unit, $purchase->quantity, $purchase->amount, $purchase->currency,
+        ]);
+        Mail::assertQueued(ExtraReceiptEmail::class, 1);
+        Mail::assertQueued(ExtraReceiptEmail::class, fn (ExtraReceiptEmail $mail) => str_contains($mail->render(), '4 hours'));
     }
 
     public function test_returning_from_stripe_records_the_purchase_before_the_webhook(): void
@@ -353,6 +378,8 @@ class ExtrasPageTest extends TestCase
                 'purpose' => 'extra_purchase',
                 'tenant_id' => (string) $this->tenant->id,
                 'addon_id' => (string) $addon->id,
+                'addon_name' => $addon->name,
+                'unit' => $addon->unit->value,
                 'quantity' => (string) $quantity,
                 'user_id' => (string) $this->owner->id,
             ],

@@ -175,10 +175,10 @@ class CountryPricingService
 
         $priceData = [
             'currency' => strtolower($addonPricing['currency']),
-            // The add-on's id goes on the Stripe product, so its subscription item and its paid
-            // line can be matched back to it (SubscriptionActivation).
+            // The add-on goes on the Stripe product, so its subscription item and its paid line are
+            // matched back to it, and recorded as sold even if staff change it later (SubscriptionActivation).
             'product_data' => array_filter(['name' => $name, 'description' => $description]) + [
-                'metadata' => ['addon_id' => (string) $addon->id],
+                'metadata' => self::addonMetadata($addon),
             ],
             'unit_amount' => $this->minorUnits($addonPricing['price']),
         ];
@@ -191,6 +191,20 @@ class CountryPricingService
             'price_data' => $priceData,
             'quantity' => $quantity,
         ];
+    }
+
+    /**
+     * The add-on as sold, for Stripe metadata: its id, name and (for a one-time extra) unit.
+     *
+     * @return array<string, string>
+     */
+    public static function addonMetadata(Addon $addon): array
+    {
+        return array_filter([
+            'addon_id' => (string) $addon->id,
+            'addon_name' => $addon->name,
+            'unit' => $addon->isOneTime() ? $addon->unit?->value : null,
+        ]);
     }
 
     /**

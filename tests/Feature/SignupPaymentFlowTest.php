@@ -189,6 +189,7 @@ class SignupPaymentFlowTest extends TestCase
                     ['id' => 'si_loyalty', 'price' => ['product' => ['id' => 'prod_loyalty', 'metadata' => ['addon_id' => (string) $addon->id]]]],
                 ]],
             ]));
+            $mock->shouldReceive('checkoutLineItems')->andReturn([]);
         });
 
         $this->postStripeWebhook('checkout.session.completed', $this->checkoutSession()->toArray())->assertOk();

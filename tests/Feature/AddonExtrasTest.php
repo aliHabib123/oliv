@@ -271,11 +271,12 @@ class AddonExtrasTest extends TestCase
     {
         $subscription = $this->signUp($period, [$this->loyalty->id => 1]);
         // Checkout names a yearly add-on "Loyalty (Annual)"; it is matched by its addon_id instead.
-        $product = $this->checkout($subscription)['line_items'][1]['price_data']['product_data'];
+        $lines = $this->checkout($subscription)['line_items'];
+        $product = $lines[1]['price_data']['product_data'];
         $productName = $product['name'];
-        $this->assertSame(['addon_id' => (string) $this->loyalty->id], $product['metadata']);
+        $this->assertSame(['addon_id' => (string) $this->loyalty->id, 'addon_name' => 'Loyalty'], $product['metadata']);
 
-        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($productName): void {
+        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($productName, $lines): void {
             $mock->shouldReceive('subscription')->with('sub_1')->andReturn(StripeSubscription::constructFrom([
                 'id' => 'sub_1',
                 'items' => ['data' => [
@@ -283,7 +284,7 @@ class AddonExtrasTest extends TestCase
                     ['id' => 'si_loyalty', 'price' => ['product' => ['id' => 'prod_loyalty', 'name' => $productName, 'metadata' => ['addon_id' => (string) $this->loyalty->id]]]],
                 ]],
             ]));
-            $mock->shouldNotReceive('checkoutLineItems');
+            $mock->shouldReceive('checkoutLineItems')->with('cs_signup')->andReturn($this->lineItems($lines));
         });
 
         $this->assertTrue(app(SubscriptionActivation::class)->activate($this->paidSignUpSession($subscription)));
@@ -299,13 +300,7 @@ class AddonExtrasTest extends TestCase
 
         $this->mock(StripeBilling::class, function (MockInterface $mock) use ($lines): void {
             $mock->shouldReceive('subscription')->andReturn(StripeSubscription::constructFrom(['id' => 'sub_1', 'items' => ['data' => []]]));
-            // Stripe's line items for the session: what was charged, with each product's metadata.
-            $mock->shouldReceive('checkoutLineItems')->with('cs_signup')->andReturn(array_map(fn (array $line) => StripeObject::constructFrom([
-                'quantity' => $line['quantity'],
-                'amount_total' => $line['price_data']['unit_amount'] * $line['quantity'],
-                'currency' => $line['price_data']['currency'],
-                'price' => ['product' => ['metadata' => $line['price_data']['product_data']['metadata'] ?? []]],
-            ]), $lines));
+            $mock->shouldReceive('checkoutLineItems')->with('cs_signup')->andReturn($this->lineItems($lines));
         });
 
         $activation = app(SubscriptionActivation::class);
@@ -435,6 +430,70 @@ class AddonExtrasTest extends TestCase
             'status' => 'pending_payment',
             'subscribed_at' => now(),
         ]);
+    }
+
+    public function test_sign_up_extras_are_recorded_as_charged_whatever_staff_did_since(): void
+    {
+        $subscription = $this->signUp('monthly', [$this->extraWork->id => 3, $this->storeAccounts->id => 1]);
+        $lines = $this->checkout($subscription)['line_items'];
+
+        // Paid, then staff switch one extra to recurring and delete the other before activation.
+        $this->extraWork->update(['billing_type' => AddonBillingType::Recurring, 'name' => 'Renamed']);
+        $this->storeAccounts->delete();
+
+        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($lines): void {
+            $mock->shouldReceive('subscription')->andReturn(StripeSubscription::constructFrom(['id' => 'sub_1', 'items' => ['data' => []]]));
+            $mock->shouldReceive('checkoutLineItems')->with('cs_signup')->andReturn($this->lineItems($lines));
+        });
+
+        $this->assertTrue(app(SubscriptionActivation::class)->activate($this->paidSignUpSession($subscription)));
+
+        $purchases = AddonPurchase::orderBy('id')->get();
+        $this->assertSame([
+            [$this->extraWork->id, 'Extra work', AddonUnit::Hour, 3, '556.65'],
+            [null, 'We open your store accounts', AddonUnit::Once, 1, '370.00'],
+        ], $purchases->map(fn (AddonPurchase $purchase) => [$purchase->addon_id, $purchase->addon_name, $purchase->unit, $purchase->quantity, $purchase->amount])->all());
+        // Now recurring, it isn't subscribed to: it was charged once.
+        $this->assertSame(0, TenantAddon::count());
+    }
+
+    public function test_a_recurring_add_on_made_one_time_since_sign_up_stays_subscribed(): void
+    {
+        $subscription = $this->signUp('monthly', [$this->loyalty->id => 1]);
+        $lines = $this->checkout($subscription)['line_items'];
+        $this->loyalty->update(['billing_type' => AddonBillingType::OneTime]);
+
+        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($lines): void {
+            $mock->shouldReceive('subscription')->andReturn(StripeSubscription::constructFrom(['id' => 'sub_1', 'items' => ['data' => [
+                ['id' => 'si_loyalty', 'price' => ['product' => ['metadata' => ['addon_id' => (string) $this->loyalty->id]]]],
+            ]]]));
+            $mock->shouldReceive('checkoutLineItems')->andReturn($this->lineItems($lines));
+        });
+
+        $this->assertTrue(app(SubscriptionActivation::class)->activate($this->paidSignUpSession($subscription)));
+
+        $this->assertSame([$this->loyalty->id => 'si_loyalty'], TenantAddon::pluck('stripe_subscription_item_id', 'addon_id')->all());
+        $this->assertSame(0, AddonPurchase::count());
+    }
+
+    /**
+     * Stripe's line items for the Checkout lines we sent: what was charged, with each price's
+     * recurring and each product's metadata.
+     *
+     * @return list<StripeObject>
+     */
+    private function lineItems(array $lines): array
+    {
+        return array_map(fn (array $line) => StripeObject::constructFrom([
+            'description' => $line['price_data']['product_data']['name'],
+            'quantity' => $line['quantity'],
+            'amount_total' => $line['price_data']['unit_amount'] * $line['quantity'],
+            'currency' => $line['price_data']['currency'],
+            'price' => [
+                'recurring' => $line['price_data']['recurring'] ?? null,
+                'product' => ['metadata' => $line['price_data']['product_data']['metadata'] ?? []],
+            ],
+        ]), $lines);
     }
 
     private function paidSignUpSession(Subscription $subscription): object

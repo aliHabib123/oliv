@@ -258,6 +258,7 @@ class StripeWebhookTest extends TestCase
         $this->mock(StripeBilling::class, function (MockInterface $mock): void {
             $mock->shouldReceive('subscription')->once()->andThrow(new \RuntimeException('Stripe is down'));
             $mock->shouldReceive('subscription')->andReturn(\Stripe\Subscription::constructFrom(['id' => 'sub_1', 'items' => ['data' => []]]));
+            $mock->shouldReceive('checkoutLineItems')->andReturn([]);
         });
 
         $this->postStripeWebhook('checkout.session.completed', $this->checkoutSession())->assertStatus(500);

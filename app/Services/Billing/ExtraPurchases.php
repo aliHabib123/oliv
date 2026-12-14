@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Enums\AddonBillingType;
+use App\Enums\AddonUnit;
 use App\Mail\ExtraReceiptEmail;
 use App\Models\Addon;
 use App\Models\AddonPurchase;
@@ -74,13 +75,14 @@ class ExtraPurchases
         }
 
         $quantity = (int) $quantity;
+        // Everything the purchase is recorded from, so staff changing or deleting the add-on
+        // before Stripe confirms the payment can't lose it.
         $metadata = [
             'purpose' => self::PURPOSE,
             'tenant_id' => $tenant->id,
-            'addon_id' => $addon->id,
             'quantity' => $quantity,
             'user_id' => $buyer->id,
-        ];
+        ] + CountryPricingService::addonMetadata($addon);
         $separator = str_contains($returnUrl, '?') ? '&' : '?';
 
         return $this->stripe->createCheckoutSession([
@@ -114,10 +116,9 @@ class ExtraPurchases
 
         $metadata = $session->metadata;
         $tenant = Tenant::find($metadata->tenant_id ?? null);
-        $addon = Addon::find($metadata->addon_id ?? null);
 
-        if (! $tenant || ! $addon) {
-            Log::error('Stripe extra purchase: client or add-on not found', ['session_id' => $session->id ?? null]);
+        if (! $tenant) {
+            Log::error('Stripe extra purchase: client not found', ['session_id' => $session->id ?? null]);
 
             return null;
         }
@@ -129,10 +130,10 @@ class ExtraPurchases
         try {
             $purchase = AddonPurchase::create([
                 'tenant_id' => $tenant->id,
-                'addon_id' => $addon->id,
+                'addon_id' => Addon::whereKey($metadata->addon_id ?? null)->value('id'),
                 'user_id' => User::whereKey($metadata->user_id ?? null)->value('id'),
-                'addon_name' => $addon->name,
-                'unit' => $addon->unit,
+                'addon_name' => (string) ($metadata->addon_name ?? 'Extra'),
+                'unit' => AddonUnit::tryFrom((string) ($metadata->unit ?? '')) ?? AddonUnit::Once,
                 'quantity' => (int) ($metadata->quantity ?? 1),
                 'amount' => ($session->amount_total ?? 0) / 100,
                 'currency' => strtoupper($session->currency ?? ''),
@@ -144,7 +145,7 @@ class ExtraPurchases
             return null;
         }
 
-        Log::info('Extra purchased', ['tenant_id' => $tenant->id, 'addon_id' => $addon->id, 'purchase_id' => $purchase->id]);
+        Log::info('Extra purchased', ['tenant_id' => $tenant->id, 'addon_id' => $purchase->addon_id, 'purchase_id' => $purchase->id]);
 
         foreach ($tenant->owners()->get() as $owner) {
             Mail::to($owner)->queue(new ExtraReceiptEmail($tenant, $owner->name, [

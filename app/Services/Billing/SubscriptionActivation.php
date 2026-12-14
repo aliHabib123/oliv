@@ -2,7 +2,7 @@
 
 namespace App\Services\Billing;
 
-use App\Enums\AddonBillingType;
+use App\Enums\AddonUnit;
 use App\Mail\WelcomeEmail;
 use App\Models\Addon;
 use App\Models\AddonPurchase;
@@ -45,8 +45,9 @@ class SubscriptionActivation
             return false;
         }
 
-        $addonItems = $this->addonItems($subscription, $session->subscription ?? null);
         $extras = $this->paidExtras($subscription, $session);
+        // An add-on charged once at Checkout is never subscribed to, even if staff made it recurring since.
+        $addonItems = array_diff_key($this->addonItems($subscription, $session->subscription ?? null), array_flip(array_filter(array_column($extras, 'addon_id'))));
 
         $activated = DB::transaction(function () use ($subscription, $session, $addonItems, $extras): bool {
             $locked = Subscription::whereKey($subscription->id)->lockForUpdate()->first();
@@ -75,7 +76,7 @@ class SubscriptionActivation
 
             foreach ($extras as $extra) {
                 AddonPurchase::firstOrCreate(
-                    ['stripe_checkout_session_id' => $session->id, 'addon_id' => $extra['addon_id']],
+                    ['stripe_checkout_session_id' => $session->id, 'addon_id' => $extra['addon_id'], 'addon_name' => $extra['addon_name']],
                     $extra + ['tenant_id' => $locked->tenant_id, 'source' => AddonPurchase::SOURCE_SIGN_UP, 'paid_at' => now()],
                 );
             }
@@ -98,16 +99,14 @@ class SubscriptionActivation
     }
 
     /**
-     * The chosen recurring add-ons, each with its Stripe subscription item (matched by the
-     * addon_id on the item's product). One-time extras are not subscribed to.
+     * The chosen add-ons, each with its Stripe subscription item (matched by the addon_id on the
+     * item's product). The caller leaves out those Checkout charged once (paidExtras).
      *
      * @return array<int, string|null> addon id => Stripe subscription item id
      */
     private function addonItems(Subscription $subscription, ?string $stripeSubscriptionId): array
     {
-        $addonIds = Addon::whereIn('id', array_keys($subscription->selectedAddonQuantities()))
-            ->where('billing_type', AddonBillingType::Recurring)
-            ->pluck('id');
+        $addonIds = Addon::whereIn('id', array_keys($subscription->selectedAddonQuantities()))->pluck('id');
 
         if ($addonIds->isEmpty()) {
             return [];
@@ -125,35 +124,37 @@ class SubscriptionActivation
     }
 
     /**
-     * The one-time extras charged on the sign-up's first invoice, as Stripe charged them (from the
-     * Checkout session's line items), ready to record as purchases.
+     * The one-time extras charged on the sign-up's first invoice, as Stripe charged and named them:
+     * every Checkout line without `recurring` that carries an add-on (product metadata), whatever
+     * staff have done to that add-on since.
      *
      * @return list<array<string, mixed>>
      */
     private function paidExtras(Subscription $subscription, object $session): array
     {
-        $extras = Addon::whereIn('id', array_keys($subscription->selectedAddonQuantities()))
-            ->where('billing_type', AddonBillingType::OneTime)
-            ->get()
-            ->keyBy('id');
-
-        if ($extras->isEmpty()) {
+        if ($subscription->selectedAddonQuantities() === []) {
             return [];
         }
 
         $paid = [];
 
         foreach ($this->stripe->checkoutLineItems($session->id) as $item) {
-            if ($extra = $extras[self::addonIdOf($item)] ?? null) {
-                $paid[] = [
-                    'addon_id' => $extra->id,
-                    'addon_name' => $extra->name,
-                    'unit' => $extra->unit,
-                    'quantity' => (int) $item->quantity,
-                    'amount' => $item->amount_total / 100,
-                    'currency' => strtoupper($item->currency),
-                ];
+            $addonId = self::addonIdOf($item);
+
+            if (! $addonId || ($item->price->recurring ?? null)) {
+                continue;
             }
+
+            $metadata = $item->price->product->metadata;
+
+            $paid[] = [
+                'addon_id' => Addon::whereKey($addonId)->value('id'),
+                'addon_name' => (string) ($metadata->addon_name ?? $item->description ?? 'Extra'),
+                'unit' => AddonUnit::tryFrom((string) ($metadata->unit ?? '')) ?? AddonUnit::Once,
+                'quantity' => (int) $item->quantity,
+                'amount' => $item->amount_total / 100,
+                'currency' => strtoupper($item->currency),
+            ];
         }
 
         return $paid;
