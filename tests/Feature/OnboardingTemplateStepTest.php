@@ -436,9 +436,11 @@ class OnboardingTemplateStepTest extends TestCase
             'sections' => [['type' => 'banner_grid', 'props' => []]],
         ]);
 
-        $this->from(TemplateController::signedShowUrl($this->tenant))
+        $showUrl = TemplateController::signedShowUrl($this->tenant);
+
+        $this->from($showUrl)
             ->post(TemplateController::signedSaveUrl($this->tenant), ['template' => $broken->id])
-            ->assertRedirect(TemplateController::signedShowUrl($this->tenant))
+            ->assertRedirect($showUrl)
             ->assertSessionHasErrors(['template' => "We couldn't set up your Home screen with this template. Try another one, or contact support if it keeps happening."])
             ->assertSessionMissing('status');
 
