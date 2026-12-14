@@ -168,6 +168,7 @@ class PlansSeeder extends Seeder
                 'sort_order' => $i + 1,
             ]);
             $this->save($addon, "Add-on {$name}");
+            $this->dropClientAddonsIfChargingChanged($addon);
 
             $pricing = AddonPricing::firstOrNew(['addon_id' => $addon->id, 'country_code' => self::COUNTRY]);
             $pricing->setRelation('addon', $addon);
@@ -191,6 +192,7 @@ class PlansSeeder extends Seeder
                 'sort_order' => count(self::EXTRAS) + $i + 1,
             ]);
             $this->save($addon, "Add-on {$name} (on request)");
+            $this->dropClientAddonsIfChargingChanged($addon);
 
             // Priced on request means no price in any country.
             $prices = $addon->countryPricing()->delete();
@@ -199,6 +201,20 @@ class PlansSeeder extends Seeder
                 $this->report[] = "Add-on {$name}: deleted {$prices} ".str('price')->plural($prices);
             }
         }
+    }
+
+    /**
+     * An existing add-on now charged differently (one-time, or priced on request) loses the
+     * clients that had it (test data only), as a deleted placeholder does.
+     */
+    private function dropClientAddonsIfChargingChanged(Addon $addon): void
+    {
+        if ($addon->wasRecentlyCreated || ! $addon->wasChanged(['billing_type', 'priced_on_request'])) {
+            return;
+        }
+
+        $removed = TenantAddon::where('addon_id', $addon->id)->delete();
+        $this->report[] = "Add-on {$addon->name}: charged differently now, removed from {$removed} ".str('client')->plural($removed);
     }
 
     private function deletePlaceholders(): void

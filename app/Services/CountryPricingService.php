@@ -11,11 +11,13 @@ use App\Models\PackagePricing;
 class CountryPricingService
 {
     /**
-     * Get country from session or the default pricing country
+     * The country chosen in the session while it is still active, else the default pricing country.
      */
     public function getCurrentCountry(): string
     {
-        return session('country', $this->defaultCountry());
+        $country = session('country');
+
+        return is_string($country) && $this->isValidCountry($country) ? $country : $this->defaultCountry();
     }
 
     public function defaultCountry(): string

@@ -188,6 +188,54 @@ class PlansSeederTest extends TestCase
         $this->assertSame(['United States', 'USD', '$'], [$us->name, $us->currency, $us->symbol]);
     }
 
+    public function test_a_kept_add_on_charged_differently_now_loses_its_test_clients(): void
+    {
+        $tenant = Tenant::create(['name' => 'Test client', 'status' => 'active']);
+
+        // A placeholder WhatsApp add-on billed with the plan becomes priced on request (one-time).
+        $whatsapp = Addon::create(['name' => 'WhatsApp', 'key' => 'whatsapp_support', 'billing_type' => 'recurring', 'is_active' => true]);
+        TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $whatsapp->id, 'status' => 'active', 'subscribed_at' => now()]);
+        // Already a one-time extra: only its name changes, so its client keeps it.
+        $storeAccounts = Addon::create(['name' => 'Accounts', 'key' => 'store_accounts', 'billing_type' => 'one_time', 'unit' => 'once', 'is_active' => true]);
+        $kept = TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $storeAccounts->id, 'status' => 'active', 'subscribed_at' => now()]);
+
+        $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
+            ->expectsOutput('Add-on WhatsApp support (on request): updated (name, billing_type, unit, priced_on_request, sort_order)')
+            ->expectsOutput('Add-on WhatsApp support: charged differently now, removed from 1 client')
+            ->doesntExpectOutputToContain('Add-on We open your store accounts: charged differently')
+            ->assertSuccessful();
+
+        $this->assertSame(0, TenantAddon::where('addon_id', $whatsapp->id)->count());
+        $this->assertModelExists($kept);
+
+        $this->getJson('/api/v1/addons', ['X-App-Key' => $tenant->app_key])
+            ->assertOk()
+            ->assertJsonCount(1, 'addons')
+            ->assertJsonPath('addons.0.key', 'store_accounts');
+
+        // A second run removes nothing more.
+        $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
+            ->doesntExpectOutputToContain('charged differently')
+            ->assertSuccessful();
+        $this->assertModelExists($kept);
+    }
+
+    public function test_a_visitor_with_a_switched_off_country_in_the_session_sees_the_aed_plans(): void
+    {
+        Country::create(['code' => 'US', 'name' => 'United States', 'currency' => 'USD', 'symbol' => '$', 'is_active' => true, 'sort_order' => 1]);
+        $this->seedPlans();
+
+        foreach (['US', 'XX'] as $country) {
+            $this->withSession(['country' => $country])
+                ->get(route('subscriptions.index'))
+                ->assertOk()
+                ->assertSee('Prices in AED, before VAT.')
+                ->assertSeeInOrder(['Starter', 'Growth', 'Scale'])
+                ->assertSee('Billed AED 27,489 once a year. 1 month free.')
+                ->assertSee('<input type="hidden" name="pricing_country" id="pricing_country_input" value="AE">', false);
+        }
+    }
+
     public function test_a_second_run_changes_and_deletes_nothing(): void
     {
         Country::create(['code' => 'SA', 'name' => 'Saudi Arabia', 'currency' => 'SAR', 'symbol' => 'ر.س', 'is_active' => true, 'sort_order' => 3]);
