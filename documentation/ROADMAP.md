@@ -435,6 +435,43 @@ Blocked 🔑:  M3.1 Figma has no checkout screen for grocery
 **M6.3 Remove the OneSignal leftovers from Xcode**
 - [x] OneSignal notification extension target, Podfile block and app group removed from the iOS project; build still works on the simulator
 
+## Week 7 — 28 Dec–3 Jan (Ali, 14 Dec)
+
+### Phase 7 · Plans, extras and real prices `[Portal & API]`
+Source: Figma "YottoCode (WIP) Copy", Desktop - Pricing (node 4706:15). All prices AED, before VAT. Product not launched: prod has only test sign-ups.
+
+| Plan | Monthly | Yearly (1 month free) | Setup, once | Monthly users | Server calls a month | Support and updates |
+|---|---|---|---|---|---|---|
+| Starter: For stores launching their first app. | 1,299 | 14,289 | 990 | 5,000 | About 1.5 million | Up to 1.5 hours a month |
+| Growth (Most popular): For growing stores with steady monthly traffic. | 2,499 | 27,489 | 990 | 10,000 | About 3 million | Up to 2 hours a month |
+| Scale: For established stores with a large customer base. | 3,950 | 43,450 | 990 | 50,000 | About 15 million | Up to 3 hours a month |
+
+Extras (one-time, bought at sign-up or again any time from the dashboard): Extra work AED 185 per hour ("Banners, images, texts and features made just for you."); We open your store accounts AED 370 one time ("We open your Apple and Google accounts for you. Apple and Google fees are paid by you."); Extra store review round AED 185 per hour ("Only when a store rejects your app because of your own content, such as text or images."). Optional add-ons, priced on request: Advanced push notifications, Watermark removal, WhatsApp support, Custom integrations, Splash screen and home page design.
+
+**7.1 Each plan has its own prices `[API]` `[Portal]`** — Ali, 14 Dec
+- [ ] `package_pricing` gets a `package_id` (unique per plan + country, replacing the unique `country_code`); `Package` has its pricing per country; `CountryPricingService::getPackagePricing()` takes the plan, and the payment step charges the subscription's own plan (monthly or yearly price, plus that plan's setup fee). No code path reads "the" package pricing or `$packages->first()` any more
+- [ ] The default pricing country is AE (config, not the hard-coded `'US'`); the staff Plan pricing page picks the plan per row
+- [ ] Tests: two plans in the same country charge different amounts at Stripe Checkout (monthly and yearly, setup fee on the first invoice only); a plan without pricing for the country gives the friendly error
+
+**7.2 Extras are one-time purchases `[API]` `[Portal]`** — Ali, 14 Dec; needs 7.1
+- [ ] An add-on is either recurring or one-time (`once` or `per hour`), with one price per country for one-time ones; the staff Add-ons pages show and edit this
+- [ ] At sign-up, chosen extras are charged once on the first invoice (no `recurring` on their Checkout line); hourly extras take a number of hours
+- [ ] In the client dashboard an Extras page replaces the dummy `TenantAddonController::subscribe`: the owner buys an extra (again, as often as needed) through Stripe Checkout in payment mode; the purchase is recorded only when Stripe confirms it (`checkout.session.completed`, idempotent like 6.8), with quantity, amount, currency and Checkout session id; staff see each client's purchases on the Client page; a receipt email is sent as in 6.8
+- [ ] Priced-on-request add-ons can't be bought online: they show "Ask for a price" (mail to `yottocode.support_email`)
+- [ ] Tests: sign-up with an extra (charged once), dashboard purchase paid / abandoned / webhook replayed, hourly quantity, on-request add-on can't be bought
+
+**7.3 Plan choice on sign-up `[Portal]`** — Ali, 14 Dec; needs 7.1, 7.2
+- [ ] `/subscriptions` shows the three plans as in the Figma Pricing frame (node 4706:82): Pay monthly / Pay yearly toggle, old price struck through on yearly, "Billed AED 14,289 once a year. 1 month free.", "+ AED 990 setup, one time", "First year in total", features, Growth marked Most popular; then the extras (7.2); the summary and "due today" follow the chosen plan and extras
+- [ ] `?plan=starter|growth|scale&billing=monthly|yearly` preselects, so the marketing site's "Choose Starter/Growth/Scale" buttons can link straight in; the submitted `package_id` must be an active plan
+- [ ] AED shown with the currency sign used in the design if the font has it, else "AED"; works on a narrow screen
+- [ ] Tests: each plan and period reaches Checkout with the right amount; query preselect; an inactive plan is refused. Screenshots in the card notes
+
+**7.4 Plans seeder for production `[API]`** — Ali, 14 Dec; needs 7.1, 7.2, 7.3
+- [ ] `PlansSeeder`, run on prod with `php artisan db:seed --class=PlansSeeder --force`: creates or updates Starter, Growth and Scale (name, description, features, sort order, AE prices from the table above), the three extras with their AE one-time prices, and the five priced-on-request add-ons
+- [ ] Deletes every other package and add-on (the placeholders), with their test subscriptions and client add-ons (Ali: prod has test data only); switches off plan and add-on pricing for countries other than AE; runs in one transaction and prints what it created, updated and deleted
+- [ ] Safe to run again (same result on a second run); not called from `DatabaseSeeder`; the deploy step is added to `documentation/LAUNCH_CHECKLIST.md`
+- [ ] Tests: fresh database, database with placeholders and a test subscription, and a second run
+
 ---
 
 ## Backlog (after week 3)
