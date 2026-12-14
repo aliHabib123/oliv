@@ -454,11 +454,11 @@ Extras (one-time, bought at sign-up or again any time from the dashboard): Extra
 - [x] Tests: two plans in the same country charge different amounts at Stripe Checkout (monthly and yearly, setup fee on the first invoice only); a plan without pricing for the country gives the friendly error
 
 **7.2 Extras are one-time purchases `[API]` `[Portal]`** — Ali, 14 Dec; needs 7.1
-- [ ] An add-on is either recurring or one-time (`once` or `per hour`), with one price per country for one-time ones; the staff Add-ons pages show and edit this
-- [ ] At sign-up, chosen extras are charged once on the first invoice (no `recurring` on their Checkout line); hourly extras take a number of hours
-- [ ] In the client dashboard an Extras page replaces the dummy `TenantAddonController::subscribe`: the owner buys an extra (again, as often as needed) through Stripe Checkout in payment mode; the purchase is recorded only when Stripe confirms it (`checkout.session.completed`, idempotent like 6.8), with quantity, amount, currency and Checkout session id; staff see each client's purchases on the Client page; a receipt email is sent as in 6.8
-- [ ] Priced-on-request add-ons can't be bought online: they show "Ask for a price" (mail to `yottocode.support_email`)
-- [ ] Tests: sign-up with an extra (charged once), dashboard purchase paid / abandoned / webhook replayed, hourly quantity, on-request add-on can't be bought
+- [x] An add-on is either recurring or one-time (`once` or `per hour`), with one price per country for one-time ones; the staff Add-ons pages show and edit this
+- [x] At sign-up, chosen extras are charged once on the first invoice (no `recurring` on their Checkout line); hourly extras take a number of hours
+- [x] In the client dashboard an Extras page replaces the dummy `TenantAddonController::subscribe`: the owner buys an extra (again, as often as needed) through Stripe Checkout in payment mode; the purchase is recorded only when Stripe confirms it (`checkout.session.completed`, idempotent like 6.8), with quantity, amount, currency and Checkout session id; staff see each client's purchases on the Client page; a receipt email is sent as in 6.8
+- [x] Priced-on-request add-ons can't be bought online: they show "Ask for a price" (mail to `yottocode.support_email`)
+- [x] Tests: sign-up with an extra (charged once), dashboard purchase paid / abandoned / webhook replayed, hourly quantity, on-request add-on can't be bought
 
 **7.3 Plan choice on sign-up `[Portal]`** — Ali, 14 Dec; needs 7.1, 7.2
 - [ ] `/subscriptions` shows the three plans as in the Figma Pricing frame (node 4706:82): Pay monthly / Pay yearly toggle, old price struck through on yearly, "Billed AED 14,289 once a year. 1 month free.", "+ AED 990 setup, one time", "First year in total", features, Growth marked Most popular; then the extras (7.2); the summary and "due today" follow the chosen plan and extras
