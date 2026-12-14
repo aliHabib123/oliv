@@ -20,7 +20,6 @@ class Addon extends Model
         'description',
         'image',
         'video',
-        'price',
         'billing_type',
         'unit',
         'priced_on_request',
@@ -29,7 +28,6 @@ class Addon extends Model
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
         'billing_type' => AddonBillingType::class,
         'unit' => AddonUnit::class,
         'priced_on_request' => 'boolean',
@@ -58,10 +56,21 @@ class Addon extends Model
         return $this->isOneTime() && $this->unit === AddonUnit::Hour;
     }
 
-    /** Most of this add-on bought at once: hours for an hourly extra, else one. */
-    public function maxQuantity(): int
+    /**
+     * Why $quantity can't be bought, or null when it can: a whole number of hours from 1 to
+     * MAX_HOURS for an hourly extra, else exactly one.
+     */
+    public function quantityError(mixed $quantity): ?string
     {
-        return $this->isHourly() ? self::MAX_HOURS : 1;
+        $whole = filter_var($quantity, FILTER_VALIDATE_INT);
+
+        if ($this->isHourly()) {
+            return $whole === false || $whole < 1 || $whole > self::MAX_HOURS
+                ? 'Choose a whole number of hours for '.$this->name.', from 1 to '.self::MAX_HOURS.'.'
+                : null;
+        }
+
+        return $whole === 1 ? null : $this->name.' can only be chosen once.';
     }
 
     /** How it is charged, in staff words: "Monthly/yearly", "Once", "Per hour", "On request". */
@@ -77,6 +86,11 @@ class Addon extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function purchases(): HasMany
+    {
+        return $this->hasMany(AddonPurchase::class);
     }
 
     public function tenantAddons(): HasMany

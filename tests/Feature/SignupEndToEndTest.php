@@ -71,7 +71,7 @@ class SignupEndToEndTest extends TestCase
 
     public function test_registration_creates_a_client_waiting_for_payment(): void
     {
-        $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'price' => 99, 'is_active' => true]);
+        $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'is_active' => true]);
         AddonPricing::create(['addon_id' => $addon->id, 'country_code' => 'AE', 'monthly_price' => 99, 'yearly_price' => 990, 'is_active' => true]);
 
         $response = $this->post(route('subscriptions.subscribe'), $this->registration(['selected_addons' => [$addon->id => 1]]));

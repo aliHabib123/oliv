@@ -75,13 +75,6 @@ class AddonForm
                     ->live()
                     ->helperText('No price online: clients ask us for a price instead of buying it.'),
 
-                Forms\Components\TextInput::make('price')
-                    ->required()
-                    ->numeric()
-                    ->prefix('$')
-                    ->minValue(0)
-                    ->hidden(fn (Get $get) => (bool) $get('priced_on_request')),
-
                 Forms\Components\Toggle::make('is_active')
                     ->label('Active')
                     ->default(true),

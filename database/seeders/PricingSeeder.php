@@ -45,30 +45,23 @@ class PricingSeeder extends Seeder
         // Addon pricing for each country; add-ons priced on request have none
         $addons = Addon::where('is_active', true)->where('priced_on_request', false)->get();
 
-        // Example addon pricing multipliers based on country
-        $addonPricing = [
-            'US' => ['monthly' => 1.0, 'yearly' => 10.0],      // Base price
-            'AE' => ['monthly' => 3.67, 'yearly' => 36.70],    // ~3.67x
-            'SA' => ['monthly' => 3.75, 'yearly' => 37.50],    // ~3.75x
-            'QA' => ['monthly' => 3.64, 'yearly' => 36.40],    // ~3.64x
-            'GB' => ['monthly' => 0.79, 'yearly' => 7.90],     // ~0.79x
-            'EU' => ['monthly' => 0.92, 'yearly' => 9.20],     // ~0.92x
-        ];
+        // Example add-on prices in AED (recurring: monthly/yearly; one-time: once or per hour),
+        // and each country's rate against AED
+        $addonPricesAed = ['monthly' => 99, 'yearly' => 990, 'once' => 370, 'hour' => 185];
+        $rates = ['US' => 0.27, 'AE' => 1.0, 'SA' => 1.02, 'QA' => 0.99, 'GB' => 0.21, 'EU' => 0.25];
 
         foreach ($addons as $addon) {
-            foreach ($addonPricing as $countryCode => $multipliers) {
+            foreach ($rates as $countryCode => $rate) {
+                $price = fn (string $kind) => round($addonPricesAed[$kind] * $rate, 2);
+
                 AddonPricing::updateOrCreate(
                     [
                         'addon_id' => $addon->id,
                         'country_code' => $countryCode,
                     ],
                     $addon->isOneTime()
-                        ? ['price' => $addon->price * $multipliers['monthly'], 'is_active' => true]
-                        : [
-                            'monthly_price' => $addon->price * $multipliers['monthly'],
-                            'yearly_price' => $addon->price * $multipliers['yearly'],
-                            'is_active' => true,
-                        ]
+                        ? ['price' => $price($addon->unit->value), 'is_active' => true]
+                        : ['monthly_price' => $price('monthly'), 'yearly_price' => $price('yearly'), 'is_active' => true]
                 );
             }
         }

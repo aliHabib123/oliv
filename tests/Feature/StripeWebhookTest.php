@@ -251,7 +251,7 @@ class StripeWebhookTest extends TestCase
     public function test_failed_handling_is_not_recorded_so_the_retry_runs_it(): void
     {
         $this->subscription->update(['status' => 'pending_payment', 'stripe_subscription_id' => null, 'selected_addons' => [
-            ['addon_id' => Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'price' => 99, 'is_active' => true])->id, 'quantity' => 1],
+            ['addon_id' => Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'is_active' => true])->id, 'quantity' => 1],
         ]]);
         $this->tenant->update(['status' => 'pending_payment']);
 

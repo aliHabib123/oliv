@@ -109,12 +109,8 @@ class SubscriptionController extends Controller
             'billing_period' => 'required|in:monthly,yearly',
             // addon id => quantity (hours for an hourly extra, else 1)
             'selected_addons' => 'nullable|array|max:20',
-            'selected_addons.*' => 'required|integer|min:1|max:'.Addon::MAX_HOURS,
+            'selected_addons.*' => 'required',
             'pricing_country' => 'required|string|size:2', // Country code for pricing
-        ], [
-            'selected_addons.*.integer' => 'Enter whole hours.',
-            'selected_addons.*.min' => 'Choose at least :min hour.',
-            'selected_addons.*.max' => 'Choose at most :max hours.',
         ]);
 
         // Validate pricing country exists
@@ -202,8 +198,8 @@ class SubscriptionController extends Controller
                 ]);
             }
 
-            if ((int) $quantity > $addon->maxQuantity()) {
-                throw ValidationException::withMessages(["selected_addons.$addonId" => "{$addon->name} can only be chosen once."]);
+            if ($error = $addon->quantityError($quantity)) {
+                throw ValidationException::withMessages(["selected_addons.$addonId" => $error]);
             }
 
             $selected[] = ['addon_id' => $addon->id, 'quantity' => (int) $quantity];

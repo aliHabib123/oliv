@@ -322,6 +322,11 @@ class Tenant extends Model
         return $this->hasMany(Subscription::class);
     }
 
+    public function addonPurchases()
+    {
+        return $this->hasMany(AddonPurchase::class);
+    }
+
     /**
      * Card 6.8: signed up through /subscriptions (staff-created clients have no subscription).
      */

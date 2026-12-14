@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Enums\AddonBillingType;
 use App\Mail\WelcomeEmail;
 use App\Models\Addon;
+use App\Models\AddonPurchase;
 use App\Models\Subscription;
 use App\Models\TenantAddon;
 use Illuminate\Support\Facades\DB;
@@ -13,9 +14,10 @@ use Illuminate\Support\Facades\Mail;
 
 /**
  * Card 6.8: activates a sign-up once Stripe says its Checkout session is paid: the subscription
- * and the client become active, the chosen add-ons are recorded and the owner gets the welcome
- * email. Both the Stripe webhook (checkout.session.completed) and the success page call it, in
- * whichever order they arrive; only the first activates, so the welcome email goes out once.
+ * and the client become active, the chosen add-ons are recorded (recurring ones as client add-ons,
+ * card 7.2's one-time extras as purchases) and the owner gets the welcome email. Both the Stripe
+ * webhook (checkout.session.completed) and the success page call it, in whichever order they
+ * arrive; only the first activates, so the welcome email goes out once.
  */
 class SubscriptionActivation
 {
@@ -44,8 +46,9 @@ class SubscriptionActivation
         }
 
         $addonItems = $this->addonItems($subscription, $session->subscription ?? null);
+        $extras = $this->paidExtras($subscription, $session);
 
-        $activated = DB::transaction(function () use ($subscription, $session, $addonItems): bool {
+        $activated = DB::transaction(function () use ($subscription, $session, $addonItems, $extras): bool {
             $locked = Subscription::whereKey($subscription->id)->lockForUpdate()->first();
 
             if ($locked->status !== 'pending_payment') {
@@ -70,6 +73,13 @@ class SubscriptionActivation
                 ]);
             }
 
+            foreach ($extras as $extra) {
+                AddonPurchase::firstOrCreate(
+                    ['stripe_checkout_session_id' => $session->id, 'addon_id' => $extra['addon_id']],
+                    $extra + ['tenant_id' => $locked->tenant_id, 'source' => AddonPurchase::SOURCE_SIGN_UP, 'paid_at' => now()],
+                );
+            }
+
             return true;
         });
 
@@ -88,39 +98,74 @@ class SubscriptionActivation
     }
 
     /**
-     * The chosen recurring add-ons, each with its Stripe subscription item (matched by product
-     * name). One-time extras were charged on the first invoice and are not subscribed to.
+     * The chosen recurring add-ons, each with its Stripe subscription item (matched by the
+     * addon_id on the item's product). One-time extras are not subscribed to.
      *
      * @return array<int, string|null> addon id => Stripe subscription item id
      */
     private function addonItems(Subscription $subscription, ?string $stripeSubscriptionId): array
     {
-        $addonIds = array_keys($subscription->selectedAddonQuantities());
-        $addons = Addon::whereIn('id', $addonIds)->where('billing_type', AddonBillingType::Recurring)->get()->keyBy('id');
+        $addonIds = Addon::whereIn('id', array_keys($subscription->selectedAddonQuantities()))
+            ->where('billing_type', AddonBillingType::Recurring)
+            ->pluck('id');
 
-        if ($addons->isEmpty()) {
+        if ($addonIds->isEmpty()) {
             return [];
         }
 
-        $itemsByProductName = [];
+        $itemsByAddon = [];
 
         foreach ($stripeSubscriptionId ? $this->stripe->subscription($stripeSubscriptionId)->items->data : [] as $item) {
-            $product = $item->price->product ?? null;
-
-            if (is_string($product)) {
-                $itemsByProductName[$this->stripe->productName($product)] ??= $item->id;
+            if ($addonId = self::addonIdOf($item)) {
+                $itemsByAddon[$addonId] ??= $item->id;
             }
         }
 
-        $items = [];
+        return $addonIds->mapWithKeys(fn (int $addonId) => [$addonId => $itemsByAddon[$addonId] ?? null])->all();
+    }
 
-        foreach ($addonIds as $addonId) {
-            if ($addon = $addons[$addonId] ?? null) {
-                $items[(int) $addonId] = $itemsByProductName[$addon->name] ?? null;
+    /**
+     * The one-time extras charged on the sign-up's first invoice, as Stripe charged them (from the
+     * Checkout session's line items), ready to record as purchases.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function paidExtras(Subscription $subscription, object $session): array
+    {
+        $extras = Addon::whereIn('id', array_keys($subscription->selectedAddonQuantities()))
+            ->where('billing_type', AddonBillingType::OneTime)
+            ->get()
+            ->keyBy('id');
+
+        if ($extras->isEmpty()) {
+            return [];
+        }
+
+        $paid = [];
+
+        foreach ($this->stripe->checkoutLineItems($session->id) as $item) {
+            if ($extra = $extras[self::addonIdOf($item)] ?? null) {
+                $paid[] = [
+                    'addon_id' => $extra->id,
+                    'addon_name' => $extra->name,
+                    'unit' => $extra->unit,
+                    'quantity' => (int) $item->quantity,
+                    'amount' => $item->amount_total / 100,
+                    'currency' => strtoupper($item->currency),
+                ];
             }
         }
 
-        return $items;
+        return $paid;
+    }
+
+    /** Our add-on id on a Stripe subscription item or Checkout line item (its product's metadata). */
+    private static function addonIdOf(object $item): ?int
+    {
+        $product = $item->price->product ?? null;
+        $addonId = is_object($product) ? ($product->metadata->addon_id ?? null) : null;
+
+        return filled($addonId) ? (int) $addonId : null;
     }
 
     private function sendWelcome(Subscription $subscription): void

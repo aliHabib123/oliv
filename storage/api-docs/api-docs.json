@@ -46,9 +46,6 @@
                                                         "type": "string",
                                                         "nullable": true
                                                     },
-                                                    "price": {
-                                                        "type": "number"
-                                                    },
                                                     "subscribed_at": {
                                                         "type": "string",
                                                         "nullable": true

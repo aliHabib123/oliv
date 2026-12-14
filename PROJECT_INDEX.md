@@ -62,6 +62,7 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 | **Subscription** | Tenant subscriptions | tenant, package |
 | **Addon** | Available addons | tenantAddons |
 | **TenantAddon** | Tenant addon subscriptions | tenant, addon |
+| **AddonPurchase** | One-time extras a client paid for (sign-up or Extras page, card 7.2) | tenant, addon, user |
 
 ### E-commerce Models
 
@@ -100,7 +101,6 @@ YottoCode is a Laravel-based SaaS platform that enables businesses to create and
 | Controller | Routes | Description |
 |------------|--------|-------------|
 | **SubscriptionController** | - | Subscription management |
-| **TenantAddonController** | - | Addon management |
 
 ## API Routes
 

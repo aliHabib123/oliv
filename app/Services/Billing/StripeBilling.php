@@ -3,7 +3,6 @@
 namespace App\Services\Billing;
 
 use Stripe\Checkout\Session as StripeSession;
-use Stripe\Product;
 use Stripe\Stripe;
 use Stripe\Subscription as StripeSubscription;
 
@@ -27,18 +26,24 @@ class StripeBilling
         return StripeSession::retrieve($id);
     }
 
+    /** With each item's product, whose metadata names our add-on (addon_id). */
     public function subscription(string $id): StripeSubscription
     {
         $this->authenticate();
 
-        return StripeSubscription::retrieve($id);
+        return StripeSubscription::retrieve(['id' => $id, 'expand' => ['items.data.price.product']]);
     }
 
-    public function productName(string $id): ?string
+    /**
+     * A Checkout session's line items, each with its product (metadata addon_id for add-ons).
+     *
+     * @return list<object>
+     */
+    public function checkoutLineItems(string $sessionId): array
     {
         $this->authenticate();
 
-        return Product::retrieve($id)->name;
+        return StripeSession::allLineItems($sessionId, ['limit' => 100, 'expand' => ['data.price.product']])->data;
     }
 
     /** Paid per Stripe: completed and paid (or nothing to pay, e.g. a 100% coupon). */

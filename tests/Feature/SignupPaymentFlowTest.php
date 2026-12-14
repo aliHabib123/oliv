@@ -178,19 +178,17 @@ class SignupPaymentFlowTest extends TestCase
 
     public function test_activation_records_add_ons_with_their_stripe_items(): void
     {
-        $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'price' => 99, 'is_active' => true]);
+        $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'is_active' => true]);
         $this->subscription->update(['selected_addons' => [['addon_id' => $addon->id, 'quantity' => 1]]]);
 
-        $this->mock(StripeBilling::class, function (MockInterface $mock): void {
+        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($addon): void {
             $mock->shouldReceive('subscription')->with('sub_1')->andReturn(StripeSubscription::constructFrom([
                 'id' => 'sub_1',
                 'items' => ['data' => [
-                    ['id' => 'si_plan', 'price' => ['product' => 'prod_plan']],
-                    ['id' => 'si_loyalty', 'price' => ['product' => 'prod_loyalty']],
+                    ['id' => 'si_plan', 'price' => ['product' => ['id' => 'prod_plan', 'metadata' => []]]],
+                    ['id' => 'si_loyalty', 'price' => ['product' => ['id' => 'prod_loyalty', 'metadata' => ['addon_id' => (string) $addon->id]]]],
                 ]],
             ]));
-            $mock->shouldReceive('productName')->with('prod_plan')->andReturn('YottoCode');
-            $mock->shouldReceive('productName')->with('prod_loyalty')->andReturn('Loyalty');
         });
 
         $this->postStripeWebhook('checkout.session.completed', $this->checkoutSession()->toArray())->assertOk();

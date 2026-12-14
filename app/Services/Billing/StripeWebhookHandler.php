@@ -35,7 +35,10 @@ class StripeWebhookHandler
         'suspended' => [],
     ];
 
-    public function __construct(private SubscriptionActivation $activation) {}
+    public function __construct(
+        private SubscriptionActivation $activation,
+        private ExtraPurchases $extras,
+    ) {}
 
     public function handle(object $event): void
     {
@@ -53,6 +56,13 @@ class StripeWebhookHandler
 
     private function checkoutCompleted(object $session): void
     {
+        // Card 7.2: an extra bought from the Extras page (payment mode), not a sign-up.
+        if (ExtraPurchases::isExtraPurchase($session)) {
+            $this->extras->record($session);
+
+            return;
+        }
+
         Log::info('Webhook: Checkout completed', [
             'subscription_id' => $session->metadata->subscription_id ?? null,
             'tenant_id' => $session->metadata->tenant_id ?? null,

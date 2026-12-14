@@ -114,7 +114,7 @@ class PlanPricingTest extends TestCase
         $plan = Package::create(['name' => 'Decimal', 'description' => '', 'price' => 0, 'features' => [], 'is_active' => true]);
         // Amounts that a cast without rounding cuts a cent off (19.99 * 100 = 1998.9999...).
         $this->price($plan, 'AE', 19.99, 64.99, 18.99);
-        $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'price' => 17.99, 'is_active' => true]);
+        $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'is_active' => true]);
         AddonPricing::create(['addon_id' => $addon->id, 'country_code' => 'AE', 'monthly_price' => 17.99, 'yearly_price' => 65.99, 'is_active' => true]);
 
         [$planLine, $addonLine, $setupFee] = $this->checkout($this->signUp($plan, $period, 'AE', [$addon->id]))['line_items'];

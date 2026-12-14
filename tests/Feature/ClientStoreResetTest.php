@@ -32,7 +32,7 @@ class ClientStoreResetTest extends TestCase
     use RefreshDatabase;
 
     /** Tables with a tenant_id that a reset keeps: the team's logins and the plan. */
-    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons'];
+    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases'];
 
     private FakeCommerceProvider $store;
 

@@ -36,10 +36,6 @@ class AddonsTable
                         default => 'info',
                     }),
 
-                Tables\Columns\TextColumn::make('price')
-                    ->money('USD')
-                    ->sortable(),
-
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean()
                     ->label('Active'),

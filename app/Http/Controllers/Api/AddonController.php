@@ -31,12 +31,11 @@ class AddonController extends Controller
                             new OA\Property(property: 'name', type: 'string'),
                             new OA\Property(property: 'key', type: 'string'),
                             new OA\Property(property: 'description', type: 'string', nullable: true),
-                            new OA\Property(property: 'price', type: 'number'),
                             new OA\Property(property: 'subscribed_at', type: 'string', nullable: true),
-                            new OA\Property(property: 'expires_at', type: 'string', nullable: true)
+                            new OA\Property(property: 'expires_at', type: 'string', nullable: true),
                         ]
                     )
-                )
+                ),
             ]
         )
     )]
@@ -45,7 +44,7 @@ class AddonController extends Controller
     {
         $tenant = $request->attributes->get('tenant');
 
-        if (!$tenant) {
+        if (! $tenant) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Tenant not found',
@@ -54,7 +53,7 @@ class AddonController extends Controller
 
         $addons = TenantAddon::where('tenant_id', $tenant->id)
             ->where('status', 'active')
-            ->with('addon:id,name,key,description,price')
+            ->with('addon:id,name,key,description')
             ->get()
             ->map(function ($tenantAddon) {
                 return [
@@ -62,7 +61,6 @@ class AddonController extends Controller
                     'name' => $tenantAddon->addon->name,
                     'key' => $tenantAddon->addon->key,
                     'description' => $tenantAddon->addon->description,
-                    'price' => $tenantAddon->addon->price,
                     'subscribed_at' => $tenantAddon->subscribed_at?->toIso8601String(),
                     'expires_at' => $tenantAddon->expires_at?->toIso8601String(),
                 ];

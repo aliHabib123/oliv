@@ -133,7 +133,8 @@
                                                     <h3 class="font-semibold text-gray-900 mb-1">{{ $addon->name }}</h3>
                                                     <p class="text-sm text-gray-600 mb-2">{{ $addon->subtitle ?? $addon->description }}</p>
                                                     @if($addon->priced_on_request)
-                                                        <p class="text-sm font-medium text-gray-900">Priced on request</p>
+                                                        <a href="mailto:{{ config('yottocode.support_email') }}?subject={{ rawurlencode('Price for '.$addon->name) }}"
+                                                           class="text-sm font-medium" style="color: #186288;">Ask for a price</a>
                                                     @elseif($addon->isOneTime())
                                                         <p class="text-sm font-medium text-gray-900">{{ $currencySymbol }} {{ number_format($addonPrice, 2) }} {{ $addon->isHourly() ? 'per hour' : 'once' }}</p>
                                                     @else

@@ -10,8 +10,10 @@ use App\Filament\Resources\Addons\Pages\CreateAddon;
 use App\Filament\Resources\Addons\Pages\EditAddon;
 use App\Filament\Resources\Addons\Pages\ListAddons;
 use App\Http\Controllers\SubscriptionController;
+use App\Mail\ExtraReceiptEmail;
 use App\Models\Addon;
 use App\Models\AddonPricing;
+use App\Models\AddonPurchase;
 use App\Models\Country;
 use App\Models\Package;
 use App\Models\PackagePricing;
@@ -29,6 +31,7 @@ use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Stripe\Checkout\Session as StripeSession;
+use Stripe\StripeObject;
 use Stripe\Subscription as StripeSubscription;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
@@ -255,34 +258,69 @@ class AddonExtrasTest extends TestCase
             ->assertSee('id="addon-hours-input-'.$this->extraWork->id.'"', false)
             ->assertDontSee('id="addon-hours-input-'.$this->storeAccounts->id.'"', false)
             ->assertSee('Custom integration')
-            ->assertSee('Priced on request')
+            ->assertSee('Ask for a price')
+            ->assertSee('href="mailto:'.config('yottocode.support_email').'?subject=Price%20for%20Custom%20integration"', false)
             ->assertDontSee('id="addon-toggle-'.$this->onRequest->id.'"', false)
             ->assertSee('id="addon-toggle-'.$this->storeAccounts->id.'"', false)
             ->assertDontSee('Not in AE')
             ->assertSee('Due today (incl. one-time charges)');
     }
 
-    public function test_activation_subscribes_to_recurring_add_ons_only(): void
+    #[DataProvider('periods')]
+    public function test_activation_links_recurring_add_ons_to_their_stripe_items(string $period): void
     {
-        $subscription = $this->signUp('monthly', [$this->loyalty->id => 1, $this->extraWork->id => 3]);
+        $subscription = $this->signUp($period, [$this->loyalty->id => 1]);
+        // Checkout names a yearly add-on "Loyalty (Annual)"; it is matched by its addon_id instead.
+        $product = $this->checkout($subscription)['line_items'][1]['price_data']['product_data'];
+        $productName = $product['name'];
+        $this->assertSame(['addon_id' => (string) $this->loyalty->id], $product['metadata']);
 
-        $this->mock(StripeBilling::class, function (MockInterface $mock): void {
+        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($productName): void {
             $mock->shouldReceive('subscription')->with('sub_1')->andReturn(StripeSubscription::constructFrom([
                 'id' => 'sub_1',
-                'items' => ['data' => [['id' => 'si_loyalty', 'price' => ['product' => 'prod_loyalty']]]],
+                'items' => ['data' => [
+                    ['id' => 'si_plan', 'price' => ['product' => ['id' => 'prod_plan', 'name' => 'Starter', 'metadata' => []]]],
+                    ['id' => 'si_loyalty', 'price' => ['product' => ['id' => 'prod_loyalty', 'name' => $productName, 'metadata' => ['addon_id' => (string) $this->loyalty->id]]]],
+                ]],
             ]));
-            $mock->shouldReceive('productName')->with('prod_loyalty')->andReturn('Loyalty');
+            $mock->shouldNotReceive('checkoutLineItems');
         });
 
-        $this->assertTrue(app(SubscriptionActivation::class)->activate((object) [
-            'id' => 'cs_test_1',
-            'payment_status' => 'paid',
-            'status' => 'complete',
-            'subscription' => 'sub_1',
-            'metadata' => (object) ['subscription_id' => $subscription->id, 'tenant_id' => $subscription->tenant_id],
-        ]));
+        $this->assertTrue(app(SubscriptionActivation::class)->activate($this->paidSignUpSession($subscription)));
 
         $this->assertSame([$this->loyalty->id => 'si_loyalty'], TenantAddon::pluck('stripe_subscription_item_id', 'addon_id')->all());
+        $this->assertSame(0, AddonPurchase::count());
+    }
+
+    public function test_sign_up_extras_are_recorded_as_purchases_once(): void
+    {
+        $subscription = $this->signUp('monthly', [$this->loyalty->id => 1, $this->extraWork->id => 3, $this->storeAccounts->id => 1]);
+        $lines = $this->checkout($subscription)['line_items'];
+
+        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($lines): void {
+            $mock->shouldReceive('subscription')->andReturn(StripeSubscription::constructFrom(['id' => 'sub_1', 'items' => ['data' => []]]));
+            // Stripe's line items for the session: what was charged, with each product's metadata.
+            $mock->shouldReceive('checkoutLineItems')->with('cs_signup')->andReturn(array_map(fn (array $line) => StripeObject::constructFrom([
+                'quantity' => $line['quantity'],
+                'amount_total' => $line['price_data']['unit_amount'] * $line['quantity'],
+                'currency' => $line['price_data']['currency'],
+                'price' => ['product' => ['metadata' => $line['price_data']['product_data']['metadata'] ?? []]],
+            ]), $lines));
+        });
+
+        $activation = app(SubscriptionActivation::class);
+        $this->assertTrue($activation->activate($this->paidSignUpSession($subscription)));
+        $this->assertFalse($activation->activate($this->paidSignUpSession($subscription)));
+
+        $purchases = AddonPurchase::orderBy('addon_id')->get();
+        $this->assertCount(2, $purchases);
+        [$storeAccounts, $extraWork] = $purchases->sortBy(fn (AddonPurchase $purchase) => $purchase->addon_name === 'Extra work')->values();
+
+        $this->assertSame([$this->storeAccounts->id, 1, '370.00', 'AED', AddonPurchase::SOURCE_SIGN_UP, 'cs_signup'], [$storeAccounts->addon_id, $storeAccounts->quantity, $storeAccounts->amount, $storeAccounts->currency, $storeAccounts->source, $storeAccounts->stripe_checkout_session_id]);
+        $this->assertSame([$this->extraWork->id, 3, '556.65', '3 hours'], [$extraWork->addon_id, $extraWork->quantity, $extraWork->amount, $extraWork->quantityLabel()]);
+        $this->assertSame($subscription->tenant_id, $extraWork->tenant_id);
+        // The first invoice's receipt covers sign-up extras; no separate email.
+        Mail::assertNotQueued(ExtraReceiptEmail::class);
     }
 
     public function test_staff_make_add_ons_recurring_one_time_or_priced_on_request(): void
@@ -290,7 +328,7 @@ class AddonExtrasTest extends TestCase
         $this->actingAs($this->makeStaff());
 
         Livewire::test(CreateAddon::class)
-            ->fillForm(['name' => 'Extra store review round', 'key' => 'extra_review', 'billing_type' => 'one_time', 'unit' => 'hour', 'price' => 50])
+            ->fillForm(['name' => 'Extra store review round', 'key' => 'extra_review', 'billing_type' => 'one_time', 'unit' => 'hour'])
             ->call('create')
             ->assertHasNoFormErrors();
 
@@ -299,10 +337,8 @@ class AddonExtrasTest extends TestCase
         $this->assertSame(AddonUnit::Hour, $review->unit);
         $this->assertFalse($review->priced_on_request);
 
-        // Priced on request: no price asked.
         Livewire::test(CreateAddon::class)
             ->fillForm(['name' => 'Custom design', 'key' => 'custom_design', 'billing_type' => 'one_time', 'unit' => 'once', 'priced_on_request' => true])
-            ->assertFormFieldIsHidden('price')
             ->call('create')
             ->assertHasNoFormErrors();
         $this->assertTrue(Addon::where('key', 'custom_design')->sole()->priced_on_request);
@@ -364,12 +400,10 @@ class AddonExtrasTest extends TestCase
         foreach (['US', 'QA', 'GB', 'EU'] as $code) {
             Country::create(['code' => $code, 'name' => $code, 'currency' => 'USD', 'symbol' => '$', 'is_active' => true]);
         }
-        $this->storeAccounts->update(['price' => 100]);
-
         $this->seed(PricingSeeder::class);
 
         $pricing = $this->storeAccounts->getPricingForCountry('SA');
-        $this->assertSame('375.00', $pricing->price);
+        $this->assertSame('377.40', $pricing->price);
         $this->assertNull($pricing->monthly_price);
         $this->assertNotNull($this->loyalty->getPricingForCountry('SA')->monthly_price);
         $this->assertSame(0, $this->onRequest->countryPricing()->count());
@@ -401,6 +435,18 @@ class AddonExtrasTest extends TestCase
             'status' => 'pending_payment',
             'subscribed_at' => now(),
         ]);
+    }
+
+    private function paidSignUpSession(Subscription $subscription): object
+    {
+        return (object) [
+            'id' => 'cs_signup',
+            'mode' => 'subscription',
+            'payment_status' => 'paid',
+            'status' => 'complete',
+            'subscription' => 'sub_1',
+            'metadata' => (object) ['subscription_id' => $subscription->id, 'tenant_id' => $subscription->tenant_id],
+        ];
     }
 
     private function checkout(Subscription $subscription): array

@@ -175,7 +175,11 @@ class CountryPricingService
 
         $priceData = [
             'currency' => strtolower($addonPricing['currency']),
-            'product_data' => array_filter(['name' => $name, 'description' => $description]),
+            // The add-on's id goes on the Stripe product, so its subscription item and its paid
+            // line can be matched back to it (SubscriptionActivation).
+            'product_data' => array_filter(['name' => $name, 'description' => $description]) + [
+                'metadata' => ['addon_id' => (string) $addon->id],
+            ],
             'unit_amount' => $this->minorUnits($addonPricing['price']),
         ];
 

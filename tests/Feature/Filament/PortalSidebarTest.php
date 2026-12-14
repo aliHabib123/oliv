@@ -32,7 +32,7 @@ class PortalSidebarTest extends TestCase
         'Checkout options',
         'Payments',
         'Card brands',
-        'Add-ons',
+        'Extras',
         'Team',
     ];
 
@@ -124,7 +124,7 @@ class PortalSidebarTest extends TestCase
     {
         $this->actingAs($this->makeClient());
 
-        foreach ([...self::CLIENT_PAGES, '/admin', '/admin/send-notification', '/admin/notifications', '/admin/manage-addons', '/admin/payment-gateways', '/admin/card-brands', '/admin/users'] as $url) {
+        foreach ([...self::CLIENT_PAGES, '/admin', '/admin/send-notification', '/admin/notifications', '/admin/extras', '/admin/payment-gateways', '/admin/card-brands', '/admin/users'] as $url) {
             $this->get($url)->assertOk();
         }
     }
@@ -146,9 +146,9 @@ class PortalSidebarTest extends TestCase
             $this->get($url)->assertRedirect('/admin/clients');
         }
 
-        // Push notifications and Add-ons were already closed to staff; unchanged.
+        // Push notifications and Extras are closed to staff.
         $this->get('/admin/send-notification')->assertForbidden();
-        $this->get('/admin/manage-addons')->assertForbidden();
+        $this->get('/admin/extras')->assertForbidden();
     }
 
     public function test_client_team_pages_say_team(): void
