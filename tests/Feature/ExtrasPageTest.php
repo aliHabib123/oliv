@@ -250,6 +250,30 @@ class ExtrasPageTest extends TestCase
         Mail::assertQueued(ExtraReceiptEmail::class, fn (ExtraReceiptEmail $mail) => str_contains($mail->render(), '4 hours'));
     }
 
+    public function test_a_webhook_racing_the_return_page_records_a_deleted_extra_once(): void
+    {
+        $session = $this->stripeSession('cs_extra_1', 74220, 4, $this->extraWork);
+        $this->sessions['cs_extra_1'] = $session;
+        $this->extraWork->delete();
+
+        // The return page records it between the webhook's "already recorded?" check and its insert.
+        $raced = false;
+        AddonPurchase::creating(function () use (&$raced): void {
+            if (! $raced) {
+                $raced = true;
+                $this->actingAs($this->owner);
+                Livewire::withQueryParams(['session_id' => 'cs_extra_1'])->test(Extras::class);
+            }
+        });
+
+        $this->postStripeWebhook('checkout.session.completed', $session, 'evt_1')->assertOk();
+
+        $this->assertSame(1, AddonPurchase::count());
+        $this->assertNull(AddonPurchase::sole()->addon_id);
+        $this->assertSame((string) $this->extraWork->id, AddonPurchase::sole()->addon_key);
+        Mail::assertQueued(ExtraReceiptEmail::class, 1);
+    }
+
     public function test_returning_from_stripe_records_the_purchase_before_the_webhook(): void
     {
         $this->sessions['cs_extra_1'] = $this->stripeSession('cs_extra_1', 37000, 1, $this->storeAccounts);
@@ -327,7 +351,7 @@ class ExtrasPageTest extends TestCase
     {
         $this->completeWebhook('cs_extra_1', 74220, 4, $this->extraWork, 'evt_1');
         $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
-        $theirs = AddonPurchase::create(['tenant_id' => $other->id, 'addon_id' => $this->storeAccounts->id, 'addon_name' => 'Theirs', 'unit' => 'once', 'quantity' => 1, 'amount' => 370, 'currency' => 'AED', 'source' => 'extras', 'stripe_checkout_session_id' => 'cs_theirs', 'paid_at' => now()]);
+        $theirs = AddonPurchase::create(['tenant_id' => $other->id, 'addon_id' => $this->storeAccounts->id, 'addon_key' => (string) $this->storeAccounts->id, 'addon_name' => 'Theirs', 'unit' => 'once', 'quantity' => 1, 'amount' => 370, 'currency' => 'AED', 'source' => 'extras', 'stripe_checkout_session_id' => 'cs_theirs', 'paid_at' => now()]);
 
         $this->actingAs($this->makeStaff());
 

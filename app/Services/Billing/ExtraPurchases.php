@@ -117,8 +117,8 @@ class ExtraPurchases
         $metadata = $session->metadata;
         $tenant = Tenant::find($metadata->tenant_id ?? null);
 
-        if (! $tenant) {
-            Log::error('Stripe extra purchase: client not found', ['session_id' => $session->id ?? null]);
+        if (! $tenant || blank($metadata->addon_id ?? null)) {
+            Log::error('Stripe extra purchase: client or add-on missing', ['session_id' => $session->id ?? null]);
 
             return null;
         }
@@ -130,7 +130,9 @@ class ExtraPurchases
         try {
             $purchase = AddonPurchase::create([
                 'tenant_id' => $tenant->id,
-                'addon_id' => Addon::whereKey($metadata->addon_id ?? null)->value('id'),
+                'addon_id' => Addon::whereKey($metadata->addon_id)->value('id'),
+                // With the session id, unique: a webhook racing the return page records it once.
+                'addon_key' => (string) $metadata->addon_id,
                 'user_id' => User::whereKey($metadata->user_id ?? null)->value('id'),
                 'addon_name' => (string) ($metadata->addon_name ?? 'Extra'),
                 'unit' => AddonUnit::tryFrom((string) ($metadata->unit ?? '')) ?? AddonUnit::Once,

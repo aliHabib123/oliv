@@ -18,6 +18,7 @@ class AddonPurchase extends Model
     protected $fillable = [
         'tenant_id',
         'addon_id',
+        'addon_key',
         'user_id',
         'addon_name',
         'unit',

@@ -457,6 +457,28 @@ class AddonExtrasTest extends TestCase
         $this->assertSame(0, TenantAddon::count());
     }
 
+    public function test_add_ons_left_off_the_payment_are_neither_subscribed_nor_purchased(): void
+    {
+        $subscription = $this->signUp('monthly', [$this->loyalty->id => 1, $this->storeAccounts->id => 1]);
+        // Both were switched off before the payment page, so Checkout charged the plan only.
+        $this->loyalty->update(['is_active' => false]);
+        $this->storeAccounts->update(['is_active' => false]);
+        $lines = $this->checkout($subscription)['line_items'];
+        $this->assertCount(2, $lines);
+
+        $this->mock(StripeBilling::class, function (MockInterface $mock) use ($lines): void {
+            $mock->shouldReceive('subscription')->andReturn(StripeSubscription::constructFrom(['id' => 'sub_1', 'items' => ['data' => [
+                ['id' => 'si_plan', 'price' => ['product' => ['metadata' => []]]],
+            ]]]));
+            $mock->shouldReceive('checkoutLineItems')->andReturn($this->lineItems($lines));
+        });
+
+        $this->assertTrue(app(SubscriptionActivation::class)->activate($this->paidSignUpSession($subscription)));
+
+        $this->assertSame(0, TenantAddon::count());
+        $this->assertSame(0, AddonPurchase::count());
+    }
+
     public function test_a_recurring_add_on_made_one_time_since_sign_up_stays_subscribed(): void
     {
         $subscription = $this->signUp('monthly', [$this->loyalty->id => 1]);

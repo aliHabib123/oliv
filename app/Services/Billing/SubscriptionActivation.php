@@ -45,9 +45,9 @@ class SubscriptionActivation
             return false;
         }
 
+        // Only what Stripe charged: subscription items are subscribed to, one-time lines purchased.
+        $addonItems = $this->addonItems($subscription, $session->subscription ?? null);
         $extras = $this->paidExtras($subscription, $session);
-        // An add-on charged once at Checkout is never subscribed to, even if staff made it recurring since.
-        $addonItems = array_diff_key($this->addonItems($subscription, $session->subscription ?? null), array_flip(array_filter(array_column($extras, 'addon_id'))));
 
         $activated = DB::transaction(function () use ($subscription, $session, $addonItems, $extras): bool {
             $locked = Subscription::whereKey($subscription->id)->lockForUpdate()->first();
@@ -76,7 +76,7 @@ class SubscriptionActivation
 
             foreach ($extras as $extra) {
                 AddonPurchase::firstOrCreate(
-                    ['stripe_checkout_session_id' => $session->id, 'addon_id' => $extra['addon_id'], 'addon_name' => $extra['addon_name']],
+                    ['stripe_checkout_session_id' => $session->id, 'addon_key' => $extra['addon_key']],
                     $extra + ['tenant_id' => $locked->tenant_id, 'source' => AddonPurchase::SOURCE_SIGN_UP, 'paid_at' => now()],
                 );
             }
@@ -99,28 +99,28 @@ class SubscriptionActivation
     }
 
     /**
-     * The chosen add-ons, each with its Stripe subscription item (matched by the addon_id on the
-     * item's product). The caller leaves out those Checkout charged once (paidExtras).
+     * The add-ons Stripe subscribed the client to: the subscription's items whose product names an
+     * add-on that still exists. An add-on chosen but not charged (left off the payment page) is not.
      *
-     * @return array<int, string|null> addon id => Stripe subscription item id
+     * @return array<int, string> addon id => Stripe subscription item id
      */
     private function addonItems(Subscription $subscription, ?string $stripeSubscriptionId): array
     {
-        $addonIds = Addon::whereIn('id', array_keys($subscription->selectedAddonQuantities()))->pluck('id');
-
-        if ($addonIds->isEmpty()) {
+        if ($subscription->selectedAddonQuantities() === [] || ! $stripeSubscriptionId) {
             return [];
         }
 
         $itemsByAddon = [];
 
-        foreach ($stripeSubscriptionId ? $this->stripe->subscription($stripeSubscriptionId)->items->data : [] as $item) {
+        foreach ($this->stripe->subscription($stripeSubscriptionId)->items->data as $item) {
             if ($addonId = self::addonIdOf($item)) {
                 $itemsByAddon[$addonId] ??= $item->id;
             }
         }
 
-        return $addonIds->mapWithKeys(fn (int $addonId) => [$addonId => $itemsByAddon[$addonId] ?? null])->all();
+        $existing = Addon::whereIn('id', array_keys($itemsByAddon))->pluck('id')->all();
+
+        return array_intersect_key($itemsByAddon, array_flip($existing));
     }
 
     /**
@@ -149,6 +149,7 @@ class SubscriptionActivation
 
             $paid[] = [
                 'addon_id' => Addon::whereKey($addonId)->value('id'),
+                'addon_key' => (string) $addonId,
                 'addon_name' => (string) ($metadata->addon_name ?? $item->description ?? 'Extra'),
                 'unit' => AddonUnit::tryFrom((string) ($metadata->unit ?? '')) ?? AddonUnit::Once,
                 'quantity' => (int) $item->quantity,
