@@ -60,7 +60,7 @@ class PlanChoiceSignupTest extends TestCase
             ['Growth', 'For growing stores with steady monthly traffic.', 2499, 27489, true, ['10,000 monthly users', 'About 3 million server calls a month', 'Up to 2 hours of support and updates a month']],
             ['Scale', 'For established stores with a large customer base.', 3950, 43450, false, ['50,000 monthly users', 'About 15 million server calls a month', 'Up to 3 hours of support and updates a month']],
         ] as $i => [$name, $description, $monthly, $yearly, $popular, $features]) {
-            $plan = Package::create(['name' => $name, 'description' => $description, 'price' => 0, 'features' => $features, 'is_active' => true, 'is_popular' => $popular, 'sort_order' => $i + 1]);
+            $plan = Package::create(['name' => $name, 'description' => $description, 'features' => $features, 'is_active' => true, 'is_popular' => $popular, 'sort_order' => $i + 1]);
             PackagePricing::create(['package_id' => $plan->id, 'country_code' => 'AE', 'monthly_price' => $monthly, 'yearly_price' => $yearly, 'setup_fee' => 990, 'is_active' => true]);
             $this->plans[$plan->slug] = $plan;
         }
@@ -79,7 +79,7 @@ class PlanChoiceSignupTest extends TestCase
         $this->assertSame(['starter', 'growth', 'scale'], array_keys($this->plans));
 
         // A second plan with the same name still gets a link name of its own.
-        $copy = Package::create(['name' => 'Growth', 'price' => 0, 'is_active' => false]);
+        $copy = Package::create(['name' => 'Growth', 'is_active' => false]);
         $this->assertNotSame('growth', $copy->slug);
         $this->assertStringStartsWith('growth-', $copy->slug);
     }
@@ -239,7 +239,7 @@ class PlanChoiceSignupTest extends TestCase
     {
         $packageId = match ($case) {
             'inactive' => tap($this->plans['scale'])->update(['is_active' => false])->id,
-            'unpriced' => Package::create(['name' => 'Unpriced', 'price' => 0, 'is_active' => true])->id,
+            'unpriced' => Package::create(['name' => 'Unpriced', 'is_active' => true])->id,
             'pricing off' => tap($this->plans['growth'], fn (Package $plan) => $plan->pricingFor('AE')->update(['is_active' => false]))->id,
             'unknown' => 999,
         };
@@ -366,7 +366,6 @@ class PlanChoiceSignupTest extends TestCase
         Livewire::test(CreatePackage::class)
             ->fillForm([
                 'name' => 'Enterprise Plus',
-                'price' => 0,
                 'is_popular' => true,
                 // A simple repeater holds each line under its field name while editing.
                 'features' => [['feature' => 'Own server'], ['feature' => 'Named contact']],

@@ -28,12 +28,6 @@ class PackageForm
                     ->rows(3)
                     ->columnSpanFull(),
 
-                Forms\Components\TextInput::make('price')
-                    ->required()
-                    ->numeric()
-                    ->prefix('$')
-                    ->minValue(0),
-
                 Forms\Components\Repeater::make('features')
                     ->label('Features')
                     ->helperText('One line each, in the order shown on the sign-up page.')

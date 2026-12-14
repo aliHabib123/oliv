@@ -61,7 +61,7 @@ class SignupPaymentFlowTest extends TestCase
         }
 
         Country::create(['code' => 'AE', 'name' => 'United Arab Emirates', 'currency' => 'AED', 'symbol' => 'AED', 'is_active' => true]);
-        $package = Package::create(['name' => 'YottoCode', 'description' => 'All in', 'price' => 1299, 'features' => [], 'is_active' => true]);
+        $package = Package::create(['name' => 'YottoCode', 'description' => 'All in', 'features' => [], 'is_active' => true]);
 
         $this->tenant = Tenant::create(['name' => 'Acme Store', 'email' => 'owner@acme.test', 'status' => 'pending_payment']);
         $this->owner = User::create([

@@ -68,7 +68,7 @@ class AddonExtrasTest extends TestCase
         Country::create(['code' => 'AE', 'name' => 'United Arab Emirates', 'currency' => 'AED', 'symbol' => 'AED', 'is_active' => true, 'sort_order' => 1]);
         Country::create(['code' => 'SA', 'name' => 'Saudi Arabia', 'currency' => 'SAR', 'symbol' => 'SAR', 'is_active' => true, 'sort_order' => 2]);
 
-        $this->package = Package::create(['name' => 'Starter', 'description' => 'First app', 'price' => 0, 'features' => [], 'is_active' => true]);
+        $this->package = Package::create(['name' => 'Starter', 'description' => 'First app', 'features' => [], 'is_active' => true]);
         PackagePricing::create(['package_id' => $this->package->id, 'country_code' => 'AE', 'monthly_price' => 1299, 'yearly_price' => 14289, 'setup_fee' => 990, 'is_active' => true]);
 
         $this->storeAccounts = $this->addon('We open your store accounts', AddonBillingType::OneTime, AddonUnit::Once);

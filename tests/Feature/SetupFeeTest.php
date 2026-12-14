@@ -26,7 +26,6 @@ class SetupFeeTest extends TestCase
         $this->package = Package::create([
             'name' => 'One price. Everything included.',
             'description' => 'Design, build, launch and ongoing support.',
-            'price' => 1299,
             'features' => ['Native iOS & Android apps'],
             'is_active' => true,
         ]);

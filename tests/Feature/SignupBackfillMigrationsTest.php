@@ -29,7 +29,7 @@ class SignupBackfillMigrationsTest extends TestCase
 
         // Two plans named Growth (the second becomes growth-2) and one named "Growth 2".
         foreach ([[1, 'Growth'], [2, 'Growth'], [3, 'Growth 2'], [4, '!!!'], [5, '???']] as [$id, $name]) {
-            DB::table('packages')->insert(['id' => $id, 'name' => $name, 'price' => 0, 'features' => json_encode(['Feature' => '']), 'is_active' => true, 'sort_order' => 0]);
+            DB::table('packages')->insert(['id' => $id, 'name' => $name, 'features' => json_encode(['Feature' => '']), 'is_active' => true, 'sort_order' => 0]);
         }
 
         $migration->up();

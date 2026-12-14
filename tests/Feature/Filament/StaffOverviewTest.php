@@ -96,7 +96,7 @@ class StaffOverviewTest extends TestCase
 
     private function packageId(): int
     {
-        return $this->packageId ??= Package::create(['name' => 'Starter', 'price' => 10, 'is_active' => true])->id;
+        return $this->packageId ??= Package::create(['name' => 'Starter', 'is_active' => true])->id;
     }
 
     private function failedSession(Tenant $tenant, string $reason, string $at): void

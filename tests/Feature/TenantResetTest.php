@@ -36,7 +36,7 @@ class TenantResetTest extends TestCase
         ]);
         $superAdmin->assignRole('super_admin');
 
-        $package = Package::create(['name' => 'Pro', 'price' => 99, 'is_active' => true]);
+        $package = Package::create(['name' => 'Pro', 'is_active' => true]);
 
         $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
 

@@ -48,8 +48,8 @@ class PlanPricingTest extends TestCase
         Country::create(['code' => 'AE', 'name' => 'United Arab Emirates', 'currency' => 'AED', 'symbol' => 'AED', 'is_active' => true, 'sort_order' => 1]);
         Country::create(['code' => 'SA', 'name' => 'Saudi Arabia', 'currency' => 'SAR', 'symbol' => 'SAR', 'is_active' => true, 'sort_order' => 2]);
 
-        $this->starter = Package::create(['name' => 'Starter', 'description' => 'First app', 'price' => 0, 'features' => [], 'is_active' => true, 'sort_order' => 1]);
-        $this->growth = Package::create(['name' => 'Growth', 'description' => 'Growing stores', 'price' => 0, 'features' => [], 'is_active' => true, 'sort_order' => 2]);
+        $this->starter = Package::create(['name' => 'Starter', 'description' => 'First app', 'features' => [], 'is_active' => true, 'sort_order' => 1]);
+        $this->growth = Package::create(['name' => 'Growth', 'description' => 'Growing stores', 'features' => [], 'is_active' => true, 'sort_order' => 2]);
 
         $this->price($this->starter, 'AE', 1299, 14289);
         $this->price($this->growth, 'AE', 2499, 27489);
@@ -111,7 +111,7 @@ class PlanPricingTest extends TestCase
     #[DataProvider('decimalPeriods')]
     public function test_decimal_prices_reach_stripe_in_exact_cents(string $period, int $planAmount, int $addonAmount): void
     {
-        $plan = Package::create(['name' => 'Decimal', 'description' => '', 'price' => 0, 'features' => [], 'is_active' => true]);
+        $plan = Package::create(['name' => 'Decimal', 'description' => '', 'features' => [], 'is_active' => true]);
         // Amounts that a cast without rounding cuts a cent off (19.99 * 100 = 1998.9999...).
         $this->price($plan, 'AE', 19.99, 64.99, 18.99);
         $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'is_active' => true]);
@@ -176,7 +176,7 @@ class PlanPricingTest extends TestCase
     public function test_sign_up_page_reads_plan_pricing_in_a_fixed_number_of_queries(): void
     {
         foreach (range(1, 5) as $i) {
-            $this->price(Package::create(['name' => 'Plan '.$i, 'description' => '', 'price' => 0, 'features' => [], 'is_active' => true, 'sort_order' => 10 + $i]), 'AE', 100 * $i, 1000 * $i);
+            $this->price(Package::create(['name' => 'Plan '.$i, 'description' => '', 'features' => [], 'is_active' => true, 'sort_order' => 10 + $i]), 'AE', 100 * $i, 1000 * $i);
         }
 
         DB::enableQueryLog();
@@ -238,7 +238,7 @@ class PlanPricingTest extends TestCase
     public function test_sign_up_page_offers_only_active_plans_priced_in_the_country(): void
     {
         $this->price($this->growth, 'SA', 2550, 28050);
-        $hidden = Package::create(['name' => 'Retired', 'description' => '', 'price' => 0, 'features' => [], 'is_active' => false, 'sort_order' => 0]);
+        $hidden = Package::create(['name' => 'Retired', 'description' => '', 'features' => [], 'is_active' => false, 'sort_order' => 0]);
         $this->price($hidden, 'SA', 1, 1);
 
         $this->withSession(['country' => 'SA'])

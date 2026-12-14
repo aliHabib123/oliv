@@ -12,7 +12,6 @@ class Package extends Model
         'name',
         'slug',
         'description',
-        'price',
         'features',
         'is_active',
         'is_popular',
@@ -20,7 +19,6 @@ class Package extends Model
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
         'features' => 'array',
         'is_active' => 'boolean',
         'is_popular' => 'boolean',

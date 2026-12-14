@@ -67,7 +67,7 @@ class ExtrasPageTest extends TestCase
         config()->set('yottocode.support_email', 'help@yottocode.test');
 
         Country::create(['code' => 'AE', 'name' => 'United Arab Emirates', 'currency' => 'AED', 'symbol' => 'AED', 'is_active' => true]);
-        $package = Package::create(['name' => 'Starter', 'description' => '', 'price' => 0, 'features' => [], 'is_active' => true]);
+        $package = Package::create(['name' => 'Starter', 'description' => '', 'features' => [], 'is_active' => true]);
 
         $this->owner = $this->makeClient();
         $this->tenant = $this->owner->tenant;

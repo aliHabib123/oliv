@@ -65,7 +65,7 @@ class SignupEndToEndTest extends TestCase
         }
 
         Country::create(['code' => 'AE', 'name' => 'United Arab Emirates', 'currency' => 'AED', 'symbol' => 'AED', 'is_active' => true]);
-        $this->package = Package::create(['name' => 'YottoCode', 'description' => 'All in', 'price' => 1299, 'features' => [], 'is_active' => true]);
+        $this->package = Package::create(['name' => 'YottoCode', 'description' => 'All in', 'features' => [], 'is_active' => true]);
         PackagePricing::create(['package_id' => $this->package->id, 'country_code' => 'AE', 'monthly_price' => 1299, 'yearly_price' => 10999, 'setup_fee' => 1500, 'is_active' => true]);
     }
 

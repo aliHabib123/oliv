@@ -46,7 +46,7 @@ class StripeWebhookTest extends TestCase
 
         Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
         Country::create(['code' => 'AE', 'name' => 'United Arab Emirates', 'currency' => 'AED', 'symbol' => 'AED', 'is_active' => true]);
-        $package = Package::create(['name' => 'YottoCode', 'description' => 'All in', 'price' => 1299, 'features' => [], 'is_active' => true]);
+        $package = Package::create(['name' => 'YottoCode', 'description' => 'All in', 'features' => [], 'is_active' => true]);
 
         $this->tenant = Tenant::create(['name' => 'Acme Store', 'email' => 'owner@acme.test', 'status' => 'active']);
         $owner = User::create(['tenant_id' => $this->tenant->id, 'name' => 'Ali Owner', 'email' => 'owner@acme.test', 'password' => Hash::make('secret-password')]);
