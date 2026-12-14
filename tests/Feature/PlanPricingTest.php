@@ -222,14 +222,14 @@ class PlanPricingTest extends TestCase
 
     public function test_sign_up_page_shows_the_chosen_plans_price(): void
     {
-        $this->get(route('subscriptions.index'))
+        $this->get(route('subscriptions.index', ['billing' => 'monthly']))
             ->assertOk()
             ->assertSee('AED 1,299')
             ->assertSee('AED 2,499')
             ->assertSee('value="'.$this->starter->id.'" form="registration-form" class="sr-only" checked', false)
             ->assertSee('<span id="summary-base">AED 1,299</span>', false);
 
-        $this->get(route('subscriptions.index', ['plan' => $this->growth->id]))
+        $this->get(route('subscriptions.index', ['plan' => $this->growth->id, 'billing' => 'monthly']))
             ->assertOk()
             ->assertSee('value="'.$this->growth->id.'" form="registration-form" class="sr-only" checked', false)
             ->assertSee('<span id="summary-base">AED 2,499</span>', false);

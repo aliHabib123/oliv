@@ -69,9 +69,9 @@ class SetupFeeTest extends TestCase
     public function test_subscription_page_shows_setup_fee_and_terms(): void
     {
         $this->withSession(['country' => 'AE'])
-            ->get(route('subscriptions.index'))
+            ->get(route('subscriptions.index', ['billing' => 'monthly']))
             ->assertOk()
-            ->assertSee('+ AED 1,500 setup, one time')
+            ->assertSee('<strong>+ AED 1,500 setup</strong><span>one time</span>', false)
             ->assertSee('Native iOS &amp; Android apps', false)
             ->assertSee('<strong id="due-today">AED 2,799</strong>', false)
             ->assertSee('No commissions on sales. No hidden fees. One simple 12 month term.')
@@ -83,9 +83,9 @@ class SetupFeeTest extends TestCase
         $this->pricing->update(['setup_fee' => 0]);
 
         $this->withSession(['country' => 'AE'])
-            ->get(route('subscriptions.index'))
+            ->get(route('subscriptions.index', ['billing' => 'monthly']))
             ->assertOk()
-            ->assertDontSee('setup, one time')
+            ->assertDontSee('setup</strong>', false)
             ->assertSee('id="summary-setup-line" hidden', false)
             ->assertSee('<strong id="due-today">AED 1,299</strong>', false);
     }

@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Stripe\Webhook;
@@ -42,13 +43,22 @@ class SubscriptionController extends Controller
         $offers = $plans->mapWithKeys(fn (Package $plan) => [$plan->id => $this->pricingService->planOffer($plan->pricing->first())]);
 
         // The plan and period asked for (?plan=growth or ?plan=<id>, ?billing=yearly, or the
-        // form sent back with errors), else the popular plan (or the first) paid monthly.
+        // form sent back with errors), else the popular plan (or the first) paid yearly.
         $asked = (string) ($request->old('package_id') ?? $request->query('plan', ''));
         $package = $plans->first(fn (Package $plan) => $asked !== '' && ($plan->slug === strtolower($asked) || (string) $plan->id === $asked))
             ?? $plans->firstWhere('is_popular', true)
             ?? $plans->first();
         $period = $request->old('billing_period', $request->query('billing'));
-        $billingPeriod = in_array($period, ['monthly', 'yearly'], true) ? $period : 'monthly';
+        $billingPeriod = in_array($period, ['monthly', 'yearly'], true) ? $period : 'yearly';
+
+        // The note by "Pay Yearly": the months every plan gives free, else the best saving, else none.
+        $freeMonths = $offers->pluck('yearly_free_months')->unique();
+        $bestSaving = (int) $offers->max('yearly_saving_percent');
+        $yearlyNote = match (true) {
+            $freeMonths->count() === 1 && $freeMonths->first() > 0 => $freeMonths->first().' '.Str::plural('month', $freeMonths->first()).' free',
+            $bestSaving > 0 => 'Save up to '.$bestSaving.'%',
+            default => null,
+        };
 
         // Add-ons buyable in this country (null price = not buyable there), and those priced on request.
         $addonPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'monthly');
@@ -70,6 +80,7 @@ class SubscriptionController extends Controller
             'offers',
             'package',
             'billingPeriod',
+            'yearlyNote',
             'addons',
             'selectedAddons',
             'countries',
