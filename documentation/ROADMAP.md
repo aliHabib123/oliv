@@ -461,15 +461,16 @@ Extras (one-time, bought at sign-up or again any time from the dashboard): Extra
 - [x] Tests: sign-up with an extra (charged once), dashboard purchase paid / abandoned / webhook replayed, hourly quantity, on-request add-on can't be bought
 
 **7.3 Plan choice on sign-up `[Portal]`** — Ali, 14 Dec; needs 7.1, 7.2
-- [ ] `/subscriptions` shows the three plans as in the Figma Pricing frame (node 4706:82): Pay monthly / Pay yearly toggle, old price struck through on yearly, "Billed AED 14,289 once a year. 1 month free.", "+ AED 990 setup, one time", "First year in total", features, Growth marked Most popular; then the extras (7.2); the summary and "due today" follow the chosen plan and extras
-- [ ] `?plan=starter|growth|scale&billing=monthly|yearly` preselects, so the marketing site's "Choose Starter/Growth/Scale" buttons can link straight in; the submitted `package_id` must be an active plan priced in the pricing country (from 7.1 QA)
-- [ ] AED shown with the currency sign used in the design if the font has it, else "AED"; works on a narrow screen
-- [ ] Tests: each plan and period reaches Checkout with the right amount; query preselect; an inactive plan is refused. Screenshots in the card notes
+- [x] `/subscriptions` shows the three plans as in the Figma Pricing frame (node 4706:82): Pay monthly / Pay yearly toggle, old price struck through on yearly, "Billed AED 14,289 once a year. 1 month free.", "+ AED 990 setup, one time", "First year in total", features, Growth marked Most popular; then the extras (7.2); the summary and "due today" follow the chosen plan and extras
+- [x] `?plan=starter|growth|scale&billing=monthly|yearly` preselects, so the marketing site's "Choose Starter/Growth/Scale" buttons can link straight in; the submitted `package_id` must be an active plan priced in the pricing country (from 7.1 QA)
+- [x] AED shown with the currency sign used in the design if the font has it, else "AED"; works on a narrow screen
+- [x] Tests: each plan and period reaches Checkout with the right amount; query preselect; an inactive plan is refused. Screenshots in the card notes
 
 **7.4 Plans seeder for production `[API]`** — Ali, 14 Dec; needs 7.1, 7.2, 7.3
 - [ ] `PlansSeeder`, run on prod with `php artisan db:seed --class=PlansSeeder --force`: creates or updates Starter, Growth and Scale (name, description, features, sort order, AE prices from the table above), the three extras with their AE one-time prices, and the five priced-on-request add-ons
 - [ ] Deletes every other package and add-on (the placeholders), with their test subscriptions and client add-ons (Ali: prod has test data only); switches off plan and add-on pricing for countries other than AE; runs in one transaction and prints what it created, updated and deleted
-- [ ] The staff Plan pricing hint "Usually 30% off monthly price × 12" is reworded (the real saving is per plan, about 8%) (from 7.1 QA)
+- [ ] The staff Plan pricing hint "Usually 30% off monthly price × 12" is reworded (the real saving is per plan, about 8%) (from 7.1 QA); the staff pricing forms show `Country::priceLabel()` instead of the stored symbol (from 7.3 QA)
+- [ ] Seed with `slug` (starter/growth/scale), `is_popular` (Growth only) and `features` as a plain list in the design's order (7.3 schema)
 - [ ] Safe to run again (same result on a second run); not called from `DatabaseSeeder`; the deploy step is added to `documentation/LAUNCH_CHECKLIST.md`
 - [ ] Tests: fresh database, database with placeholders and a test subscription, and a second run
 
