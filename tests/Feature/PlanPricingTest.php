@@ -300,7 +300,7 @@ class PlanPricingTest extends TestCase
             'package_id' => $package->id,
             'billing_period' => $period,
             'country_code' => $country,
-            'selected_addons' => json_encode($addons),
+            'selected_addons' => array_map(fn (int $id) => ['addon_id' => $id, 'quantity' => 1], $addons),
             'status' => 'pending_payment',
             'subscribed_at' => now(),
         ]);

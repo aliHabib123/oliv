@@ -125,25 +125,39 @@
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     @foreach($addons as $addon)
                                         @php
-                                            $addonPrice = $addonPricing[$addon->id]['price'] ?? $addon->price;
+                                            $addonPrice = $addonPricing[$addon->id]['price'] ?? null;
                                         @endphp
                                         <div class="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition relative">
                                             <div class="flex justify-between items-start mb-3">
                                                 <div class="flex-1">
                                                     <h3 class="font-semibold text-gray-900 mb-1">{{ $addon->name }}</h3>
                                                     <p class="text-sm text-gray-600 mb-2">{{ $addon->subtitle ?? $addon->description }}</p>
-                                                    <p class="text-sm font-medium text-gray-900">{{ $currencySymbol }} {{ number_format($addonPrice, 2) }}/month</p>
+                                                    @if($addon->priced_on_request)
+                                                        <p class="text-sm font-medium text-gray-900">Priced on request</p>
+                                                    @elseif($addon->isOneTime())
+                                                        <p class="text-sm font-medium text-gray-900">{{ $currencySymbol }} {{ number_format($addonPrice, 2) }} {{ $addon->isHourly() ? 'per hour' : 'once' }}</p>
+                                                    @else
+                                                        <p class="text-sm font-medium text-gray-900">{{ $currencySymbol }} {{ number_format($addonPrice, 2) }}/month</p>
+                                                    @endif
                                                 </div>
-                                                <button type="button" onclick="toggleAddon({{ $addon->id }}, {{ $addonPrice }})"
-                                                        id="addon-toggle-{{ $addon->id }}"
-                                                        class="addon-toggle relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ml-4"
-                                                        style="background-color: #e5e7eb;"
-                                                        data-addon-id="{{ $addon->id }}"
-                                                        data-addon-price="{{ $addonPrice }}"
-                                                        data-addon-name="{{ $addon->name }}">
-                                                    <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1"></span>
-                                                </button>
+                                                @unless($addon->priced_on_request)
+                                                    <button type="button" onclick="toggleAddon({{ $addon->id }})"
+                                                            id="addon-toggle-{{ $addon->id }}"
+                                                            class="addon-toggle relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ml-4"
+                                                            style="background-color: #e5e7eb;"
+                                                            data-addon-id="{{ $addon->id }}">
+                                                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1"></span>
+                                                    </button>
+                                                @endunless
                                             </div>
+                                            @if($addon->isHourly() && ! $addon->priced_on_request)
+                                                <div id="addon-hours-{{ $addon->id }}" class="hidden items-center gap-2 mb-3 text-sm">
+                                                    <label for="addon-hours-input-{{ $addon->id }}" class="text-gray-600">Hours</label>
+                                                    <input type="number" id="addon-hours-input-{{ $addon->id }}" min="1" max="{{ \App\Models\Addon::MAX_HOURS }}" step="1" value="1"
+                                                           oninput="setAddonHours({{ $addon->id }}, this.value)"
+                                                           class="w-20 px-2 py-1 border border-gray-300 rounded">
+                                                </div>
+                                            @endif
                                             @if($addon->description || $addon->image || $addon->video)
                                                 <div class="text-right">
                                                     <button type="button" onclick="openAddonModal({{ $addon->id }})" class="text-xs font-medium" style="color: #186288;">
@@ -181,6 +195,10 @@
                             </div>
                         </div>
 
+                        <div id="one-time-list" class="space-y-2 mb-6">
+                            <!-- One-time extras will be added here dynamically -->
+                        </div>
+
                         @if($setupFee > 0)
                             <div class="flex justify-between text-sm mb-6">
                                 <span class="text-gray-600">One-time set-up fee</span>
@@ -197,9 +215,9 @@
                                     </div>
                                 </div>
                             </div>
-                            @if($setupFee > 0)
-                                <div class="flex justify-between items-center mt-2 text-sm">
-                                    <span class="text-gray-600">Due today (incl. set-up fee)</span>
+                            @if($setupFee > 0 || $addons->contains(fn ($addon) => $addon->isOneTime() && ! $addon->priced_on_request))
+                                <div id="due-today-line" class="{{ $setupFee > 0 ? 'flex' : 'hidden' }} justify-between items-center mt-2 text-sm">
+                                    <span class="text-gray-600">Due today (incl. one-time charges)</span>
                                     <span class="font-semibold text-gray-900" id="due-today">{{ $currencySymbol }} {{ number_format($monthlyPrice + $setupFee, 0) }}</span>
                                 </div>
                             @endif
@@ -212,7 +230,7 @@
                     @csrf
                     <input type="hidden" name="package_id" value="{{ $package->id }}">
                     <input type="hidden" name="billing_period" id="billing_period_input" value="monthly">
-                    <input type="hidden" name="selected_addons" id="selected_addons_input" value="">
+                    <div id="selected-addons-inputs"></div>
                     <input type="hidden" name="pricing_country" id="pricing_country_input" value="{{ $currentCountry }}">
 
                     <div class="space-y-4">
@@ -342,25 +360,29 @@
         const yearlySaving = {{ $yearlySaving }};
         const currencySymbol = '{{ $currencySymbol }}';
         const setupFee = {{ (float) $setupFee }};
-        const selectedAddons = new Set();
-        const addonPrices = {};
-        const addonNames = {};
+        const maxHours = {{ \App\Models\Addon::MAX_HOURS }};
+        // addon id => quantity (hours for an hourly extra, else 1)
+        const selectedAddons = new Map();
+        const addonPricing = {};
         const addonDetails = {};
 
         // Initialize addon data with country-specific pricing
         @foreach($addons as $addon)
-            @php
-                $addonPrice = $addonPricing[$addon->id]['price'] ?? $addon->price;
-            @endphp
-            addonPrices[{{ $addon->id }}] = {{ $addonPrice }};
-            addonNames[{{ $addon->id }}] = '{{ $addon->name }}';
+            @unless($addon->priced_on_request)
+                addonPricing[{{ $addon->id }}] = {
+                    name: @js($addon->name),
+                    monthly: {{ (float) ($addonPricing[$addon->id]['price'] ?? 0) }},
+                    yearly: {{ (float) ($addonYearlyPricing[$addon->id]['price'] ?? 0) }},
+                    oneTime: @js($addon->isOneTime()),
+                    hourly: @js($addon->isHourly()),
+                };
+            @endunless
             addonDetails[{{ $addon->id }}] = {
                 name: '{{ addslashes($addon->name) }}',
                 subtitle: '{{ addslashes($addon->subtitle ?? '') }}',
                 description: {!! json_encode($addon->description) !!},
                 image: @js(\App\Support\StoredImage::url($addon->image)),
                 video: '{{ $addon->video }}',
-                price: {{ $addonPrice }}
             };
         @endforeach
 
@@ -399,22 +421,38 @@
             updatePricing();
         }
 
-        function toggleAddon(addonId, addonPrice) {
+        function toggleAddon(addonId) {
             const toggle = document.getElementById('addon-toggle-' + addonId);
             const circle = toggle.querySelector('span');
+            const hours = document.getElementById('addon-hours-' + addonId);
 
             if (selectedAddons.has(addonId)) {
                 selectedAddons.delete(addonId);
                 toggle.style.backgroundColor = '#e5e7eb';
                 circle.style.transform = 'translateX(0.25rem)';
+                hours?.classList.replace('flex', 'hidden');
             } else {
-                selectedAddons.add(addonId);
+                const hoursInput = document.getElementById('addon-hours-input-' + addonId);
+                selectedAddons.set(addonId, hoursInput ? wholeHours(hoursInput.value) : 1);
                 toggle.style.backgroundColor = '#2aabee';
                 circle.style.transform = 'translateX(1.25rem)';
+                hours?.classList.replace('hidden', 'flex');
             }
 
             updatePricing();
             updateSelectedAddonsInput();
+        }
+
+        function wholeHours(value) {
+            return Math.min(maxHours, Math.max(1, Math.round(Number(value)) || 1));
+        }
+
+        function setAddonHours(addonId, value) {
+            if (selectedAddons.has(addonId)) {
+                selectedAddons.set(addonId, wholeHours(value));
+                updatePricing();
+                updateSelectedAddonsInput();
+            }
         }
 
         function updatePricing() {
@@ -441,24 +479,33 @@
                 total = basePrice;
             }
 
-            // Update addons list
+            // Recurring add-ons go in the period total; one-time extras are due today only.
             const addonsList = document.getElementById('addons-list');
+            const oneTimeList = document.getElementById('one-time-list');
             addonsList.innerHTML = '';
+            oneTimeList.innerHTML = '';
+            let oneTimeTotal = 0;
 
-            selectedAddons.forEach(addonId => {
-                const addonPrice = addonPrices[addonId];
-                const addonName = addonNames[addonId];
-                const addonTotal = isYearly ? addonPrice * 12 : addonPrice;
+            selectedAddons.forEach((quantity, addonId) => {
+                const addon = addonPricing[addonId];
+                let label = addon.name;
+                let addonTotal;
 
-                total += addonTotal;
+                if (addon.oneTime) {
+                    addonTotal = addon.monthly * quantity;
+                    oneTimeTotal += addonTotal;
+                    label += addon.hourly ? ` (${quantity} ${quantity === 1 ? 'hour' : 'hours'}), one time` : ', one time';
+                } else {
+                    addonTotal = isYearly ? addon.yearly : addon.monthly;
+                    total += addonTotal;
+                }
 
                 const addonDiv = document.createElement('div');
                 addonDiv.className = 'flex justify-between text-sm';
-                addonDiv.innerHTML = `
-                    <span class="text-gray-600">${addonName}</span>
-                    <span class="font-medium text-gray-900">${currencySymbol} ${Math.round(addonTotal)}</span>
-                `;
-                addonsList.appendChild(addonDiv);
+                addonDiv.innerHTML = '<span class="text-gray-600"></span><span class="font-medium text-gray-900"></span>';
+                addonDiv.children[0].textContent = label;
+                addonDiv.children[1].textContent = currencySymbol + ' ' + Math.round(addonTotal);
+                (addon.oneTime ? oneTimeList : addonsList).appendChild(addonDiv);
             });
 
             // Update total
@@ -467,13 +514,25 @@
 
             const dueToday = document.getElementById('due-today');
             if (dueToday) {
-                dueToday.textContent = currencySymbol + ' ' + Math.round(total + setupFee);
+                dueToday.textContent = currencySymbol + ' ' + Math.round(total + setupFee + oneTimeTotal);
+                const dueTodayLine = document.getElementById('due-today-line');
+                const shown = setupFee > 0 || oneTimeTotal > 0;
+                dueTodayLine.classList.toggle('flex', shown);
+                dueTodayLine.classList.toggle('hidden', !shown);
             }
         }
 
         function updateSelectedAddonsInput() {
-            const addonsInput = document.getElementById('selected_addons_input');
-            addonsInput.value = Array.from(selectedAddons).join(',');
+            const inputs = document.getElementById('selected-addons-inputs');
+            inputs.innerHTML = '';
+
+            selectedAddons.forEach((quantity, addonId) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'selected_addons[' + addonId + ']';
+                input.value = quantity;
+                inputs.appendChild(input);
+            });
         }
 
         // Initialize pricing on load

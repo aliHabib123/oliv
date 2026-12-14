@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Stripe\Webhook;
 
 class SubscriptionController extends Controller
@@ -31,8 +32,6 @@ class SubscriptionController extends Controller
 
     public function index(Request $request)
     {
-        $addons = Addon::where('is_active', true)->get();
-
         $currentCountry = $this->pricingService->getCurrentCountry();
         $countries = $this->pricingService->getActiveCountries();
         $country = $this->pricingService->getCountry($currentCountry);
@@ -50,8 +49,12 @@ class SubscriptionController extends Controller
         $yearlyPricing = $package ? $this->pricingService->getPackagePricing($package, $currentCountry, 'yearly') : null;
         $yearlySaving = $package ? $this->pricingService->yearlySavingPercent($packagePricing['price'], $yearlyPricing['price']) : 0;
 
-        // Get addon pricing for current country
+        // Add-ons buyable in this country (null price = not buyable there), and those priced on request.
         $addonPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'monthly');
+        $addonYearlyPricing = $this->pricingService->getAddonsWithPricing($currentCountry, 'yearly');
+        $addons = Addon::where('is_active', true)->orderBy('id')->get()
+            ->filter(fn (Addon $addon) => $addon->priced_on_request || isset($addonPricing[$addon->id]))
+            ->values();
 
         $currencySymbol = $country?->symbol ?? '';
 
@@ -66,6 +69,7 @@ class SubscriptionController extends Controller
             'yearlyPricing',
             'yearlySaving',
             'addonPricing',
+            'addonYearlyPricing',
             'currencySymbol'
         ));
     }
@@ -103,14 +107,22 @@ class SubscriptionController extends Controller
             'website' => 'nullable|string|max:255',
             'password' => ['required', 'string', Password::defaults()],
             'billing_period' => 'required|in:monthly,yearly',
-            'selected_addons' => 'nullable|string',
+            // addon id => quantity (hours for an hourly extra, else 1)
+            'selected_addons' => 'nullable|array|max:20',
+            'selected_addons.*' => 'required|integer|min:1|max:'.Addon::MAX_HOURS,
             'pricing_country' => 'required|string|size:2', // Country code for pricing
+        ], [
+            'selected_addons.*.integer' => 'Enter whole hours.',
+            'selected_addons.*.min' => 'Choose at least :min hour.',
+            'selected_addons.*.max' => 'Choose at most :max hours.',
         ]);
 
         // Validate pricing country exists
         if (! $this->pricingService->isValidCountry($validated['pricing_country'])) {
             return back()->withErrors(['pricing_country' => 'Invalid country selected']);
         }
+
+        $selectedAddons = $this->selectedAddons($validated['selected_addons'] ?? [], $validated['pricing_country'], $validated['billing_period']);
 
         try {
             DB::beginTransaction();
@@ -135,19 +147,13 @@ class SubscriptionController extends Controller
             // Assign owner role to user
             $user->assignRole('owner');
 
-            // Parse selected addons
-            $selectedAddons = [];
-            if (! empty($validated['selected_addons'])) {
-                $selectedAddons = array_map('intval', explode(',', $validated['selected_addons']));
-            }
-
             // Create subscription with pending status
             $subscription = Subscription::create([
                 'tenant_id' => $tenant->id,
                 'package_id' => $validated['package_id'],
                 'billing_period' => $validated['billing_period'],
                 'country_code' => $validated['pricing_country'],
-                'selected_addons' => json_encode($selectedAddons),
+                'selected_addons' => $selectedAddons,
                 'status' => 'pending_payment',
                 'subscribed_at' => now(),
             ]);
@@ -170,6 +176,40 @@ class SubscriptionController extends Controller
         $request->session()->regenerate();
 
         return redirect()->to(self::paymentUrl($subscription));
+    }
+
+    /**
+     * The chosen add-ons as stored on the sign-up: each one buyable in the pricing country, with
+     * one of it, or a number of hours for an hourly extra.
+     *
+     * @param  array<int|string, int|string>  $input  addon id => quantity
+     * @return list<array{addon_id: int, quantity: int}>
+     */
+    private function selectedAddons(array $input, string $countryCode, string $billingPeriod): array
+    {
+        $addons = Addon::whereIn('id', array_filter(array_keys($input), 'is_numeric'))
+            ->with(['countryPricing' => fn ($query) => $query->where('country_code', $countryCode)->active()->with('country')])
+            ->get()
+            ->keyBy('id');
+        $selected = [];
+
+        foreach ($input as $addonId => $quantity) {
+            $addon = $addons[$addonId] ?? null;
+
+            if (! $addon || ! $this->pricingService->getAddonPricing($addon, $countryCode, $billingPeriod)) {
+                throw ValidationException::withMessages([
+                    "selected_addons.$addonId" => ($addon?->priced_on_request ? "{$addon->name} is priced on request; ask us for a price." : 'This add-on is not available.'),
+                ]);
+            }
+
+            if ((int) $quantity > $addon->maxQuantity()) {
+                throw ValidationException::withMessages(["selected_addons.$addonId" => "{$addon->name} can only be chosen once."]);
+            }
+
+            $selected[] = ['addon_id' => $addon->id, 'quantity' => (int) $quantity];
+        }
+
+        return $selected;
     }
 
     public function payment($tenant, $subscription)
@@ -219,39 +259,12 @@ class SubscriptionController extends Controller
                 'quantity' => 1,
             ]];
 
-            // Add selected addons to line items
-            $selectedAddons = json_decode($subscription->selected_addons, true) ?? [];
-            if (! empty($selectedAddons)) {
-                foreach ($selectedAddons as $addonId) {
-                    $addonPricing = $this->pricingService->getAddonPricing($addonId, $countryCode, $subscription->billing_period);
-
-                    if (! $addonPricing) {
-                        continue; // Skip if pricing not available
-                    }
-
-                    $addonAmount = $this->pricingService->minorUnits($addonPricing['price']);
-                    $addonName = $addonPricing['addon']->name;
-                    $addonDescription = $addonPricing['addon']->description;
-
-                    if ($subscription->billing_period === 'yearly') {
-                        $addonName .= ' (Annual)';
-                        $addonDescription = 'Billed annually. '.$addonDescription;
-                    }
-
-                    $lineItems[] = [
-                        'price_data' => [
-                            'currency' => $currency,
-                            'product_data' => [
-                                'name' => $addonName,
-                                'description' => $addonDescription,
-                            ],
-                            'unit_amount' => $addonAmount,
-                            'recurring' => [
-                                'interval' => $interval,
-                            ],
-                        ],
-                        'quantity' => 1,
-                    ];
+            // Recurring add-ons bill with the plan; one-time extras are charged on the first invoice.
+            $addonLines = [];
+            foreach ($subscription->selectedAddonQuantities() as $addonId => $quantity) {
+                if ($addonPricing = $this->pricingService->getAddonPricing($addonId, $countryCode, $subscription->billing_period)) {
+                    $addonLines[] = ['pricing' => $addonPricing, 'quantity' => $quantity];
+                    $lineItems[] = $this->pricingService->getAddonLineItem($addonPricing, $quantity);
                 }
             }
 
@@ -283,14 +296,7 @@ class SubscriptionController extends Controller
                 ],
             ]);
 
-            // Get country and addon pricing for display
             $country = $this->pricingService->getCountry($countryCode);
-            $addonPricingData = [];
-            if (! empty($selectedAddons)) {
-                foreach ($selectedAddons as $addonId) {
-                    $addonPricingData[$addonId] = $this->pricingService->getAddonPricing($addonId, $countryCode, $subscription->billing_period);
-                }
-            }
 
             // The plan's monthly price, to show the yearly discount.
             $monthlyPricing = $subscription->billing_period === 'yearly'
@@ -306,7 +312,7 @@ class SubscriptionController extends Controller
                 'packagePricing' => $packagePricing,
                 'monthlyPricing' => $monthlyPricing,
                 'yearlySaving' => $monthlyPricing ? $this->pricingService->yearlySavingPercent($monthlyPricing['price'], $packagePricing['price']) : 0,
-                'addonPricingData' => $addonPricingData,
+                'addonLines' => $addonLines,
             ]);
 
         } catch (\Exception $e) {

@@ -50,7 +50,7 @@ class ClientStatusFormTest extends TestCase
 
         if ($subscription !== null) {
             $package = Package::firstOrCreate(['name' => 'YottoCode'], ['description' => 'All in', 'price' => 1299, 'features' => [], 'is_active' => true]);
-            Subscription::create(['tenant_id' => $tenant->id, 'package_id' => $package->id, 'billing_period' => 'monthly', 'country_code' => 'AE', 'selected_addons' => '[]', 'status' => $subscription, 'subscribed_at' => now()]);
+            Subscription::create(['tenant_id' => $tenant->id, 'package_id' => $package->id, 'billing_period' => 'monthly', 'country_code' => 'AE', 'selected_addons' => [], 'status' => $subscription, 'subscribed_at' => now()]);
         }
 
         return $tenant->fresh();

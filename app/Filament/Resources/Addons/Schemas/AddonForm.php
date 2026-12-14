@@ -2,7 +2,11 @@
 
 namespace App\Filament\Resources\Addons\Schemas;
 
+use App\Enums\AddonBillingType;
+use App\Enums\AddonUnit;
+use App\Models\Addon;
 use Filament\Forms;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class AddonForm
@@ -50,15 +54,44 @@ class AddonForm
                     ->helperText('Optional video URL (YouTube, Vimeo, etc.)')
                     ->columnSpanFull(),
 
+                Forms\Components\Select::make('billing_type')
+                    ->label('Charged')
+                    ->options(AddonBillingType::options())
+                    ->default(AddonBillingType::Recurring->value)
+                    ->required()
+                    ->live()
+                    ->helperText('Recurring add-ons are billed with the plan; one-time extras are paid once per purchase. Prices per country are set under Add-on Pricing.'),
+
+                Forms\Components\Select::make('unit')
+                    ->label('Sold')
+                    ->options(AddonUnit::options())
+                    ->default(AddonUnit::Once->value)
+                    ->required(fn (Get $get) => self::isOneTime($get))
+                    ->visible(fn (Get $get) => self::isOneTime($get))
+                    ->helperText('Per hour: the client chooses a number of hours (1 to '.Addon::MAX_HOURS.').'),
+
+                Forms\Components\Toggle::make('priced_on_request')
+                    ->label('Priced on request')
+                    ->live()
+                    ->helperText('No price online: clients ask us for a price instead of buying it.'),
+
                 Forms\Components\TextInput::make('price')
                     ->required()
                     ->numeric()
                     ->prefix('$')
-                    ->minValue(0),
+                    ->minValue(0)
+                    ->hidden(fn (Get $get) => (bool) $get('priced_on_request')),
 
                 Forms\Components\Toggle::make('is_active')
                     ->label('Active')
                     ->default(true),
             ]);
+    }
+
+    private static function isOneTime(Get $get): bool
+    {
+        $type = $get('billing_type');
+
+        return ($type instanceof AddonBillingType ? $type : AddonBillingType::tryFrom((string) $type)) === AddonBillingType::OneTime;
     }
 }

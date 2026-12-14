@@ -10,6 +10,7 @@ use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Http\Controllers\Onboarding\TemplateController;
 use App\Mail\WelcomeEmail;
 use App\Models\Addon;
+use App\Models\AddonPricing;
 use App\Models\AppConfiguration;
 use App\Models\Country;
 use App\Models\HomeTab;
@@ -71,8 +72,9 @@ class SignupEndToEndTest extends TestCase
     public function test_registration_creates_a_client_waiting_for_payment(): void
     {
         $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'price' => 99, 'is_active' => true]);
+        AddonPricing::create(['addon_id' => $addon->id, 'country_code' => 'AE', 'monthly_price' => 99, 'yearly_price' => 990, 'is_active' => true]);
 
-        $response = $this->post(route('subscriptions.subscribe'), $this->registration(['selected_addons' => (string) $addon->id]));
+        $response = $this->post(route('subscriptions.subscribe'), $this->registration(['selected_addons' => [$addon->id => 1]]));
 
         $tenant = Tenant::where('name', 'Acme Store')->sole();
         $subscription = Subscription::where('tenant_id', $tenant->id)->sole();
@@ -89,7 +91,7 @@ class SignupEndToEndTest extends TestCase
         $this->assertTrue(Hash::check('secret-password', $owner->password));
         $this->assertSame('pending_payment', $subscription->status);
         $this->assertSame('AE', $subscription->country_code);
-        $this->assertSame([$addon->id], json_decode($subscription->selected_addons, true));
+        $this->assertSame([['addon_id' => $addon->id, 'quantity' => 1]], $subscription->selected_addons);
     }
 
     public static function invalidRegistrations(): array
@@ -337,7 +339,7 @@ class SignupEndToEndTest extends TestCase
             'website' => 'https://acme.test',
             'password' => 'secret-password',
             'billing_period' => 'monthly',
-            'selected_addons' => '',
+            'selected_addons' => [],
             'pricing_country' => 'AE',
         ], $overrides);
     }

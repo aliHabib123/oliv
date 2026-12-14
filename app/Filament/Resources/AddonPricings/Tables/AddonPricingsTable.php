@@ -33,13 +33,26 @@ class AddonPricingsTable
                     ->label('Currency')
                     ->sortable(),
 
+                TextColumn::make('addon.billing_type')
+                    ->label('Charged')
+                    ->badge()
+                    ->formatStateUsing(fn ($record) => $record->addon->chargeLabel()),
+
+                TextColumn::make('price')
+                    ->label('One-time Price')
+                    ->money(fn ($record) => $record->country->currency ?? 'USD')
+                    ->placeholder('—')
+                    ->sortable(),
+
                 TextColumn::make('monthly_price')
                     ->label('Monthly Price')
+                    ->placeholder('—')
                     ->money(fn ($record) => $record->country->currency ?? 'USD')
                     ->sortable(),
 
                 TextColumn::make('yearly_price')
                     ->label('Yearly Price')
+                    ->placeholder('—')
                     ->money(fn ($record) => $record->country->currency ?? 'USD')
                     ->sortable(),
 

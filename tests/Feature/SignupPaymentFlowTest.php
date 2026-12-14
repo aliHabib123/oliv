@@ -77,7 +77,7 @@ class SignupPaymentFlowTest extends TestCase
             'package_id' => $package->id,
             'billing_period' => 'monthly',
             'country_code' => 'AE',
-            'selected_addons' => json_encode([]),
+            'selected_addons' => [],
             'status' => 'pending_payment',
             'subscribed_at' => now(),
         ]);
@@ -179,7 +179,7 @@ class SignupPaymentFlowTest extends TestCase
     public function test_activation_records_add_ons_with_their_stripe_items(): void
     {
         $addon = Addon::create(['name' => 'Loyalty', 'description' => 'Points', 'price' => 99, 'is_active' => true]);
-        $this->subscription->update(['selected_addons' => json_encode([$addon->id])]);
+        $this->subscription->update(['selected_addons' => [['addon_id' => $addon->id, 'quantity' => 1]]]);
 
         $this->mock(StripeBilling::class, function (MockInterface $mock): void {
             $mock->shouldReceive('subscription')->with('sub_1')->andReturn(StripeSubscription::constructFrom([

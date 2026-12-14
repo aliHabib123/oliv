@@ -12,6 +12,7 @@ class AddonPricing extends Model
     protected $fillable = [
         'addon_id',
         'country_code',
+        'price',
         'monthly_price',
         'yearly_price',
         'stripe_monthly_price_id',
@@ -20,10 +21,23 @@ class AddonPricing extends Model
     ];
 
     protected $casts = [
+        'price' => 'decimal:2',
         'monthly_price' => 'decimal:2',
         'yearly_price' => 'decimal:2',
         'is_active' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // One-time add-ons have one price; recurring ones a monthly and a yearly price.
+        static::saving(function (AddonPricing $pricing) {
+            if ($pricing->addon?->isOneTime()) {
+                $pricing->fill(['monthly_price' => null, 'yearly_price' => null, 'stripe_monthly_price_id' => null, 'stripe_yearly_price_id' => null]);
+            } else {
+                $pricing->price = null;
+            }
+        });
+    }
 
     public function addon(): BelongsTo
     {
@@ -52,11 +66,15 @@ class AddonPricing extends Model
     }
 
     /**
-     * Get price for specific billing period
+     * The amount charged for one unit: the one-time price, else the price for the billing period.
      */
-    public function getPriceForPeriod(string $billingPeriod): float
+    public function getPriceForPeriod(string $billingPeriod): ?string
     {
-        return $billingPeriod === 'yearly' ? (float)$this->yearly_price : (float)$this->monthly_price;
+        if ($this->addon->isOneTime()) {
+            return $this->price;
+        }
+
+        return $billingPeriod === 'yearly' ? $this->yearly_price : $this->monthly_price;
     }
 
     /**

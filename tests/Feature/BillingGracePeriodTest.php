@@ -53,7 +53,7 @@ class BillingGracePeriodTest extends TestCase
             'package_id' => $package->id,
             'billing_period' => 'monthly',
             'country_code' => 'AE',
-            'selected_addons' => json_encode([]),
+            'selected_addons' => [],
             'status' => 'active',
             'stripe_subscription_id' => 'sub_1',
             'subscribed_at' => now(),

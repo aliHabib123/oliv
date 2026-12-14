@@ -42,8 +42,8 @@ class PricingSeeder extends Seeder
             }
         }
 
-        // Addon pricing - get all addons and create pricing for each country
-        $addons = Addon::where('is_active', true)->get();
+        // Addon pricing for each country; add-ons priced on request have none
+        $addons = Addon::where('is_active', true)->where('priced_on_request', false)->get();
 
         // Example addon pricing multipliers based on country
         $addonPricing = [
@@ -62,11 +62,13 @@ class PricingSeeder extends Seeder
                         'addon_id' => $addon->id,
                         'country_code' => $countryCode,
                     ],
-                    [
-                        'monthly_price' => $addon->price * $multipliers['monthly'],
-                        'yearly_price' => $addon->price * $multipliers['yearly'],
-                        'is_active' => true,
-                    ]
+                    $addon->isOneTime()
+                        ? ['price' => $addon->price * $multipliers['monthly'], 'is_active' => true]
+                        : [
+                            'monthly_price' => $addon->price * $multipliers['monthly'],
+                            'yearly_price' => $addon->price * $multipliers['yearly'],
+                            'is_active' => true,
+                        ]
                 );
             }
         }

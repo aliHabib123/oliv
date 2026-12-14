@@ -21,10 +21,23 @@ class Subscription extends Model
     ];
 
     protected $casts = [
+        'selected_addons' => 'array',
         'subscribed_at' => 'datetime',
         'activated_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
+
+    /**
+     * The add-ons chosen at sign-up with how many of each (hours for an hourly extra).
+     *
+     * @return array<int, int> addon id => quantity
+     */
+    public function selectedAddonQuantities(): array
+    {
+        return collect($this->selected_addons ?? [])
+            ->mapWithKeys(fn (array $item) => [(int) $item['addon_id'] => (int) ($item['quantity'] ?? 1)])
+            ->all();
+    }
 
     public function tenant(): BelongsTo
     {

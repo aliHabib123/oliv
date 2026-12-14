@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Addons\Tables;
 
+use App\Enums\AddonBillingType;
+use App\Models\Addon;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -24,6 +26,16 @@ class AddonsTable
                     ->copyable()
                     ->label('Key'),
 
+                Tables\Columns\TextColumn::make('billing_type')
+                    ->label('Charged')
+                    ->badge()
+                    ->formatStateUsing(fn (Addon $record) => $record->chargeLabel())
+                    ->color(fn (Addon $record) => match (true) {
+                        $record->priced_on_request => 'gray',
+                        $record->isOneTime() => 'warning',
+                        default => 'info',
+                    }),
+
                 Tables\Columns\TextColumn::make('price')
                     ->money('USD')
                     ->sortable(),
@@ -44,6 +56,13 @@ class AddonsTable
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
                     ->label('Active Status'),
+
+                Tables\Filters\SelectFilter::make('billing_type')
+                    ->label('Charged')
+                    ->options(AddonBillingType::options()),
+
+                Tables\Filters\TernaryFilter::make('priced_on_request')
+                    ->label('Priced on request'),
             ])
             ->recordActions([
                 EditAction::make(),

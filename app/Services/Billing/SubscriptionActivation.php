@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Enums\AddonBillingType;
 use App\Mail\WelcomeEmail;
 use App\Models\Addon;
 use App\Models\Subscription;
@@ -87,14 +88,15 @@ class SubscriptionActivation
     }
 
     /**
-     * The chosen add-ons, each with its Stripe subscription item (matched by product name).
+     * The chosen recurring add-ons, each with its Stripe subscription item (matched by product
+     * name). One-time extras were charged on the first invoice and are not subscribed to.
      *
      * @return array<int, string|null> addon id => Stripe subscription item id
      */
     private function addonItems(Subscription $subscription, ?string $stripeSubscriptionId): array
     {
-        $addonIds = json_decode($subscription->selected_addons ?? '[]', true) ?: [];
-        $addons = Addon::whereIn('id', $addonIds)->get()->keyBy('id');
+        $addonIds = array_keys($subscription->selectedAddonQuantities());
+        $addons = Addon::whereIn('id', $addonIds)->where('billing_type', AddonBillingType::Recurring)->get()->keyBy('id');
 
         if ($addons->isEmpty()) {
             return [];

@@ -115,46 +115,91 @@ class CountryPricingService
     }
 
     /**
-     * Get addon pricing for specific country and billing period
+     * An add-on's pricing for a country and billing period: the one-time price for an extra, else
+     * the price for the period. Null when it can't be bought there (priced on request, inactive,
+     * or not priced in the country).
      */
-    public function getAddonPricing(int $addonId, string $countryCode, string $billingPeriod): ?array
+    public function getAddonPricing(Addon|int $addon, string $countryCode, string $billingPeriod): ?array
     {
-        $pricing = AddonPricing::where('addon_id', $addonId)
-            ->where('country_code', $countryCode)
-            ->where('is_active', true)
-            ->with('country', 'addon')
-            ->first();
+        $addon = $addon instanceof Addon ? $addon : Addon::find($addon);
+
+        if (! $addon || ! $addon->is_active || $addon->priced_on_request) {
+            return null;
+        }
+
+        $pricing = $addon->relationLoaded('countryPricing')
+            ? $addon->countryPricing->first(fn (AddonPricing $pricing) => $pricing->country_code === $countryCode && $pricing->is_active)
+            : $addon->countryPricing()->where('country_code', $countryCode)->active()->with('country')->first();
 
         if (! $pricing) {
             return null;
         }
 
-        $price = $billingPeriod === 'yearly' ? $pricing->yearly_price : $pricing->monthly_price;
-        $stripePriceId = $pricing->getStripePriceId($billingPeriod);
+        $pricing->setRelation('addon', $addon);
+        $price = $pricing->getPriceForPeriod($billingPeriod);
+
+        if ($price === null) {
+            return null;
+        }
 
         return [
             'price' => $price,
             'formatted_price' => $pricing->country->formatPrice($price),
             'currency' => $pricing->country->currency,
             'symbol' => $pricing->country->symbol,
-            'stripe_price_id' => $stripePriceId,
+            'stripe_price_id' => $addon->isOneTime() ? null : $pricing->getStripePriceId($billingPeriod),
             'billing_period' => $billingPeriod,
-            'addon' => $pricing->addon,
+            'one_time' => $addon->isOneTime(),
+            'hourly' => $addon->isHourly(),
+            'addon' => $addon,
         ];
     }
 
     /**
-     * Get all addons with pricing for specific country
+     * Stripe Checkout line item for $quantity of an add-on. A recurring add-on bills with the plan
+     * every period; a one-time extra has no `recurring`, so it is charged on the first invoice only.
      */
-    public function getAddonsWithPricing(string $countryCode, string $billingPeriod = 'monthly')
+    public function getAddonLineItem(array $addonPricing, int $quantity = 1): array
     {
-        $addons = Addon::where('is_active', true)->get();
+        $addon = $addonPricing['addon'];
+        $yearly = $addonPricing['billing_period'] === 'yearly';
+        $name = $addon->name;
+        $description = $addon->description;
 
-        return $addons->mapWithKeys(function ($addon) use ($countryCode, $billingPeriod) {
-            $pricing = $this->getAddonPricing($addon->id, $countryCode, $billingPeriod);
+        if ($addonPricing['hourly']) {
+            $name .= ' (per hour)';
+        } elseif (! $addonPricing['one_time'] && $yearly) {
+            $name .= ' (Annual)';
+            $description = 'Billed annually. '.$description;
+        }
 
-            return [$addon->id => $pricing];
-        })->toArray();
+        $priceData = [
+            'currency' => strtolower($addonPricing['currency']),
+            'product_data' => array_filter(['name' => $name, 'description' => $description]),
+            'unit_amount' => $this->minorUnits($addonPricing['price']),
+        ];
+
+        if (! $addonPricing['one_time']) {
+            $priceData['recurring'] = ['interval' => $yearly ? 'year' : 'month'];
+        }
+
+        return [
+            'price_data' => $priceData,
+            'quantity' => $quantity,
+        ];
+    }
+
+    /**
+     * Pricing of every active add-on for a country, keyed by add-on id (null when it can't be
+     * bought there), in a fixed number of queries.
+     */
+    public function getAddonsWithPricing(string $countryCode, string $billingPeriod = 'monthly'): array
+    {
+        return Addon::where('is_active', true)
+            ->with(['countryPricing' => fn ($query) => $query->where('country_code', $countryCode)->active()->with('country')])
+            ->get()
+            ->mapWithKeys(fn (Addon $addon) => [$addon->id => $this->getAddonPricing($addon, $countryCode, $billingPeriod)])
+            ->all();
     }
 
     /**

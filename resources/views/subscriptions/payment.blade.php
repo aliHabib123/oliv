@@ -32,22 +32,19 @@
 
                     @php
                         $currencySymbol = $country?->symbol ?? '';
-                        $selectedAddons = json_decode($subscription->selected_addons, true) ?? [];
 
-                        // Calculate total
-                        $packageTotal = $packagePricing['price'];
-                        $addonsTotal = 0;
+                        // Recurring add-ons add to the period total; one-time extras are due today only.
+                        $total = $packagePricing['price'];
+                        $oneTimeTotal = $setupFee = $packagePricing['setup_fee'] ?? 0;
 
-                        if (!empty($selectedAddons)) {
-                            foreach ($selectedAddons as $addonId) {
-                                if (isset($addonPricingData[$addonId])) {
-                                    $addonsTotal += $addonPricingData[$addonId]['price'];
-                                }
+                        foreach ($addonLines as $line) {
+                            $lineTotal = $line['pricing']['price'] * $line['quantity'];
+                            if ($line['pricing']['one_time']) {
+                                $oneTimeTotal += $lineTotal;
+                            } else {
+                                $total += $lineTotal;
                             }
                         }
-
-                        $total = $packageTotal + $addonsTotal;
-                        $setupFee = $packagePricing['setup_fee'] ?? 0;
                         $periodLabel = $subscription->billing_period === 'yearly' ? 'year' : 'month';
                     @endphp
 
@@ -66,19 +63,14 @@
                         </div>
                     @endif
 
-                    @if(!empty($selectedAddons))
-                        @foreach($selectedAddons as $addonId)
-                            @if(isset($addonPricingData[$addonId]))
-                                @php
-                                    $addonData = $addonPricingData[$addonId];
-                                @endphp
-                                <div class="flex justify-between items-center mb-2">
-                                    <span class="text-gray-600 text-sm">{{ $addonData['addon']->name }}:</span>
-                                    <span class="text-gray-700">{{ $currencySymbol }} {{ number_format($addonData['price'], 2) }}</span>
-                                </div>
-                            @endif
-                        @endforeach
-                    @endif
+                    @foreach($addonLines as $line)
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-gray-600 text-sm">
+                                {{ $line['pricing']['addon']->name }}@if($line['pricing']['hourly']) ({{ $line['quantity'] }} {{ Str::plural('hour', $line['quantity']) }})@endif{{ $line['pricing']['one_time'] ? ', one time' : '' }}:
+                            </span>
+                            <span class="text-gray-700">{{ $currencySymbol }} {{ number_format($line['pricing']['price'] * $line['quantity'], 2) }}</span>
+                        </div>
+                    @endforeach
 
                     @if($setupFee > 0)
                         <div class="flex justify-between items-center mb-2">
@@ -91,10 +83,10 @@
                         <span class="text-lg font-bold text-gray-900">Total:</span>
                         <span class="text-2xl font-bold" style="color: #2aabee;">{{ $currencySymbol }} {{ number_format($total, 0) }}/{{ $periodLabel }}</span>
                     </div>
-                    @if($setupFee > 0)
+                    @if($oneTimeTotal > 0)
                         <div class="flex justify-between items-center mt-2">
-                            <span class="text-gray-600 text-sm">Due today (incl. set-up fee):</span>
-                            <span class="font-semibold text-gray-900">{{ $currencySymbol }} {{ number_format($total + $setupFee, 0) }}</span>
+                            <span class="text-gray-600 text-sm">Due today (incl. one-time charges):</span>
+                            <span class="font-semibold text-gray-900">{{ $currencySymbol }} {{ number_format($total + $oneTimeTotal, 0) }}</span>
                         </div>
                     @endif
                     <p class="text-xs text-gray-500 mt-3">After your first 12 months, cancel with 30 days notice.</p>
