@@ -24,7 +24,7 @@
                             </div>
                         @else
                             <div>
-                                <span style="font-size: 1.5rem; font-weight: 700;">{{ $offer['pricing']['symbol'] }} {{ number_format((float) $offer['pricing']['price'], 2) }}</span>
+                                <span style="font-size: 1.5rem; font-weight: 700;">{{ $offer['pricing']['label'] }} {{ number_format((float) $offer['pricing']['price'], 2) }}</span>
                                 <span style="font-size: 0.75rem; color: #9ca3af;">{{ $addon->isHourly() ? 'per hour' : 'once' }}</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.75rem; margin-top: auto;">

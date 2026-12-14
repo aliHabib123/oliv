@@ -31,8 +31,14 @@ class Package extends Model
         // Sign-up links name the plan (/subscriptions?plan=growth); a new plan gets one from its name.
         static::creating(function (Package $package) {
             if (blank($package->slug)) {
-                $slug = Str::slug((string) $package->name) ?: 'plan';
-                $package->slug = static::where('slug', $slug)->exists() ? $slug.'-'.Str::lower(Str::random(4)) : $slug;
+                $base = Str::slug((string) $package->name) ?: 'plan';
+                $slug = $base;
+
+                while (static::where('slug', $slug)->exists()) {
+                    $slug = $base.'-'.Str::lower(Str::random(4));
+                }
+
+                $package->slug = $slug;
             }
         });
     }

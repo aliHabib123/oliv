@@ -31,7 +31,7 @@
                     </div>
 
                     @php
-                        $currencySymbol = $country?->symbol ?? '';
+                        $currencyLabel = $country?->priceLabel() ?? '';
 
                         // Recurring add-ons add to the period total; one-time extras are due today only.
                         $total = $packagePricing['price'];
@@ -55,11 +55,11 @@
                         @endphp
                         <div class="flex justify-between items-center mb-2">
                             <span class="text-gray-600 text-sm">Base (yearly):</span>
-                            <span class="text-gray-700">{{ $currencySymbol }} {{ number_format($monthlyTotal, 2) }}</span>
+                            <span class="text-gray-700">{{ $currencyLabel }} {{ number_format($monthlyTotal, 2) }}</span>
                         </div>
                         <div class="flex justify-between items-center mb-2">
                             <span class="text-green-600 text-sm">Yearly discount ({{ $yearlySaving }}%):</span>
-                            <span class="text-green-600">-{{ $currencySymbol }} {{ number_format($discount, 2) }}</span>
+                            <span class="text-green-600">-{{ $currencyLabel }} {{ number_format($discount, 2) }}</span>
                         </div>
                     @endif
 
@@ -68,25 +68,25 @@
                             <span class="text-gray-600 text-sm">
                                 {{ $line['pricing']['addon']->name }}@if($line['pricing']['hourly']) ({{ $line['quantity'] }} {{ Str::plural('hour', $line['quantity']) }})@endif{{ $line['pricing']['one_time'] ? ', one time' : '' }}:
                             </span>
-                            <span class="text-gray-700">{{ $currencySymbol }} {{ number_format($line['pricing']['price'] * $line['quantity'], 2) }}</span>
+                            <span class="text-gray-700">{{ $currencyLabel }} {{ number_format($line['pricing']['price'] * $line['quantity'], 2) }}</span>
                         </div>
                     @endforeach
 
                     @if($setupFee > 0)
                         <div class="flex justify-between items-center mb-2">
                             <span class="text-gray-600 text-sm">One-time set-up fee:</span>
-                            <span class="text-gray-700">{{ $currencySymbol }} {{ number_format($setupFee, 2) }}</span>
+                            <span class="text-gray-700">{{ $currencyLabel }} {{ number_format($setupFee, 2) }}</span>
                         </div>
                     @endif
 
                     <div class="flex justify-between items-center border-t border-gray-200 pt-4 mt-4">
                         <span class="text-lg font-bold text-gray-900">Total:</span>
-                        <span class="text-2xl font-bold" style="color: #2aabee;">{{ $currencySymbol }} {{ number_format($total, 0) }}/{{ $periodLabel }}</span>
+                        <span class="text-2xl font-bold" style="color: #2aabee;">{{ $currencyLabel }} {{ number_format($total, 0) }}/{{ $periodLabel }}</span>
                     </div>
                     @if($oneTimeTotal > 0)
                         <div class="flex justify-between items-center mt-2">
                             <span class="text-gray-600 text-sm">Due today (incl. one-time charges):</span>
-                            <span class="font-semibold text-gray-900">{{ $currencySymbol }} {{ number_format($total + $oneTimeTotal, 0) }}</span>
+                            <span class="font-semibold text-gray-900">{{ $currencyLabel }} {{ number_format($total + $oneTimeTotal, 0) }}</span>
                         </div>
                     @endif
                     <p class="text-xs text-gray-500 mt-3">After your first 12 months, cancel with 30 days notice.</p>

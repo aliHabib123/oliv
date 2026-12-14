@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Billing\StripeBilling;
 use App\Services\CountryPricingService;
+use Database\Seeders\CountriesSeeder;
 use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -298,6 +299,34 @@ class PlanChoiceSignupTest extends TestCase
         $this->get(route('subscriptions.index'))
             ->assertOk()
             ->assertSeeInOrder(['Everything in Growth, plus', 'Extras', 'Anything not in your package is an extra.', 'We open your store accounts', '<strong>AED 370</strong> <span>one time</span>', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"', 'Optional add ons, priced on request:', 'Ask for a price: </span>Watermark removal', 'Your order', 'Due today', 'Your details', 'Continue to payment'], false);
+    }
+
+    public function test_prices_show_the_currency_code_when_the_font_lacks_the_stored_symbol(): void
+    {
+        // CountriesSeeder (and real databases) store the dirham as د.إ, which the page fonts can't
+        // be relied on to show next to Latin digits; the page uses the currency's code instead.
+        $this->seed(CountriesSeeder::class);
+        $this->assertSame('د.إ', Country::where('code', 'AE')->sole()->symbol);
+        $this->assertSame('AED', Country::where('code', 'AE')->sole()->priceLabel());
+        $this->assertSame('$', Country::where('code', 'US')->sole()->priceLabel());
+
+        $this->get('/subscriptions?plan=starter&billing=yearly')
+            ->assertOk()
+            ->assertSee('<small>AED</small> 1,191', false)
+            ->assertSee('Billed AED 14,289 once a year. 1 month free.')
+            ->assertSee('<strong id="due-today">AED 15,279</strong>', false)
+            ->assertSee("const currencyLabel = 'AED'", false)
+            ->assertSee('United Arab Emirates (AED)')
+            ->assertDontSee('د.إ');
+
+        $paymentPage = $this->post(route('subscriptions.subscribe'), $this->registration('starter', 'yearly'))
+            ->assertSessionHasNoErrors()
+            ->headers->get('Location');
+
+        $this->get($paymentPage)
+            ->assertOk()
+            ->assertSee('AED 14,289')
+            ->assertDontSee('د.إ');
     }
 
     public function test_the_yearly_saving_is_told_as_the_plan_has_it(): void

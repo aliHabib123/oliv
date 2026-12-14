@@ -63,6 +63,7 @@ class CountryPricingService
             'setup_fee' => (float) $pricing->setup_fee,
             'currency' => $pricing->country->currency,
             'symbol' => $pricing->country->symbol,
+            'label' => $pricing->country->priceLabel(),
             'stripe_price_id' => $stripePriceId,
             'billing_period' => $billingPeriod,
         ];
@@ -201,6 +202,7 @@ class CountryPricingService
             'formatted_price' => $pricing->country->formatPrice($price),
             'currency' => $pricing->country->currency,
             'symbol' => $pricing->country->symbol,
+            'label' => $pricing->country->priceLabel(),
             'stripe_price_id' => $addon->isOneTime() ? null : $pricing->getStripePriceId($billingPeriod),
             'billing_period' => $billingPeriod,
             'one_time' => $addon->isOneTime(),

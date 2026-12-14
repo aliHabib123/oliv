@@ -17,7 +17,12 @@ return new class extends Migration
             $table->string('addon_key', 64)->nullable()->after('addon_id');
         });
 
-        DB::table('addon_purchases')->update(['addon_key' => DB::raw('coalesce(addon_id, id)')]);
+        // A purchase whose add-on was deleted keeps a key no real add-on id can have.
+        DB::table('addon_purchases')->whereNotNull('addon_id')->update(['addon_key' => DB::raw('addon_id')]);
+
+        foreach (DB::table('addon_purchases')->whereNull('addon_id')->pluck('id') as $id) {
+            DB::table('addon_purchases')->where('id', $id)->update(['addon_key' => 'deleted-'.$id]);
+        }
 
         Schema::table('addon_purchases', function (Blueprint $table) {
             $table->string('addon_key', 64)->nullable(false)->change();

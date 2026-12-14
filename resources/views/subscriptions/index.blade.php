@@ -1,8 +1,7 @@
 @php
     use App\Services\CountryPricingService;
 
-    $money = fn ($amount) => $currencySymbol.' '.CountryPricingService::displayAmount($amount);
-    $wholeMoney = fn ($amount) => $currencySymbol.' '.number_format(round((float) $amount));
+    $money = fn ($amount) => $currencyLabel.' '.CountryPricingService::displayAmount($amount);
     $buyableAddons = $addons->reject(fn ($addon) => $addon->priced_on_request);
     $onRequestAddons = $addons->filter(fn ($addon) => $addon->priced_on_request);
     $chosen = $package ? $offers[$package->id] : null;
@@ -65,7 +64,7 @@
                         <span>Region</span>
                         <select id="country-selector">
                             @foreach($countries as $c)
-                                <option value="{{ $c->code }}" @selected($c->code === $currentCountry)>{{ $c->name }} ({{ $c->symbol }})</option>
+                                <option value="{{ $c->code }}" @selected($c->code === $currentCountry)>{{ $c->name }} ({{ $c->currency }})</option>
                             @endforeach
                         </select>
                     </label>
@@ -102,8 +101,8 @@
                                     <s class="yc-plan-was">{{ $money($offer['monthly']) }}</s>
                                 @endif
                                 <span class="yc-plan-amount">
-                                    <span class="yc-monthly-only"><small>{{ $currencySymbol }}</small> {{ CountryPricingService::displayAmount($offer['monthly']) }}</span>
-                                    <span class="yc-yearly-only"><small>{{ $currencySymbol }}</small> {{ number_format(round($offer['yearly_per_month'])) }}</span>
+                                    <span class="yc-monthly-only"><small>{{ $currencyLabel }}</small> {{ CountryPricingService::displayAmount($offer['monthly']) }}</span>
+                                    <span class="yc-yearly-only"><small>{{ $currencyLabel }}</small> {{ number_format(round($offer['yearly_per_month'])) }}</span>
                                     <span class="yc-plan-per">/ month</span>
                                 </span>
                             </span>
@@ -326,7 +325,7 @@
     </div>
 
     <script>
-        const currencySymbol = @js($currencySymbol);
+        const currencyLabel = @js($currencyLabel);
         const maxHours = {{ \App\Models\Addon::MAX_HOURS }};
         // plan id => its prices in this country
         const plans = @js($plans->mapWithKeys(fn ($plan) => [$plan->id => [
@@ -354,7 +353,7 @@
 
         function money(amount) {
             const whole = Math.round(amount * 100) % 100 === 0;
-            return currencySymbol + ' ' + new Intl.NumberFormat('en-US', {
+            return currencyLabel + ' ' + new Intl.NumberFormat('en-US', {
                 minimumFractionDigits: whole ? 0 : 2,
                 maximumFractionDigits: whole ? 0 : 2,
             }).format(amount);

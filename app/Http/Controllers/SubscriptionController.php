@@ -73,7 +73,8 @@ class SubscriptionController extends Controller
             ->map(fn ($quantity) => (int) $quantity)
             ->all();
 
-        $currencySymbol = $country?->symbol ?? '';
+        // What prices are shown with (the currency's code unless the font has its sign).
+        $currencyLabel = $country?->priceLabel() ?? '';
 
         return view('subscriptions.index', compact(
             'plans',
@@ -88,7 +89,7 @@ class SubscriptionController extends Controller
             'country',
             'addonPricing',
             'addonYearlyPricing',
-            'currencySymbol'
+            'currencyLabel'
         ));
     }
 

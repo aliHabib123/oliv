@@ -36,11 +36,31 @@ class Country extends Model
     }
 
     /**
-     * Format price with country symbol
+     * Currency signs the portal's fonts (Inter, Manrope) can draw, by currency. The stored
+     * `symbol` is often in Arabic script (AE: د.إ) and the new dirham sign (U+20C3) is in neither
+     * font yet, so those currencies show their code. Add a sign here once its font is bundled.
+     */
+    public const SIGNS_IN_FONT = [
+        'USD' => '$',
+        'GBP' => '£',
+        'EUR' => '€',
+    ];
+
+    /**
+     * What prices are shown with on screen: the currency's sign when the font has it, else its
+     * code ("AED 1,191").
+     */
+    public function priceLabel(): string
+    {
+        return self::SIGNS_IN_FONT[$this->currency] ?? $this->currency;
+    }
+
+    /**
+     * A price with the on-screen currency label: "AED 1,299.00".
      */
     public function formatPrice(float $amount): string
     {
-        return $this->symbol.number_format($amount, 2);
+        return $this->priceLabel().' '.number_format($amount, 2);
     }
 
     /**

@@ -22,8 +22,14 @@ return new class extends Migration
         $taken = [];
 
         foreach (DB::table('packages')->orderBy('id')->get(['id', 'name', 'features']) as $package) {
-            $slug = Str::slug($package->name) ?: 'plan';
-            $slug = in_array($slug, $taken, true) ? $slug.'-'.$package->id : $slug;
+            // The name's slug, or with -<id> (then -<id>-2, ...) when another plan has it already.
+            $base = Str::slug($package->name) ?: 'plan';
+            $slug = $base;
+
+            for ($n = 1; in_array($slug, $taken, true); $n++) {
+                $slug = $base.'-'.$package->id.($n > 1 ? '-'.$n : '');
+            }
+
             $taken[] = $slug;
 
             $features = json_decode((string) $package->features, true);
