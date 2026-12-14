@@ -39,16 +39,7 @@ class PackagePricingForm
                     ->numeric()
                     ->required()
                     ->step(0.01)
-                    ->prefix(function ($get) {
-                        $countryCode = $get('country_code');
-                        if ($countryCode) {
-                            $country = Country::where('code', $countryCode)->first();
-
-                            return $country?->symbol ?? '$';
-                        }
-
-                        return '$';
-                    })
+                    ->prefix(fn ($get) => self::priceLabel($get))
                     ->helperText('Enter monthly price'),
 
                 TextInput::make('yearly_price')
@@ -56,17 +47,8 @@ class PackagePricingForm
                     ->numeric()
                     ->required()
                     ->step(0.01)
-                    ->prefix(function ($get) {
-                        $countryCode = $get('country_code');
-                        if ($countryCode) {
-                            $country = Country::where('code', $countryCode)->first();
-
-                            return $country?->symbol ?? '$';
-                        }
-
-                        return '$';
-                    })
-                    ->helperText('Usually 30% off monthly price × 12'),
+                    ->prefix(fn ($get) => self::priceLabel($get))
+                    ->helperText('The price for a whole year. The sign-up page shows the saving against 12 monthly payments.'),
 
                 TextInput::make('setup_fee')
                     ->label('One-time Setup Fee')
@@ -74,16 +56,7 @@ class PackagePricingForm
                     ->required()
                     ->default(0)
                     ->step(0.01)
-                    ->prefix(function ($get) {
-                        $countryCode = $get('country_code');
-                        if ($countryCode) {
-                            $country = Country::where('code', $countryCode)->first();
-
-                            return $country?->symbol ?? '$';
-                        }
-
-                        return '$';
-                    })
+                    ->prefix(fn ($get) => self::priceLabel($get))
                     ->helperText('Charged once with the first payment. 0 for no setup fee'),
 
                 TextInput::make('stripe_monthly_price_id')
@@ -101,5 +74,11 @@ class PackagePricingForm
                     ->default(true)
                     ->required(),
             ]);
+    }
+
+    /** What prices are shown with on screen ("AED"), not the stored symbol. */
+    private static function priceLabel($get): ?string
+    {
+        return Country::firstWhere('code', $get('country_code'))?->priceLabel();
     }
 }

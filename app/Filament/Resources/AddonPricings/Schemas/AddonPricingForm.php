@@ -38,7 +38,7 @@ class AddonPricingForm
                     ->minValue(0)
                     ->step(0.01)
                     ->visible(fn (Get $get) => self::isOneTime($get))
-                    ->prefix(fn (Get $get) => self::symbol($get)),
+                    ->prefix(fn (Get $get) => self::priceLabel($get)),
 
                 TextInput::make('monthly_price')
                     ->label('Monthly Price')
@@ -46,7 +46,7 @@ class AddonPricingForm
                     ->required()
                     ->hidden(fn (Get $get) => self::isOneTime($get))
                     ->step(0.01)
-                    ->prefix(fn (Get $get) => self::symbol($get))
+                    ->prefix(fn (Get $get) => self::priceLabel($get))
                     ->helperText('Enter monthly price'),
 
                 TextInput::make('yearly_price')
@@ -55,7 +55,7 @@ class AddonPricingForm
                     ->required()
                     ->hidden(fn (Get $get) => self::isOneTime($get))
                     ->step(0.01)
-                    ->prefix(fn (Get $get) => self::symbol($get))
+                    ->prefix(fn (Get $get) => self::priceLabel($get))
                     ->helperText('Usually same as monthly × 12'),
 
                 TextInput::make('stripe_monthly_price_id')
@@ -82,8 +82,9 @@ class AddonPricingForm
         return (bool) Addon::find($get('addon_id'))?->isOneTime();
     }
 
-    private static function symbol(Get $get): string
+    /** What prices are shown with on screen ("AED"), not the stored symbol. */
+    private static function priceLabel(Get $get): ?string
     {
-        return Country::where('code', $get('country_code'))->value('symbol') ?? '$';
+        return Country::firstWhere('code', $get('country_code'))?->priceLabel();
     }
 }

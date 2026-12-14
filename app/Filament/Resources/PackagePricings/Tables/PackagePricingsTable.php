@@ -29,7 +29,7 @@ class PackagePricingsTable
                     ->searchable()
                     ->sortable(),
 
-                TextColumn::make('country.symbol')
+                TextColumn::make('country.currency')
                     ->label('Currency')
                     ->sortable(),
 
