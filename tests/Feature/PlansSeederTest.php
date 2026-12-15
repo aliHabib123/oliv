@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\AddonBillingType;
 use App\Filament\Resources\AddonPricings\Pages\CreateAddonPricing;
 use App\Filament\Resources\Addons\Pages\ListAddons;
 use App\Filament\Resources\PackagePricings\Pages\CreatePackagePricing;
@@ -94,22 +93,13 @@ class PlansSeederTest extends TestCase
 
         $this->assertSame([1, 2, 3], $extras->pluck('sort_order')->all());
 
-        $onRequest = Addon::where('priced_on_request', true)->orderBy('id')->get();
-        $this->assertSame(
-            ['Advanced push notifications', 'Watermark removal', 'WhatsApp support', 'Custom integrations', 'Splash screen and home page design'],
-            $onRequest->pluck('name')->all(),
-        );
-        $this->assertSame([4, 5, 6, 7, 8], $onRequest->pluck('sort_order')->all());
-        // Not billed until a price is agreed: one-time, bought once, never recurring.
-        // Add-ons are paid with the plan every month, unlike the one-time extras.
-        $this->assertTrue($onRequest->every(fn (Addon $addon) => $addon->billing_type === AddonBillingType::Recurring && $addon->unit === null));
-
         $this->assertSame(['AE'], Country::where('is_active', true)->pluck('code')->all());
-        $this->assertSame(0, AddonPricing::whereIn('addon_id', $onRequest->modelKeys())->count());
-        $this->assertSame(8, Addon::count());
+        // Only the plans and the extras: add-ons are added by staff later.
+        $this->assertSame(3, Addon::count());
+        $this->assertSame(0, Addon::where('priced_on_request', true)->count());
     }
 
-    public function test_a_fresh_database_gets_the_plans_and_add_ons(): void
+    public function test_a_fresh_database_gets_the_plans_and_extras(): void
     {
         $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
             ->expectsOutput('Country AE: created')
@@ -118,7 +108,6 @@ class PlansSeederTest extends TestCase
             ->expectsOutput('Plan Growth: created')
             ->expectsOutput('Add-on Extra work: created')
             ->expectsOutput('Add-on Extra work AE price: created')
-            ->expectsOutput('Add-on Watermark removal (on request): created')
             ->doesntExpectOutputToContain('deleted')
             ->doesntExpectOutputToContain('Switched off')
             ->assertSuccessful();
@@ -193,26 +182,25 @@ class PlansSeederTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Test client', 'status' => 'active']);
 
-        // A placeholder WhatsApp add-on billed with the plan at a set price becomes priced on request.
-        $whatsapp = Addon::create(['name' => 'WhatsApp', 'key' => 'whatsapp_support', 'billing_type' => 'recurring', 'is_active' => true]);
-        TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $whatsapp->id, 'status' => 'active', 'subscribed_at' => now()]);
-        // Already a one-time extra: only its name changes, so its client keeps it.
-        $storeAccounts = Addon::create(['name' => 'Accounts', 'key' => 'store_accounts', 'billing_type' => 'one_time', 'unit' => 'once', 'is_active' => true]);
-        $kept = TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $storeAccounts->id, 'status' => 'active', 'subscribed_at' => now()]);
+        // A placeholder billed with the plan under an extra's key becomes that one-time extra.
+        $accounts = Addon::create(['name' => 'Accounts', 'key' => 'store_accounts', 'billing_type' => 'recurring', 'is_active' => true]);
+        TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $accounts->id, 'status' => 'active', 'subscribed_at' => now()]);
+        // Already a one-time hourly extra: only its name changes, so its client keeps it.
+        $extraWork = Addon::create(['name' => 'Work', 'key' => 'extra_work', 'billing_type' => 'one_time', 'unit' => 'hour', 'is_active' => true]);
+        $kept = TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $extraWork->id, 'status' => 'active', 'subscribed_at' => now()]);
 
         $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
-            ->expectsOutput('Add-on WhatsApp support (on request): updated (name, priced_on_request, sort_order)')
-            ->expectsOutput('Add-on WhatsApp support: charged differently now, removed from 1 client')
-            ->doesntExpectOutputToContain('Add-on We open your store accounts: charged differently')
+            ->expectsOutput('Add-on We open your store accounts: charged differently now, removed from 1 client')
+            ->doesntExpectOutputToContain('Add-on Extra work: charged differently')
             ->assertSuccessful();
 
-        $this->assertSame(0, TenantAddon::where('addon_id', $whatsapp->id)->count());
+        $this->assertSame(0, TenantAddon::where('addon_id', $accounts->id)->count());
         $this->assertModelExists($kept);
 
         $this->getJson('/api/v1/addons', ['X-App-Key' => $tenant->app_key])
             ->assertOk()
             ->assertJsonCount(1, 'addons')
-            ->assertJsonPath('addons.0.key', 'store_accounts');
+            ->assertJsonPath('addons.0.key', 'extra_work');
 
         // A second run removes nothing more.
         $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
@@ -248,7 +236,6 @@ class PlansSeederTest extends TestCase
             ->expectsOutput('Plan Starter: unchanged')
             ->expectsOutput('Plan Scale AE price: unchanged')
             ->expectsOutput('Add-on Extra store review round AE price: unchanged')
-            ->expectsOutput('Add-on Splash screen and home page design (on request): unchanged')
             ->doesntExpectOutputToContain('created')
             ->doesntExpectOutputToContain('updated')
             ->doesntExpectOutputToContain('deleted')
@@ -289,7 +276,8 @@ class PlansSeederTest extends TestCase
                 'id="total-amount">AED 27,489</span>',
                 'id="due-today">AED 28,479</span>',
             ], false)
-            ->assertSeeInOrder(['Extra work', 'We open your store accounts', 'Extra store review round', 'Advanced push notifications', 'Splash screen and home page design'])
+            ->assertSeeInOrder(['id="extras"', 'Extra work', 'We open your store accounts', 'Extra store review round'], false)
+            ->assertDontSee('id="addons"', false)
             ->assertDontSee('id="country-selector"', false)
             ->assertDontSee('د.إ');
     }

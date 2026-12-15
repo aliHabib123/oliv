@@ -17,7 +17,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Card 7.4: the plans and add-ons sold on the sign-up page (Figma Pricing frame, AED before VAT).
+ * Card 7.4: the plans and one-time extras sold on the sign-up page (Figma Pricing frame, AED before VAT).
  * Run on production with `php artisan db:seed --class=PlansSeeder --force`; not part of
  * DatabaseSeeder. Plans are matched on slug and add-ons on key, so a second run changes nothing.
  * Every other plan and add-on is deleted, with its subscriptions and client add-ons (purchases
@@ -80,15 +80,6 @@ class PlansSeeder extends Seeder
         'store_review_round' => ['Extra store review round', AddonUnit::Hour, 185, 'Only when a store rejects your app because of your own content, such as text or images.'],
     ];
 
-    /** Add-ons priced on request (no prices), listed after the extras: key => name. */
-    public const ON_REQUEST = [
-        'advanced_push' => 'Advanced push notifications',
-        'watermark_removal' => 'Watermark removal',
-        'whatsapp_support' => 'WhatsApp support',
-        'custom_integrations' => 'Custom integrations',
-        'splash_home_design' => 'Splash screen and home page design',
-    ];
-
     /** @var list<string> */
     private array $report = [];
 
@@ -100,7 +91,6 @@ class PlansSeeder extends Seeder
             $this->seedCountries();
             $this->seedPlans();
             $this->seedExtras();
-            $this->seedOnRequest();
             $this->deletePlaceholders();
             $this->switchOffOtherCountries();
         });
@@ -177,31 +167,6 @@ class PlansSeeder extends Seeder
         }
     }
 
-    private function seedOnRequest(): void
-    {
-        foreach (array_keys(self::ON_REQUEST) as $i => $key) {
-            $name = self::ON_REQUEST[$key];
-            $addon = Addon::firstOrNew(['key' => $key]);
-            // An add-on is paid with the plan every month; not billed until a price is agreed.
-            $addon->fill([
-                'name' => $name,
-                'billing_type' => AddonBillingType::Recurring,
-                'priced_on_request' => true,
-                'is_active' => true,
-                'sort_order' => count(self::EXTRAS) + $i + 1,
-            ]);
-            $this->save($addon, "Add-on {$name} (on request)");
-            $this->dropClientAddonsIfChargingChanged($addon);
-
-            // Priced on request means no price in any country.
-            $prices = $addon->countryPricing()->delete();
-
-            if ($prices > 0) {
-                $this->report[] = "Add-on {$name}: deleted {$prices} ".str('price')->plural($prices);
-            }
-        }
-    }
-
     /**
      * An existing add-on now charged differently (one-time, or priced on request) loses the
      * clients that had it (test data only), as a deleted placeholder does.
@@ -224,7 +189,7 @@ class PlansSeeder extends Seeder
             $this->report[] = "Plan {$package->name} ({$package->slug}): deleted, with {$subscriptions} ".str('subscription')->plural($subscriptions);
         }
 
-        $keys = array_merge(array_keys(self::EXTRAS), array_keys(self::ON_REQUEST));
+        $keys = array_keys(self::EXTRAS);
 
         foreach (Addon::where(fn ($query) => $query->whereNotIn('key', $keys)->orWhereNull('key'))->orderBy('id')->get() as $addon) {
             $clientAddons = TenantAddon::where('addon_id', $addon->id)->count();
