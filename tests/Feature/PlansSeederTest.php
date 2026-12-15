@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\AddonUnit;
+use App\Enums\AddonBillingType;
 use App\Filament\Resources\AddonPricings\Pages\CreateAddonPricing;
 use App\Filament\Resources\Addons\Pages\ListAddons;
 use App\Filament\Resources\PackagePricings\Pages\CreatePackagePricing;
@@ -101,7 +101,8 @@ class PlansSeederTest extends TestCase
         );
         $this->assertSame([4, 5, 6, 7, 8], $onRequest->pluck('sort_order')->all());
         // Not billed until a price is agreed: one-time, bought once, never recurring.
-        $this->assertTrue($onRequest->every(fn (Addon $addon) => $addon->isOneTime() && $addon->unit === AddonUnit::Once));
+        // Add-ons are paid with the plan every month, unlike the one-time extras.
+        $this->assertTrue($onRequest->every(fn (Addon $addon) => $addon->billing_type === AddonBillingType::Recurring && $addon->unit === null));
 
         $this->assertSame(['AE'], Country::where('is_active', true)->pluck('code')->all());
         $this->assertSame(0, AddonPricing::whereIn('addon_id', $onRequest->modelKeys())->count());
@@ -192,7 +193,7 @@ class PlansSeederTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Test client', 'status' => 'active']);
 
-        // A placeholder WhatsApp add-on billed with the plan becomes priced on request (one-time).
+        // A placeholder WhatsApp add-on billed with the plan at a set price becomes priced on request.
         $whatsapp = Addon::create(['name' => 'WhatsApp', 'key' => 'whatsapp_support', 'billing_type' => 'recurring', 'is_active' => true]);
         TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $whatsapp->id, 'status' => 'active', 'subscribed_at' => now()]);
         // Already a one-time extra: only its name changes, so its client keeps it.
@@ -200,7 +201,7 @@ class PlansSeederTest extends TestCase
         $kept = TenantAddon::create(['tenant_id' => $tenant->id, 'addon_id' => $storeAccounts->id, 'status' => 'active', 'subscribed_at' => now()]);
 
         $this->artisan('db:seed', ['--class' => PlansSeeder::class, '--force' => true])
-            ->expectsOutput('Add-on WhatsApp support (on request): updated (name, billing_type, unit, priced_on_request, sort_order)')
+            ->expectsOutput('Add-on WhatsApp support (on request): updated (name, priced_on_request, sort_order)')
             ->expectsOutput('Add-on WhatsApp support: charged differently now, removed from 1 client')
             ->doesntExpectOutputToContain('Add-on We open your store accounts: charged differently')
             ->assertSuccessful();

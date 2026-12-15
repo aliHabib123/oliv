@@ -298,16 +298,35 @@ class PlanChoiceSignupTest extends TestCase
             ->assertSee('AED 185 per hour');
     }
 
-    public function test_the_extras_and_on_request_add_ons_are_offered_after_the_plan(): void
+    public function test_one_time_extras_and_monthly_add_ons_are_offered_apart_after_the_plan(): void
     {
         $accounts = Addon::create(['name' => 'We open your store accounts', 'subtitle' => 'We open your Apple and Google accounts for you.', 'billing_type' => AddonBillingType::OneTime, 'unit' => AddonUnit::Once, 'is_active' => true]);
         AddonPricing::create(['addon_id' => $accounts->id, 'country_code' => 'AE', 'price' => 370, 'is_active' => true]);
-        Addon::create(['name' => 'Watermark removal', 'billing_type' => AddonBillingType::OneTime, 'priced_on_request' => true, 'is_active' => true]);
+        $analytics = Addon::create(['name' => 'Extra analytics', 'billing_type' => AddonBillingType::Recurring, 'is_active' => true]);
+        AddonPricing::create(['addon_id' => $analytics->id, 'country_code' => 'AE', 'monthly_price' => 100, 'yearly_price' => 1100, 'is_active' => true]);
+        $watermark = Addon::create(['name' => 'Watermark removal', 'billing_type' => AddonBillingType::Recurring, 'priced_on_request' => true, 'is_active' => true]);
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Everything in Growth, plus', 'Choose your Add-ons', 'Anything not in your package is an extra.', 'We open your store accounts', 'AED 370 one time', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"', 'Watermark removal', 'Ask for a price', 'Order Summary', 'Due today', 'Your Details', 'Complete Registration'], false)
-            ->assertDontSee('id="addon-toggle-'.Addon::where('name', 'Watermark removal')->sole()->id.'"', false);
+            ->assertSeeInOrder([
+                'Everything in Growth, plus',
+                'id="extras"', 'Extras', 'Paid once, with your first payment.', 'We open your store accounts', 'AED 370 one time', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"',
+                'id="addons"', 'Add-ons', 'Paid with your plan, every month (or once a year on a yearly plan).', 'Extra analytics', 'AED 1,100/year', 'id="addon-toggle-'.$analytics->id.'"',
+                'Optional add-ons, priced on request:', 'subject=Price%20for%20Watermark%20removal', 'Watermark removal',
+                'Order Summary', 'Due today', 'Your Details', 'Complete Registration',
+            ], false)
+            ->assertDontSee('id="addon-toggle-'.$watermark->id.'"', false);
+    }
+
+    public function test_with_only_extras_there_is_no_add_ons_section(): void
+    {
+        $accounts = Addon::create(['name' => 'We open your store accounts', 'billing_type' => AddonBillingType::OneTime, 'unit' => AddonUnit::Once, 'is_active' => true]);
+        AddonPricing::create(['addon_id' => $accounts->id, 'country_code' => 'AE', 'price' => 370, 'is_active' => true]);
+
+        $this->get(route('subscriptions.index'))
+            ->assertOk()
+            ->assertSee('id="extras"', false)
+            ->assertDontSee('id="addons"', false);
     }
 
     public function test_prices_show_the_currency_code_when_the_font_lacks_the_stored_symbol(): void

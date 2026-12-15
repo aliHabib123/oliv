@@ -182,11 +182,10 @@ class PlansSeeder extends Seeder
         foreach (array_keys(self::ON_REQUEST) as $i => $key) {
             $name = self::ON_REQUEST[$key];
             $addon = Addon::firstOrNew(['key' => $key]);
-            // Not billed until a price is agreed; one-time, so the Extras page lists it to ask for one.
+            // An add-on is paid with the plan every month; not billed until a price is agreed.
             $addon->fill([
                 'name' => $name,
-                'billing_type' => AddonBillingType::OneTime,
-                'unit' => AddonUnit::Once,
+                'billing_type' => AddonBillingType::Recurring,
                 'priced_on_request' => true,
                 'is_active' => true,
                 'sort_order' => count(self::EXTRAS) + $i + 1,
