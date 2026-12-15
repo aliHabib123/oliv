@@ -2,12 +2,15 @@
     use App\Services\CountryPricingService;
 
     $money = fn ($amount) => $currencyLabel.' '.CountryPricingService::displayAmount($amount);
-    $buyableAddons = $addons->reject(fn ($addon) => $addon->priced_on_request);
-    $onRequestAddons = $addons->filter(fn ($addon) => $addon->priced_on_request);
     $chosen = $package ? $offers[$package->id] : null;
+    $yearly = $billingPeriod === 'yearly';
+    // The chosen plan's yearly saving: whole months free, else a percentage (the script keeps it current).
+    $saving = $chosen && $chosen['yearly_free_months'] > 0
+        ? $chosen['yearly_free_months'].' '.Str::plural('month', $chosen['yearly_free_months']).' free'
+        : 'save '.($chosen['yearly_saving_percent'] ?? 0).'%';
 @endphp
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="height: 100%;">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,26 +18,25 @@
     @include('partials.yottocode-head')
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-50 flex flex-col min-h-screen">
-    <header class="bg-white shadow-sm py-4 fixed top-0 inset-x-0 z-20">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-8 mx-auto">
+<body class="bg-gray-50 flex flex-col" style="min-height: 100vh; margin: 0;">
+    <header class="bg-white shadow-sm py-4" style="position: fixed; top: 0; left: 0; right: 0; z-index: 20; width: 100vw;">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative flex items-center justify-center">
+            {{-- Back to the page the visitor came from (the website's pricing), else the website. --}}
+            <a href="https://yottocode.com" id="back-link" class="absolute left-4 sm:left-6 lg:left-8 inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-900 transition">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+                Back
+            </a>
+            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-8">
         </div>
     </header>
 
-    <main id="pricing" class="yc-pricing flex-1" data-billing="{{ $billingPeriod }}">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16">
-
-            <div class="yc-pricing-head">
-                <h1>Choose your plan</h1>
-                <p>No commissions on sales. No hidden fees. One simple 12 month term.</p>
-                @if($country)
-                    <p class="yc-pricing-note">Prices in {{ $country->currency }}, before VAT.</p>
-                @endif
-            </div>
+    <div class="flex-1 px-4 sm:px-6 lg:px-8" style="padding-top: 5rem; display: flex; flex-direction: column;">
+        <div class="max-w-7xl mx-auto pt-8 flex-grow w-full">
 
             @if($errors->any())
-                <div class="yc-pricing-errors" role="alert">
+                <div class="mb-8 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded max-w-6xl mx-auto" role="alert">
                     <ul>
                         @foreach($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -43,201 +45,209 @@
                 </div>
             @endif
 
-            <div class="yc-pricing-controls">
-                @if($package)
-                    <div class="yc-billing">
-                        <input type="hidden" name="billing_period" id="billing_period_input" value="{{ $billingPeriod }}" form="registration-form">
-                        <button type="button" class="yc-billing-label" data-billing-choice="monthly">Pay Monthly</button>
-                        <button type="button" role="switch" id="billing-switch" class="yc-billing-switch" aria-checked="{{ $billingPeriod === 'yearly' ? 'true' : 'false' }}" aria-label="Pay yearly"><span></span></button>
-                        <button type="button" class="yc-billing-label" data-billing-choice="yearly">Pay Yearly</button>
-                        @if($yearlyNote)
-                            <span class="yc-billing-note" aria-hidden="true">
-                                {{ $yearlyNote }}
-                                <svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 2C22 12 15 18 5 19"/><path d="M9 14.5L4.5 19l5.5 2"/></svg>
-                            </span>
-                        @endif
+            @if($countries->count() > 1)
+                <!-- Country Selector -->
+                <div class="mb-6 bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-900 mb-1">Select Your Region</h3>
+                            <p class="text-sm text-gray-600">Pricing will be shown in your local currency</p>
+                        </div>
+                        <div class="w-64">
+                            <select id="country-selector" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent">
+                                @foreach($countries as $c)
+                                    <option value="{{ $c->code }}" @selected($c->code === $currentCountry)>{{ $c->name }} ({{ $c->currency }})</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
-                @endif
-
-                @if($countries->count() > 1)
-                    <label class="yc-region">
-                        <span>Region</span>
-                        <select id="country-selector">
-                            @foreach($countries as $c)
-                                <option value="{{ $c->code }}" @selected($c->code === $currentCountry)>{{ $c->name }} ({{ $c->currency }})</option>
-                            @endforeach
-                        </select>
-                    </label>
-                @endif
-            </div>
-
-            @if($package)
-                <fieldset class="yc-plans">
-                    <legend class="sr-only">Plan</legend>
-                    @foreach($plans as $plan)
-                        @php
-                            $offer = $offers[$plan->id];
-                            $previous = $loop->first ? null : $plans[$loop->index - 1];
-                            // The saving as the plan has it: whole months free, else a percentage.
-                            $yearlyBilled = 'Billed '.$money($offer['yearly']).' once a year.'.match (true) {
-                                $offer['yearly_free_months'] > 0 => ' '.$offer['yearly_free_months'].' '.Str::plural('month', $offer['yearly_free_months']).' free.',
-                                $offer['yearly_saving_percent'] > 0 => ' You save '.$offer['yearly_saving_percent'].'%.',
-                                default => '',
-                            };
-                        @endphp
-                        <label class="yc-plan {{ $plan->is_popular ? 'is-popular' : '' }}" data-plan-card="{{ $plan->slug }}">
-                            <input type="radio" name="package_id" value="{{ $plan->id }}" form="registration-form" class="sr-only" @checked($plan->is($package))>
-
-                            @if($plan->is_popular)
-                                <span class="yc-plan-badge">Most popular</span>
-                            @endif
-                            <span class="yc-plan-name">{{ $plan->name }}</span>
-                            @if($plan->description)
-                                <span class="yc-plan-desc">{{ $plan->description }}</span>
-                            @endif
-
-                            <span class="yc-plan-price">
-                                @if($offer['yearly_saving_percent'] > 0)
-                                    <s class="yc-plan-was">{{ $money($offer['monthly']) }}</s>
-                                @endif
-                                <span class="yc-plan-amount">
-                                    <span class="yc-monthly-only"><small>{{ $currencyLabel }}</small> {{ CountryPricingService::displayAmount($offer['monthly']) }}</span>
-                                    <span class="yc-yearly-only"><small>{{ $currencyLabel }}</small> {{ number_format(round($offer['yearly_per_month'])) }}</span>
-                                    <span class="yc-plan-per">/ month</span>
-                                </span>
-                            </span>
-
-                            <span class="yc-plan-billed">
-                                <span class="yc-monthly-only">Billed every month.</span>
-                                <span class="yc-yearly-only">{{ $yearlyBilled }}</span>
-                            </span>
-
-                            @if($offer['setup_fee'] > 0)
-                                <span class="yc-plan-setup"><strong>+ {{ $money($offer['setup_fee']) }} setup</strong><span>one time</span></span>
-                            @endif
-
-                            <span class="yc-plan-choose" data-choose-plan>Choose {{ $plan->name }}</span>
-
-                            @if($plan->featureList())
-                                <span class="yc-plan-plus">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</span>
-                                <ul class="yc-plan-features">
-                                    @foreach($plan->featureList() as $feature)
-                                        {{-- A leading number ("5,000 monthly users") is the figure to read first. --}}
-                                        <li>{!! preg_replace('/^(\d[\d.,]*)/', '<strong>$1</strong>', e($feature)) !!}</li>
-                                    @endforeach
-                                </ul>
-                            @endif
-
-                            <span class="yc-plan-total">
-                                First year in total:
-                                <strong class="yc-monthly-only">{{ $money($offer['first_year']['monthly']) }}</strong>
-                                <strong class="yc-yearly-only">{{ $money($offer['first_year']['yearly']) }}</strong>
-                            </span>
-                        </label>
-                    @endforeach
-                </fieldset>
-            @else
-                <div class="yc-pricing-empty">
-                    <p>Our plans aren't available in this region yet. Please choose another region or contact us.</p>
                 </div>
             @endif
-        </div>
 
-        @if($package && $addons->isNotEmpty())
-            <section class="yc-extras" aria-labelledby="extras-title">
-                <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <h2 id="extras-title">Extras</h2>
-                    <p class="yc-section-intro">Anything not in your package is an extra. We agree the price before work starts.</p>
+            @if($package)
+            @if($yearlyNote)
+                <!-- Promotional Banner -->
+                <div class="mb-6 p-3 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg">
+                    <div class="flex items-center justify-center space-x-2">
+                        <span class="text-lg">💰</span>
+                        <p class="text-sm text-green-700 font-semibold">Pay yearly: {{ $yearlyNote }}!</p>
+                    </div>
+                </div>
+            @endif
 
-                    @if($buyableAddons->isNotEmpty())
-                        <div class="yc-extras-grid">
-                            @foreach($buyableAddons as $addon)
-                                @php
-                                    $addonPrice = $addonPricing[$addon->id]['price'] ?? 0;
-                                    $chosenAddon = isset($selectedAddons[$addon->id]);
-                                @endphp
-                                <div class="yc-extra">
-                                    <h3>{{ $addon->name }}</h3>
-                                    <p class="yc-extra-price">
-                                        @if($addon->isHourly())
-                                            <strong>{{ $money($addonPrice) }}</strong> <span>per hour</span>
-                                        @elseif($addon->isOneTime())
-                                            <strong>{{ $money($addonPrice) }}</strong> <span>one time</span>
-                                        @else
-                                            <span class="yc-monthly-only"><strong>{{ $money($addonPrice) }}</strong> <span>a month</span></span>
-                                            <span class="yc-yearly-only"><strong>{{ $money($addonYearlyPricing[$addon->id]['price'] ?? 0) }}</strong> <span>a year</span></span>
-                                        @endif
-                                    </p>
-                                    @if($addon->subtitle ?? $addon->description)
-                                        <p class="yc-extra-desc">{{ $addon->subtitle ?? $addon->description }}</p>
-                                    @endif
-                                    <div class="yc-extra-actions">
-                                        <button type="button" class="yc-extra-add" id="addon-toggle-{{ $addon->id }}" data-addon-id="{{ $addon->id }}" aria-pressed="{{ $chosenAddon ? 'true' : 'false' }}">
-                                            <span class="yc-when-off">Add</span><span class="yc-when-on">Added</span>
-                                        </button>
-                                        @if($addon->isHourly())
-                                            <label class="yc-hours" id="addon-hours-{{ $addon->id }}"{!! $chosenAddon ? '' : ' hidden' !!}>
-                                                <span>Hours</span>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Left Column: Plan, Billing & Add-ons -->
+                <div class="lg:col-span-2 space-y-6">
+                    @if($plans->count() > 1)
+                        <div class="bg-white rounded-lg shadow-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <h2 class="text-xl font-bold text-gray-900">Plan</h2>
+                            <select id="plan-selector" name="package_id" form="registration-form" class="w-full sm:w-64 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent">
+                                @foreach($plans as $plan)
+                                    <option value="{{ $plan->id }}" @selected($plan->is($package))>{{ $plan->name }}{{ $plan->is_popular ? ' (Most popular)' : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @else
+                        <input type="hidden" name="package_id" value="{{ $package->id }}" form="registration-form">
+                    @endif
+
+                    <!-- Billing Period Card -->
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-bold text-gray-900">Your <span id="period-label">{{ $yearly ? 'Yearly' : 'Monthly' }}</span> Plan</h2>
+                            <div class="flex items-center space-x-3">
+                                <span class="text-sm text-gray-600">Switch to year</span>
+                                <input type="hidden" name="billing_period" id="billing_period_input" value="{{ $billingPeriod }}" form="registration-form">
+                                <button type="button" id="billing-toggle" role="switch" aria-checked="{{ $yearly ? 'true' : 'false' }}" aria-label="Pay yearly"
+                                        class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
+                                        style="background-color: {{ $yearly ? '#2aabee' : '#e5e7eb' }};">
+                                    <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" id="toggle-circle"
+                                          style="transform: translateX({{ $yearly ? '1.25rem' : '0.25rem' }});"></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <p class="text-sm text-gray-600 mb-4">No commissions on sales. No hidden fees. One simple 12 month term.</p>
+                        <div class="mb-2">
+                            <span class="text-3xl font-bold text-gray-900" id="base-price">{{ $money($yearly ? $chosen['yearly'] : $chosen['monthly']) }}</span>
+                            <span class="text-lg text-gray-600" id="period-text">{{ $yearly ? '/year' : '/month' }}</span>
+                        </div>
+                        <p class="text-sm text-gray-700 mb-4" id="setup-fee-line"{!! $chosen['setup_fee'] > 0 ? '' : ' hidden' !!}>
+                            Plus one-time set-up fee: <span class="font-semibold" id="setup-fee">{{ $money($chosen['setup_fee']) }}</span>
+                        </p>
+
+                        @foreach($plans as $plan)
+                            @php $previous = $loop->first ? null : $plans[$loop->index - 1]; @endphp
+                            <div data-plan-details="{{ $plan->id }}"{!! $plan->is($package) ? '' : ' hidden' !!}>
+                                @if($plan->description)
+                                    <p class="text-sm text-gray-600 mb-4">{{ $plan->description }}</p>
+                                @endif
+                                @if($plan->featureList())
+                                    <p class="text-sm font-semibold text-gray-900 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
+                                    <ul class="space-y-3">
+                                        @foreach($plan->featureList() as $feature)
+                                            <li class="flex items-start">
+                                                <svg class="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                                </svg>
+                                                <span class="text-gray-700 text-sm">{{ $feature }}</span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </div>
+                        @endforeach
+
+                        <div id="savings-banner" class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg"{!! $chosen['yearly_saving_percent'] > 0 ? '' : ' hidden' !!}>
+                            <p class="text-sm text-green-700 font-semibold" id="savings-text">{{ $yearly ? "🎉 You're paying yearly: ".$saving.'!' : '💰 Switch to yearly billing: '.$saving.'!' }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Add-ons Card -->
+                    @if($addons->isNotEmpty())
+                        <div class="bg-white rounded-lg shadow-lg p-6">
+                            <h2 class="text-xl font-bold text-gray-900 mb-2">Choose your Add-ons</h2>
+                            <p class="text-sm text-gray-600 mb-6">Anything not in your package is an extra. We agree the price before work starts.</p>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                @foreach($addons as $addon)
+                                    @php
+                                        $addonPrice = $addonPricing[$addon->id]['price'] ?? 0;
+                                        $chosenAddon = isset($selectedAddons[$addon->id]);
+                                    @endphp
+                                    <div class="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition relative">
+                                        <div class="flex justify-between items-start mb-3">
+                                            <div class="flex-1">
+                                                <h3 class="font-semibold text-gray-900 mb-1">{{ $addon->name }}</h3>
+                                                @if($addon->subtitle ?? $addon->description)
+                                                    <p class="text-sm text-gray-600 mb-2">{{ $addon->subtitle ?? $addon->description }}</p>
+                                                @endif
+                                                @if($addon->priced_on_request)
+                                                    <a href="mailto:{{ config('yottocode.support_email') }}?subject={{ rawurlencode('Price for '.$addon->name) }}"
+                                                       class="text-sm font-medium" style="color: #186288;">Ask for a price</a>
+                                                @elseif($addon->isOneTime())
+                                                    <p class="text-sm font-medium text-gray-900">{{ $money($addonPrice) }} {{ $addon->isHourly() ? 'per hour' : 'one time' }}</p>
+                                                @else
+                                                    <p class="text-sm font-medium text-gray-900">
+                                                        <span data-monthly-only{!! $yearly ? ' hidden' : '' !!}>{{ $money($addonPrice) }}/month</span>
+                                                        <span data-yearly-only{!! $yearly ? '' : ' hidden' !!}>{{ $money($addonYearlyPricing[$addon->id]['price'] ?? 0) }}/year</span>
+                                                    </p>
+                                                @endif
+                                            </div>
+                                            @unless($addon->priced_on_request)
+                                                <button type="button" id="addon-toggle-{{ $addon->id }}" data-addon-id="{{ $addon->id }}" aria-pressed="{{ $chosenAddon ? 'true' : 'false' }}" aria-label="Add {{ $addon->name }}"
+                                                        class="addon-toggle relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ml-4 flex-shrink-0"
+                                                        style="background-color: {{ $chosenAddon ? '#2aabee' : '#e5e7eb' }};">
+                                                    <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
+                                                          style="transform: translateX({{ $chosenAddon ? '1.25rem' : '0.25rem' }});"></span>
+                                                </button>
+                                            @endunless
+                                        </div>
+                                        @if($addon->isHourly() && ! $addon->priced_on_request)
+                                            <div id="addon-hours-{{ $addon->id }}" class="{{ $chosenAddon ? 'flex' : 'hidden' }} items-center gap-2 mb-3 text-sm">
+                                                <label for="addon-hours-input-{{ $addon->id }}" class="text-gray-600">Hours</label>
                                                 <input type="number" id="addon-hours-input-{{ $addon->id }}" min="1" max="{{ \App\Models\Addon::MAX_HOURS }}" step="1"
-                                                       value="{{ $selectedAddons[$addon->id] ?? 1 }}" inputmode="numeric" data-addon-hours="{{ $addon->id }}">
-                                            </label>
+                                                       value="{{ $selectedAddons[$addon->id] ?? 1 }}" inputmode="numeric" data-addon-hours="{{ $addon->id }}"
+                                                       class="w-20 px-2 py-1 border border-gray-300 rounded">
+                                            </div>
                                         @endif
                                         @if($addon->description || $addon->image || $addon->video)
-                                            <button type="button" class="yc-extra-more" onclick="openAddonModal({{ $addon->id }})">More<span class="sr-only"> about {{ $addon->name }}</span></button>
+                                            <div class="text-right">
+                                                <button type="button" onclick="openAddonModal({{ $addon->id }})" class="text-xs font-medium" style="color: #186288;">
+                                                    More<span class="sr-only"> about {{ $addon->name }}</span> →
+                                                </button>
+                                            </div>
                                         @endif
                                     </div>
-                                </div>
-                            @endforeach
+                                @endforeach
+                            </div>
                         </div>
-                    @endif
-
-                    @if($onRequestAddons->isNotEmpty())
-                        <p class="yc-on-request-title">Optional add ons, priced on request:</p>
-                        <ul class="yc-on-request">
-                            @foreach($onRequestAddons as $addon)
-                                <li>
-                                    <a href="mailto:{{ config('yottocode.support_email') }}?subject={{ rawurlencode('Price for '.$addon->name) }}" title="Ask for a price">
-                                        <span class="sr-only">Ask for a price: </span>{{ $addon->name }}
-                                    </a>
-                                </li>
-                            @endforeach
-                        </ul>
                     @endif
                 </div>
-            </section>
-        @endif
 
-        @if($package)
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-                <section class="yc-signup" id="sign-up" aria-label="Sign up">
-                    <aside class="yc-summary">
-                        <h2>Your order</h2>
+                <!-- Right Column: Order Summary & Registration Form -->
+                <div class="lg:col-span-1">
+                    <div class="bg-white rounded-lg shadow-lg p-6 sticky top-24">
+                        <h2 class="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
 
-                        <div class="yc-summary-lines">
-                            <div class="yc-summary-line">
-                                <span id="summary-plan">{{ $package->name }}, <span class="yc-monthly-only">paid monthly</span><span class="yc-yearly-only">paid yearly</span></span>
-                                <span id="summary-base">{{ $money($billingPeriod === 'yearly' ? $chosen['yearly'] : $chosen['monthly']) }}</span>
+                        <div class="space-y-3 mb-6">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-600" id="summary-plan">{{ $package->name }}</span>
+                                <span class="font-medium text-gray-900" id="summary-base">{{ $money($yearly ? $chosen['monthly'] * 12 : $chosen['monthly']) }}</span>
                             </div>
-                            <div id="addons-list"></div>
-                            <div class="yc-summary-line" id="summary-setup-line"{!! $chosen['setup_fee'] <= 0 ? ' hidden' : '' !!}>
-                                <span>Setup, one time</span>
-                                <span id="summary-setup">{{ $money($chosen['setup_fee']) }}</span>
+
+                            <div id="yearly-discount-line" class="{{ $yearly && $chosen['monthly'] * 12 > $chosen['yearly'] ? 'flex' : 'hidden' }} justify-between text-sm">
+                                <span class="text-green-600">Yearly discount</span>
+                                <span class="font-medium text-green-600" id="discount-amount">-{{ $money(max(0, $chosen['monthly'] * 12 - $chosen['yearly'])) }}</span>
                             </div>
-                            <div id="one-time-list"></div>
+
+                            <div id="addons-list" class="space-y-2"></div>
                         </div>
 
-                        <div class="yc-summary-total">
-                            <span>Due today</span>
-                            <strong id="due-today">{{ $money(($billingPeriod === 'yearly' ? $chosen['yearly'] : $chosen['monthly']) + $chosen['setup_fee']) }}</strong>
-                        </div>
-                        <p class="yc-summary-then" id="summary-then">
-                            Then {{ $money($billingPeriod === 'yearly' ? $chosen['yearly'] : $chosen['monthly']) }} {{ $billingPeriod === 'yearly' ? 'a year' : 'a month' }}.
-                        </p>
-                        <p class="yc-summary-note">Prices before VAT. After your first 12 months, cancel with 30 days notice.</p>
-                    </aside>
+                        <div id="one-time-list" class="space-y-2 mb-6"></div>
 
-                    <div class="yc-details">
-                        <h2>Your details</h2>
+                        <div id="setup-fee-summary" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} justify-between text-sm mb-6">
+                            <span class="text-gray-600">One-time set-up fee</span>
+                            <span class="font-medium text-gray-900" id="summary-setup">{{ $money($chosen['setup_fee']) }}</span>
+                        </div>
+
+                        <div class="border-t border-gray-200 pt-4 mb-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-lg font-bold text-gray-900">Total</span>
+                                <div class="text-right">
+                                    <div class="text-2xl font-bold text-gray-900">
+                                        <span id="total-amount">{{ $money($yearly ? $chosen['yearly'] : $chosen['monthly']) }}</span><span class="text-base text-gray-600" id="billing-period">{{ $yearly ? '/year' : '/month' }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="due-today-line" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} justify-between items-center mt-2 text-sm">
+                                <span class="text-gray-600">Due today (incl. one-time charges)</span>
+                                <span class="font-semibold text-gray-900" id="due-today">{{ $money(($yearly ? $chosen['yearly'] : $chosen['monthly']) + $chosen['setup_fee']) }}</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-3">Prices before VAT. After your first 12 months, cancel with 30 days notice.</p>
+                        </div>
+
+                        <h2 class="text-lg font-bold text-gray-900 mb-4 border-t pt-6">Your Details</h2>
 
                         <form action="{{ route('subscriptions.subscribe') }}" method="POST" id="registration-form">
                             @csrf
@@ -248,59 +258,89 @@
                             </div>
                             <input type="hidden" name="pricing_country" id="pricing_country_input" value="{{ $currentCountry }}">
 
-                            <div class="yc-fields">
-                                <label class="yc-field">
-                                    <span>Full name</span>
-                                    <input type="text" name="full_name" required autocomplete="name" value="{{ old('full_name') }}">
-                                </label>
+                            <div class="space-y-4">
+                                <div>
+                                    <label for="full_name" class="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
+                                    <input type="text" id="full_name" name="full_name" required autocomplete="name"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent"
+                                        value="{{ old('full_name') }}">
+                                </div>
 
-                                <label class="yc-field">
-                                    <span>Email</span>
-                                    <input type="email" name="email" required autocomplete="email" value="{{ old('email') }}">
-                                </label>
+                                <div>
+                                    <label for="email" class="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+                                    <input type="email" id="email" name="email" required autocomplete="email"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent"
+                                        value="{{ old('email') }}">
+                                </div>
 
-                                <div class="yc-field yc-field-wide">
-                                    <span id="phone-label">Phone number</span>
-                                    <div class="yc-phone-number">
-                                        <select name="country_code" required aria-label="Country code">
+                                <div>
+                                    <label for="phone" class="block text-sm font-medium text-gray-700 mb-2">Phone Number *</label>
+                                    <div class="flex gap-2">
+                                        <select name="country_code" required aria-label="Country code"
+                                            class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent"
+                                            style="width: 120px;">
                                             @foreach(['+971' => '🇦🇪 +971', '+966' => '🇸🇦 +966', '+974' => '🇶🇦 +974', '+965' => '🇰🇼 +965', '+1' => '🇺🇸 +1', '+44' => '🇬🇧 +44', '+961' => '🇱🇧 +961', '+20' => '🇪🇬 +20', '+962' => '🇯🇴 +962'] as $code => $codeLabel)
                                                 <option value="{{ $code }}" @selected(old('country_code', '+971') === $code)>{{ $codeLabel }}</option>
                                             @endforeach
                                         </select>
-                                        <input type="tel" name="phone" required autocomplete="tel-national" aria-labelledby="phone-label" placeholder="501234567" value="{{ old('phone') }}">
+                                        <input type="tel" id="phone" name="phone" required autocomplete="tel-national"
+                                            class="flex-1 min-w-0 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent"
+                                            placeholder="501234567"
+                                            value="{{ old('phone') }}">
                                     </div>
                                 </div>
 
-                                <label class="yc-field">
-                                    <span>Company name</span>
-                                    <input type="text" name="company_name" required autocomplete="organization" value="{{ old('company_name') }}">
-                                </label>
+                                <div>
+                                    <label for="company_name" class="block text-sm font-medium text-gray-700 mb-2">Company Name *</label>
+                                    <input type="text" id="company_name" name="company_name" required autocomplete="organization"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent"
+                                        value="{{ old('company_name') }}">
+                                </div>
 
-                                <label class="yc-field">
-                                    <span>Website <em>(optional)</em></span>
-                                    <input type="text" name="website" autocomplete="url" placeholder="example.com" value="{{ old('website') }}">
-                                </label>
+                                <div>
+                                    <label for="website" class="block text-sm font-medium text-gray-700 mb-2">Website (Optional)</label>
+                                    <input type="text" id="website" name="website" autocomplete="url"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent"
+                                        placeholder="example.com or https://example.com"
+                                        value="{{ old('website') }}">
+                                    <p class="text-xs text-gray-500 mt-1">You can enter with or without https://</p>
+                                </div>
 
-                                <label class="yc-field yc-field-wide">
-                                    <span>Password</span>
-                                    <input type="password" name="password" required minlength="8" autocomplete="new-password">
-                                    <small>At least 8 characters.</small>
-                                </label>
+                                <div>
+                                    <label for="password" class="block text-sm font-medium text-gray-700 mb-2">Password *</label>
+                                    <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent">
+                                    <p class="text-xs text-gray-500 mt-1">Minimum 8 characters</p>
+                                </div>
+
+                                <div class="pt-4">
+                                    <button type="submit" class="yc-btn w-full py-3 px-4 transition font-semibold text-lg">
+                                        Complete Registration
+                                    </button>
+                                </div>
                             </div>
-
-                            <button type="submit" class="yc-btn yc-submit">Continue to payment</button>
                         </form>
                     </div>
-                </section>
+                </div>
             </div>
-        @endif
-    </main>
+            @else
+                <div class="bg-white rounded-lg shadow-lg p-6 text-center">
+                    <p class="text-gray-700">Our plans aren't available in this region yet. Please choose another region or contact us.</p>
+                </div>
+            @endif
+        </div>
+    </div>
 
-    <footer class="bg-white text-gray-800 py-4 border-t border-gray-200">
+    <footer class="bg-white text-gray-800 py-4 mt-16 border-t border-gray-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col md:flex-row justify-between items-center gap-2 text-sm">
-                <p class="text-gray-600">&copy; {{ date('Y') }} Powered by <a href="https://yottocode.com" target="_blank" class="yc-link">YottoCode</a></p>
-                <div class="flex items-center gap-2 text-gray-600">
+            <div class="flex flex-col md:flex-row justify-between items-center space-y-2 md:space-y-0 text-sm">
+                <div class="text-center md:text-left">
+                    <p class="text-gray-600">&copy; {{ date('Y') }} Powered by <a href="https://yottocode.com" target="_blank" class="yc-link">YottoCode</a></p>
+                </div>
+                <div class="flex items-center space-x-2 text-gray-600">
+                    <svg class="h-4 w-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                    </svg>
                     <span class="text-xs">Secure payments powered by Stripe</span>
                     <img src="{{ asset('img/stripe.png') }}" alt="Stripe" class="h-5 w-auto">
                 </div>
@@ -325,6 +365,14 @@
     </div>
 
     <script>
+        // Back: return to the previous page when there is one, else go to the website.
+        document.getElementById('back-link').addEventListener('click', (event) => {
+            if (document.referrer && window.history.length > 1) {
+                event.preventDefault();
+                window.history.back();
+            }
+        });
+
         const currencyLabel = @js($currencyLabel);
         const maxHours = {{ \App\Models\Addon::MAX_HOURS }};
         // plan id => its prices in this country
@@ -333,9 +381,11 @@
             'monthly' => $offers[$plan->id]['monthly'],
             'yearly' => $offers[$plan->id]['yearly'],
             'setupFee' => $offers[$plan->id]['setup_fee'],
+            'savingPercent' => $offers[$plan->id]['yearly_saving_percent'],
+            'freeMonths' => $offers[$plan->id]['yearly_free_months'],
         ]]));
         // add-on id => its prices in this country (one-time extras: the price of one, or of one hour)
-        const addonPricing = @js($buyableAddons->mapWithKeys(fn ($addon) => [$addon->id => [
+        const addonPricing = @js($addons->reject(fn ($addon) => $addon->priced_on_request)->mapWithKeys(fn ($addon) => [$addon->id => [
             'name' => $addon->name,
             'monthly' => (float) ($addonPricing[$addon->id]['price'] ?? 0),
             'yearly' => (float) ($addonYearlyPricing[$addon->id]['price'] ?? 0),
@@ -359,19 +409,23 @@
             }).format(amount);
         }
 
-        function chosenPlan() {
-            const input = document.querySelector('input[name="package_id"]:checked');
-            return input ? plans[input.value] : null;
+        function chosenPlanId() {
+            return document.querySelector('[name="package_id"]')?.value;
         }
 
         function isYearly() {
             return document.getElementById('billing_period_input')?.value === 'yearly';
         }
 
-        function setBilling(period) {
-            document.getElementById('billing_period_input').value = period;
-            document.getElementById('billing-switch').setAttribute('aria-checked', period === 'yearly' ? 'true' : 'false');
-            updatePricing();
+        function setSwitch(button, on) {
+            button.style.backgroundColor = on ? '#2aabee' : '#e5e7eb';
+            button.querySelector('span').style.transform = on ? 'translateX(1.25rem)' : 'translateX(0.25rem)';
+        }
+
+        function show(id, shown) {
+            const element = document.getElementById(id);
+            element.classList.toggle('flex', shown);
+            element.classList.toggle('hidden', !shown);
         }
 
         function wholeHours(value) {
@@ -380,22 +434,54 @@
 
         function summaryLine(label, amount) {
             const line = document.createElement('div');
-            line.className = 'yc-summary-line';
-            line.append(document.createElement('span'), document.createElement('span'));
+            line.className = 'flex justify-between text-sm';
+            line.innerHTML = '<span class="text-gray-600"></span><span class="font-medium text-gray-900"></span>';
             line.children[0].textContent = label;
             line.children[1].textContent = money(amount);
             return line;
         }
 
         function updatePricing() {
-            const plan = chosenPlan();
+            const planId = chosenPlanId();
+            const plan = plans[planId];
             if (!plan) return;
 
             const yearly = isYearly();
-            document.getElementById('pricing').dataset.billing = yearly ? 'yearly' : 'monthly';
+            const toggle = document.getElementById('billing-toggle');
+            setSwitch(toggle, yearly);
+            toggle.setAttribute('aria-checked', yearly ? 'true' : 'false');
+            document.getElementById('period-label').textContent = yearly ? 'Yearly' : 'Monthly';
+            document.getElementById('period-text').textContent = yearly ? '/year' : '/month';
+            document.getElementById('billing-period').textContent = yearly ? '/year' : '/month';
+            document.querySelectorAll('[data-monthly-only]').forEach((element) => element.hidden = yearly);
+            document.querySelectorAll('[data-yearly-only]').forEach((element) => element.hidden = !yearly);
+
+            // The chosen plan's description and features.
+            document.querySelectorAll('[data-plan-details]').forEach((element) => element.hidden = element.dataset.planDetails !== String(planId));
+
+            const planPrice = yearly ? plan.yearly : plan.monthly;
+            const fullYear = plan.monthly * 12;
+            document.getElementById('base-price').textContent = money(planPrice);
+            document.getElementById('summary-plan').textContent = plan.name;
+            document.getElementById('summary-base').textContent = money(yearly ? fullYear : plan.monthly);
+            document.getElementById('discount-amount').textContent = '-' + money(Math.max(0, fullYear - plan.yearly));
+            show('yearly-discount-line', yearly && fullYear > plan.yearly);
+
+            document.getElementById('setup-fee').textContent = money(plan.setupFee);
+            document.getElementById('setup-fee-line').hidden = plan.setupFee <= 0;
+            document.getElementById('summary-setup').textContent = money(plan.setupFee);
+            show('setup-fee-summary', plan.setupFee > 0);
+
+            const saving = plan.freeMonths > 0
+                ? `${plan.freeMonths} ${plan.freeMonths === 1 ? 'month' : 'months'} free`
+                : `save ${plan.savingPercent}%`;
+            document.getElementById('savings-text').textContent = yearly
+                ? `🎉 You're paying yearly: ${saving}!`
+                : `💰 Switch to yearly billing: ${saving}!`;
+            document.getElementById('savings-banner').hidden = plan.savingPercent <= 0;
 
             // Recurring add-ons are paid with the plan every period; one-time extras today only.
-            let recurring = yearly ? plan.yearly : plan.monthly;
+            let recurring = planPrice;
             let oneTime = plan.setupFee;
             const addonsList = document.getElementById('addons-list');
             const oneTimeList = document.getElementById('one-time-list');
@@ -414,16 +500,13 @@
                 } else {
                     const amount = yearly ? addon.yearly : addon.monthly;
                     recurring += amount;
-                    addonsList.append(summaryLine(`${addon.name}, ${yearly ? 'yearly' : 'monthly'}`, amount));
+                    addonsList.append(summaryLine(addon.name, amount));
                 }
             });
 
-            document.getElementById('summary-plan').firstChild.textContent = plan.name + ', ';
-            document.getElementById('summary-base').textContent = money(yearly ? plan.yearly : plan.monthly);
-            document.getElementById('summary-setup').textContent = money(plan.setupFee);
-            document.getElementById('summary-setup-line').hidden = plan.setupFee <= 0;
+            document.getElementById('total-amount').textContent = money(recurring);
             document.getElementById('due-today').textContent = money(recurring + oneTime);
-            document.getElementById('summary-then').textContent = `Then ${money(recurring)} ${yearly ? 'a year' : 'a month'}.`;
+            show('due-today-line', oneTime > 0);
         }
 
         function updateSelectedAddonsInput() {
@@ -439,20 +522,11 @@
             });
         }
 
-        document.querySelectorAll('input[name="package_id"]').forEach((input) => {
-            input.addEventListener('change', updatePricing);
-        });
+        document.getElementById('plan-selector')?.addEventListener('change', updatePricing);
 
-        document.getElementById('billing-switch')?.addEventListener('click', () => setBilling(isYearly() ? 'monthly' : 'yearly'));
-        document.querySelectorAll('[data-billing-choice]').forEach((button) => {
-            button.addEventListener('click', () => setBilling(button.dataset.billingChoice));
-        });
-
-        // "Choose <plan>" picks the plan (its card is the label) and moves on to the sign-up.
-        document.querySelectorAll('[data-choose-plan]').forEach((button) => {
-            button.addEventListener('click', () => {
-                setTimeout(() => document.getElementById('sign-up').scrollIntoView({ behavior: 'smooth' }), 0);
-            });
+        document.getElementById('billing-toggle')?.addEventListener('click', () => {
+            document.getElementById('billing_period_input').value = isYearly() ? 'monthly' : 'yearly';
+            updatePricing();
         });
 
         document.querySelectorAll('button[data-addon-id]').forEach((toggle) => {
@@ -468,7 +542,11 @@
                     selectedAddons.delete(addonId);
                 }
                 toggle.setAttribute('aria-pressed', adding ? 'true' : 'false');
-                if (hours) hours.hidden = !adding;
+                setSwitch(toggle, adding);
+                if (hours) {
+                    hours.classList.toggle('flex', adding);
+                    hours.classList.toggle('hidden', !adding);
+                }
 
                 updatePricing();
                 updateSelectedAddonsInput();
@@ -554,6 +632,7 @@
 
         // Region: prices are reloaded for the chosen country.
         document.getElementById('country-selector')?.addEventListener('change', (event) => {
+            document.getElementById('pricing_country_input').value = event.target.value;
             fetch(@js(route('subscriptions.set-country')), {
                 method: 'POST',
                 headers: {

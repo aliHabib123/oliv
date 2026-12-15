@@ -229,9 +229,8 @@ class PlansSeederTest extends TestCase
             $this->withSession(['country' => $country])
                 ->get(route('subscriptions.index'))
                 ->assertOk()
-                ->assertSee('Prices in AED, before VAT.')
                 ->assertSeeInOrder(['Starter', 'Growth', 'Scale'])
-                ->assertSee('Billed AED 27,489 once a year. 1 month free.')
+                ->assertSee('id="base-price">AED 27,489</span>', false)
                 ->assertSee('<input type="hidden" name="pricing_country" id="pricing_country_input" value="AE">', false);
         }
     }
@@ -275,23 +274,21 @@ class PlansSeederTest extends TestCase
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Starter', 'Most popular', 'Growth', 'Scale'])
-            ->assertSee('Prices in AED, before VAT.')
+            ->assertSeeInOrder(['>Starter</option>', '>Growth (Most popular)</option>', '>Scale</option>'], false)
+            ->assertSee('Pay yearly: 1 month free!')
             ->assertSeeInOrder([
-                '<span class="yc-monthly-only"><small>AED</small> 1,299</span>',
-                'Billed AED 14,289 once a year. 1 month free.',
-                '<strong>+ AED 990 setup</strong><span>one time</span>',
-                '<li><strong>5,000</strong> monthly users</li>',
-                'Billed AED 27,489 once a year. 1 month free.',
+                'id="base-price">AED 27,489</span>',
+                'id="setup-fee">AED 990</span>',
+                'Starter includes',
+                '5,000 monthly users',
                 'Everything in Starter, plus',
-                '<li><strong>10,000</strong> monthly users</li>',
-                'Billed AED 43,450 once a year. 1 month free.',
+                '10,000 monthly users',
                 'Everything in Growth, plus',
-                '<li><strong>50,000</strong> monthly users</li>',
+                '50,000 monthly users',
+                'id="due-today">AED 28,479</span>',
             ], false)
             ->assertSeeInOrder(['Extra work', 'We open your store accounts', 'Extra store review round', 'Advanced push notifications', 'Splash screen and home page design'])
             ->assertDontSee('id="country-selector"', false)
-            ->assertSee('<span class="yc-plan-badge">Most popular</span>', false)
             ->assertDontSee('د.إ');
     }
 

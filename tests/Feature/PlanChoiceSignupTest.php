@@ -30,8 +30,7 @@ use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
 
 /**
- * Card 7.3: the sign-up page offers the plans side by side (Pay monthly / Pay yearly), with the
- * extras; links from the marketing site preselect a plan and period by name, and only a plan on
+ * Card 7.3: the sign-up page offers the plans (paid monthly or yearly) with the extras; links from the marketing site preselect a plan and period by name, and only a plan on
  * offer in the pricing country can be bought.
  */
 class PlanChoiceSignupTest extends TestCase
@@ -84,63 +83,65 @@ class PlanChoiceSignupTest extends TestCase
         $this->assertStringStartsWith('growth-', $copy->slug);
     }
 
-    public function test_the_page_shows_the_three_plans_as_designed(): void
+    public function test_the_page_offers_the_three_plans(): void
     {
         $response = $this->get(route('subscriptions.index'))->assertOk();
 
-        $response->assertSeeInOrder(['Starter', 'For stores launching their first app.', 'Most popular', 'Growth', 'For growing stores with steady monthly traffic.', 'Scale', 'For established stores with a large customer base.'])
-            ->assertSeeInOrder(['Pay Monthly', 'Pay Yearly', '1 month free'])
-            ->assertSee('Prices in AED, before VAT.')
-            ->assertDontSee('Chosen');
-
-        // Starter, both periods: monthly 1,299; yearly 14,289 / 12 = 1,191 a month, monthly struck through above.
+        // The plan list, the popular plan marked once.
         $response->assertSeeInOrder([
-            '<s class="yc-plan-was">AED 1,299</s>',
-            '<span class="yc-monthly-only"><small>AED</small> 1,299</span>',
-            '<span class="yc-yearly-only"><small>AED</small> 1,191</span>',
-            'Billed AED 14,289 once a year. 1 month free.',
-            '<strong>+ AED 990 setup</strong><span>one time</span>',
-            'Choose Starter',
+            $this->planOption('starter').' >Starter</option>',
+            $this->planOption('growth').' selected>Growth (Most popular)</option>',
+            $this->planOption('scale').' >Scale</option>',
+        ], false)
+            ->assertSee('Switch to year')
+            ->assertSee('Pay yearly: 1 month free!')
+            ->assertSee('Prices before VAT.');
+        $this->assertSame(1, substr_count($response->getContent(), '(Most popular)'));
+
+        // Each plan's description and features, later plans building on the one before; only the chosen one shows.
+        $response->assertSeeInOrder([
+            '<div data-plan-details="'.$this->plans['starter']->id.'" hidden>',
+            'For stores launching their first app.',
             'Starter includes',
-            '<strong>5,000</strong> monthly users',
-            'First year in total:',
-            '<strong class="yc-monthly-only">AED 16,578</strong>',
-            '<strong class="yc-yearly-only">AED 15,279</strong>',
-        ], false);
-
-        // Growth: 27,489 / 12 = 2,290.75, shown as 2,291; Scale: 43,450 / 12 = 3,620.83, shown as 3,621.
-        $response->assertSee('<small>AED</small> 2,291', false)
-            ->assertSee('Billed AED 27,489 once a year. 1 month free.')
-            ->assertSee('AED 28,479')
-            ->assertSee('<small>AED</small> 3,621', false)
-            ->assertSee('Billed AED 43,450 once a year. 1 month free.')
-            ->assertSee('AED 44,440');
-
-        // Features from the plan, each later plan building on the one before.
-        // A leading number is bold; other lines stay as written.
-        $response->assertSeeInOrder([
-            '<li><strong>5,000</strong> monthly users</li>',
-            '<li>About 1.5 million server calls a month</li>',
-            '<li>iPhone and Android apps, store submission, push notifications and analytics.</li>',
+            '5,000 monthly users',
+            'iPhone and Android apps, store submission, push notifications and analytics.',
+            '<div data-plan-details="'.$this->plans['growth']->id.'">',
+            'For growing stores with steady monthly traffic.',
             'Everything in Starter, plus',
-            '<li><strong>10,000</strong> monthly users</li>',
+            '10,000 monthly users',
+            '<div data-plan-details="'.$this->plans['scale']->id.'" hidden>',
+            'For established stores with a large customer base.',
             'Everything in Growth, plus',
-            '<li>About 15 million server calls a month</li>',
+            'About 15 million server calls a month',
         ], false);
 
-        $this->assertSame(1, substr_count($response->getContent(), '<span class="yc-plan-badge">Most popular</span>'));
+        // Growth paid yearly: 12 x 2,499 = 29,988 less the yearly discount of 2,499 is 27,489, plus the 990 setup today.
+        $response->assertSeeInOrder([
+            '<span class="text-3xl font-bold text-gray-900" id="base-price">AED 27,489</span>',
+            'Plus one-time set-up fee: <span class="font-semibold" id="setup-fee">AED 990</span>',
+            '<span class="font-medium text-gray-900" id="summary-base">AED 29,988</span>',
+            '<span class="font-medium text-green-600" id="discount-amount">-AED 2,499</span>',
+            '<span id="total-amount">AED 27,489</span><span class="text-base text-gray-600" id="billing-period">/year</span>',
+            '<span class="font-semibold text-gray-900" id="due-today">AED 28,479</span>',
+        ], false);
+    }
+
+    public function test_the_header_has_a_back_link(): void
+    {
+        $this->get(route('subscriptions.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['<header', 'id="back-link"', 'Back', 'yottocode-logo.svg', '</header>'], false);
     }
 
     public function test_the_popular_plan_paid_yearly_is_chosen_when_none_is_asked_for(): void
     {
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee('data-billing="yearly"', false)
-            ->assertSee($this->planRadio('growth').' checked', false)
+            ->assertSee($this->planOption('growth').' selected>', false)
             ->assertSee($this->billingInput('yearly'), false)
-            ->assertSee('id="billing-switch" class="yc-billing-switch" aria-checked="true"', false)
-            ->assertSee('<span id="summary-base">AED 27,489</span>', false)
-            ->assertSee('<strong id="due-today">AED 28,479</strong>', false);
+            ->assertSee('role="switch" aria-checked="true"', false)
+            ->assertSee('id="base-price">AED 27,489</span>', false)
+            ->assertSee('id="due-today">AED 28,479</span>', false);
     }
 
     public static function preselects(): array
@@ -156,24 +157,24 @@ class PlanChoiceSignupTest extends TestCase
     }
 
     #[DataProvider('preselects')]
-    public function test_the_query_preselects_plan_and_period(string $plan, string $billing, string $chosen, string $period, string $base, string $dueToday): void
+    public function test_the_query_preselects_plan_and_period(string $plan, string $billing, string $chosen, string $period, string $price, string $dueToday): void
     {
         $this->get('/subscriptions?plan='.$plan.'&billing='.$billing)
             ->assertOk()
-            ->assertSee('data-billing="'.$period.'"', false)
-            ->assertSee($this->planRadio($chosen).' checked', false)
+            ->assertSee($this->planOption($chosen).' selected>', false)
             ->assertSee($this->billingInput($period), false)
-            ->assertSee('id="billing-switch" class="yc-billing-switch" aria-checked="'.($period === 'yearly' ? 'true' : 'false').'"', false)
-            ->assertSee('<span id="summary-base">'.$base.'</span>', false)
-            ->assertSee('<strong id="due-today">'.$dueToday.'</strong>', false)
-            ->assertSee('Then '.$base.' '.($period === 'yearly' ? 'a year' : 'a month').'.');
+            ->assertSee('role="switch" aria-checked="'.($period === 'yearly' ? 'true' : 'false').'"', false)
+            ->assertSee('id="base-price">'.$price.'</span>', false)
+            ->assertSee('<span id="total-amount">'.$price.'</span><span class="text-base text-gray-600" id="billing-period">/'.($period === 'yearly' ? 'year' : 'month').'</span>', false)
+            ->assertSee('id="due-today">'.$dueToday.'</span>', false)
+            ->assertSee('<div data-plan-details="'.$this->plans[$chosen]->id.'">', false);
     }
 
     public function test_the_plan_id_still_preselects(): void
     {
         $this->get('/subscriptions?plan='.$this->plans['scale']->id)
             ->assertOk()
-            ->assertSee($this->planRadio('scale').' checked', false);
+            ->assertSee($this->planOption('scale').' selected>', false);
     }
 
     public function test_an_inactive_plan_or_one_not_priced_in_the_country_is_not_offered(): void
@@ -181,11 +182,13 @@ class PlanChoiceSignupTest extends TestCase
         $this->plans['scale']->update(['is_active' => false]);
         $this->plans['starter']->pricingFor('AE')->update(['is_active' => false]);
 
+        // One plan left: no plan list, the plan goes with the form.
         $this->get('/subscriptions?plan=scale')
             ->assertOk()
-            ->assertDontSee($this->planRadio('scale'), false)
-            ->assertDontSee($this->planRadio('starter'), false)
-            ->assertSee($this->planRadio('growth').' checked', false)
+            ->assertDontSee('id="plan-selector"', false)
+            ->assertDontSee('data-plan-details="'.$this->plans['scale']->id.'"', false)
+            ->assertDontSee('data-plan-details="'.$this->plans['starter']->id.'"', false)
+            ->assertSee('<input type="hidden" name="package_id" value="'.$this->plans['growth']->id.'" form="registration-form">', false)
             ->assertDontSee('Everything in Starter, plus');
     }
 
@@ -282,15 +285,16 @@ class PlanChoiceSignupTest extends TestCase
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee($this->planRadio('scale').' checked', false)
-            ->assertSee('data-billing="yearly"', false)
+            ->assertSee($this->planOption('scale').' selected>', false)
+            ->assertSee($this->billingInput('yearly'), false)
             ->assertSee('<input type="hidden" name="selected_addons['.$extraWork->id.']" value="3">', false)
             ->assertSee('id="addon-toggle-'.$extraWork->id.'" data-addon-id="'.$extraWork->id.'" aria-pressed="true"', false)
+            ->assertSee('id="addon-hours-'.$extraWork->id.'" class="flex', false)
             ->assertSee('value="3" inputmode="numeric"', false)
-            ->assertSee('<strong>AED 185</strong> <span>per hour</span>', false);
+            ->assertSee('AED 185 per hour');
     }
 
-    public function test_the_extras_and_on_request_add_ons_are_offered_after_the_plans(): void
+    public function test_the_extras_and_on_request_add_ons_are_offered_after_the_plan(): void
     {
         $accounts = Addon::create(['name' => 'We open your store accounts', 'subtitle' => 'We open your Apple and Google accounts for you.', 'billing_type' => AddonBillingType::OneTime, 'unit' => AddonUnit::Once, 'is_active' => true]);
         AddonPricing::create(['addon_id' => $accounts->id, 'country_code' => 'AE', 'price' => 370, 'is_active' => true]);
@@ -298,7 +302,8 @@ class PlanChoiceSignupTest extends TestCase
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Everything in Growth, plus', 'Extras', 'Anything not in your package is an extra.', 'We open your store accounts', '<strong>AED 370</strong> <span>one time</span>', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"', 'Optional add ons, priced on request:', 'Ask for a price: </span>Watermark removal', 'Your order', 'Due today', 'Your details', 'Continue to payment'], false);
+            ->assertSeeInOrder(['Everything in Growth, plus', 'Choose your Add-ons', 'Anything not in your package is an extra.', 'We open your store accounts', 'AED 370 one time', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"', 'Watermark removal', 'Ask for a price', 'Order Summary', 'Due today', 'Your Details', 'Complete Registration'], false)
+            ->assertDontSee('id="addon-toggle-'.Addon::where('name', 'Watermark removal')->sole()->id.'"', false);
     }
 
     public function test_prices_show_the_currency_code_when_the_font_lacks_the_stored_symbol(): void
@@ -312,9 +317,8 @@ class PlanChoiceSignupTest extends TestCase
 
         $this->get('/subscriptions?plan=starter&billing=yearly')
             ->assertOk()
-            ->assertSee('<small>AED</small> 1,191', false)
-            ->assertSee('Billed AED 14,289 once a year. 1 month free.')
-            ->assertSee('<strong id="due-today">AED 15,279</strong>', false)
+            ->assertSee('id="base-price">AED 14,289</span>', false)
+            ->assertSee('id="due-today">AED 15,279</span>', false)
             ->assertSee("const currencyLabel = 'AED'", false)
             ->assertSee('United Arab Emirates (AED)')
             ->assertDontSee('د.إ');
@@ -342,20 +346,20 @@ class PlanChoiceSignupTest extends TestCase
         // Not a whole month: the saving is given as a percentage instead.
         $this->plans['starter']->pricingFor('AE')->update(['yearly_price' => 14000]);
 
-        // The note by Pay Yearly: plans no longer all give one month free, so the best saving.
+        // The banner: plans no longer all give one month free, so the best saving.
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee('Billed AED 14,000 once a year. You save 10%.')
-            ->assertSeeInOrder(['Pay Yearly', 'Save up to 10%'])
-            ->assertDontSee('1 month free</span>', false);
+            ->assertSee('Pay yearly: Save up to 10%!')
+            ->assertDontSee('Pay yearly: 1 month free!');
 
-        // No plan saves anything: no note.
+        // No plan saves anything: no banner, no saving line, no discount line.
         PackagePricing::query()->update(['yearly_price' => DB::raw('monthly_price * 12')]);
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertDontSee('yc-billing-note', false)
-            ->assertDontSee('yc-plan-was', false);
+            ->assertDontSee('Pay yearly:')
+            ->assertSee('id="savings-banner" class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg" hidden', false)
+            ->assertSee('id="yearly-discount-line" class="hidden', false);
     }
 
     public function test_staff_set_a_plans_link_name_badge_and_features(): void
@@ -397,9 +401,9 @@ class PlanChoiceSignupTest extends TestCase
             ->assertSee('enterprise');
     }
 
-    private function planRadio(string $slug): string
+    private function planOption(string $slug): string
     {
-        return '<input type="radio" name="package_id" value="'.$this->plans[$slug]->id.'" form="registration-form" class="sr-only"';
+        return '<option value="'.$this->plans[$slug]->id.'"';
     }
 
     private function billingInput(string $period): string
