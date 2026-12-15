@@ -4,10 +4,6 @@
     $money = fn ($amount) => $currencyLabel.' '.CountryPricingService::displayAmount($amount);
     $chosen = $package ? $offers[$package->id] : null;
     $yearly = $billingPeriod === 'yearly';
-    // The chosen plan's yearly saving: whole months free, else a percentage (the script keeps it current).
-    $saving = $chosen && $chosen['yearly_free_months'] > 0
-        ? $chosen['yearly_free_months'].' '.Str::plural('month', $chosen['yearly_free_months']).' free'
-        : 'save '.($chosen['yearly_saving_percent'] ?? 0).'%';
 @endphp
 <!DOCTYPE html>
 <html lang="en" style="height: 100%;">
@@ -75,74 +71,85 @@
                 </div>
             @endif
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <!-- Left Column: Plan, Billing & Add-ons -->
-                <div class="lg:col-span-2 space-y-6">
-                    @if($plans->count() > 1)
-                        <div class="bg-white rounded-lg shadow-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <h2 class="text-xl font-bold text-gray-900">Plan</h2>
-                            <select id="plan-selector" name="package_id" form="registration-form" class="w-full sm:w-64 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2aabee] focus:border-transparent">
-                                @foreach($plans as $plan)
-                                    <option value="{{ $plan->id }}" @selected($plan->is($package))>{{ $plan->name }}{{ $plan->is_popular ? ' (Most popular)' : '' }}</option>
+            <!-- Billing Period -->
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900">Choose your plan</h2>
+                    <p class="text-sm text-gray-600 mt-1">No commissions on sales. No hidden fees. One simple 12 month term.</p>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <span class="text-sm text-gray-600">Monthly</span>
+                    <input type="hidden" name="billing_period" id="billing_period_input" value="{{ $billingPeriod }}" form="registration-form">
+                    <button type="button" id="billing-toggle" role="switch" aria-checked="{{ $yearly ? 'true' : 'false' }}" aria-label="Pay yearly"
+                            class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
+                            style="background-color: {{ $yearly ? '#2aabee' : '#e5e7eb' }};">
+                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" id="toggle-circle"
+                              style="transform: translateX({{ $yearly ? '1.25rem' : '0.25rem' }});"></span>
+                    </button>
+                    <span class="text-sm text-gray-600">Yearly</span>
+                </div>
+            </div>
+
+            <!-- Plans, side by side -->
+            <fieldset class="grid grid-cols-1 md:grid-cols-{{ min(3, max(1, $plans->count())) }} gap-6 mb-8">
+                <legend class="sr-only">Plan</legend>
+                @foreach($plans as $plan)
+                    @php
+                        $offer = $offers[$plan->id];
+                        $previous = $loop->first ? null : $plans[$loop->index - 1];
+                        $planSaving = $offer['yearly_free_months'] > 0
+                            ? $offer['yearly_free_months'].' '.Str::plural('month', $offer['yearly_free_months']).' free'
+                            : ($offer['yearly_saving_percent'] > 0 ? 'You save '.$offer['yearly_saving_percent'].'%' : null);
+                    @endphp
+                    <label data-plan-card="{{ $plan->id }}" class="relative bg-white rounded-lg shadow-lg p-6 cursor-pointer border-2 transition flex flex-col"
+                           style="border-color: {{ $plan->is($package) ? '#2aabee' : 'transparent' }};">
+                        <input type="radio" name="package_id" value="{{ $plan->id }}" form="registration-form" class="sr-only" @checked($plan->is($package))>
+
+                        @if($plan->is_popular)
+                            <span class="absolute -top-3 left-6 text-xs font-semibold text-white rounded-full px-3 py-1" style="background-color: #2aabee;">Most popular</span>
+                        @endif
+
+                        <h3 class="text-xl font-bold text-gray-900">{{ $plan->name }}</h3>
+                        @if($plan->description)
+                            <p class="text-sm text-gray-600 mt-1">{{ $plan->description }}</p>
+                        @endif
+
+                        <div class="mt-4">
+                            <span data-monthly-only{!! $yearly ? ' hidden' : '' !!}><span class="text-3xl font-bold text-gray-900">{{ $money($offer['monthly']) }}</span> <span class="text-gray-600">/month</span></span>
+                            <span data-yearly-only{!! $yearly ? '' : ' hidden' !!}><span class="text-3xl font-bold text-gray-900">{{ $money($offer['yearly']) }}</span> <span class="text-gray-600">/year</span></span>
+                        </div>
+                        @if($planSaving)
+                            <p class="text-sm font-semibold text-green-600 mt-1" data-yearly-only{!! $yearly ? '' : ' hidden' !!}>{{ $planSaving }}</p>
+                        @endif
+                        @if($offer['setup_fee'] > 0)
+                            <p class="text-sm text-gray-700 mt-1">Plus one-time set-up fee: <span class="font-semibold">{{ $money($offer['setup_fee']) }}</span></p>
+                        @endif
+
+                        <span data-plan-button class="mt-4 block text-center py-2 px-4 rounded-lg font-semibold text-sm border transition"
+                              style="{{ $plan->is($package) ? 'background-color: #2aabee; border-color: #2aabee; color: #fff;' : 'border-color: #2aabee; color: #186288;' }}">
+                            {{ $plan->is($package) ? 'Selected' : 'Choose '.$plan->name }}
+                        </span>
+
+                        @if($plan->featureList())
+                            <p class="text-sm font-semibold text-gray-900 mt-6 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
+                            <ul class="space-y-3">
+                                @foreach($plan->featureList() as $feature)
+                                    <li class="flex items-start">
+                                        <svg class="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                        </svg>
+                                        <span class="text-gray-700 text-sm">{{ $feature }}</span>
+                                    </li>
                                 @endforeach
-                            </select>
-                        </div>
-                    @else
-                        <input type="hidden" name="package_id" value="{{ $package->id }}" form="registration-form">
-                    @endif
+                            </ul>
+                        @endif
+                    </label>
+                @endforeach
+            </fieldset>
 
-                    <!-- Billing Period Card -->
-                    <div class="bg-white rounded-lg shadow-lg p-6">
-                        <div class="flex justify-between items-center mb-4">
-                            <h2 class="text-xl font-bold text-gray-900">Your <span id="period-label">{{ $yearly ? 'Yearly' : 'Monthly' }}</span> Plan</h2>
-                            <div class="flex items-center space-x-3">
-                                <span class="text-sm text-gray-600">Switch to year</span>
-                                <input type="hidden" name="billing_period" id="billing_period_input" value="{{ $billingPeriod }}" form="registration-form">
-                                <button type="button" id="billing-toggle" role="switch" aria-checked="{{ $yearly ? 'true' : 'false' }}" aria-label="Pay yearly"
-                                        class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
-                                        style="background-color: {{ $yearly ? '#2aabee' : '#e5e7eb' }};">
-                                    <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" id="toggle-circle"
-                                          style="transform: translateX({{ $yearly ? '1.25rem' : '0.25rem' }});"></span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <p class="text-sm text-gray-600 mb-4">No commissions on sales. No hidden fees. One simple 12 month term.</p>
-                        <div class="mb-2">
-                            <span class="text-3xl font-bold text-gray-900" id="base-price">{{ $money($yearly ? $chosen['yearly'] : $chosen['monthly']) }}</span>
-                            <span class="text-lg text-gray-600" id="period-text">{{ $yearly ? '/year' : '/month' }}</span>
-                        </div>
-                        <p class="text-sm text-gray-700 mb-4" id="setup-fee-line"{!! $chosen['setup_fee'] > 0 ? '' : ' hidden' !!}>
-                            Plus one-time set-up fee: <span class="font-semibold" id="setup-fee">{{ $money($chosen['setup_fee']) }}</span>
-                        </p>
-
-                        @foreach($plans as $plan)
-                            @php $previous = $loop->first ? null : $plans[$loop->index - 1]; @endphp
-                            <div data-plan-details="{{ $plan->id }}"{!! $plan->is($package) ? '' : ' hidden' !!}>
-                                @if($plan->description)
-                                    <p class="text-sm text-gray-600 mb-4">{{ $plan->description }}</p>
-                                @endif
-                                @if($plan->featureList())
-                                    <p class="text-sm font-semibold text-gray-900 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
-                                    <ul class="space-y-3">
-                                        @foreach($plan->featureList() as $feature)
-                                            <li class="flex items-start">
-                                                <svg class="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                                                </svg>
-                                                <span class="text-gray-700 text-sm">{{ $feature }}</span>
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                @endif
-                            </div>
-                        @endforeach
-
-                        <div id="savings-banner" class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg"{!! $chosen['yearly_saving_percent'] > 0 ? '' : ' hidden' !!}>
-                            <p class="text-sm text-green-700 font-semibold" id="savings-text">{{ $yearly ? "🎉 You're paying yearly: ".$saving.'!' : '💰 Switch to yearly billing: '.$saving.'!' }}</p>
-                        </div>
-                    </div>
-
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Left Column: Add-ons -->
+                <div class="lg:col-span-2 space-y-6">
                     <!-- Add-ons Card -->
                     @if($addons->isNotEmpty())
                         <div class="bg-white rounded-lg shadow-lg p-6">
@@ -221,14 +228,12 @@
                                 <span class="font-medium text-green-600" id="discount-amount">-{{ $money(max(0, $chosen['monthly'] * 12 - $chosen['yearly'])) }}</span>
                             </div>
 
-                            <div id="addons-list" class="space-y-2"></div>
-                        </div>
-
-                        <div id="one-time-list" class="space-y-2 mb-6"></div>
-
-                        <div id="setup-fee-summary" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} justify-between text-sm mb-6">
-                            <span class="text-gray-600">One-time set-up fee</span>
-                            <span class="font-medium text-gray-900" id="summary-setup">{{ $money($chosen['setup_fee']) }}</span>
+                            <div id="addons-list" class="space-y-3 empty:hidden"></div>
+                            <div id="one-time-list" class="space-y-3 empty:hidden"></div>
+                            <div id="setup-fee-summary" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} justify-between text-sm">
+                                <span class="text-gray-600">One-time set-up fee</span>
+                                <span class="font-medium text-gray-900" id="summary-setup">{{ $money($chosen['setup_fee']) }}</span>
+                            </div>
                         </div>
 
                         <div class="border-t border-gray-200 pt-4 mb-4">
@@ -410,7 +415,7 @@
         }
 
         function chosenPlanId() {
-            return document.querySelector('[name="package_id"]')?.value;
+            return document.querySelector('input[name="package_id"]:checked')?.value;
         }
 
         function isYearly() {
@@ -450,35 +455,30 @@
             const toggle = document.getElementById('billing-toggle');
             setSwitch(toggle, yearly);
             toggle.setAttribute('aria-checked', yearly ? 'true' : 'false');
-            document.getElementById('period-label').textContent = yearly ? 'Yearly' : 'Monthly';
-            document.getElementById('period-text').textContent = yearly ? '/year' : '/month';
             document.getElementById('billing-period').textContent = yearly ? '/year' : '/month';
             document.querySelectorAll('[data-monthly-only]').forEach((element) => element.hidden = yearly);
             document.querySelectorAll('[data-yearly-only]').forEach((element) => element.hidden = !yearly);
 
-            // The chosen plan's description and features.
-            document.querySelectorAll('[data-plan-details]').forEach((element) => element.hidden = element.dataset.planDetails !== String(planId));
+            // The chosen plan's card is outlined and its button reads Selected.
+            document.querySelectorAll('[data-plan-card]').forEach((card) => {
+                const chosen = card.dataset.planCard === String(planId);
+                const button = card.querySelector('[data-plan-button]');
+                card.style.borderColor = chosen ? '#2aabee' : 'transparent';
+                button.style.backgroundColor = chosen ? '#2aabee' : '';
+                button.style.color = chosen ? '#fff' : '#186288';
+                button.textContent = chosen ? 'Selected' : 'Choose ' + plans[card.dataset.planCard].name;
+            });
 
             const planPrice = yearly ? plan.yearly : plan.monthly;
             const fullYear = plan.monthly * 12;
-            document.getElementById('base-price').textContent = money(planPrice);
             document.getElementById('summary-plan').textContent = plan.name;
             document.getElementById('summary-base').textContent = money(yearly ? fullYear : plan.monthly);
             document.getElementById('discount-amount').textContent = '-' + money(Math.max(0, fullYear - plan.yearly));
             show('yearly-discount-line', yearly && fullYear > plan.yearly);
 
-            document.getElementById('setup-fee').textContent = money(plan.setupFee);
-            document.getElementById('setup-fee-line').hidden = plan.setupFee <= 0;
             document.getElementById('summary-setup').textContent = money(plan.setupFee);
             show('setup-fee-summary', plan.setupFee > 0);
 
-            const saving = plan.freeMonths > 0
-                ? `${plan.freeMonths} ${plan.freeMonths === 1 ? 'month' : 'months'} free`
-                : `save ${plan.savingPercent}%`;
-            document.getElementById('savings-text').textContent = yearly
-                ? `🎉 You're paying yearly: ${saving}!`
-                : `💰 Switch to yearly billing: ${saving}!`;
-            document.getElementById('savings-banner').hidden = plan.savingPercent <= 0;
 
             // Recurring add-ons are paid with the plan every period; one-time extras today only.
             let recurring = planPrice;
@@ -522,7 +522,7 @@
             });
         }
 
-        document.getElementById('plan-selector')?.addEventListener('change', updatePricing);
+        document.querySelectorAll('input[name="package_id"]').forEach((input) => input.addEventListener('change', updatePricing));
 
         document.getElementById('billing-toggle')?.addEventListener('click', () => {
             document.getElementById('billing_period_input').value = isYearly() ? 'monthly' : 'yearly';

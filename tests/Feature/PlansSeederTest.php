@@ -230,7 +230,7 @@ class PlansSeederTest extends TestCase
                 ->get(route('subscriptions.index'))
                 ->assertOk()
                 ->assertSeeInOrder(['Starter', 'Growth', 'Scale'])
-                ->assertSee('id="base-price">AED 27,489</span>', false)
+                ->assertSee('id="total-amount">AED 27,489</span>', false)
                 ->assertSee('<input type="hidden" name="pricing_country" id="pricing_country_input" value="AE">', false);
         }
     }
@@ -274,17 +274,18 @@ class PlansSeederTest extends TestCase
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSeeInOrder(['>Starter</option>', '>Growth (Most popular)</option>', '>Scale</option>'], false)
             ->assertSee('Pay yearly: 1 month free!')
             ->assertSeeInOrder([
-                'id="base-price">AED 27,489</span>',
-                'id="setup-fee">AED 990</span>',
+                'Starter',
+                'AED 1,299</span>',
+                'Plus one-time set-up fee: <span class="font-semibold">AED 990</span>',
                 'Starter includes',
                 '5,000 monthly users',
                 'Everything in Starter, plus',
                 '10,000 monthly users',
                 'Everything in Growth, plus',
                 '50,000 monthly users',
+                'id="total-amount">AED 27,489</span>',
                 'id="due-today">AED 28,479</span>',
             ], false)
             ->assertSeeInOrder(['Extra work', 'We open your store accounts', 'Extra store review round', 'Advanced push notifications', 'Splash screen and home page design'])

@@ -70,7 +70,7 @@ class SetupFeeTest extends TestCase
         $this->withSession(['country' => 'AE'])
             ->get(route('subscriptions.index', ['billing' => 'monthly']))
             ->assertOk()
-            ->assertSee('Plus one-time set-up fee: <span class="font-semibold" id="setup-fee">AED 1,500</span>', false)
+            ->assertSee('Plus one-time set-up fee: <span class="font-semibold">AED 1,500</span>', false)
             ->assertSee('One-time set-up fee')
             ->assertSee('Native iOS &amp; Android apps', false)
             ->assertSee('id="due-today">AED 2,799</span>', false)
@@ -85,7 +85,7 @@ class SetupFeeTest extends TestCase
         $this->withSession(['country' => 'AE'])
             ->get(route('subscriptions.index', ['billing' => 'monthly']))
             ->assertOk()
-            ->assertSee('id="setup-fee-line" hidden', false)
+            ->assertDontSee('Plus one-time set-up fee')
             ->assertSee('id="setup-fee-summary" class="hidden', false)
             ->assertSee('id="due-today-line" class="hidden', false)
             ->assertSee('id="total-amount">AED 1,299</span>', false);

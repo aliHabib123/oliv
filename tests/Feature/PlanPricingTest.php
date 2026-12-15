@@ -138,19 +138,18 @@ class PlanPricingTest extends TestCase
         // Starter saves exactly one month; Growth in SA (12 x 1,000 against 9,000) three.
         $this->get(route('subscriptions.index', ['plan' => $this->starter->id]))
             ->assertOk()
-            ->assertSee("You're paying yearly: 1 month free!")
             ->assertSee('id="discount-amount">-AED 1,299</span>', false)
             ->assertDontSee('30%');
 
-        $this->get(route('subscriptions.index', ['plan' => $this->growth->id]))
+        $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee("You're paying yearly: 1 month free!")
+            ->assertSee('1 month free')
             ->assertDontSee('30%');
 
         $this->withSession(['country' => 'SA'])
             ->get(route('subscriptions.index', ['plan' => $this->growth->id]))
             ->assertOk()
-            ->assertSee("You're paying yearly: 3 months free!")
+            ->assertSee('3 months free')
             ->assertSee('id="discount-amount">-SAR 3,000</span>', false)
             ->assertDontSee('30%');
     }
@@ -166,10 +165,10 @@ class PlanPricingTest extends TestCase
         // No discount line and no saving claimed for Starter; Growth still saves.
         $this->get(route('subscriptions.index', ['plan' => $this->starter->id]))
             ->assertOk()
-            ->assertSee('id="base-price">AED 15,588</span>', false)
+            ->assertSee('id="total-amount">AED 15,588</span>', false)
             ->assertSee('id="yearly-discount-line" class="hidden', false)
-            ->assertSee('id="savings-banner" class="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg" hidden', false)
-            ->assertSee('Pay yearly: Save up to 8%!');
+            ->assertSee('Pay yearly: Save up to 8%!')
+            ->assertSee('1 month free');
 
         $this->growth->pricingFor('AE')->update(['yearly_price' => 2499 * 12]);
 
@@ -231,13 +230,13 @@ class PlanPricingTest extends TestCase
     {
         $this->get(route('subscriptions.index', ['billing' => 'monthly']))
             ->assertOk()
-            ->assertSee('id="base-price">AED 1,299</span>', false)
-            ->assertSee('<option value="'.$this->starter->id.'" selected>', false)
+            ->assertSee('id="total-amount">AED 1,299</span>', false)
+            ->assertSee('<input type="radio" name="package_id" value="'.$this->starter->id.'" form="registration-form" class="sr-only" checked>', false)
             ->assertSee('id="summary-base">AED 1,299</span>', false);
 
         $this->get(route('subscriptions.index', ['plan' => $this->growth->id, 'billing' => 'monthly']))
             ->assertOk()
-            ->assertSee('<option value="'.$this->growth->id.'" selected>', false)
+            ->assertSee('<input type="radio" name="package_id" value="'.$this->growth->id.'" form="registration-form" class="sr-only" checked>', false)
             ->assertSee('id="summary-base">AED 2,499</span>', false);
     }
 
@@ -251,9 +250,9 @@ class PlanPricingTest extends TestCase
             ->get(route('subscriptions.index', ['plan' => $hidden->id]))
             ->assertOk()
             ->assertSee('SAR 2,550')
-            ->assertSee('<input type="hidden" name="package_id" value="'.$this->growth->id.'" form="registration-form">', false)
+            ->assertSee('<input type="radio" name="package_id" value="'.$this->growth->id.'" form="registration-form" class="sr-only" checked>', false)
             ->assertDontSee('Retired')
-            ->assertDontSee('data-plan-details="'.$this->starter->id.'"', false);
+            ->assertDontSee('<input type="radio" name="package_id" value="'.$this->starter->id.'" form="registration-form" class="sr-only"', false);
     }
 
     public function test_sign_up_page_without_a_priced_plan_says_so(): void
