@@ -55,9 +55,9 @@ class PlanChoiceSignupTest extends TestCase
 
         // The Figma Pricing frame (AED, before VAT).
         foreach ([
-            ['Starter', 'For stores launching their first app.', 1299, 14289, false, ['5,000 monthly users', 'About 1.5 million server calls a month', 'Up to 1.5 hours of support and updates a month', 'iPhone and Android apps, store submission, push notifications and analytics.']],
-            ['Growth', 'For growing stores with steady monthly traffic.', 2499, 27489, true, ['10,000 monthly users', 'About 3 million server calls a month', 'Up to 2 hours of support and updates a month']],
-            ['Scale', 'For established stores with a large customer base.', 3950, 43450, false, ['50,000 monthly users', 'About 15 million server calls a month', 'Up to 3 hours of support and updates a month']],
+            ['Starter', 'For stores launching their first app.', 1299, 14289, false, ['<strong class="font-semibold text-gray-900">5,000</strong> monthly users', 'About 1.5 million server calls a month', 'Up to 1.5 hours of support and updates a month', 'iPhone and Android apps, store submission, push notifications and analytics.']],
+            ['Growth', 'For growing stores with steady monthly traffic.', 2499, 27489, true, ['<strong class="font-semibold text-gray-900">10,000</strong> monthly users', 'About 3 million server calls a month', 'Up to 2 hours of support and updates a month']],
+            ['Scale', 'For established stores with a large customer base.', 3950, 43450, false, ['<strong class="font-semibold text-gray-900">50,000</strong> monthly users', 'About 15 million server calls a month', 'Up to 3 hours of support and updates a month']],
         ] as $i => [$name, $description, $monthly, $yearly, $popular, $features]) {
             $plan = Package::create(['name' => $name, 'description' => $description, 'features' => $features, 'is_active' => true, 'is_popular' => $popular, 'sort_order' => $i + 1]);
             PackagePricing::create(['package_id' => $plan->id, 'country_code' => 'AE', 'monthly_price' => $monthly, 'yearly_price' => $yearly, 'setup_fee' => 990, 'is_active' => true]);
@@ -103,7 +103,7 @@ class PlanChoiceSignupTest extends TestCase
             'Plus one-time set-up fee: <span class="font-semibold">AED 990</span>',
             'Choose Starter',
             'Starter includes',
-            '5,000 monthly users',
+            '<strong class="font-semibold text-gray-900">5,000</strong> monthly users',
             'iPhone and Android apps, store submission, push notifications and analytics.',
             $this->planRadio('growth').' checked>',
             'Most popular',
@@ -113,7 +113,7 @@ class PlanChoiceSignupTest extends TestCase
             'AED 27,489</span>',
             'Selected',
             'Everything in Starter, plus',
-            '10,000 monthly users',
+            '<strong class="font-semibold text-gray-900">10,000</strong> monthly users',
             $this->planRadio('scale').' >',
             'Scale',
             'For established stores with a large customer base.',
@@ -295,7 +295,7 @@ class PlanChoiceSignupTest extends TestCase
             ->assertSee('id="addon-toggle-'.$extraWork->id.'" data-addon-id="'.$extraWork->id.'" aria-pressed="true"', false)
             ->assertSee('id="addon-hours-'.$extraWork->id.'" class="flex', false)
             ->assertSee('value="3" inputmode="numeric"', false)
-            ->assertSee('AED 185 per hour');
+            ->assertSee('AED 185 <span class="text-sm font-medium text-gray-500">per hour</span>', false);
     }
 
     public function test_one_time_extras_and_monthly_add_ons_are_offered_apart_after_the_plan(): void
@@ -310,8 +310,8 @@ class PlanChoiceSignupTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 'Everything in Growth, plus',
-                'id="extras"', 'Extras', 'Paid once, with your first payment.', 'We open your store accounts', 'AED 370 one time', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"',
-                'id="addons"', 'Add-ons', 'Paid with your plan, every month (or once a year on a yearly plan).', 'Extra analytics', 'AED 1,100/year', 'id="addon-toggle-'.$analytics->id.'"',
+                'id="extras"', 'Extras', 'Paid once, with your first payment.', 'We open your store accounts', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"', 'AED 370 <span class="text-sm font-medium text-gray-500">one time</span>',
+                'id="addons"', 'Add-ons', 'Paid with your plan, every month (or once a year on a yearly plan).', 'Extra analytics', 'id="addon-toggle-'.$analytics->id.'"', 'AED 1,100 <span class="text-sm font-medium text-gray-500">/year</span>',
                 'Optional add-ons, priced on request:', 'subject=Price%20for%20Watermark%20removal', 'Watermark removal',
                 'Order Summary', 'Due today', 'Your Details', 'Complete Registration',
             ], false)

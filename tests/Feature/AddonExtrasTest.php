@@ -252,9 +252,9 @@ class AddonExtrasTest extends TestCase
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee('AED 370 one time')
-            ->assertSee('AED 185.55 per hour')
-            ->assertSee('AED 99/month')
+            ->assertSee('AED 370 <span class="text-sm font-medium text-gray-500">one time</span>', false)
+            ->assertSee('AED 185.55 <span class="text-sm font-medium text-gray-500">per hour</span>', false)
+            ->assertSee('AED 99 <span class="text-sm font-medium text-gray-500">/month</span>', false)
             ->assertSee('id="addon-hours-input-'.$this->extraWork->id.'"', false)
             ->assertDontSee('id="addon-hours-input-'.$this->storeAccounts->id.'"', false)
             ->assertSee('Custom integration')

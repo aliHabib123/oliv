@@ -3,20 +3,12 @@
     $addonPrice = $addonPricing[$addon->id]['price'] ?? 0;
     $chosenAddon = isset($selectedAddons[$addon->id]);
 @endphp
-<div class="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition relative">
+<div class="border border-gray-200 rounded-lg p-4 hover:border-gray-300 transition relative flex flex-col">
     <div class="flex justify-between items-start mb-3">
         <div class="flex-1">
             <h3 class="font-semibold text-gray-900 mb-1">{{ $addon->name }}</h3>
             @if($addon->subtitle ?? $addon->description)
                 <p class="text-sm text-gray-600 mb-2">{{ $addon->subtitle ?? $addon->description }}</p>
-            @endif
-            @if($addon->isOneTime())
-                <p class="text-sm font-medium text-gray-900">{{ $money($addonPrice) }} {{ $addon->isHourly() ? 'per hour' : 'one time' }}</p>
-            @else
-                <p class="text-sm font-medium text-gray-900">
-                    <span data-monthly-only{!! $yearly ? ' hidden' : '' !!}>{{ $money($addonPrice) }}/month</span>
-                    <span data-yearly-only{!! $yearly ? '' : ' hidden' !!}>{{ $money($addonYearlyPricing[$addon->id]['price'] ?? 0) }}/year</span>
-                </p>
             @endif
         </div>
         <button type="button" id="addon-toggle-{{ $addon->id }}" data-addon-id="{{ $addon->id }}" aria-pressed="{{ $chosenAddon ? 'true' : 'false' }}" aria-label="Add {{ $addon->name }}"
@@ -34,11 +26,20 @@
                    class="w-20 px-2 py-1 border border-gray-300 rounded">
         </div>
     @endif
-    @if($addon->description || $addon->image || $addon->video)
-        <div class="text-right">
-            <button type="button" onclick="openAddonModal({{ $addon->id }})" class="text-xs font-medium" style="color: #186288;">
+    {{-- Price bottom left, "More" bottom right. --}}
+    <div class="mt-auto flex items-end justify-between gap-4 pt-2">
+        <p class="font-bold text-lg" style="color: #186288;">
+            @if($addon->isOneTime())
+                {{ $money($addonPrice) }} <span class="text-sm font-medium text-gray-500">{{ $addon->isHourly() ? 'per hour' : 'one time' }}</span>
+            @else
+                <span data-monthly-only{!! $yearly ? ' hidden' : '' !!}>{{ $money($addonPrice) }} <span class="text-sm font-medium text-gray-500">/month</span></span>
+                <span data-yearly-only{!! $yearly ? '' : ' hidden' !!}>{{ $money($addonYearlyPricing[$addon->id]['price'] ?? 0) }} <span class="text-sm font-medium text-gray-500">/year</span></span>
+            @endif
+        </p>
+        @if($addon->description || $addon->image || $addon->video)
+            <button type="button" onclick="openAddonModal({{ $addon->id }})" class="text-xs font-medium flex-shrink-0" style="color: #186288;">
                 More<span class="sr-only"> about {{ $addon->name }}</span> →
             </button>
-        </div>
-    @endif
+        @endif
+    </div>
 </div>

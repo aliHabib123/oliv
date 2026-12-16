@@ -131,14 +131,15 @@
                         </span>
 
                         @if($plan->featureList())
-                            <p class="text-sm font-semibold text-gray-900 mt-6 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
+                            <p class="text-base font-semibold text-gray-900 mt-6 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
                             <ul class="space-y-3">
                                 @foreach($plan->featureList() as $feature)
                                     <li class="flex items-start">
                                         <svg class="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                                         </svg>
-                                        <span class="text-gray-700 text-sm">{{ $feature }}</span>
+                                        {{-- A leading number ("5,000 monthly users") is bold, as on the website. --}}
+                                        <span class="text-gray-700 text-base">@if(preg_match('/^([\d][\d,.]*)\s+(.*)$/u', $feature, $parts))<strong class="font-semibold text-gray-900">{{ $parts[1] }}</strong> {{ $parts[2] }}@else{{ $feature }}@endif</span>
                                     </li>
                                 @endforeach
                             </ul>
