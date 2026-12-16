@@ -74,7 +74,6 @@ class SetupFeeTest extends TestCase
             ->assertSee('One-time set-up fee')
             ->assertSee('Native iOS &amp; Android apps', false)
             ->assertSee('id="due-today">AED 2,799</span>', false)
-            ->assertSee('No commissions on sales. No hidden fees. One simple 12 month term.')
             ->assertSee('After your first 12 months, cancel with 30 days notice.');
     }
 

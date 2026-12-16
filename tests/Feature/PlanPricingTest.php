@@ -167,7 +167,7 @@ class PlanPricingTest extends TestCase
             ->assertOk()
             ->assertSee('id="total-amount">AED 15,588</span>', false)
             ->assertSee('id="yearly-discount-line" class="hidden', false)
-            ->assertSee('Pay yearly: Save up to 8%!')
+            ->assertSee('rotate(-6deg);">Save up to 8%</span>', false)
             ->assertSee('1 month free');
 
         $this->growth->pricingFor('AE')->update(['yearly_price' => 2499 * 12]);

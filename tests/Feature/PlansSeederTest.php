@@ -262,7 +262,7 @@ class PlansSeederTest extends TestCase
 
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee('Pay yearly: 1 month free!')
+            ->assertSee('rotate(-6deg);">1 month free</span>', false)
             ->assertSeeInOrder([
                 'Starter',
                 'AED 1,299</span>',

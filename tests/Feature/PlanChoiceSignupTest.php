@@ -87,7 +87,7 @@ class PlanChoiceSignupTest extends TestCase
     {
         $response = $this->get(route('subscriptions.index'))->assertOk();
 
-        $response->assertSee('Pay yearly: 1 month free!')
+        $response->assertSee('rotate(-6deg);">1 month free</span>', false)
             ->assertSee('Prices before VAT.')
             ->assertSee('md:grid-cols-3', false);
         $this->assertSame(1, substr_count($response->getContent(), '>Most popular</span>'));
@@ -369,12 +369,12 @@ class PlanChoiceSignupTest extends TestCase
         // Not a whole month: the saving is given as a percentage instead.
         $this->plans['starter']->pricingFor('AE')->update(['yearly_price' => 14000]);
 
-        // The banner: plans no longer all give one month free, so the best saving.
+        // The note above "Pay Yearly": plans no longer all give one month free, so the best saving.
         $this->get(route('subscriptions.index'))
             ->assertOk()
-            ->assertSee('Pay yearly: Save up to 10%!')
+            ->assertSee('rotate(-6deg);">Save up to 10%</span>', false)
             ->assertSee('You save 10%')
-            ->assertDontSee('Pay yearly: 1 month free!');
+            ->assertDontSee('rotate(-6deg);">1 month free</span>', false);
 
         // No plan saves anything: no banner, no saving line, no discount line.
         PackagePricing::query()->update(['yearly_price' => DB::raw('monthly_price * 12')]);

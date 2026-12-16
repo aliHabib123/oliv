@@ -61,32 +61,26 @@
             @endif
 
             @if($package)
-            @if($yearlyNote)
-                <!-- Promotional Banner -->
-                <div class="mb-6 p-3 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg">
-                    <div class="flex items-center justify-center space-x-2">
-                        <span class="text-lg">💰</span>
-                        <p class="text-sm text-green-700 font-semibold">Pay yearly: {{ $yearlyNote }}!</p>
-                    </div>
-                </div>
-            @endif
-
-            <!-- Billing Period -->
-            <div class="bg-white rounded-lg shadow-lg p-6 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-xl font-bold text-gray-900">Choose your plan</h2>
-                    <p class="text-sm text-gray-600 mt-1">No commissions on sales. No hidden fees. One simple 12 month term.</p>
-                </div>
-                <div class="flex items-center space-x-3">
-                    <span class="text-sm text-gray-600">Monthly</span>
+            <!-- Billing period: Pay Monthly [switch] Pay Yearly, with the yearly saving handwritten above, as on the website -->
+            <div class="flex justify-center pt-12 pb-8">
+                <div class="relative flex items-center gap-3.5 h-11">
                     <input type="hidden" name="billing_period" id="billing_period_input" value="{{ $billingPeriod }}" form="registration-form">
+                    <button type="button" data-billing-choice="monthly" aria-pressed="{{ ! $yearly ? 'true' : 'false' }}" class="text-sm transition"
+                            style="color: var(--yc-black); opacity: {{ ! $yearly ? '1' : '0.7' }}; font-weight: {{ ! $yearly ? '500' : '400' }};">Pay Monthly</button>
                     <button type="button" id="billing-toggle" role="switch" aria-checked="{{ $yearly ? 'true' : 'false' }}" aria-label="Pay yearly"
-                            class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
-                            style="background-color: {{ $yearly ? '#2aabee' : '#e5e7eb' }};">
-                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" id="toggle-circle"
-                              style="transform: translateX({{ $yearly ? '1.25rem' : '0.25rem' }});"></span>
+                            class="relative flex-none rounded-full bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                            style="width: 54px; height: 30px; border: 2px solid #007ec1;">
+                        <span id="toggle-circle" class="absolute rounded-full transition-transform"
+                              style="top: 2px; left: 2px; width: 22px; height: 22px; background: #007ec1; transform: translateX({{ $yearly ? '24px' : '0' }});"></span>
                     </button>
-                    <span class="text-sm text-gray-600">Yearly</span>
+                    <button type="button" data-billing-choice="yearly" aria-pressed="{{ $yearly ? 'true' : 'false' }}" class="text-sm transition"
+                            style="color: var(--yc-black); opacity: {{ $yearly ? '1' : '0.7' }}; font-weight: {{ $yearly ? '500' : '400' }};">Pay Yearly</button>
+                    @if($yearlyNote)
+                        <span id="yearly-note" class="absolute whitespace-nowrap pointer-events-none"
+                              style="left: calc(100% - 66.5px); top: -42px; font-family: 'Manrope', sans-serif; font-size: 20px; line-height: 22px; font-weight: 700; letter-spacing: -0.6px; background-image: var(--yc-title-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #007ec1; transform: rotate(-6deg);">{{ $yearlyNote }}</span>
+                        <img src="{{ asset('img/arrow-hand.svg') }}" alt="" aria-hidden="true" class="absolute pointer-events-none"
+                             style="left: calc(100% - 58.1px); top: -15.2px; width: 19.63px; height: 21.17px; max-width: none;">
+                    @endif
                 </div>
             </div>
 
@@ -440,8 +434,15 @@
 
             const yearly = isYearly();
             const toggle = document.getElementById('billing-toggle');
-            setSwitch(toggle, yearly);
+            document.getElementById('toggle-circle').style.transform = yearly ? 'translateX(24px)' : 'translateX(0)';
             toggle.setAttribute('aria-checked', yearly ? 'true' : 'false');
+            // The chosen period's label is full strength and a little bolder, the other faded.
+            document.querySelectorAll('[data-billing-choice]').forEach((label) => {
+                const chosen = (label.dataset.billingChoice === 'yearly') === yearly;
+                label.style.opacity = chosen ? '1' : '0.7';
+                label.style.fontWeight = chosen ? '500' : '400';
+                label.setAttribute('aria-pressed', chosen ? 'true' : 'false');
+            });
             document.getElementById('billing-period').textContent = yearly ? '/year' : '/month';
             document.querySelectorAll('[data-monthly-only]').forEach((element) => element.hidden = yearly);
             document.querySelectorAll('[data-yearly-only]').forEach((element) => element.hidden = !yearly);
@@ -514,6 +515,14 @@
         document.getElementById('billing-toggle')?.addEventListener('click', () => {
             document.getElementById('billing_period_input').value = isYearly() ? 'monthly' : 'yearly';
             updatePricing();
+        });
+
+        // "Pay Monthly" and "Pay Yearly" choose that period.
+        document.querySelectorAll('[data-billing-choice]').forEach((label) => {
+            label.addEventListener('click', () => {
+                document.getElementById('billing_period_input').value = label.dataset.billingChoice;
+                updatePricing();
+            });
         });
 
         document.querySelectorAll('button[data-addon-id]').forEach((toggle) => {
