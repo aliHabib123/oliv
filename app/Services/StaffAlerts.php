@@ -108,6 +108,20 @@ class StaffAlerts
         }
     }
 
+    /**
+     * Card 8.1: no industry has a template, so clients can't get past the sign-up Template step.
+     * One alert for the whole platform per window, not per client or page load: one fix serves every client.
+     */
+    public function starterTemplatesMissing(Tenant $tenant): bool
+    {
+        return $this->send(
+            'starter-templates-missing',
+            'Sign-up has no templates',
+            sprintf('Client "%s" reached the Template step of sign-up, but no industry has an active template, so they cannot continue. Run `php artisan migrate --force` to add the starter templates, or turn a template on under Presets.', $tenant->name),
+            ['tenant_id' => $tenant->id],
+        );
+    }
+
     public function pspCredentialsRejected(int $tenantId, int $gatewayId, string $gatewayType, ?string $clientName): bool
     {
         return $this->send(

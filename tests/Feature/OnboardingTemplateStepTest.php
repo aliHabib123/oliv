@@ -15,6 +15,7 @@ use App\Models\Theme;
 use App\Services\Home\HomePreview;
 use App\Services\Home\SectionValidator;
 use App\Services\Home\StarterHome;
+use App\Services\Home\StarterTemplates;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Support\Onboarding\OnboardingLink;
 use Database\Seeders\DatabaseSeeder;
@@ -42,7 +43,6 @@ class OnboardingTemplateStepTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
-        $this->seed(StarterPresetSeeder::class);
 
         $this->tenant = Tenant::create([
             'name' => 'Test Store',
@@ -264,7 +264,7 @@ class OnboardingTemplateStepTest extends TestCase
     {
         $cases = [];
 
-        foreach (StarterPresetSeeder::templates() as $themeKey => $templates) {
+        foreach (StarterTemplates::templates() as $themeKey => $templates) {
             foreach ($templates as $index => $template) {
                 $cases["$themeKey / {$template['name']}"] = [$themeKey, $index + 1];
             }
@@ -464,7 +464,7 @@ class OnboardingTemplateStepTest extends TestCase
 
     public function test_db_seed_on_an_empty_migrated_database_gives_the_four_starter_templates_once(): void
     {
-        $this->assertSame(4, Preset::count()); // seeded in setUp
+        $this->assertSame(4, Preset::count()); // added by migrate (card 8.1)
         Preset::query()->delete();
         $this->assertSame(0, Preset::count());
 
@@ -486,7 +486,7 @@ class OnboardingTemplateStepTest extends TestCase
             'theme_id' => $theme->id,
             'is_active' => true,
             'layout_json' => json_encode([['type' => 'new_releases', 'data' => ['title' => 'Staff made', 'limit' => 4]]]),
-            'sections' => StarterPresetSeeder::templates()['fashion'][0]['sections'],
+            'sections' => StarterTemplates::templates()['fashion'][0]['sections'],
         ]);
 
         $sections = $both->startingSections($this->tenant);

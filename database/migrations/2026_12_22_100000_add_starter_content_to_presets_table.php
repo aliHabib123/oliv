@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Card 6.13: a template (preset) can hold ready-made Home sections ("sections", contracts
  * sections v1) and a short description for the sign-up Template step. Columns only: the starter
- * templates come from StarterPresetSeeder (DatabaseSeeder on a fresh install; once on an existing
- * database with `php artisan db:seed --class=StarterPresetSeeder`). down() drops the two columns.
+ * templates are added by the 2026_12_27 migration (card 8.1). down() drops the two columns.
  */
 return new class extends Migration
 {

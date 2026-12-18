@@ -9,6 +9,7 @@ use App\Models\Theme;
 use App\Services\Home\StarterHome;
 use App\Services\Home\StarterHomeException;
 use App\Services\Onboarding\WizardPreview;
+use App\Services\StaffAlerts;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,8 @@ use Illuminate\View\View;
  * template of that industry. Saving sets their theme and fills their Home screen with the
  * template's starter content, so Home is never empty. A template is always chosen: one is
  * preselected (the saved choice, else the first template of the theme staff set on the Client
- * form, else of the default theme) and the form needs one to continue.
+ * form, else of the default theme) and the form needs one to continue. With no template at all
+ * (card 8.1) the page says templates are being prepared instead of showing an empty form, and staff are alerted.
  *
  * Both routes are signed, so a client can only set up the account in their link.
  */
@@ -29,6 +31,7 @@ class TemplateController extends Controller
     public function __construct(
         private WizardPreview $preview,
         private StarterHome $starter,
+        private StaffAlerts $alerts,
     ) {}
 
     public function show(Tenant $tenant): View|RedirectResponse
@@ -39,6 +42,10 @@ class TemplateController extends Controller
 
         $industries = $this->industries();
         $selected = $this->selected($tenant, $industries, old('template'));
+
+        if ($industries->isEmpty()) {
+            $this->alerts->starterTemplatesMissing($tenant);
+        }
 
         return view('onboarding.template', [
             'tenant' => $tenant,
