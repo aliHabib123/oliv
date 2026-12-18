@@ -483,9 +483,9 @@ Applies to every card below (Ali: "best practice everywhere"): plain words, one 
 App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as well"): every card that changes what shoppers see or do has an M8 card, and the portal card isn't done until its contract change is synced to `contracts/` (contract-keeper). The portal card's notes list the app impact; if something new turns up, a new M8 card is added rather than left out.
 
 **8.1 Template step is never empty `[API]` `[Portal]`** — Ali, 19 Dec (prod showed "What kind of store do you run?" with no choices)
-- [ ] Cause: the industry list only shows themes that have starter templates, and `StarterPresetSeeder` runs only from `DatabaseSeeder`, never on prod. Ship the starter templates with a migration (or a deploy step that always runs) that adds the missing ones, as `ThemeSeeder` content is shipped; add it to `deploy.yml` / LAUNCH_CHECKLIST if it stays a seeder
-- [ ] If no industry has a template, the step doesn't show an empty form: it shows "We're preparing your templates" with a support link, and staff get an alert; Save & continue is disabled until a template is picked
-- [ ] Tests: fresh database after `migrate` alone offers every industry with at least one template; empty-presets case shows the message, not an empty form
+- [x] Cause: the industry list only shows themes that have starter templates, and `StarterPresetSeeder` runs only from `DatabaseSeeder`, never on prod. Ship the starter templates with a migration (or a deploy step that always runs) that adds the missing ones, as `ThemeSeeder` content is shipped; add it to `deploy.yml` / LAUNCH_CHECKLIST if it stays a seeder
+- [x] If no industry has a template, the step doesn't show an empty form: it shows "We're preparing your templates" with a support link, and staff get an alert; Save & continue is disabled until a template is picked
+- [x] Tests: fresh database after `migrate` alone offers every industry with at least one template; empty-presets case shows the message, not an empty form
 
 **8.2 Setup checklist first, portal unlocked step by step `[Portal]`** — Ali, 19 Dec; needs 8.1
 - [ ] After sign-in, a client who hasn't finished setup lands on a **Setup** page: one numbered checklist in the order it must be done, each step with what it is, why it matters, how long it takes, its status (to do / done / needs attention) and one button that opens it. The current step is highlighted; later critical steps are locked until the ones before are done
