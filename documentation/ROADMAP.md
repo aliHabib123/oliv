@@ -488,10 +488,9 @@ Applies to every card below (Ali: "best practice everywhere"): plain words, one 
 
 **8.2 Setup checklist first, portal unlocked step by step `[Portal]`** — Ali, 19 Dec; needs 8.1
 - [ ] After sign-in, a client who hasn't finished setup lands on a **Setup** page: one numbered checklist in the order it must be done, each step with what it is, why it matters, how long it takes, its status (to do / done / needs attention) and one button that opens it. The current step is highlighted; later critical steps are locked until the ones before are done
-- [ ] Critical steps (lock the rest of the portal until done): Connect your store → Industry and template → Branding (name, logo, colours, icon, splash) → Main categories and Home layout (8.7) → Store details. Before-publish steps (shown, not locking): payment provider passing Test connection, Firebase, analytics (8.11), Google/Apple sign-in (8.12), Home screen published. Merges the 5.4 "Ready to publish" checklist and the onboarding wizard into this one list; one source of truth for what "done" means
+- [ ] Critical steps (lock the rest of the portal until done): Connect your store → Industry and template → Branding (name, logo, colours, icon, splash) → Top-level categories and Home layout (8.7) → Store details. Before-publish steps (shown, not locking; Ali, 19 Dec: clients already have their payment accounts): payment provider passing Test connection (or Shopify checkout, 8.13), Firebase, analytics (8.11), Google/Apple sign-in (8.12), Home screen published. Merges the 5.4 "Ready to publish" checklist and the onboarding wizard into this one list; one source of truth for what "done" means
 - [ ] Until the critical steps are done, every other sidebar item is shown disabled with a lock and the tooltip "Finish setup first" (server-side too: the pages redirect to Setup, not only hidden links). Afterwards Setup stays in the sidebar with a progress ring until the app is published
 - [ ] Tests: each lock, step order, a direct URL to a locked page redirects to Setup, staff are never locked
-- 🔑 Default taken unless Ali says otherwise: payment provider is not a locking step (clients often wait for PSP approval)
 
 **8.3 Connect store explains Shopify errors `[Portal]`** — Ali, 19 Dec ("[TFA] Unauthorized Access" in one browser, worked in another)
 - [ ] The Connect store step tells the client before they click: sign in to Shopify as the store owner or a staff account with app permissions; if the store requires two-step authentication, that Shopify account must have it turned on (Shopify > Settings > Users and permissions, or the account's Security page); use the browser where you're signed in to that store
@@ -515,14 +514,13 @@ Applies to every card below (Ali: "best practice everywhere"): plain words, one 
 - [ ] Wizard Branding step and the Branding page use 8.5: the phone shows the client's Home (from their template) with their app name, logo, colours and fonts as they change; hovering a colour shows where it's used (buttons, prices, selected tab)
 - [ ] A toggle under the phone switches between Home, Product and Cart screens and the app icon on a home screen, so every branding choice can be seen where it shows
 
-**8.7 Main categories and Home layout `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5
-- [ ] The step and page are called **Main categories** ("The big groups shoppers start from, like Men, Women and Kids, or Fruit & veg, Dairy and Bakery"), with industry-specific examples; the client ticks and orders their Shopify collections (as 6.16) and the phone shows them as they will appear
-- [ ] Then one question with two picture cards: **One Home screen for everyone** or **A Home screen for each main category** (shoppers switch with tabs at the top, common in fashion). Default from the industry (Fashion: one per category; Grocery: one for everyone); saved on the client and served in `/v1/home` (contract updated)
+**8.7 Top-level categories and Home layout `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5
+- [ ] The step and page are called **Top-level categories**, with a short description under the title ("The first groups shoppers see and browse from, like Men, Women and Kids, or Fruit & veg, Dairy and Bakery") and industry-specific examples; the client ticks and orders their Shopify collections (as 6.16) and the phone shows them as they will appear
+- [ ] Then one question with two picture cards: **One Home screen for everyone** or **A Home screen for each top-level category** (shoppers switch with tabs at the top, common in fashion). Default from the industry (Fashion: one per category; Grocery: one for everyone); saved on the client and served in `/v1/home` (contract updated)
 - [ ] Tests: choice saved and served, default per industry, phone preview data
-- 🔑 Default name "Main categories"; say if you prefer "Departments" or "Shop by"
 
 **8.8 Home screen editor: one Home or tabs, and an easier builder `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5, 8.7; app side M8.1
-- [ ] The editor follows the 8.7 choice: one Home shows no tab bar; per-category shows one tab per main category (named after the category, not Shopify collection handles like "Automated Collection" or "Hydrogen"), each with a status badge
+- [ ] The editor follows the 8.7 choice: one Home shows no tab bar; per-category shows one tab per top-level category (named after the category, not Shopify collection handles like "Automated Collection" or "Hydrogen"), each with a status badge
 - [ ] Switching later (from the editor, with a clear dialog): **tabs → one Home** asks which tab to keep as the Home; the others are kept as drafts (not deleted) and come back if the client switches again. **One Home → tabs** asks, per new tab, "Copy your current Home" or "Start from the template"; nothing is published until the client publishes
 - [ ] Builder: sections as compact rows (icon, name, one-line summary, visibility eye, drag handle) in the left panel; Add section opens a gallery with a small picture of each section type, grouped (Banners, Products, Categories, Text); editing a section opens its fields in place; the phone (8.5) shows the whole Home and scrolls to the section being edited; schedule ("Preview at") moves into a small control above the phone
 - [ ] Empty state: a new tab offers "Start from template" or "Add your first section", never a blank page
@@ -543,11 +541,34 @@ Applies to every card below (Ali: "best practice everywhere"): plain words, one 
 - [ ] The app logs GA4's standard e-commerce events (view_item_list, view_item, add_to_cart, begin_checkout, add_payment_info, purchase, search, login, sign_up) with currency and value; the setting is exported for the build (B27) and served in the app config
 - [ ] Optional Meta Pixel / TikTok events → backlog B31 (needs the iOS tracking prompt)
 
-**8.12 Google and Apple sign-in `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.3
-- [ ] 🔑 First a short decision note in card-notes: shoppers' accounts are Shopify classic customer accounts (2.4), which have no social login. Options: (a) our API verifies the Google/Apple token and finds or creates the Shopify customer, then signs them in with a token we issue (works on every plan); (b) Shopify Multipass (Shopify Plus only); (c) move to Shopify's new customer accounts. Recommend (a); Ali confirms before build
-- [ ] A "Sign-in options" section (Setup checklist, before-publish) where the client turns on Google and/or Apple and enters the ids (Google iOS/Android client ids; Apple Services ID, Team ID, Key ID and .p8 key, stored encrypted), each with a step-by-step guide. App Store rule: if Google sign-in is on, Apple sign-in must be on for iOS (the page enforces it)
-- [ ] `POST /v1/customer/social-login` verifies the token server-side (Google JWKS, Apple JWKS + audience), links or creates the Shopify customer by verified email, and returns the same session as email login; Apple's private-relay emails and "hide my email" handled
-- [ ] Tests with faked token verification: new customer, existing customer, unverified email refused, wrong audience refused
+**8.12 Google and Apple sign-in, the store's own or ours `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.3
+Ali: use the store's social sign-in when the store has it; when it doesn't, the app offers Google and Apple sign-in itself.
+- [ ] Feasibility note first (card-notes, short): shoppers today use classic Shopify customer accounts through the Storefront API (2.4). (1) **Store has Shopify's new customer accounts** with social sign-in turned on (Settings > Customer accounts > Authentication: Google, Facebook, Apple, Shop): the app signs in through the **Customer Account API** (OAuth with PKCE in a secure browser sheet), which shows exactly the store's own sign-in options. (2) **Store has no social sign-in** (or classic accounts): the app shows its own Google and Apple buttons; our API verifies the token and finds or creates the Shopify customer by verified email, then signs them in the same way as email login. Check and record whether Shopify is retiring the Storefront API customer mutations, and whether path (1) should become the default for all stores
+- [ ] Detection: on Connect store and on a nightly check, read whether the store uses new customer accounts (and which sign-in options it offers where the API exposes it); the portal shows "Your store's sign-in" (read-only) or our "Sign-in options" form
+- [ ] "Sign-in options" (path 2): turn on Google and/or Apple and enter the ids (Google iOS/Android/web client ids; Apple Services ID, Team ID, Key ID and .p8 key, stored encrypted), each with a step-by-step guide. App Store rule: if Google sign-in is on, Sign in with Apple must be on for iOS (enforced)
+- [ ] API: `POST /v1/customer/social-login` (path 2) verifies the token server-side (Google and Apple JWKS, audience, expiry), handles Apple private-relay emails and names sent only on first sign-in, links or creates the Shopify customer and returns the normal customer session; path 1 endpoints exchange the Customer Account API code and refresh tokens. Both sessions work for cart, orders, wishlist and checkout (8.13)
+- [ ] Tests with faked providers: new and existing customer, unverified email refused, wrong audience refused, refresh, store switching between paths
+
+**8.13 Shopify checkout in the app as an option `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.4
+Ali: some clients want their own Shopify checkout in a web view; the shopper must not sign in again, and we must still track it.
+- [ ] Feasibility (checked 19 Dec): carts are already real Shopify carts created with the signed-in shopper's token (`cartCreate` with buyer identity), so each cart has a Shopify `checkoutUrl` that opens signed in, with email and addresses filled in. Shopify's **Checkout Kit** shows it in-app (Flutter plugin `checkout_sheet_kit_flutter`, young: 0.0.x; fallback a thin native wrapper of the official iOS/Android kits). Signed-in checkout with the new Customer Account API needs its token on the cart (8.12 path 1); classic tokens: verify. Record limits (expired checkout URLs, store credit, vaulted cards) in card-notes
+- [ ] Per-client setting "Checkout": **In-app checkout** (our payment providers, today) or **Your Shopify checkout** (Shopify's own payment settings, discounts, shipping). Shown in the Setup checklist instead of the payment provider step when chosen
+- [ ] API: `POST /v1/checkout/shopify` refreshes the cart's buyer identity (token, country, language) and returns a fresh `checkoutUrl`; cart attributes `yottocode_app`, `yottocode_cart_id` and the device are set so the order can be matched
+- [ ] Tracking: Shopify `orders/create` webhook matches the order by those attributes, records it as an app order (same dashboards as in-app checkout: Cart & checkout insights, revenue), clears the app cart and sends the purchase to analytics server-side (GA4 Measurement Protocol, 8.11); the app also reports Checkout Kit's started / completed / cancelled events
+- [ ] Tests: URL with buyer identity, webhook match and dedupe, order counted once, cart cleared
+
+**8.14 Wishlist `[API]` `[Portal]`** — Ali, 19 Dec
+- [ ] Shopify has no built-in wishlist; stores use apps (Swym Wishlist Plus is the most used; its REST API is on Premium plans only). We already have our own wishlist (`WishlistItem`, `/v1/customer/wishlist`): it stays the default and works for every store
+- [ ] Optional sync for stores that use Swym Wishlist Plus: the client enters their Swym API key in Integrations; app wishlist changes are written to Swym and Swym items are read in, so the web store and the app show the same list. Other wishlist apps → backlog when a client asks
+- [ ] Guest wishlist kept on the device and merged into the account on sign-in; the wishlist feeds 8.15 (back in stock, price drop)
+- [ ] Tests: sync both ways with Swym faked, merge on sign-in, Swym down doesn't break the app wishlist
+
+**8.15 Automated push notifications `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.5; the "Advanced push notifications" add-on
+- [ ] An "Automations" page under Marketing: ready-made automations the client turns on, each with its delay, message per language (with the shopper's name, product name and image), tap destination and an on/off switch: **Abandoned cart** (e.g. 1 hour and 24 hours after the last change, stops when the cart is ordered), **Browse abandonment** (viewed a product, didn't add it), **Inactive shoppers** (not opened the app for 14 / 30 days), **Back in stock** and **Price drop** on wishlist items (8.14), **Welcome** (first open, after sign-up), **Order updates** if not already sent
+- [ ] Sent through each client's Firebase project (FCM, as 3.20) by our scheduler from our own data (carts, checkout events, devices, wishlist, app opens); rules: quiet hours in the client's time zone, at most N automated pushes per shopper per day/week, opted-out shoppers skipped, one send per trigger
+- [ ] Results per automation: sent, opened, orders and revenue within 3 days after the tap
+- [ ] 🔑 Included in every plan, or only with the "Advanced push notifications" add-on (priced on request)? Default: built for everyone, switched on per client by staff when the add-on is sold
+- [ ] Tests for every trigger, quiet hours, frequency cap, cancel on order
 
 ### Phase M8 · App follows the new setup `[Mobile]`
 **M8.1 One Home or tabs** — needs 8.8
@@ -556,8 +577,14 @@ Applies to every card below (Ali: "best practice everywhere"): plain words, one 
 **M8.2 Analytics events** — needs 8.11
 - [ ] Firebase Analytics added; the GA4 e-commerce events from 8.11 logged with the right parameters; off when the client turns analytics off; debug view check documented
 
-**M8.3 Google and Apple sign-in** — needs 8.12 (and Ali's decision there)
-- [ ] Sign in with Apple and Google buttons on the sign-in and sign-up screens when the client has them on (Apple's button styling rules followed); token sent to `/v1/customer/social-login`; build config gets the client ids and the iOS "Sign in with Apple" capability
+**M8.3 Google and Apple sign-in** — needs 8.12
+- [ ] Store with Shopify social sign-in: "Sign in" opens the store's Customer Account API login in a secure browser sheet and returns signed in. Store without: Sign in with Apple and Google buttons on the sign-in and sign-up screens (Apple's button rules followed), token sent to `/v1/customer/social-login`; build config gets the client ids and the iOS "Sign in with Apple" capability
+
+**M8.4 Shopify checkout in the app** — needs 8.13
+- [ ] When the client uses Shopify checkout, Checkout opens Shopify's checkout in Checkout Kit, already signed in, with the cart; preload when the bag opens; completed → thank-you screen and cart cleared; cancelled → back to the bag; events sent to analytics. In-app checkout clients are unchanged
+
+**M8.5 Events for automations** — needs 8.15
+- [ ] The app reports app opens, product views and push opens to the API (batched, offline-safe) so 8.15 can find browse abandonment and inactive shoppers; push taps open the automation's destination
 
 ---
 

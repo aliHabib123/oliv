@@ -94,20 +94,25 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 7.3 | Portal | merged | main | oliv | On main (14 Dec, 4a9b4c2, 43707a7, b03f801; with the 7.2 follow-up beb63da). QA PASS after one fix pass (2524 pass). Three-plan page matched to the Figma frames; ?plan=<slug>&billing= preselects; subscribe() refuses inactive/unpriced plans; prices show "AED" (the fonts lack the dirham sign). New packages.slug + is_popular. 🔑 Local MySQL has 16 pending migrations (/subscriptions 500s locally until `php artisan migrate`). Details: card-notes/7.3.md |
 | 7.4 | API | merged | main | oliv | On main (14 Dec, 1997cbd, 2e74315, aa05152, df67553). QA PASS (2534 pass; seeder run twice on scratch MySQL, second run all unchanged). Prod: `migrate --force`, then `db:seed --class=PlansSeeder --force` (LAUNCH_CHECKLIST). Deletes placeholder plans/add-ons with their test subscriptions; only AE active. 🔑 Check YOTTOCODE_PRICING_COUNTRY is AE or unset on prod first. Details: card-notes/7.4.md |
 | 8.1 | API | todo | main | oliv | Ali, 19 Dec. Prod template step empty: starter templates never seeded on prod. 🔑 Quick fix now: `php artisan db:seed --class=StarterPresetSeeder --force` on prod (adds missing only). |
-| 8.2 | Portal | todo | main | oliv | Needs 8.1. Default: payment provider is not a locking step. |
+| 8.2 | Portal | todo | main | oliv | Needs 8.1. Payment provider is not a locking step (Ali: clients already have accounts). |
 | 8.3 | Portal | todo | main | oliv | |
 | 8.5 | Portal | todo | main | oliv | Base layout for 8.4, 8.6–8.10. |
 | 8.4 | Portal | todo | main | oliv | Needs 8.1, 8.5. |
 | 8.6 | Portal | todo | main | oliv | Needs 8.5. |
-| 8.7 | Portal | todo | main | oliv + yottocode-app | Needs 8.5. 🔑 Name "Main categories" (or Departments / Shop by). |
+| 8.7 | Portal | todo | main | oliv + yottocode-app | Needs 8.5. Named "Top-level categories" with a description (Ali, 19 Dec). |
 | 8.8 | Portal | todo | main | oliv + yottocode-app | Needs 8.5, 8.7. |
 | M8.1 | Mobile | todo | main | yottocode-app | Needs 8.8. |
 | 8.9 | Portal | todo | main | oliv | Needs 8.5. |
 | 8.10 | Portal | todo | main | oliv | Needs 8.5. Pulls in B6. |
 | 8.11 | Portal | todo | main | oliv + yottocode-app | |
 | M8.2 | Mobile | todo | main | yottocode-app | Needs 8.11. |
-| 8.12 | API | blocked 🔑 | main | oliv + yottocode-app | 🔑 Social login approach: (a) our API verifies Google/Apple and finds/creates the Shopify customer (recommended), (b) Multipass (Plus only), (c) new customer accounts. |
+| 8.12 | API | todo | main | oliv + yottocode-app | Ali, 19 Dec: store's own social sign-in when it has it (Customer Account API), else ours (Google + Apple verified by the API). Feasibility note first. |
 | M8.3 | Mobile | todo | main | yottocode-app | Needs 8.12. |
+| 8.13 | API | todo | main | oliv + yottocode-app | Shopify checkout option (Checkout Kit). Feasibility first; signed-in checkout depends on 8.12's token findings. |
+| M8.4 | Mobile | todo | main | yottocode-app | Needs 8.13. |
+| 8.14 | API | todo | main | oliv | Own wishlist stays; optional Swym Wishlist Plus sync. |
+| 8.15 | Portal | todo | main | oliv + yottocode-app | Automated pushes via FCM. 🔑 every plan or add-on only (default: staff switch on per client). |
+| M8.5 | Mobile | todo | main | yottocode-app | Needs 8.15. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
