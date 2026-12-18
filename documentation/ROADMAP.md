@@ -476,6 +476,91 @@ Extras (one-time, bought at sign-up or again any time from the dashboard): Extra
 
 ---
 
+## Week 8 — 4–10 Jan (Ali, 19 Dec: tested sign-up → portal on portal.yottocode.com)
+
+### Phase 8 · Guided setup and easier editors `[Portal & API]`
+Applies to every card below (Ali: "best practice everywhere"): plain words, one primary action per screen, every field explained where it is, empty states that say what to do next, keyboard and narrow-screen friendly, nothing that only staff understand (no JSON, no Shopify handles). Each card records before/after screenshots in its card notes.
+
+**8.1 Template step is never empty `[API]` `[Portal]`** — Ali, 19 Dec (prod showed "What kind of store do you run?" with no choices)
+- [ ] Cause: the industry list only shows themes that have starter templates, and `StarterPresetSeeder` runs only from `DatabaseSeeder`, never on prod. Ship the starter templates with a migration (or a deploy step that always runs) that adds the missing ones, as `ThemeSeeder` content is shipped; add it to `deploy.yml` / LAUNCH_CHECKLIST if it stays a seeder
+- [ ] If no industry has a template, the step doesn't show an empty form: it shows "We're preparing your templates" with a support link, and staff get an alert; Save & continue is disabled until a template is picked
+- [ ] Tests: fresh database after `migrate` alone offers every industry with at least one template; empty-presets case shows the message, not an empty form
+
+**8.2 Setup checklist first, portal unlocked step by step `[Portal]`** — Ali, 19 Dec; needs 8.1
+- [ ] After sign-in, a client who hasn't finished setup lands on a **Setup** page: one numbered checklist in the order it must be done, each step with what it is, why it matters, how long it takes, its status (to do / done / needs attention) and one button that opens it. The current step is highlighted; later critical steps are locked until the ones before are done
+- [ ] Critical steps (lock the rest of the portal until done): Connect your store → Industry and template → Branding (name, logo, colours, icon, splash) → Main categories and Home layout (8.7) → Store details. Before-publish steps (shown, not locking): payment provider passing Test connection, Firebase, analytics (8.11), Google/Apple sign-in (8.12), Home screen published. Merges the 5.4 "Ready to publish" checklist and the onboarding wizard into this one list; one source of truth for what "done" means
+- [ ] Until the critical steps are done, every other sidebar item is shown disabled with a lock and the tooltip "Finish setup first" (server-side too: the pages redirect to Setup, not only hidden links). Afterwards Setup stays in the sidebar with a progress ring until the app is published
+- [ ] Tests: each lock, step order, a direct URL to a locked page redirects to Setup, staff are never locked
+- 🔑 Default taken unless Ali says otherwise: payment provider is not a locking step (clients often wait for PSP approval)
+
+**8.3 Connect store explains Shopify errors `[Portal]`** — Ali, 19 Dec ("[TFA] Unauthorized Access" in one browser, worked in another)
+- [ ] The Connect store step tells the client before they click: sign in to Shopify as the store owner or a staff account with app permissions; if the store requires two-step authentication, that Shopify account must have it turned on (Shopify > Settings > Users and permissions, or the account's Security page); use the browser where you're signed in to that store
+- [ ] A refused or failed Shopify return (`error=access_denied`, bad state, missing scopes) lands back on the step with a plain message and a Try again button, not an error page; a short guide entry in the 5.5 guides covers the 2FA case
+
+**8.4 Industry and template picker `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.1, 8.5 (phone frame)
+- [ ] Two clear steps on one page: 1) industry as large cards (icon or image, name, examples like "Clothing, shoes, accessories"); 2) that industry's templates (up to 3) as real phone previews side by side, each with a name and "Best for …" line; selected state obvious; Preview opens a larger phone with the template's Home scrolled
+- [ ] Built for many industries: industries come from the themes table with a staff-set name, description, icon and order; staff can't publish more than 3 templates per industry; an industry with no template is hidden (8.1)
+- [ ] The same picker is used when the client changes template later (with the 3.22 confirm for sections that would hide)
+- [ ] Tests: industries listed in staff order, 3-template limit, choice saved, change-later confirm
+
+**8.5 One editor layout: compact form left, fixed real phone right `[Portal]`** — Ali, 19 Dec; base for 8.6–8.10
+- [ ] A shared editor layout used by every page that has a preview: the phone preview is fixed (sticky) on the right and always fully visible, scaled to fit the window height; the form scrolls on the left
+- [ ] The phone uses a real device frame and ratio (iPhone 15 class, 393 × 852 points, Dynamic Island, rounded screen, home indicator), replacing 6.14's frame that is cut off at the bottom; screen content is drawn at the real point size and scaled, so text and spacing match the app
+- [ ] Left panel is compact: narrower column, smaller section headers, collapsible groups (one open at a time by default), helper text on hover/focus instead of long paragraphs, sticky Save/Publish bar at the top of the form
+- [ ] Linked editing: focusing a field highlights the part of the phone it changes; clicking a part of the phone opens its fields
+- [ ] Narrow screens: preview becomes a "Preview" button that opens it in a drawer
+- [ ] Tests for the layout component; screenshots at 1280, 1440 and 1920 wide
+
+**8.6 Branding with a live phone `[Portal]`** — Ali, 19 Dec; needs 8.5
+- [ ] Wizard Branding step and the Branding page use 8.5: the phone shows the client's Home (from their template) with their app name, logo, colours and fonts as they change; hovering a colour shows where it's used (buttons, prices, selected tab)
+- [ ] A toggle under the phone switches between Home, Product and Cart screens and the app icon on a home screen, so every branding choice can be seen where it shows
+
+**8.7 Main categories and Home layout `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5
+- [ ] The step and page are called **Main categories** ("The big groups shoppers start from, like Men, Women and Kids, or Fruit & veg, Dairy and Bakery"), with industry-specific examples; the client ticks and orders their Shopify collections (as 6.16) and the phone shows them as they will appear
+- [ ] Then one question with two picture cards: **One Home screen for everyone** or **A Home screen for each main category** (shoppers switch with tabs at the top, common in fashion). Default from the industry (Fashion: one per category; Grocery: one for everyone); saved on the client and served in `/v1/home` (contract updated)
+- [ ] Tests: choice saved and served, default per industry, phone preview data
+- 🔑 Default name "Main categories"; say if you prefer "Departments" or "Shop by"
+
+**8.8 Home screen editor: one Home or tabs, and an easier builder `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5, 8.7; app side M8.1
+- [ ] The editor follows the 8.7 choice: one Home shows no tab bar; per-category shows one tab per main category (named after the category, not Shopify collection handles like "Automated Collection" or "Hydrogen"), each with a status badge
+- [ ] Switching later (from the editor, with a clear dialog): **tabs → one Home** asks which tab to keep as the Home; the others are kept as drafts (not deleted) and come back if the client switches again. **One Home → tabs** asks, per new tab, "Copy your current Home" or "Start from the template"; nothing is published until the client publishes
+- [ ] Builder: sections as compact rows (icon, name, one-line summary, visibility eye, drag handle) in the left panel; Add section opens a gallery with a small picture of each section type, grouped (Banners, Products, Categories, Text); editing a section opens its fields in place; the phone (8.5) shows the whole Home and scrolls to the section being edited; schedule ("Preview at") moves into a small control above the phone
+- [ ] Empty state: a new tab offers "Start from template" or "Add your first section", never a blank page
+- [ ] Tests: switch both ways keeps drafts, copy vs template, publish per tab, section add/reorder/hide
+
+**8.9 Welcome screens and landing pages on the new layout `[Portal]`** — Ali, 19 Dec; needs 8.5
+- [ ] Welcome screens: layout cards compact (smaller, one row), fields grouped per slide in collapsible panels, slides sortable by drag, the fixed phone (8.5) shows the slide being edited (6.15) and is never cut off
+- [ ] Landing pages: same layout; page settings (title, link, dates) in one compact panel at the top; sections editable and sortable as in 8.8; the phone shows the real page with the client's products, not grey placeholders when products exist
+
+**8.10 Push notifications and in-app messages made friendly `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5; pulls in B6
+- [ ] Push: audience as clear choices (Everyone, Shoppers signed in, One customer, by language) with an estimated device count; title and message with character counters; "When tapped, open" as a picker (product, collection, category, landing page, screen, web link) that writes `data.link` — the Custom Data JSON field is removed for clients (staff keep an advanced field); Send now or Schedule; Send a test to my device
+- [ ] Push preview on the fixed phone: iOS lock-screen banner and Android notification, switchable; sent history with delivered/opened counts where Firebase gives them
+- [ ] In-app messages: plain page title "In-app messages", type cards with a short explanation each (Top banner, Pop-up, Bottom sheet, Full screen), fields in the order they show, image crop at the right ratio, button with "When tapped, open" picker (same as push), audience and dates, preview with the client's branding (not the default purple)
+- [ ] Tests for link picker payloads, audience counts, schedule
+
+**8.11 Analytics `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.2
+- [ ] Best practice for apps: **Google Analytics 4 through Firebase Analytics**, using the client's Firebase project already set up for push (3.20). An Analytics section (Setup checklist, before-publish) with on/off, a guide to link the Firebase project to a GA4 property, and the GA4 property id shown for reference
+- [ ] The app logs GA4's standard e-commerce events (view_item_list, view_item, add_to_cart, begin_checkout, add_payment_info, purchase, search, login, sign_up) with currency and value; the setting is exported for the build (B27) and served in the app config
+- [ ] Optional Meta Pixel / TikTok events → backlog B31 (needs the iOS tracking prompt)
+
+**8.12 Google and Apple sign-in `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.3
+- [ ] 🔑 First a short decision note in card-notes: shoppers' accounts are Shopify classic customer accounts (2.4), which have no social login. Options: (a) our API verifies the Google/Apple token and finds or creates the Shopify customer, then signs them in with a token we issue (works on every plan); (b) Shopify Multipass (Shopify Plus only); (c) move to Shopify's new customer accounts. Recommend (a); Ali confirms before build
+- [ ] A "Sign-in options" section (Setup checklist, before-publish) where the client turns on Google and/or Apple and enters the ids (Google iOS/Android client ids; Apple Services ID, Team ID, Key ID and .p8 key, stored encrypted), each with a step-by-step guide. App Store rule: if Google sign-in is on, Apple sign-in must be on for iOS (the page enforces it)
+- [ ] `POST /v1/customer/social-login` verifies the token server-side (Google JWKS, Apple JWKS + audience), links or creates the Shopify customer by verified email, and returns the same session as email login; Apple's private-relay emails and "hide my email" handled
+- [ ] Tests with faked token verification: new customer, existing customer, unverified email refused, wrong audience refused
+
+### Phase M8 · App follows the new setup `[Mobile]`
+**M8.1 One Home or tabs** — needs 8.8
+- [ ] The app reads the Home layout from `/v1/home` (contract synced): one Home shows no top tab bar; per-category shows the tabs in the client's order; goldens for both
+
+**M8.2 Analytics events** — needs 8.11
+- [ ] Firebase Analytics added; the GA4 e-commerce events from 8.11 logged with the right parameters; off when the client turns analytics off; debug view check documented
+
+**M8.3 Google and Apple sign-in** — needs 8.12 (and Ali's decision there)
+- [ ] Sign in with Apple and Google buttons on the sign-in and sign-up screens when the client has them on (Apple's button styling rules followed); token sent to `/v1/customer/social-login`; build config gets the client ids and the iOS "Sign in with Apple" capability
+
+---
+
 ## Backlog (after week 3)
 
 | Card | Track | Contents |
@@ -500,10 +585,11 @@ Extras (one-time, bought at sign-up or again any time from the dashboard): Extra
 | B24 Launch infrastructure | Ops + API | Before the first live client: Redis for cache, queue and locks (today `.env.example` uses the database for all three); uploaded images on shared file storage (point the `public` disk at Cloudflare R2) so a second server sees them; queue workers able to run on their own server; scheduled tasks `onOneServer()`; Laravel Forge on DigitalOcean (Frankfurt) for servers, deploys to every server from `release`, queue workers and scheduler, replacing the single-server SSH `git reset` in `.github/workflows/deploy.yml`; Premium AMD droplets; load balancer from the second app server. Dedicated-server option for a client: same code on their own app server(s) via the per-build `YOTTOCODE_API_BASE_URL` (shared DB), or a fully separate install (own DB, e.g. AWS in KSA/UAE) |
 | B25 Own API address per client | Ops + Mobile + API | Every client's app is built with its own API host, `<client>.api.yottocode.com` (build script default for `api_base_url`), all pointing at the shared servers via a Cloudflare wildcard record and certificate. Moving one client to a dedicated server is then one DNS change, with no app release. Tenant stays resolved by `X-App-Key`, so no routing code; check trusted hosts, storage URLs and Shopify/PSP webhook URLs still work |
 | B26 Firebase setup command | Ops + API | The client creates the Firebase project in their own Google account (or reuses an existing one, keeping the existing app registration if the bundle id matches) and adds us as Owner; fallback: we create it and make the client owner. Artisan command that, through the Firebase Management API (our Google Cloud service account invited on their project), adds the iOS and Android apps with the client's bundle ids, downloads `GoogleService-Info.plist` / `google-services.json` and saves them on the client (Firebase section), ready for `client:firebase-files`. The Apple push key stays manual (no Apple API). Cuts setup step 2 from 0.5 h to 0.25 h |
-| B27 Build from the portal | Ops + Mobile + API | One command that reads the client's app name, icon, colours, bundle id, `app_key` and API address from the portal, writes `clients/<client>.json` and runs `scripts/build_client.sh` to build and sign both apps (signing via fastlane match or the client's certificates). Cuts setup step 3 from 1 h to 0.25 h |
+| B27 Build from the portal | Ops + Mobile + API | Ali, 19 Dec: later. A build export (artisan command or staff API) that collects everything the build needs from the portal in one go (app name, bundle ids, icon, splash, theme design values, Firebase files, analytics and sign-in settings from 8.11/8.12, `app_key`, API address), then fastlane builds and signs. One command that reads the client's app name, icon, colours, bundle id, `app_key` and API address from the portal, writes `clients/<client>.json` and runs `scripts/build_client.sh` to build and sign both apps (signing via fastlane match or the client's certificates). Cuts setup step 3 from 1 h to 0.25 h |
 | B28 Store listing page + screenshots | Portal + Mobile | "Store listing" page on the client: app name, subtitle, description per language, keywords, support and privacy URLs, icon. Privacy and age-rating answers saved once as a template for all clients. Screenshots taken automatically from the app (integration-test screenshots per device size). Cuts setup step 4 from 1.5 h to 0.5 h |
 | B29 One-command store upload | Ops | fastlane `deliver` (App Store) and `supply` (Google Play) upload the build, listing and screenshots from B28 and submit for review, using an App Store Connect API key and a Play service account created in the client's accounts after they invite us. Cuts setup step 5 from 1.5 h to 1 h |
 | B30 Test checklist + app tests on every build | Mobile + QA | A fixed real-phone checklist (browse, sign in, one test order, a push, Arabic) and automated app tests run on every client build. Cuts setup step 6 from 1 h to 0.5 h |
+| B31 Ad pixels | Mobile + Portal | Meta and TikTok app events (after 8.11), with the iOS tracking permission prompt and a consent setting |
 | B4 Infrastructure rename 🔑 | Ops | GitHub repos/org, `~/Herd/oliv` folder, `portal.oliv.tech` domain, demo bundle id `tech.olivdemo.app`, Firebase `oliv-mobile`, Apple Pay ids |
 
 ## What needs Ali (🔑)

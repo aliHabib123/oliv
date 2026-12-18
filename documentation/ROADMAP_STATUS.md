@@ -93,6 +93,21 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 7.2 | API | merged | main | oliv | On main (14 Dec, 971abba, f69064d, ac163b9, 5743b9a). QA PASS twice (2493 pass). Add-ons recurring / one-time (once, per hour) / priced on request; extras charged once at sign-up and bought again on the new Extras page (recorded only when Stripe confirms); old USD addons.price dropped. Follow-up commit (subscribe only what Stripe charged; dedupe with a deleted add-on) in progress, reviewed with 7.3. 🔑 The real Add-ons page (recurring add-ons after sign-up) was removed by mistake in the brief: restore it? Details: card-notes/7.2.md |
 | 7.3 | Portal | merged | main | oliv | On main (14 Dec, 4a9b4c2, 43707a7, b03f801; with the 7.2 follow-up beb63da). QA PASS after one fix pass (2524 pass). Three-plan page matched to the Figma frames; ?plan=<slug>&billing= preselects; subscribe() refuses inactive/unpriced plans; prices show "AED" (the fonts lack the dirham sign). New packages.slug + is_popular. 🔑 Local MySQL has 16 pending migrations (/subscriptions 500s locally until `php artisan migrate`). Details: card-notes/7.3.md |
 | 7.4 | API | merged | main | oliv | On main (14 Dec, 1997cbd, 2e74315, aa05152, df67553). QA PASS (2534 pass; seeder run twice on scratch MySQL, second run all unchanged). Prod: `migrate --force`, then `db:seed --class=PlansSeeder --force` (LAUNCH_CHECKLIST). Deletes placeholder plans/add-ons with their test subscriptions; only AE active. 🔑 Check YOTTOCODE_PRICING_COUNTRY is AE or unset on prod first. Details: card-notes/7.4.md |
+| 8.1 | API | todo | main | oliv | Ali, 19 Dec. Prod template step empty: starter templates never seeded on prod. 🔑 Quick fix now: `php artisan db:seed --class=StarterPresetSeeder --force` on prod (adds missing only). |
+| 8.2 | Portal | todo | main | oliv | Needs 8.1. Default: payment provider is not a locking step. |
+| 8.3 | Portal | todo | main | oliv | |
+| 8.5 | Portal | todo | main | oliv | Base layout for 8.4, 8.6–8.10. |
+| 8.4 | Portal | todo | main | oliv | Needs 8.1, 8.5. |
+| 8.6 | Portal | todo | main | oliv | Needs 8.5. |
+| 8.7 | Portal | todo | main | oliv + yottocode-app | Needs 8.5. 🔑 Name "Main categories" (or Departments / Shop by). |
+| 8.8 | Portal | todo | main | oliv + yottocode-app | Needs 8.5, 8.7. |
+| M8.1 | Mobile | todo | main | yottocode-app | Needs 8.8. |
+| 8.9 | Portal | todo | main | oliv | Needs 8.5. |
+| 8.10 | Portal | todo | main | oliv | Needs 8.5. Pulls in B6. |
+| 8.11 | Portal | todo | main | oliv + yottocode-app | |
+| M8.2 | Mobile | todo | main | yottocode-app | Needs 8.11. |
+| 8.12 | API | blocked 🔑 | main | oliv + yottocode-app | 🔑 Social login approach: (a) our API verifies Google/Apple and finds/creates the Shopify customer (recommended), (b) Multipass (Plus only), (c) new customer accounts. |
+| M8.3 | Mobile | todo | main | yottocode-app | Needs 8.12. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
