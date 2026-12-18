@@ -480,6 +480,7 @@ Extras (one-time, bought at sign-up or again any time from the dashboard): Extra
 
 ### Phase 8 · Guided setup and easier editors `[Portal & API]`
 Applies to every card below (Ali: "best practice everywhere"): plain words, one primary action per screen, every field explained where it is, empty states that say what to do next, keyboard and narrow-screen friendly, nothing that only staff understand (no JSON, no Shopify handles). Each card records before/after screenshots in its card notes.
+App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as well"): every card that changes what shoppers see or do has an M8 card, and the portal card isn't done until its contract change is synced to `contracts/` (contract-keeper). The portal card's notes list the app impact; if something new turns up, a new M8 card is added rather than left out.
 
 **8.1 Template step is never empty `[API]` `[Portal]`** — Ali, 19 Dec (prod showed "What kind of store do you run?" with no choices)
 - [ ] Cause: the industry list only shows themes that have starter templates, and `StarterPresetSeeder` runs only from `DatabaseSeeder`, never on prod. Ship the starter templates with a migration (or a deploy step that always runs) that adds the missing ones, as `ThemeSeeder` content is shipped; add it to `deploy.yml` / LAUNCH_CHECKLIST if it stays a seeder
@@ -563,14 +564,16 @@ Ali: some clients want their own Shopify checkout in a web view; the shopper mus
 - [ ] Guest wishlist kept on the device and merged into the account on sign-in; the wishlist feeds 8.15 (back in stock, price drop)
 - [ ] Tests: sync both ways with Swym faked, merge on sign-in, Swym down doesn't break the app wishlist
 
-**8.15 Automated push notifications `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.5; the "Advanced push notifications" add-on
+**8.15 Automated push notifications `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.5; included in every plan
 - [ ] An "Automations" page under Marketing: ready-made automations the client turns on, each with its delay, message per language (with the shopper's name, product name and image), tap destination and an on/off switch: **Abandoned cart** (e.g. 1 hour and 24 hours after the last change, stops when the cart is ordered), **Browse abandonment** (viewed a product, didn't add it), **Inactive shoppers** (not opened the app for 14 / 30 days), **Back in stock** and **Price drop** on wishlist items (8.14), **Welcome** (first open, after sign-up), **Order updates** if not already sent
 - [ ] Sent through each client's Firebase project (FCM, as 3.20) by our scheduler from our own data (carts, checkout events, devices, wishlist, app opens); rules: quiet hours in the client's time zone, at most N automated pushes per shopper per day/week, opted-out shoppers skipped, one send per trigger
 - [ ] Results per automation: sent, opened, orders and revenue within 3 days after the tap
-- [ ] 🔑 Included in every plan, or only with the "Advanced push notifications" add-on (priced on request)? Default: built for everyone, switched on per client by staff when the add-on is sold
+- [ ] Included in every plan (Ali, 19 Dec): every client sees Automations and switches each one on; the "Advanced push notifications" on-request add-on is no longer offered for this (remove or reword it where it appears: sign-up page, Extras, PlansSeeder, pricing copy)
 - [ ] Tests for every trigger, quiet hours, frequency cap, cancel on order
 
 ### Phase M8 · App follows the new setup `[Mobile]`
+Same rule as above: no shopper-facing portal change ships without the app showing it. Map: 8.4/8.6 → served theme and Home (already read by the app, check goldens); 8.7/8.8 → M8.1; 8.10 → M8.6; 8.11 → M8.2; 8.12 → M8.3; 8.13 → M8.4; 8.14 → M8.7; 8.15 → M8.5; 8.9 → M8.8.
+
 **M8.1 One Home or tabs** — needs 8.8
 - [ ] The app reads the Home layout from `/v1/home` (contract synced): one Home shows no top tab bar; per-category shows the tabs in the client's order; goldens for both
 
@@ -584,7 +587,18 @@ Ali: some clients want their own Shopify checkout in a web view; the shopper mus
 - [ ] When the client uses Shopify checkout, Checkout opens Shopify's checkout in Checkout Kit, already signed in, with the cart; preload when the bag opens; completed → thank-you screen and cart cleared; cancelled → back to the bag; events sent to analytics. In-app checkout clients are unchanged
 
 **M8.5 Events for automations** — needs 8.15
-- [ ] The app reports app opens, product views and push opens to the API (batched, offline-safe) so 8.15 can find browse abandonment and inactive shoppers; push taps open the automation's destination
+- [ ] The app reports app opens, product views and push opens to the API (batched, offline-safe) so 8.15 can find browse abandonment and inactive shoppers; push taps open the automation's destination (abandoned cart → bag, back in stock / price drop → product, inactive → Home or chosen page)
+- [ ] Shoppers can turn marketing pushes off in the app's settings (sent to the API; 8.15 skips them); order updates stay on
+
+**M8.6 Push and in-app message destinations** — needs 8.10
+- [ ] Every "When tapped, open" destination from 8.10's picker opens the right screen from a push (closed, background, foreground) and from an in-app message button: product, collection, category, landing page, app screen, web link; unknown types open Home, never crash (contract synced)
+- [ ] In-app messages (top banner, pop-up, bottom sheet, full screen) use the client's branding (colours, fonts, radius) exactly as the 8.10 preview shows; goldens per type
+
+**M8.7 Wishlist on the device and in sync** — needs 8.14
+- [ ] Guests can save items (kept on the device); on sign-in they are merged into the account wishlist; the wishlist shows the same items as the web store when the client uses Swym (through our API, no Swym SDK in the app)
+
+**M8.8 Welcome screens and landing pages match the editor** — needs 8.9
+- [ ] Any field, order or layout change from 8.9 (sortable slides, landing page sections) is read and shown by the app; goldens compared with the portal preview for each welcome layout and a landing page
 
 ---
 
