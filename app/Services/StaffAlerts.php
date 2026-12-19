@@ -120,9 +120,8 @@ class StaffAlerts
         }
 
         $this->notifyStaff("client-message:{$tenant->id}", Notification::make()
-            // Client-written words are escaped: the bell renders HTML.
-            ->title(e("New message from {$tenant->name}"))
-            ->body(e(sprintf('%s: "%s"', $by->name, Str::limit((string) $message->body ?: 'Sent a file', 200))))
+            ->title("New message from {$tenant->name}")
+            ->body(sprintf('%s: "%s"', $by->name, Str::limit((string) $message->body ?: 'Sent a file', 200)))
             ->info()
             ->actions([
                 Action::make('openMessages')
@@ -181,10 +180,8 @@ class StaffAlerts
         $url ??= TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin');
 
         $this->notifyStaff($key, Notification::make()
-            // Titles and bodies carry client names and words: escaped for the bell, which renders HTML
-            // (the email escapes them itself).
-            ->title(e($title))
-            ->body(e($body))
+            ->title($title)
+            ->body($body)
             ->status($status)
             ->actions([
                 Action::make('openClient')
@@ -211,7 +208,7 @@ class StaffAlerts
 
         $this->notifyStaff("firebase-invited:{$tenant->id}", Notification::make()
             ->title('Firebase invite from a client')
-            ->body(e(sprintf('Client "%s" added YottoCode to their Firebase project. Save the server key and both app files in the Firebase section of the client.', $tenant->name)))
+            ->body(sprintf('Client "%s" added YottoCode to their Firebase project. Save the server key and both app files in the Firebase section of the client.', $tenant->name))
             ->info()
             ->actions([
                 Action::make('openClient')
@@ -232,7 +229,7 @@ class StaffAlerts
 
         $this->notifyStaff("store-invited:{$store->value}:{$tenant->id}", Notification::make()
             ->title($store->label().' invite from a client')
-            ->body(e(sprintf('Client "%s" invited YottoCode to their %s account (%s). Accept it, then press "Invite accepted" in the App store accounts section of the client, or "Not received" with a reason.', $tenant->name, $store->label(), $store->inviteHow())))
+            ->body(sprintf('Client "%s" invited YottoCode to their %s account (%s). Accept it, then press "Invite accepted" in the App store accounts section of the client, or "Not received" with a reason.', $tenant->name, $store->label(), $store->inviteHow()))
             ->info()
             ->actions([
                 Action::make('openClient')
@@ -284,9 +281,24 @@ class StaffAlerts
         return User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get();
     }
 
-    /** Every staff user (super_admin) gets it in the admin panel's notifications. */
+    /** Every staff user (super_admin) gets it in the admin panel's notifications, escaped (notifyStaff()). */
+    /** Text as element content: <, > and & escaped; quotes stay readable (never used in an attribute). */
+    private static function plainText(?string $text): string
+    {
+        return htmlspecialchars((string) $text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /**
+     * Every staff bell goes out here. Titles and bodies are plain text that carries client names
+     * and words, and the bell renders HTML, so both are escaped here, once, for every alert
+     * (callers pass plain text; the emails escape their own).
+     */
     private function notifyStaff(string $key, Notification $notification): void
     {
+        $notification
+            ->title(self::plainText($notification->getTitle()))
+            ->body(self::plainText($notification->getBody()));
+
         try {
             $notification->sendToDatabase($this->staff());
         } catch (\Throwable $e) {
