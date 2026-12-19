@@ -1158,8 +1158,8 @@
                 "tags": [
                     "Catalog"
                 ],
-                "summary": "The client's languages: the store's published languages that YottoCode supports, as stored on the client (contracts/catalog/v1/languages)",
-                "description": "Answered from the languages stored on the client (staff can edit them). Until some are stored, the store is read once and its supported languages are stored. Never empty: English only when the store offers none of the supported languages.",
+                "summary": "The client's languages: the store's published languages that YottoCode supports and the client allows (contracts/catalog/v1/languages)",
+                "description": "Answered from the languages the client allows (Settings > Languages; staff can edit them too). Until some are stored, the store is read once and its supported languages are stored. Never empty: English only when the store offers none of the supported languages.",
                 "operationId": "6abf6bb01c6e737346dd5f34c1ea0803",
                 "responses": {
                     "200": {
@@ -1206,6 +1206,95 @@
                     },
                     "503": {
                         "description": "No languages stored yet and the store is unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/catalog/countries": {
+            "get": {
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "The countries the client's app offers: the store's countries (its markets) the client picked, with their currency (contracts/catalog/v1/countries)",
+                "description": "Card 9.1: read from the store on connect and nightly; until then the store is read once. Names are in the shopper's language (Accept-Language), else the client's default language. Send the chosen code as X-Country: a country not listed here, or none, is treated as default_country everywhere. phone_code is the international calling code, null for a territory without one.",
+                "operationId": "fef497c9deb9bb8e7f5c072f2031cdb4",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceLanguage"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "At least one country, in the store's order",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "default_country": {
+                                                    "type": "string",
+                                                    "example": "AE"
+                                                },
+                                                "countries": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "properties": {
+                                                            "code": {
+                                                                "description": "ISO 3166-1 alpha-2",
+                                                                "type": "string",
+                                                                "example": "AE"
+                                                            },
+                                                            "name": {
+                                                                "type": "string",
+                                                                "example": "United Arab Emirates"
+                                                            },
+                                                            "flag": {
+                                                                "type": "string",
+                                                                "example": "🇦🇪"
+                                                            },
+                                                            "currency": {
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "description": "ISO 4217",
+                                                                        "type": "string",
+                                                                        "example": "AED"
+                                                                    },
+                                                                    "symbol": {
+                                                                        "type": "string",
+                                                                        "example": "د.إ"
+                                                                    }
+                                                                },
+                                                                "type": "object"
+                                                            },
+                                                            "phone_code": {
+                                                                "type": "string",
+                                                                "example": "+971",
+                                                                "nullable": true
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No countries read yet and the store is unavailable"
                     }
                 },
                 "security": [
@@ -1298,7 +1387,7 @@
                         "description": "Duplicate idempotency key"
                     },
                     "422": {
-                        "description": "Validation error (including an amount with more decimals than the currency has), or error \"minimum_order_not_met\" with minimum_order_amount, subtotal_amount (minor units) and currency"
+                        "description": "Validation error (including an amount with more decimals than the currency has), or (contracts/checkout/v1/session_error) error \"minimum_order_not_met\" with minimum_order_amount, subtotal_amount (minor units) and currency, or error \"currency_not_supported\" with currency (card 9.1: none of the client's countries pays in it, or none of its payment providers takes it)"
                     }
                 },
                 "security": [
@@ -1759,7 +1848,16 @@
                     "Payment"
                 ],
                 "summary": "Get payment settings for tenant",
+                "description": "Card 9.1: currency_code is the shopper's currency (their country's, from X-Country or country; a country the app doesn't offer, or none, is the client's default country) and payment_methods only lists providers that take it. Without countries read from the store yet, the store's currency is used.",
                 "operationId": "b902af602c872e3a08f312c918ba2c5c",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Payment settings",

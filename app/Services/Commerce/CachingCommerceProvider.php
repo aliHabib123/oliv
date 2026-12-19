@@ -23,6 +23,7 @@ use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreMarkets;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Data\VerifiedEmail;
@@ -142,6 +143,11 @@ class CachingCommerceProvider implements CommerceProvider
     public function storeSignIn(): StoreSignIn
     {
         return $this->inner->storeSignIn();
+    }
+
+    public function storeMarkets(): StoreMarkets
+    {
+        return $this->inner->storeMarkets();
     }
 
     public function allCollections(int $limit = 100): array

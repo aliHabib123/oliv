@@ -31,7 +31,7 @@ class CheckoutV1ContractTest extends TestCase
 
     private const BASE_URI = 'https://contracts.yottocode.com/';
 
-    private const RESPONSES = ['wallet_pay', 'error', 'payment_wallets'];
+    private const RESPONSES = ['wallet_pay', 'error', 'payment_wallets', 'session_error'];
 
     private const REQUESTS = ['wallet_pay'];
 

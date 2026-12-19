@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Resources\Commerce\CommercePayload;
 use App\Services\ClientLanguages;
 use App\Services\Commerce\Contracts\CommerceProvider;
@@ -12,6 +13,9 @@ use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\IdCodec;
+use App\Services\Countries\ClientCountries;
+use App\Services\Countries\StoreMarketsCheck;
+use App\Support\CountryPhoneCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -289,6 +293,60 @@ class CatalogController extends Controller
         return response()->json([
             'ok' => true,
             'data' => ['default_language' => $tenant->defaultLanguage(), 'languages' => $tenant->contentLanguages()],
+        ]);
+    }
+
+    #[OA\Get(
+        path: '/v1/catalog/countries',
+        tags: ['Catalog'],
+        summary: 'The countries the client\'s app offers: the store\'s countries (its markets) the client picked, with their currency (contracts/catalog/v1/countries)',
+        description: 'Card 9.1: read from the store on connect and nightly; until then the store is read once. Names are in the shopper\'s language (Accept-Language), else the client\'s default language. Send the chosen code as X-Country: a country not listed here, or none, is treated as default_country everywhere. phone_code is the international calling code, null for a territory without one.',
+        security: [['XAppKey' => []]]
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceLanguage')]
+    #[OA\Response(response: 200, description: 'At least one country, in the store\'s order', content: new OA\JsonContent(properties: [
+        new OA\Property(property: 'ok', type: 'boolean'),
+        new OA\Property(property: 'data', type: 'object', properties: [
+            new OA\Property(property: 'default_country', type: 'string', example: 'AE'),
+            new OA\Property(property: 'countries', type: 'array', items: new OA\Items(properties: [
+                new OA\Property(property: 'code', type: 'string', description: 'ISO 3166-1 alpha-2', example: 'AE'),
+                new OA\Property(property: 'name', type: 'string', example: 'United Arab Emirates'),
+                new OA\Property(property: 'flag', type: 'string', example: '🇦🇪'),
+                new OA\Property(property: 'currency', type: 'object', properties: [
+                    new OA\Property(property: 'code', type: 'string', description: 'ISO 4217', example: 'AED'),
+                    new OA\Property(property: 'symbol', type: 'string', example: 'د.إ'),
+                ]),
+                new OA\Property(property: 'phone_code', type: 'string', nullable: true, example: '+971'),
+            ])),
+        ]),
+    ]))]
+    #[OA\Response(response: 503, description: 'No countries read yet and the store is unavailable')]
+    public function countries(Request $request, StoreMarketsCheck $check): JsonResponse
+    {
+        if (! $this->provider($request)) {
+            return $this->tenantNotFound();
+        }
+
+        $tenant = $request->attributes->get('tenant');
+
+        if (! ClientCountries::hasStored($tenant) && $check->check($tenant) === null) {
+            return response()->json(['ok' => false, 'error' => 'Store unavailable.'], 503);
+        }
+
+        $language = $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)?->language;
+
+        return response()->json([
+            'ok' => true,
+            'data' => [
+                'default_country' => ClientCountries::defaultOf($tenant),
+                'countries' => array_map(fn (array $country) => [
+                    'code' => $country['code'],
+                    'name' => ClientCountries::name($country, $language, $tenant),
+                    'flag' => ClientCountries::flag($country['code']),
+                    'currency' => ['code' => $country['currency'], 'symbol' => $country['currency_symbol'] ?? $country['currency']],
+                    'phone_code' => CountryPhoneCodes::of($country['code']),
+                ], ClientCountries::of($tenant)),
+            ],
         ]);
     }
 

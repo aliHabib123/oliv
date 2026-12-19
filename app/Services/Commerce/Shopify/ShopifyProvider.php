@@ -29,6 +29,7 @@ use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreMarkets;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Data\VerifiedEmail;
@@ -367,6 +368,18 @@ class ShopifyProvider implements CommerceProvider
     public function storeBranding(): StoreBranding
     {
         return $this->mapper->storeBranding($this->storefront->query($this->tenant, ShopQueries::STORE_BRANDING));
+    }
+
+    /**
+     * Shopify Markets as the Storefront API sees them: only the language goes in context, so
+     * `localization.country` is the store's default country.
+     */
+    public function storeMarkets(): StoreMarkets
+    {
+        $language = $this->context->language ? strtoupper(str_replace('-', '_', $this->context->language)) : null;
+        $data = $this->storefront->query($this->tenant, ShopQueries::storeMarkets($language), array_filter(['language' => $language]));
+
+        return $this->mapper->storeMarkets($data);
     }
 
     /**

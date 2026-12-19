@@ -2,6 +2,8 @@
 
 namespace App\Services\Checkout;
 
+use App\Enums\PaymentGatewayType;
+use App\Exceptions\CurrencyNotSupportedException;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
@@ -13,6 +15,7 @@ use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Order;
+use App\Services\Countries\ClientCountries;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\StaffAlerts;
 use App\Support\CurrencyExponent;
@@ -674,6 +677,7 @@ class CheckoutSessionService
      * @param  string|null  $subtotal  Basket subtotal after discounts, before delivery (session currency).
      *                                 Falls back to $amount when the app does not send it.
      *
+     * @throws CurrencyNotSupportedException
      * @throws MinimumOrderNotMetException
      */
     public function createSession(
@@ -698,6 +702,7 @@ class CheckoutSessionService
             return $existing;
         }
 
+        $this->ensureCurrencySupported($tenant, strtoupper($currency));
         $this->ensureMinimumOrder($tenant, $subtotal ?? $amount, strtoupper($currency));
 
         return DB::transaction(function () use (
@@ -732,6 +737,26 @@ class CheckoutSessionService
                 'expires_at' => now()->addMinutes(30),
             ]);
         });
+    }
+
+    /**
+     * Card 9.1: the currency must be one the client's countries pay in (once read from the store) and
+     * one at least one of the client's switched-on payment providers takes. A client without providers
+     * is not checked here.
+     *
+     * @throws CurrencyNotSupportedException
+     */
+    private function ensureCurrencySupported(Tenant $tenant, string $currency): void
+    {
+        if (ClientCountries::hasStored($tenant) && ! in_array($currency, ClientCountries::currencies($tenant), true)) {
+            throw new CurrencyNotSupportedException($currency);
+        }
+
+        $types = $tenant->paymentGateways()->where('is_enabled', true)->pluck('gateway_type');
+
+        if ($types->isNotEmpty() && ! $types->contains(fn (string $type) => PaymentGatewayType::tryFrom($type)?->supportsCurrency($currency))) {
+            throw new CurrencyNotSupportedException($currency);
+        }
     }
 
     /**

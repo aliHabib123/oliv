@@ -440,6 +440,31 @@ enum PaymentGatewayType: string
     }
 
     /**
+     * Card 9.1: ISO 4217 currencies the provider takes payments in, or null for any currency. The app
+     * is only offered a provider for the shopper's currency, and a checkout session needs one.
+     *
+     * @return list<string>|null
+     */
+    public function supportedCurrencies(): ?array
+    {
+        return match ($this) {
+            self::TABBY => ['AED', 'SAR', 'KWD', 'BHD', 'QAR'],
+            self::TAMARA => ['SAR', 'AED', 'KWD', 'BHD', 'QAR', 'OMR'],
+            self::TAP => ['AED', 'SAR', 'KWD', 'BHD', 'QAR', 'OMR', 'EGP', 'JOD', 'USD', 'EUR', 'GBP'],
+            self::AMAZON_PAYMENT_SERVICES => ['AED', 'SAR', 'KWD', 'BHD', 'QAR', 'OMR', 'EGP', 'JOD', 'USD', 'EUR', 'GBP'],
+            self::PAYPAL => ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD'],
+            self::STRIPE, self::TELR => null,
+        };
+    }
+
+    public function supportsCurrency(string $currency): bool
+    {
+        $currencies = $this->supportedCurrencies();
+
+        return $currencies === null || in_array(strtoupper($currency), $currencies, true);
+    }
+
+    /**
      * Wallets the server can charge with a wallet token (POST /v1/checkout/wallet-pay). A wallet
      * the gateway supports but that isn't listed here is not offered to the app.
      */

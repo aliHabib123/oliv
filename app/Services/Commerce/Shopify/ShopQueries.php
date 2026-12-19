@@ -20,6 +20,16 @@ final class ShopQueries
         }
     GRAPHQL;
 
+    /** Card 9.1: without a country in context, `country` is the store's default country. */
+    public const STORE_MARKETS = <<<'GRAPHQL'
+        query StoreMarkets{CONTEXT} {
+            localization {
+                country { isoCode }
+                availableCountries { isoCode name currency { isoCode symbol } }
+            }
+        }
+    GRAPHQL;
+
     public const STORE_BRANDING = <<<'GRAPHQL'
         query StoreBranding {
             shop {
@@ -38,5 +48,10 @@ final class ShopQueries
     public static function storeSettings(?string $country): string
     {
         return str_replace('{CONTEXT}', $country ? '($country: CountryCode) @inContext(country: $country)' : '', self::STORE_SETTINGS);
+    }
+
+    public static function storeMarkets(?string $language): string
+    {
+        return str_replace('{CONTEXT}', $language ? '($language: LanguageCode) @inContext(language: $language)' : '', self::STORE_MARKETS);
     }
 }

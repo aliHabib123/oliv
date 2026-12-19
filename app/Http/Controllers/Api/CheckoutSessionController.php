@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\CurrencyNotSupportedException;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
@@ -65,7 +66,7 @@ class CheckoutSessionController extends Controller
     #[OA\Response(response: 409, description: 'Duplicate idempotency key')]
     #[OA\Response(
         response: 422,
-        description: 'Validation error (including an amount with more decimals than the currency has), or error "minimum_order_not_met" with minimum_order_amount, subtotal_amount (minor units) and currency',
+        description: 'Validation error (including an amount with more decimals than the currency has), or (contracts/checkout/v1/session_error) error "minimum_order_not_met" with minimum_order_amount, subtotal_amount (minor units) and currency, or error "currency_not_supported" with currency (card 9.1: none of the client\'s countries pays in it, or none of its payment providers takes it)',
     )]
     public function create(Request $request): JsonResponse
     {
@@ -140,7 +141,7 @@ class CheckoutSessionController extends Controller
                 subtotal: isset($validated['subtotal']) ? (string) $validated['subtotal'] : null,
                 customerId: $this->cartService->customerInfoFromRequest($request)['customer_id'],
             );
-        } catch (MinimumOrderNotMetException $e) {
+        } catch (MinimumOrderNotMetException|CurrencyNotSupportedException $e) {
             return response()->json($e->toResponse(), 422);
         }
 

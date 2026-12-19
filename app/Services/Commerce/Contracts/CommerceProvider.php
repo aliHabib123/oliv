@@ -26,6 +26,7 @@ use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreMarkets;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Data\VerifiedEmail;
@@ -130,6 +131,13 @@ interface CommerceProvider
      * portal and the nightly check, never for shoppers. Never cached.
      */
     public function storeSignIn(): StoreSignIn;
+
+    /**
+     * Card 9.1: the countries the store sells to (its markets), each with its currency, and the
+     * store's default country. Country names are in the context language. For the client's portal
+     * and the nightly check, never for shoppers. Never cached.
+     */
+    public function storeMarkets(): StoreMarkets;
 
     /**
      * Every collection in the store by title, including ones shoppers can't see yet,

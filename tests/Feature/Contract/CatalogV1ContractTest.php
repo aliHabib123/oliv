@@ -46,7 +46,7 @@ class CatalogV1ContractTest extends TestCase
 
     public static function fixtures(): array
     {
-        return collect(glob(self::contractsDir().'/fixtures/catalog-v1/*.json'))
+        return collect(glob(self::contractsDir().'/fixtures/catalog-v1/languages.*.json'))
             ->mapWithKeys(fn ($f) => [basename($f) => ['fixtures/catalog-v1/'.basename($f)]])
             ->all();
     }

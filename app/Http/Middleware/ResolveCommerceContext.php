@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Tenant;
 use App\Services\Commerce\Data\CommerceContext;
+use App\Services\Countries\ClientCountries;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +17,9 @@ use Symfony\Component\HttpFoundation\Response;
  * is null, so the store's main language applies. An unknown country is a 422, except on
  * routes using the `lenient` parameter (`ResolveCommerceContext::class.':lenient'`, used by
  * /v1/home so a home screen always loads), where it is ignored (no country).
+ *
+ * Card 9.1: once the client has countries (ClientCountries), a country the app doesn't offer, or
+ * none, is the client's default country.
  */
 class ResolveCommerceContext
 {
@@ -24,7 +29,14 @@ class ResolveCommerceContext
 
     public function handle(Request $request, Closure $next, ?string $mode = null): Response
     {
-        $request->attributes->set(self::ATTRIBUTE, new CommerceContext($this->language($request), $this->country($request, $mode === self::LENIENT)));
+        $country = $this->country($request, $mode === self::LENIENT);
+        $tenant = $request->attributes->get('tenant');
+
+        if ($tenant instanceof Tenant) {
+            $country = ClientCountries::resolve($tenant, $country);
+        }
+
+        $request->attributes->set(self::ATTRIBUTE, new CommerceContext($this->language($request), $country));
 
         return $next($request);
     }

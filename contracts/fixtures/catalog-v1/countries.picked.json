@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "data": {
+    "default_country": "KW",
+    "countries": [
+      { "code": "SA", "name": "Saudi Arabia", "flag": "🇸🇦", "currency": { "code": "SAR", "symbol": "ر.س" }, "phone_code": "+966" },
+      { "code": "KW", "name": "Kuwait", "flag": "🇰🇼", "currency": { "code": "KWD", "symbol": "KWD" }, "phone_code": "+965" },
+      { "code": "US", "name": "United States", "flag": "🇺🇸", "currency": { "code": "USD", "symbol": "$" }, "phone_code": "+1" }
+    ]
+  }
+}

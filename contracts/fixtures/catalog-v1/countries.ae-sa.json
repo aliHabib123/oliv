@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "data": {
+    "default_country": "AE",
+    "countries": [
+      { "code": "AE", "name": "United Arab Emirates", "flag": "🇦🇪", "currency": { "code": "AED", "symbol": "د.إ" }, "phone_code": "+971" },
+      { "code": "SA", "name": "Saudi Arabia", "flag": "🇸🇦", "currency": { "code": "SAR", "symbol": "ر.س" }, "phone_code": "+966" }
+    ]
+  }
+}

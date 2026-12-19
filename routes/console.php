@@ -14,3 +14,5 @@ Schedule::command('checkout:expire-sessions')->everyFiveMinutes()->withoutOverla
 Schedule::command('push:send-scheduled')->everyMinute()->withoutOverlapping(10)->onOneServer();
 // Card 8.12: how each store signs shoppers in.
 Schedule::command('commerce:check-sign-in')->dailyAt('03:00')->withoutOverlapping(60)->onOneServer();
+// Card 9.1: the countries and currencies each store sells in.
+Schedule::command('commerce:check-markets')->dailyAt('03:15')->withoutOverlapping(60)->onOneServer();

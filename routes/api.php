@@ -34,7 +34,8 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     Route::get('v1/introduction', [ContentController::class, 'introduction']);
     Route::get('v1/welcome', [ContentController::class, 'welcome']);
     Route::get('v1/app-config', [ContentController::class, 'appConfig']);
-    Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings']);
+    // Card 9.1: payment methods follow the shopper's country's currency; an unknown country is the default one
+    Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings'])->middleware(ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT);
 
     // Event landing pages (contracts/landing-pages/v1): customer/v1 error shape; the page ignores an unknown country like /v1/home
     Route::middleware('throttle:landing-pages')->group(function () {
@@ -71,6 +72,7 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
             Route::get('v1/catalog/categories', [CatalogController::class, 'categories']);
             Route::get('v1/catalog/brands', [CatalogController::class, 'brands']);
             Route::get('v1/catalog/languages', [CatalogController::class, 'languages']);
+            Route::get('v1/catalog/countries', [CatalogController::class, 'countries']);
         });
 
         // Cart and checkout endpoints: every shopper's cart is keyed by their X-Device-ID.

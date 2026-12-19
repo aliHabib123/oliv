@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Onboarding;
 
 use App\Filament\Pages\Settings\StoreDetails;
 use App\Http\Controllers\Controller;
+use App\Jobs\CheckStoreMarkets;
 use App\Jobs\CheckStoreSignIn;
 use App\Jobs\RegisterStoreWebhooks;
 use App\Models\Tenant;
@@ -191,6 +192,7 @@ class ShopifyOnboardingController extends Controller
         $tenant->forceFill(['shopify_connected_at' => now(), 'shopify_client_secret' => null, 'shopify_client_id' => null])->save();
         RegisterStoreWebhooks::dispatch($tenant->id);
         CheckStoreSignIn::dispatch($tenant->id);
+        CheckStoreMarkets::dispatch($tenant->id);
         ShopifyConnectFlow::forgetFailure($request->session());
 
         Log::info('Shopify store connected for tenant', [

@@ -2,7 +2,28 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-12-19 — catalog v1 countries, checkout v1 session_error, payment-settings follow the currency (card 9.1)
+
+Additive, catalog and checkout stay v1. App side: M9.1 (sync first). The app's hard-coded countries go.
+
+- New `GET /v1/catalog/countries` → `catalog/v1/countries.schema.json`: `default_country` and `countries[]` with `code`
+  (ISO 3166-1 alpha-2), `name` (in the shopper's language from Accept-Language, else the client's default language),
+  `flag` (emoji), `currency {code, symbol}` and `phone_code` (`+971`, null for a territory without one). The store's
+  countries (Shopify Markets) that the client offers (portal: Store details > Countries), store order, never empty;
+  503 when none is stored yet and the store can't be reached. Fixtures `countries.ae-sa.json`,
+  `countries.ae-sa-arabic.json`, `countries.picked.json`, tested by `CatalogCountriesV1ContractTest`.
+- `X-Country` / `?country=` everywhere: once the client has countries, a country not in that list, or none, is
+  `default_country` (prices, currency, payment methods). A value that isn't a country code is still a 422 except on
+  the lenient routes (`/v1/home`, landing pages, now also `/v1/payment-settings`), where it is the default country too.
+- `GET /v1/payment-settings` reads the country: `currency_code` is that country's currency and `payment_methods` only
+  lists providers that take it (each provider's currencies are in `PaymentGatewayType::supportedCurrencies()`; e.g.
+  Tabby is hidden for USD).
+- `POST /v1/checkout/session`: new 422 `currency_not_supported` with `currency` when none of the client's countries pays
+  in it or none of its payment providers takes it. Its 422 refusals (`minimum_order_not_met` too, unchanged) are now
+  described by `checkout/v1/session_error.schema.json`; fixtures `session_error.currency-not-supported.json`,
+  `session_error.minimum-order-not-met.json`.
 
 ## 2026-12-19 — push v1: a landing page shoppers can't open (card 8.16)
 

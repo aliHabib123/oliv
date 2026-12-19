@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "error": "minimum_order_not_met",
+  "message": "The basket is below the minimum order amount.",
+  "minimum_order_amount": 6000,
+  "subtotal_amount": 4500,
+  "currency": "AED"
+}

@@ -34,7 +34,9 @@ use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreCountry;
 use App\Services\Commerce\Data\StoreLanguage;
+use App\Services\Commerce\Data\StoreMarkets;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Data\Variant;
@@ -158,6 +160,19 @@ class FakeCommerceProvider implements CommerceProvider
     /** Card 8.12: what storeSignIn() answers; null makes it throw UnavailableException. */
     public ?StoreSignIn $signIn;
 
+    /** Card 9.1: what storeMarkets() answers; null makes it throw UnavailableException. */
+    public ?StoreMarkets $markets;
+
+    /**
+     * Card 9.1: country names per context language, e.g. ['ar' => ['AE' => 'الإمارات']]; others keep $markets' names.
+     *
+     * @var array<string, array<string, string>>
+     */
+    public array $countryNames = [];
+
+    /** @var list<?string> context languages storeMarkets() was asked in */
+    public array $marketLanguages = [];
+
     private int $sequence = 0;
 
     /**
@@ -175,6 +190,7 @@ class FakeCommerceProvider implements CommerceProvider
         $this->settings = new StoreSettings('AED', 'AE', ['VISA', 'MASTERCARD'], ['APPLE_PAY'], [new StoreLanguage('en', 'English'), new StoreLanguage('ar', 'العربية')]);
         $this->branding = new StoreBranding('Fake Store', 'https://fake.store/logo.png', '#112233', '#445566');
         $this->signIn = new StoreSignIn(false);
+        $this->markets = new StoreMarkets([new StoreCountry('AE', 'United Arab Emirates', 'AED', 'د.إ'), new StoreCountry('SA', 'Saudi Arabia', 'SAR', 'ر.س')], 'AE');
     }
 
     public static function withSampleCatalog(): self
@@ -342,6 +358,19 @@ class FakeCommerceProvider implements CommerceProvider
     public function storeSignIn(): StoreSignIn
     {
         return $this->signIn ?? throw new UnavailableException('Store unavailable.');
+    }
+
+    public function storeMarkets(): StoreMarkets
+    {
+        $language = $this->context?->language;
+        $this->marketLanguages[] = $language;
+        $markets = $this->markets ?? throw new UnavailableException('Store unavailable.');
+        $names = $this->countryNames[$language] ?? [];
+
+        return new StoreMarkets(array_map(
+            fn (StoreCountry $country) => new StoreCountry($country->code, $names[$country->code] ?? $country->name, $country->currency, $country->currencySymbol),
+            $markets->countries,
+        ), $markets->defaultCountry);
     }
 
     public function allCollections(int $limit = 100): array

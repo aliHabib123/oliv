@@ -10,10 +10,12 @@ use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
 use App\Models\PaymentGateway;
+use App\Models\Tenant;
 use App\Services\Analytics\AppAnalytics;
 use App\Services\Checkout\GuestEmail;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Countries\ClientCountries;
 use App\Services\Home\HomeScreenService;
 use App\Services\Home\ThemeBranding;
 use App\Services\Payment\PaymentReturnUrls;
@@ -295,8 +297,11 @@ class ContentController extends Controller
         path: '/v1/payment-settings',
         tags: ['Payment'],
         summary: 'Get payment settings for tenant',
+        description: 'Card 9.1: currency_code is the shopper\'s currency (their country\'s, from X-Country or country; a country the app doesn\'t offer, or none, is the client\'s default country) and payment_methods only lists providers that take it. Without countries read from the store yet, the store\'s currency is used.',
         security: [['XAppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryQuery')]
     #[OA\Response(
         response: 200,
         description: 'Payment settings',
@@ -399,6 +404,7 @@ class ContentController extends Controller
             })->values();
 
             return [
+                'store_currency' => $store?->currency,
                 'currency_code' => $store?->currency ?? 'USD',
                 'country_code' => $store?->country ?? 'US',
                 'accepted_card_brands' => ! empty($cardBrands) ? $cardBrands : ($store?->cardBrands ?? []),
@@ -409,8 +415,32 @@ class ContentController extends Controller
 
         return response()->json([
             'ok' => true,
-            'payment_settings' => $paymentSettings,
+            'payment_settings' => $this->forShopperCurrency($paymentSettings, $tenant, $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)?->country),
         ]);
+    }
+
+    /**
+     * Card 9.1: only the providers that take the shopper's currency: their country's, once the client
+     * has countries, else the store's. All of them when neither is known (the store is unreachable).
+     */
+    private function forShopperCurrency(array $settings, Tenant $tenant, ?string $country): array
+    {
+        $currency = ClientCountries::currencyOf($tenant, $country) ?? $settings['store_currency'] ?? null;
+        unset($settings['store_currency']);
+
+        if ($currency === null) {
+            return $settings;
+        }
+
+        $takes = fn (string $type): bool => PaymentGatewayType::tryFrom($type)?->supportsCurrency($currency) ?? false;
+        $wallets = $settings['supported_digital_wallets'];
+
+        return [
+            ...$settings,
+            'currency_code' => $currency,
+            'supported_digital_wallets' => array_is_list($wallets) ? $wallets : array_filter($wallets, $takes),
+            'payment_methods' => collect($settings['payment_methods'])->filter(fn (array $method) => $takes($method['type']))->values()->all(),
+        ];
     }
 
     /**

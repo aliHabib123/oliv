@@ -24,7 +24,9 @@ use App\Services\Commerce\Data\ProductOption;
 use App\Services\Commerce\Data\Shipment;
 use App\Services\Commerce\Data\ShipmentItem;
 use App\Services\Commerce\Data\StoreBranding;
+use App\Services\Commerce\Data\StoreCountry;
 use App\Services\Commerce\Data\StoreLanguage;
+use App\Services\Commerce\Data\StoreMarkets;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\Tracking;
 use App\Services\Commerce\Data\TrackingStatus;
@@ -521,6 +523,23 @@ final class ShopifyMapper
             digitalWallets: array_values($payment['supportedDigitalWallets'] ?? []),
             languages: $languages,
         );
+    }
+
+    public function storeMarkets(array $data): StoreMarkets
+    {
+        $countries = collect(Arr::get($data, 'localization.availableCountries', []))
+            ->filter(fn ($country) => is_string($country['isoCode'] ?? null) && is_string($country['currency']['isoCode'] ?? null))
+            ->map(fn (array $country) => new StoreCountry(
+                code: $country['isoCode'],
+                name: filled($country['name'] ?? null) ? $country['name'] : $country['isoCode'],
+                currency: $country['currency']['isoCode'],
+                currencySymbol: filled($country['currency']['symbol'] ?? null) ? $country['currency']['symbol'] : null,
+            ))
+            ->unique('code')
+            ->values()
+            ->all();
+
+        return new StoreMarkets($countries, Arr::get($data, 'localization.country.isoCode'));
     }
 
     public function storeBranding(array $data): StoreBranding

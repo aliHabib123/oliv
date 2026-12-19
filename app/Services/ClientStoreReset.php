@@ -13,6 +13,7 @@ use App\Services\Commerce\CachingCommerceProvider;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\UnsupportedFeatureException;
+use App\Services\Countries\ClientCountries;
 use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
 use App\Services\Overview\ClientOverview;
@@ -65,6 +66,7 @@ class ClientStoreReset
         'payment_test_runs',
         'payment_gateways',
         'sign_in_settings',
+        'country_settings',
         'card_brands',
         'landing_pages',
         'in_app_messages',
@@ -335,6 +337,7 @@ class ClientStoreReset
         SetupChecklist::forget($tenant->id);
         CachingCommerceProvider::forget($tenant);
         Cache::forget("payment_settings:{$tenant->id}");
+        ClientCountries::forget($tenant->id);
 
         if ($firebaseAccount !== null) {
             Cache::forget(FirebaseMessaging::tokenCacheKey($tenant->id, $firebaseAccount));
