@@ -673,8 +673,8 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 ### Phase 10 · Submit, track and talk `[Portal & API]`
 
 **10.1 Smaller logos + /subscriptions layout `[Portal]`** — Ali, 20 Dec
-- [ ] Panel logo smaller (brandLogoHeight 2rem → 1.5rem, light and dark); the logo on /subscriptions, /subscriptions payment and success pages smaller (h-8 → about 22 px)
-- [ ] /subscriptions: plans side by side on the left, the sign-up panel on the right and sticky so it stays in view; stacks (plans, then sign-up) on phones; `?plan=` / `&billing=` preselection unchanged; test the preselection still works
+- [x] Panel logo smaller (brandLogoHeight 2rem → 1.5rem, light and dark); the logo on /subscriptions, /subscriptions payment and success pages smaller (h-8 → about 22 px)
+- [x] /subscriptions: plans side by side on the left, the sign-up panel on the right and sticky so it stays in view; stacks (plans, then sign-up) on phones; `?plan=` / `&billing=` preselection unchanged; test the preselection still works
 
 **10.2 App store accounts step `[Portal]` `[API]`** — Ali, 20 Dec ("a missing step on the dashboard: I have invited YottoCode")
 - [ ] New Setup step "App store accounts" (after Firebase): Apple Developer and Google Play Console, each with its own status; short guides (enroll, D-U-N-S for companies, organization account not personal, invite YottoCode with the role we need) linked like the Firebase guide; an "I've invited YottoCode" button per store (as `markFirebaseInvited`), stored with the date

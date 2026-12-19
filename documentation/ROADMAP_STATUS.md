@@ -128,7 +128,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M9.4 | Mobile | merged | main | yottocode-app | On main (19 Dec; ff969db, 3611710, faa9569, 5f7d8b6). QA PASS (1845 + 198 goldens). Pictures per language with fallback, live switch, ratio always from the default image. 🔑 Device check with an Arabic picture set. |
 | 9.5 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 7c1d3ae, 725fbbb, 84e9d99, bdb2f0b). QA FAIL (Tap/APS start points) → fixed (3178 pass). Show in all/only/except per provider; payment-settings filtered by country; 422 provider_not_available_in_country on session, wallet-pay, Tamara, Tabby, Tap, APS; currency lists only warn; providers shown nowhere flagged. Deploy: migrate (2027_01_13). Details: card-notes/9.5.md |
 | M9.5 | Mobile | merged | main | yottocode-app | On main (19 Dec; fc0952d, bb8c122, ee12350). QA FAIL (APS/Tap card refusals) → fixed with backend tap/hash 5f3b2e0 (1888 + 198 goldens). Payment methods follow the server per country; friendly refusals; Tabby currency guard. 🔑 Wallet refusal after sheet approval on a device. |
-| 10.1 | Portal | in-progress | main | oliv | Smaller logos, /subscriptions plans left + sticky sign-up right. |
+| 10.1 | Portal | merged | main | oliv | On main (20 Dec; bf7f425, 09dabed). QA PASS. Panel logo 24px, sign-up pages 22px; /subscriptions two columns from 1280px with sticky sign-up panel. Browser check at 1280px+ and on phones. |
 | 10.2 | Portal | in-progress | main | oliv | App store accounts Setup step: invites sent by the client, accepted by staff. |
 | 10.3 | Portal | todo | main | oliv | Needs 10.2. "Submit my app" replaces the automatic Ready to publish. |
 | 10.4 | Portal | todo | main | oliv | Needs 10.3. Per-platform tracking timeline; client approves the test build. |
@@ -461,3 +461,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 21:10 · 9.3 · country targeting for content and push, portal pickers, preview country switch; QA FAIL (N+1) → request memo → merged · f8ac626, 2adf0a4, cd5a412
 2026-12-19 21:20 · M9.3 · app sends the country, reloads content on a switch; QA PASS + follow-up → merged · d010c65, 44c8bd7
 2026-12-19 21:20 · M9.5 · payment providers per country in the app; QA FAIL (card refusals; backend tap/hash gap) → fixed → merged · bb8c122, ee12350; backend 5f3b2e0
+2026-12-20 01:00 · 10.1 · smaller logos, /subscriptions plans left + sticky sign-up right; QA PASS → merged · bf7f425, 09dabed
