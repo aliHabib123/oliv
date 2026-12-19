@@ -20,28 +20,39 @@
             <span class="yc-home-layout-value">{{ \App\Services\Home\HomeLayoutChoice::titles()[$chosen->value] }}</span>
         </div>
 
-        <x-filament::link
-            tag="button"
-            size="sm"
-            icon="heroicon-m-arrows-right-left"
-            wire:click="mountAction('{{ $tabsChosen ? 'switchToSingle' : 'switchToTabs' }}')"
-            data-home-layout-change
-        >
-            Change<span class="sr-only"> Home layout</span>
-        </x-filament::link>
-
-        @if ($layout['pending'])
-            <p class="yc-home-layout-pending" data-home-layout-pending>
-                @svg('heroicon-m-clock', 'yc-home-layout-pending-icon', ['aria-hidden' => 'true'])
+        @if ($layout['editing_live'])
+            <p class="yc-home-layout-pending" data-home-layout-live>
+                @svg('heroicon-m-eye', 'yc-home-layout-pending-icon', ['aria-hidden' => 'true'])
                 <span>
-                    Not published yet: shoppers still see {{ $layout['served']->label() }}.
-                    @if ($tabsChosen && $layout['total_tabs'] > 0)
-                        They see your tabs once every one is published ({{ $layout['published_tabs'] }} of {{ $layout['total_tabs'] }} done).
-                    @else
-                        Publish to switch.
-                    @endif
+                    You’re editing what shoppers see now. Your new layout, {{ $layout['new']->label() }}, waits to be published.
+                    <x-filament::link tag="button" size="sm" wire:click="editLive(false)" data-home-layout-back>Back to your new layout</x-filament::link>
                 </span>
             </p>
+        @else
+            <x-filament::link
+                tag="button"
+                size="sm"
+                icon="heroicon-m-arrows-right-left"
+                wire:click="mountAction('{{ $tabsChosen ? 'switchToSingle' : 'switchToTabs' }}')"
+                data-home-layout-change
+            >
+                Change<span class="sr-only"> Home layout</span>
+            </x-filament::link>
+
+            @if ($layout['pending'])
+                <p class="yc-home-layout-pending" data-home-layout-pending>
+                    @svg('heroicon-m-clock', 'yc-home-layout-pending-icon', ['aria-hidden' => 'true'])
+                    <span>
+                        Not published yet: shoppers still see {{ $layout['served']->label() }}.
+                        @if ($tabsChosen && $layout['total_tabs'] > 0)
+                            They see your tabs once every one is published ({{ $layout['published_tabs'] }} of {{ $layout['total_tabs'] }} done).
+                        @else
+                            Publish to switch.
+                        @endif
+                        <x-filament::link tag="button" size="sm" wire:click="editLive" data-home-layout-edit-live>Edit what shoppers see now</x-filament::link>
+                    </span>
+                </p>
+            @endif
         @endif
     </div>
 

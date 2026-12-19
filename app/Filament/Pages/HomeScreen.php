@@ -257,6 +257,7 @@ class HomeScreen extends Page
             return;
         }
 
+        // saveDraft() has the tab follow its category as the store has it now (renamed or recreated collections).
         try {
             $published = app(HomeTabPublisher::class)->publish($tab, $this->theme());
         } catch (InvalidSectionsException $exception) {
@@ -265,7 +266,9 @@ class HomeScreen extends Page
 
         $tenant = $this->resolveTenant();
         $switch = app(HomeLayoutSwitch::class);
-        $layoutPublished = $switch->publishLayout($tenant, $this->categoryIds());
+        // Not while editing what shoppers see now, and never from a stand-in list during a store outage:
+        // that could publish tabs before every top-level category has one (card 8.8 QA).
+        $layoutPublished = ! $this->editingLive && $this->storeRead && $switch->publishLayout($tenant, $this->categories);
         $chosen = HomeLayoutMode::from($this->layoutMode);
 
         if ($published) {
@@ -273,13 +276,16 @@ class HomeScreen extends Page
         }
 
         // A switch still waiting for tabs: say what's left, so the client knows why shoppers don't see it yet.
-        $waiting = $switch->pending($tenant) && $chosen === HomeLayoutMode::PerCategory
-            ? sprintf(
+        $waiting = match (true) {
+            $this->editingLive || ! $switch->pending($tenant) => null,
+            ! $this->storeRead => 'Your store can’t be reached right now, so your new layout is published the next time you publish once it can.',
+            $chosen === HomeLayoutMode::PerCategory => sprintf(
                 'Shoppers see your tabs once every one is published: %d of %d done.',
-                $switch->publishedTabs($tenant, $this->categoryIds()),
+                $switch->publishedTabs($tenant, $this->categories),
                 count($this->categories),
-            )
-            : null;
+            ),
+            default => null,
+        };
 
         if (! $published && ! $layoutPublished) {
             Notification::make()
@@ -380,6 +386,11 @@ class HomeScreen extends Page
         ]);
 
         try {
+            // The tab follows its category as the store has it now (renamed or recreated collections).
+            if ($this->activeTab !== null && ($category = $this->category($this->activeTab)) !== null) {
+                $homeTab->followCategory($category);
+            }
+
             app(HomeTabPublisher::class)->saveDraft($homeTab, $sections, $theme);
         } catch (InvalidSectionsException $exception) {
             throw ValidationException::withMessages($this->fieldErrors($exception->errors));
@@ -453,7 +464,7 @@ class HomeScreen extends Page
                 ->collapsible()
                 ->collapsed()
                 ->blockNumbers(false)
-                ->extraItemActions([$this->toggleSectionVisibleAction()])
+                ->extraItemActions([$this->moveSectionAction('up'), $this->moveSectionAction('down'), $this->toggleSectionVisibleAction()])
                 ->extraAttributes(['class' => 'yc-section-list'])
                 ->live()
                 ->afterStateUpdated(fn () => $this->refreshPreview())
@@ -461,6 +472,45 @@ class HomeScreen extends Page
                 ->expandAllAction(fn (Action $action) => $action->hidden())
                 ->columnSpanFull(),
         ]);
+    }
+
+    /**
+     * Card 8.8 QA: "Move up" / "Move down" in a section's row, next to the eye, so the order can be changed
+     * without dragging (keyboard and screen readers). Hidden on the first and last row.
+     */
+    protected function moveSectionAction(string $direction): Action
+    {
+        $up = $direction === 'up';
+        $position = function (array $arguments, Forms\Components\Builder $component): array {
+            $keys = array_keys($component->getRawState() ?? []);
+
+            return [$keys, array_search($arguments['item'] ?? null, $keys, true)];
+        };
+
+        return Action::make($up ? 'moveSectionUp' : 'moveSectionDown')
+            ->label($up ? 'Move up' : 'Move down')
+            ->icon($up ? 'heroicon-m-arrow-up' : 'heroicon-m-arrow-down')
+            ->iconButton()
+            ->color('gray')
+            ->extraAttributes(['data-section-move' => $direction])
+            ->visible(function (array $arguments, Forms\Components\Builder $component) use ($position, $up): bool {
+                [$keys, $at] = $position($arguments, $component);
+
+                return $at !== false && ($up ? $at > 0 : $at < count($keys) - 1);
+            })
+            ->action(function (array $arguments, Forms\Components\Builder $component) use ($position, $up): void {
+                [$keys, $at] = $position($arguments, $component);
+                $to = $up ? $at - 1 : $at + 1;
+
+                if ($at === false || ! isset($keys[$to])) {
+                    return;
+                }
+
+                [$keys[$at], $keys[$to]] = [$keys[$to], $keys[$at]];
+                $items = $component->getRawState();
+                $component->rawState(array_merge(array_flip($keys), $items));
+                $component->callAfterStateUpdated();
+            });
     }
 
     /** The eye in a section's row: hides it from shoppers (kept in the list) or shows it again. */
@@ -546,19 +596,19 @@ class HomeScreen extends Page
      */
     public function addSection(string $type): void
     {
-        if ($this->activeTab !== null && $this->selectedTabId === null) {
-            $this->startEmpty();
-        }
-
-        $builder = $this->sectionsBuilder();
-
-        if ($builder === null || ! in_array($type, $this->addableTypes(), true)) {
+        // Checked first, so a refused type never starts a tab (card 8.8 QA).
+        if ($this->sectionsBuilder() === null || ! in_array($type, $this->addableTypes(), true)) {
             Notification::make()->danger()->title('Couldn’t add that section')
                 ->body('Your app’s design doesn’t include it, or your Home already has as many as it allows.')->send();
 
             return;
         }
 
+        if ($this->activeTab !== null && $this->selectedTabId === null) {
+            $this->startEmpty();
+        }
+
+        $builder = $this->sectionsBuilder();
         $key = $builder->generateUuid();
         $items = $builder->getRawState() ?? [];
         $items[$key] = ['type' => $type, 'data' => []];

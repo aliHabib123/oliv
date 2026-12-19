@@ -12,6 +12,7 @@ use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Commerce\CachingCommerceProvider;
 use App\Services\Home\LegacyBlockConverter;
 use Database\Seeders\StarterPresetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,6 +83,11 @@ class HomeScreenTabsTest extends TestCase
      */
     private function menu(array $items): void
     {
+        // The store's answers are cached per client; a changed menu is read again.
+        if (isset($this->tenant)) {
+            CachingCommerceProvider::forget($this->tenant);
+        }
+
         $this->menuItems = array_map(fn (array $item): array => [
             'id' => 'gid://shopify/MenuItem/'.$item[2],
             'title' => $item[0],

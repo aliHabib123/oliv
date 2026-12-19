@@ -41,14 +41,22 @@ class HomeTabPublisher
 
     /**
      * Copies the draft to the published sections, after checking it again against the
-     * client's current theme (it may have changed since the draft was saved). A tab's first
-     * publish also shows it to shoppers. Returns false when there is no draft.
+     * client's current theme (it may have changed since the draft was saved). Every
+     * publish shows the tab to shoppers. Returns false when there is nothing to publish.
      *
      * @throws InvalidSectionsException
      */
     public function publish(HomeTab $tab, Theme $theme): bool
     {
         if (! $tab->hasDraft()) {
+            // Card 8.8 QA: a published tab that isn't shown (hidden before 8.8 removed "Hide tab") is shown
+            // again by publishing it.
+            if ($tab->isPublished() && ! $tab->isLive()) {
+                $tab->forceFill(['status' => 'active'])->save();
+
+                return true;
+            }
+
             return false;
         }
 
@@ -62,11 +70,9 @@ class HomeTabPublisher
             'draft_sections' => null,
             'draft_updated_at' => null,
             'published_at' => now(),
+            // Every publish shows the tab (card 8.8 QA: there is no "Hide tab" any more).
+            'status' => 'active',
         ];
-
-        if (! $tab->isPublished()) {
-            $attributes['status'] = 'active';
-        }
 
         DB::transaction(fn () => $tab->forceFill($attributes)->save());
 

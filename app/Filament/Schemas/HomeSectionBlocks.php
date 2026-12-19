@@ -622,12 +622,11 @@ class HomeSectionBlocks
     }
 
     /**
-     * @param  array<string, mixed>|null  $state
-     */
-    /**
      * Card 8.8: a section's row in the list: its name, a one-line summary of what it shows, "Hidden" when it
      * is hidden, and its schedule. Drawn in the builder item's header (icon, drag handle and the visibility
      * eye come from the builder; styles .yc-section-row* in the admin theme).
+     *
+     * @param  array<string, mixed>|null  $state
      */
     private function blockLabel(string $type, ?array $state): Htmlable
     {

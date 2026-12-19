@@ -97,15 +97,104 @@ class HomeTab extends Model
 
     /**
      * The tab's badge state in the editor: Published (shoppers see it, no changes waiting), Draft changes
-     * (changes not published yet, or never published), Not started (nothing made yet).
+     * (changes not published yet, never published, or published but not shown: publishing shows it), Not
+     * started (nothing made yet). "Published" is isLive(), the rule HomeLayoutSwitch counts by.
      */
     public function editorState(): string
     {
         return match (true) {
             $this->hasDraft() => self::STATE_DRAFT,
-            $this->isPublished() => self::STATE_PUBLISHED,
+            $this->isLive() => self::STATE_PUBLISHED,
+            $this->isPublished() => self::STATE_DRAFT,
             default => self::STATE_NOT_STARTED,
         };
+    }
+
+    /** Card 8.8 QA: shoppers see this tab: it is published and shown (status active). */
+    public function isLive(): bool
+    {
+        return $this->isPublished() && $this->status === 'active';
+    }
+
+    /** Tabs shoppers see: published and shown. */
+    public function scopeLive($query)
+    {
+        return $query->where('status', 'active')->whereNotNull('published_at');
+    }
+
+    /**
+     * Card 8.8 QA: the client's tab for each of these top-level categories, matched by collection id first
+     * (a collection renamed in Shopify keeps its id, its handle changes) and by handle second (a collection
+     * deleted and made again keeps its handle, its id changes). Each tab is used once.
+     *
+     * @param  list<array{handle: string, title?: string, gid: string|null}>  $categories
+     * @return array<string, self> category handle => tab
+     */
+    public static function forTopCategories(int $tenantId, array $categories): array
+    {
+        if ($categories === []) {
+            return [];
+        }
+
+        $tabs = self::where('tenant_id', $tenantId)->whereNotNull('category_handle')->get();
+        $byGid = $tabs->filter(fn (self $tab): bool => filled($tab->category_gid))->keyBy('category_gid');
+        $byHandle = $tabs->keyBy('category_handle');
+        $used = [];
+        $found = [];
+
+        // Ids first for every category, so a handle can't take a tab another category owns by id.
+        foreach ($categories as $category) {
+            $tab = filled($category['gid'] ?? null) ? $byGid->get($category['gid']) : null;
+
+            if ($tab !== null && ! isset($used[$tab->id])) {
+                $found[$category['handle']] = $tab;
+                $used[$tab->id] = true;
+            }
+        }
+
+        foreach ($categories as $category) {
+            $tab = $found[$category['handle']] ?? $byHandle->get($category['handle']);
+
+            if ($tab !== null && ! isset($found[$category['handle']]) && ! isset($used[$tab->id])) {
+                $found[$category['handle']] = $tab;
+                $used[$tab->id] = true;
+            }
+        }
+
+        return $found;
+    }
+
+    /** @param  array{handle: string, title?: string, gid: string|null}  $category */
+    public static function forTopCategory(int $tenantId, array $category): ?self
+    {
+        return self::forTopCategories($tenantId, [$category])[$category['handle']] ?? null;
+    }
+
+    /**
+     * Keeps the tab's category details as the store has them now (handle, id, name), so /v1/home?category=
+     * finds it. A stale tab still holding the handle gives it up (it keeps its content; staff see it).
+     *
+     * @param  array{handle: string, title?: string, gid: string|null}  $category
+     */
+    public function followCategory(array $category): void
+    {
+        if ($this->category_handle !== $category['handle']) {
+            self::where('tenant_id', $this->tenant_id)
+                ->where('category_handle', $category['handle'])
+                ->whereKeyNot($this->id)
+                ->get()
+                ->each(fn (self $stale) => $stale->forceFill(['category_handle' => $stale->category_handle.'--'.$stale->id])->save());
+        }
+
+        $this->forceFill(array_filter([
+            'category_handle' => $category['handle'],
+            'category_gid' => $category['gid'] ?? null,
+            'category_title' => $category['title'] ?? null,
+        ], fn (mixed $value): bool => filled($value)));
+
+        if ($this->isDirty()) {
+            $this->save();
+        }
     }
 
     /** Whether the tab has anything to show or copy (its draft, else its published sections). */

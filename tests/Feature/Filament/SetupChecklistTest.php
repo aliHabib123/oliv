@@ -17,8 +17,11 @@ use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Commerce\CommerceManager;
+use App\Services\Commerce\Data\Category;
 use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\StarterHome;
+use App\Services\Home\TopLevelTabs;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
@@ -33,6 +36,7 @@ use Livewire\Livewire;
 use Tests\Feature\AppAssets\AppAssetsSettingsTest;
 use Tests\Feature\Filament\Concerns\CompletesSetup;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
 
 /**
@@ -399,9 +403,14 @@ class SetupChecklistTest extends TestCase
 
     public function test_a_home_per_category_needs_every_top_level_category_published(): void
     {
-        // Card 8.8: the same rule that publishes a layout switch (HomeLayoutSwitch::contentPublished()).
-        $this->tenant->update(['home_layout_mode' => HomeLayoutMode::PerCategory]);
-        $this->settings($this->tenant, ['categories' => ['collection_ids' => ['gid://shopify/Collection/1', 'gid://shopify/Collection/2']]]);
+        // Card 8.8: the same rule and the same categories as the editor (TopLevelTabs, HomeLayoutSwitch::contentPublished()).
+        // The store's menu has Women and Men; the client also chose Kids, since removed from the store.
+        app(CommerceManager::class)->extend('fake', fn () => new FakeCommerceProvider(categories: [
+            new Category('m1', 'Women', 'gid://shopify/Collection/1', 'women'),
+            new Category('m2', 'Men', 'gid://shopify/Collection/2', 'men'),
+        ]));
+        $this->tenant->update(['home_layout_mode' => HomeLayoutMode::PerCategory, 'commerce_platform' => 'fake']);
+        $this->settings($this->tenant, ['categories' => ['collection_ids' => ['gid://shopify/Collection/1', 'gid://shopify/Collection/2', 'gid://shopify/Collection/3']]]);
         HomeTab::create(['tenant_id' => $this->tenant->id, 'is_default' => true, 'name' => 'Home', 'status' => 'active', 'sections' => []]);
         $tab = fn (string $handle, int $number, array $extra = []) => HomeTab::create(['tenant_id' => $this->tenant->id, 'category_handle' => $handle,
             'category_gid' => 'gid://shopify/Collection/'.$number, 'name' => ucfirst($handle), 'status' => 'active', 'sections' => [], ...$extra]);
@@ -411,14 +420,17 @@ class SetupChecklistTest extends TestCase
         $this->assertSame('Publish the Home screen of each top-level category.', $this->steps()['home_screen']['missing']);
 
         $tab('women', 1);
-        // A tab that is only a draft, or a category that is no longer top-level, doesn't count.
+        // A tab that is only a draft, or published but hidden, doesn't count.
         $men = $tab('men', 2, ['status' => 'inactive', 'published_at' => null]);
-        $tab('kids', 3);
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('home_screen'));
+        $men->forceFill(['published_at' => now()])->save();
         $this->assertSame(SetupStatus::ToDo, $this->stepStatus('home_screen'));
 
-        $men->forceFill(['status' => 'active', 'published_at' => now()])->save();
+        // Kids, no longer in the store, doesn't keep the step open once the store was read (the editor does).
+        $men->forceFill(['status' => 'active'])->save();
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('home_screen'));
+        app(TopLevelTabs::class)->for($this->tenant->fresh());
         $this->assertSame(SetupStatus::Done, $this->stepStatus('home_screen'));
-        $this->assertTrue(app(HomeLayoutSwitch::class)->contentPublished($this->tenant->fresh(), HomeLayoutMode::PerCategory, ['gid://shopify/Collection/1', 'gid://shopify/Collection/2']));
     }
 
     public function test_the_wizard_resumes_from_the_same_rules(): void

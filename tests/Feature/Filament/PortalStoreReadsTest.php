@@ -177,6 +177,7 @@ class PortalStoreReadsTest extends TestCase
         // No "set up your menu" hint for a store that didn't answer; set-up tabs stay reachable.
         Livewire::test(HomeScreen::class)
             ->assertSet('categoryMenuReady', true)
+            ->assertSet('storeRead', false)
             ->assertSet('categories', [['handle' => 'men', 'title' => 'Men', 'gid' => null]]);
 
         $this->assertTrue(HomeStoreHealth::isDown($this->tenant->id));

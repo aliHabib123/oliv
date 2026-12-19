@@ -74,7 +74,7 @@ class HomeLayoutSwitchTest extends TestCase
             'is_default' => $handle === null,
             'category_handle' => $handle,
             'category_title' => $handle ? ucfirst($handle) : null,
-            'category_gid' => $handle ? 'gid://shopify/Collection/'.($handle === 'women' ? 1 : 2) : null,
+            'category_gid' => $handle ? 'gid://shopify/Collection/'.(['women' => 1, 'men' => 2][$handle] ?? 9) : null,
             'name' => $handle ? ucfirst($handle) : 'Default tab',
             'status' => 'active',
             'sections' => self::sections($title),

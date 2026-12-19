@@ -42,6 +42,14 @@ trait ManagesHomeTabs
     #[Locked]
     public string $layoutMode = 'single';
 
+    /** Card 8.8 QA: the page edits the layout shoppers see now while a switch is pending (editLive()). */
+    #[Locked]
+    public bool $editingLive = false;
+
+    /** Whether the top-level categories were read from the store (false: a stand-in list during an outage). */
+    #[Locked]
+    public bool $storeRead = true;
+
     /** Category handle of the open tab; null = the Home. Changed only through selectTab(). */
     #[Locked]
     public ?string $activeTab = null;
@@ -67,13 +75,29 @@ trait ManagesHomeTabs
 
     protected function loadCategories(Tenant $tenant): void
     {
-        $this->layoutMode = HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant))->value;
+        $theme = HomeLayoutChoice::theme($tenant);
+
+        // "Edit what shoppers see now" only while a switch waits to be published.
+        $this->editingLive = $this->editingLive && app(HomeLayoutSwitch::class)->pending($tenant);
+        $this->layoutMode = ($this->editingLive ? HomeLayoutMode::served($tenant, $theme) : HomeLayoutMode::for($tenant, $theme))->value;
 
         $tabs = app(TopLevelTabs::class)->for($tenant);
 
         $this->categories = $tabs['categories'];
+        $this->storeRead = $tabs['store_read'];
         $this->categoryMenuReady = $tabs['categories'] !== [] || ! $tabs['store_read'];
         $this->activeTab = $this->showsTabs() ? $this->categories[0]['handle'] : null;
+    }
+
+    /**
+     * Card 8.8 QA: while a switch waits to be published, the client can edit the layout shoppers see now
+     * (the live Home or tabs) instead of the new one.
+     */
+    public function editLive(bool $live = true): void
+    {
+        $this->editingLive = $live;
+        $this->loadCategories($this->resolveTenant());
+        $this->openActiveTab();
     }
 
     /** Whether the page shows a tab per top-level category (and no Home of its own). */
@@ -82,13 +106,28 @@ trait ManagesHomeTabs
         return $this->layoutMode === HomeLayoutMode::PerCategory->value && $this->categories !== [];
     }
 
+    /** The Home ($handle null) or a top-level category's tab, matched by collection id, then handle. */
     protected function tabFor(?string $handle): ?HomeTab
     {
-        $query = HomeTab::where('tenant_id', $this->resolveTenant()->id);
+        if ($handle === null) {
+            return HomeTab::where('tenant_id', $this->resolveTenant()->id)->default()->first();
+        }
 
-        return $handle === null
-            ? $query->default()->first()
-            : $query->forCategory($handle)->first();
+        $category = $this->category($handle);
+
+        return $category === null ? null : HomeTab::forTopCategory($this->resolveTenant()->id, $category);
+    }
+
+    /**
+     * The Home (key '') and each top-level category's tab (key: its handle now), matched as tabFor().
+     *
+     * @return array<string, HomeTab>
+     */
+    protected function tabsByHandle(): array
+    {
+        $home = HomeTab::where('tenant_id', $this->resolveTenant()->id)->default()->first();
+
+        return [...($home ? ['' => $home] : []), ...HomeTab::forTopCategories($this->resolveTenant()->id, $this->categories)];
     }
 
     /**
@@ -126,12 +165,6 @@ trait ManagesHomeTabs
         $this->fillForm();
     }
 
-    /** @return list<string|null> collection ids of the top-level categories, for HomeLayoutSwitch */
-    protected function categoryIds(): array
-    {
-        return array_column($this->categories, 'gid');
-    }
-
     /** @return list<string> */
     protected function categoryHandles(): array
     {
@@ -146,7 +179,7 @@ trait ManagesHomeTabs
     public function tabsViewData(): array
     {
         $tenant = $this->resolveTenant();
-        $tabs = HomeTab::where('tenant_id', $tenant->id)->get()->keyBy(fn (HomeTab $tab) => $tab->category_handle ?? '');
+        $tabs = $this->tabsByHandle();
         $theme = HomeLayoutChoice::theme($tenant);
         $switch = app(HomeLayoutSwitch::class);
 
@@ -175,13 +208,15 @@ trait ManagesHomeTabs
                 'chosen' => HomeLayoutMode::from($this->layoutMode),
                 'served' => HomeLayoutMode::served($tenant, $theme),
                 'pending' => $switch->pending($tenant),
-                'published_tabs' => $switch->publishedTabs($tenant, $this->categoryIds()),
+                'published_tabs' => $switch->publishedTabs($tenant, $this->categories),
+                'editing_live' => $this->editingLive,
+                'new' => HomeLayoutMode::for($tenant, $theme),
                 'total_tabs' => count($this->categories),
                 'no_categories' => $this->layoutMode === HomeLayoutMode::PerCategory->value && $this->categories === [],
             ],
             'categoryMenuReady' => $this->categoryMenuReady,
             'presets' => Preset::query()->availableFor($tenant)->orderBy('name')->get(['id', 'name', 'preview_image']),
-            'copySources' => $this->copySources($tabs->all()),
+            'copySources' => $this->copySources($tabs),
             'previewOpen' => $this->previewOpen,
             'previewTitle' => $this->previewTitle,
             'previewSections' => $this->previewSectionsModal,
@@ -219,7 +254,7 @@ trait ManagesHomeTabs
             ->modalDescription('Pick the tab to keep as your Home screen. Your other tabs are kept as drafts and come back if you switch to tabs again. Shoppers keep seeing your tabs until you publish.')
             ->modalWidth('4xl')
             ->modalSubmitActionLabel('Switch to one Home screen')
-            ->visible(fn (): bool => $this->layoutMode === HomeLayoutMode::PerCategory->value)
+            ->visible(fn (): bool => ! $this->editingLive && $this->layoutMode === HomeLayoutMode::PerCategory->value)
             ->fillForm(fn (): array => ['keep' => $this->keepOptions()[0]['value'] ?? null])
             ->schema(fn (): array => $this->keepOptions() === []
                 ? [Text::make('None of your tabs has sections yet, so your Home screen stays as it is.')]
@@ -261,7 +296,7 @@ trait ManagesHomeTabs
                     ->label('Pick top-level categories')
                     ->url(StoreDetails::getUrl()),
             ] : [])
-            ->visible(fn (): bool => $this->layoutMode === HomeLayoutMode::Single->value)
+            ->visible(fn (): bool => ! $this->editingLive && $this->layoutMode === HomeLayoutMode::Single->value)
             ->fillForm(fn (): array => ['starts' => $this->defaultStarts()])
             ->schema(fn (): array => array_map(
                 fn (array $category): ToggleButtons => ToggleButtons::make('starts.'.$category['handle'])
@@ -293,7 +328,7 @@ trait ManagesHomeTabs
         }
 
         $tenant = $this->resolveTenant();
-        $tabs = HomeTab::where('tenant_id', $tenant->id)->get()->keyBy(fn (HomeTab $tab) => $tab->category_handle ?? '');
+        $tabs = $this->tabsByHandle();
         $preview = app(HomePreview::class);
         $options = [];
 
@@ -325,11 +360,11 @@ trait ManagesHomeTabs
     /** @return array<string, string> handle => what its tab starts with */
     private function defaultStarts(): array
     {
-        $tabs = HomeTab::where('tenant_id', $this->resolveTenant()->id)->whereNotNull('category_handle')->get()->keyBy('category_handle');
+        $tabs = $this->tabsByHandle();
         $starts = [];
 
         foreach ($this->categories as $category) {
-            $starts[$category['handle']] = HomeLayoutSwitch::defaultStart($tabs->get($category['handle']));
+            $starts[$category['handle']] = HomeLayoutSwitch::defaultStart($tabs[$category['handle']] ?? null);
         }
 
         return $starts;
@@ -484,7 +519,17 @@ trait ManagesHomeTabs
 
     private function tabTitle(HomeTab $tab): string
     {
-        return $tab->category_handle === null ? 'your Home screen' : ($this->category($tab->category_handle)['title'] ?? $tab->label());
+        if ($tab->category_handle === null) {
+            return 'your Home screen';
+        }
+
+        foreach ($this->tabsByHandle() as $handle => $matched) {
+            if ($handle !== '' && $matched->is($tab)) {
+                return $this->category($handle)['title'] ?? $tab->label();
+            }
+        }
+
+        return $tab->label();
     }
 
     private function notifyFailure(string $message): void

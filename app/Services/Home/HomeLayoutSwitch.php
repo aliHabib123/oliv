@@ -100,10 +100,10 @@ class HomeLayoutSwitch
 
             $home = HomeTab::where('tenant_id', $tenant->id)->default()->first();
             $homeSections = $home?->editorSections() ?? [];
-            $tabs = HomeTab::where('tenant_id', $tenant->id)->whereNotNull('category_handle')->get()->keyBy('category_handle');
+            $tabs = HomeTab::forTopCategories($tenant->id, $categories);
 
             foreach ($categories as $category) {
-                $tab = $tabs->get($category['handle']);
+                $tab = $tabs[$category['handle']] ?? null;
                 $start = $starts[$category['handle']] ?? self::defaultStart($tab);
 
                 $sections = match ($start) {
@@ -119,6 +119,8 @@ class HomeLayoutSwitch
 
                 if ($sections !== null) {
                     $this->fillDraft($tenant, $category, $sections);
+                } else {
+                    $tab->followCategory($category);
                 }
             }
         });
@@ -132,14 +134,15 @@ class HomeLayoutSwitch
 
     /**
      * Publishes the client's new layout when it has content to show (see the class doc). Called after the
-     * client publishes in the Home screen editor.
+     * client publishes in the Home screen editor, with their top-level categories as read from the store
+     * (never a list from a store outage: that could publish tabs early).
      *
-     * @param  list<string|null>  $categoryIds  the client's top-level categories (collection ids)
+     * @param  list<array{handle: string, title?: string, gid: string|null}>  $categories
      * @return bool whether shoppers now see a different layout
      */
-    public function publishLayout(Tenant $tenant, array $categoryIds): bool
+    public function publishLayout(Tenant $tenant, array $categories): bool
     {
-        if (! $this->pending($tenant) || ! $this->ready($tenant, $categoryIds)) {
+        if (! $this->pending($tenant) || ! $this->ready($tenant, $categories)) {
             return false;
         }
 
@@ -159,54 +162,39 @@ class HomeLayoutSwitch
     /**
      * Whether the client's chosen layout has content for shoppers (contentPublished() for their choice).
      *
-     * @param  list<string|null>  $categoryIds
+     * @param  list<array{handle: string, title?: string, gid: string|null}>  $categories
      */
-    public function ready(Tenant $tenant, array $categoryIds): bool
+    public function ready(Tenant $tenant, array $categories): bool
     {
-        return $this->contentPublished($tenant, HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant)), $categoryIds);
+        return $this->contentPublished($tenant, HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant)), $categories);
     }
 
     /**
      * The one rule for "this Home layout has published content", used to publish a switch (ready()) and by
-     * the Setup step "Publish your Home screen" (SetupChecklist): one Home: the Home is published; a Home per
-     * top-level category: every top-level category has a published tab. Without any top-level category the
-     * app shows the Home, so the Home must be published.
+     * the Setup step "Publish your Home screen" (SetupChecklist), with the same top-level categories
+     * (TopLevelTabs): one Home: the Home is published; a Home per top-level category: every top-level
+     * category has a published tab. Without any top-level category the app shows the Home, so the Home
+     * must be published. "Published" is HomeTab::isLive() (published and shown).
      *
-     * @param  list<string|null>  $categoryIds  the client's top-level categories (collection ids)
+     * @param  list<array{handle: string, title?: string, gid: string|null}>  $categories
      */
-    public function contentPublished(Tenant $tenant, HomeLayoutMode $mode, array $categoryIds): bool
+    public function contentPublished(Tenant $tenant, HomeLayoutMode $mode, array $categories): bool
     {
-        $categoryIds = self::ids($categoryIds);
-
-        if ($mode === HomeLayoutMode::Single || $categoryIds === []) {
-            return HomeTab::where('tenant_id', $tenant->id)->default()->active()->whereNotNull('published_at')->exists();
+        if ($mode === HomeLayoutMode::Single || $categories === []) {
+            return HomeTab::where('tenant_id', $tenant->id)->default()->live()->exists();
         }
 
-        return $this->publishedTabs($tenant, $categoryIds) === count($categoryIds);
+        return $this->publishedTabs($tenant, $categories) === count($categories);
     }
 
     /**
-     * How many of these top-level categories have a published tab.
+     * How many of these top-level categories have a published tab (matched as HomeTab::forTopCategories()).
      *
-     * @param  list<string|null>  $categoryIds  collection ids
+     * @param  list<array{handle: string, title?: string, gid: string|null}>  $categories
      */
-    public function publishedTabs(Tenant $tenant, array $categoryIds): int
+    public function publishedTabs(Tenant $tenant, array $categories): int
     {
-        return HomeTab::where('tenant_id', $tenant->id)
-            ->whereIn('category_gid', self::ids($categoryIds))
-            ->active()
-            ->whereNotNull('published_at')
-            ->distinct()
-            ->count('category_gid');
-    }
-
-    /**
-     * @param  list<string|null>  $ids
-     * @return list<string>
-     */
-    private static function ids(array $ids): array
-    {
-        return array_values(array_unique(array_filter($ids, fn (mixed $id): bool => is_string($id) && $id !== '')));
+        return count(array_filter(HomeTab::forTopCategories($tenant->id, $categories), fn (HomeTab $tab): bool => $tab->isLive()));
     }
 
     /**
@@ -218,11 +206,16 @@ class HomeLayoutSwitch
      */
     public function fillDraft(Tenant $tenant, ?array $category, array $sections): HomeTab
     {
-        $query = HomeTab::where('tenant_id', $tenant->id);
-        $tab = $category === null ? $query->default()->first() : $query->forCategory($category['handle'])->first();
+        $tab = $category === null
+            ? HomeTab::where('tenant_id', $tenant->id)->default()->first()
+            : HomeTab::forTopCategory($tenant->id, $category);
         $sections = array_values($sections);
 
         if ($tab !== null) {
+            if ($category !== null) {
+                $tab->followCategory($category);
+            }
+
             // A draft equal to what shoppers see is no change.
             $unchanged = $tab->isPublished() && $tab->editedInV2() && $sections === array_values($tab->sections ?? []);
 

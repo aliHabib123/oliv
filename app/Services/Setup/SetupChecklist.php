@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Rules\AppImage;
 use App\Services\Home\HomeLayoutChoice;
 use App\Services\Home\HomeLayoutSwitch;
+use App\Services\Home\TopLevelTabs;
 use Illuminate\Support\Arr;
 
 /**
@@ -170,25 +171,27 @@ class SetupChecklist
             'store_details' => $this->storeDetails($tenant, $config),
             'payments' => $this->payments($tenant),
             'firebase' => $this->firebase($tenant),
-            'home_screen' => $this->homeScreen($tenant, $config),
+            'home_screen' => $this->homeScreen($tenant),
         ];
     }
 
     /**
      * Card 8.8: the Home layout has published content, by the same rule that publishes a layout switch
      * (HomeLayoutSwitch::contentPublished()): one Home: the Home is published; a Home per top-level
-     * category: every top-level category the client chose has a published tab.
+     * category: every top-level category (TopLevelTabs, as the editor shows them) has a published tab.
      *
      * @return array{0: SetupStatus, 1: string}
      */
-    private function homeScreen(Tenant $tenant, array $config): array
+    private function homeScreen(Tenant $tenant): array
     {
         $mode = HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant));
-        $categoryIds = (array) Arr::get($config, 'categories.collection_ids', []);
-        $tabs = $mode === HomeLayoutMode::PerCategory && $categoryIds !== [];
+        // The same top-level categories the editor shows (a collection removed from the store doesn't count).
+        // Without calling the store: this runs after every save that can finish a step.
+        $categories = $mode === HomeLayoutMode::PerCategory ? app(TopLevelTabs::class)->known($tenant) : [];
+        $tabs = $categories !== [];
 
         return [
-            app(HomeLayoutSwitch::class)->contentPublished($tenant, $mode, $categoryIds) ? SetupStatus::Done : SetupStatus::ToDo,
+            app(HomeLayoutSwitch::class)->contentPublished($tenant, $mode, $categories) ? SetupStatus::Done : SetupStatus::ToDo,
             $tabs ? 'Publish the Home screen of each top-level category.' : 'Publish your Home screen.',
         ];
     }

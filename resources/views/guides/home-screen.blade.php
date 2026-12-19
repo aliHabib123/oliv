@@ -7,7 +7,7 @@
     <li>With one Home screen there are no tabs: you edit the one Home every shopper sees.</li>
     <li>With a Home screen for each top-level category, there is a tab for each of your top-level categories, in your order. Each tab says whether it is <strong>Published</strong>, has <strong>Draft changes</strong>, or is <strong>Not started</strong>. Start a tab from a template, copy another Home screen, or start empty. You pick your top-level categories in <strong>Settings &rsaquo; Store details &rsaquo; Top-level categories</strong>.</li>
     <li>To switch, press <strong>Change</strong>. Going to one Home screen, you pick the tab to keep as your Home; your other tabs are kept and come back if you switch to tabs again. Going to tabs, you choose for each tab to copy your current Home or start from the template.</li>
-    <li>A switch is a draft. Shoppers keep seeing your current layout until you publish: your one Home screen once it is published, or your tabs once every tab is published.</li>
+    <li>A switch is a draft. Shoppers keep seeing your current layout until you publish: your one Home screen once it is published, or your tabs once every tab is published. Meanwhile, <strong>Edit what shoppers see now</strong> opens the layout shoppers still see, so you can keep it up to date.</li>
 </ol>
 <x-guide.screenshot label="The Home layout line and the tabs, one for each top-level category" />
 
@@ -15,7 +15,7 @@
 <ol>
     <li>Your sections are listed as rows: what each one is and a line on what it shows. Click a row to open its fields right there.</li>
     <li>Press <strong>Add section</strong> to pick a new one from the gallery: banners, products, categories and text. It only shows the kinds of sections your app’s design can use.</li>
-    <li>Drag a row by its handle to change the order. The eye hides a section from shoppers without deleting it.</li>
+    <li>Drag a row by its handle, or use its up and down arrows, to change the order. The eye hides a section from shoppers without deleting it.</li>
     <li>The phone next to the editor shows your whole Home as the app draws it, and moves to the section you are editing. <strong>Preview at</strong> under the phone shows it at a later date, for scheduled sections.</li>
     <li>A Home screen with no sections offers <strong>Start from template</strong> or <strong>Add your first section</strong>.</li>
 </ol>

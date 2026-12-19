@@ -6,6 +6,7 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Services\Categories\StoreCategories;
 use App\Services\CategorySyncService;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Card 8.8: the Home screen tabs a client has with "A Home screen for each top-level category": one per
@@ -13,8 +14,9 @@ use App\Services\CategorySyncService;
  * named as shoppers see the category, never by its collection handle.
  *
  * The store's category menu is what the app shows; the client's saved choice (StoreCategories::selection())
- * orders it and leaves out anything they didn't choose. When the store can't be read, the tabs come from
- * the client's saved tabs for their chosen categories. Tabs of categories that are no longer top-level
+ * orders it and leaves out anything they didn't choose. When the store can't be read, the last list read
+ * from it stands in, else the client's saved tabs for their chosen categories. The Setup step counts the
+ * same list without calling the store (known()), so the editor and Setup agree (card 8.8 QA). Tabs of categories that are no longer top-level
  * aren't listed; their content is kept (staff see it on the Client page).
  */
 class TopLevelTabs
@@ -47,7 +49,10 @@ class TopLevelTabs
             ->get(['category_handle', 'category_title', 'category_gid']);
 
         if ($menu === null) {
-            return ['categories' => $this->fromSavedTabs($saved->all(), $chosen), 'store_read' => false];
+            // The last list read from the store, else the client's saved tabs of their chosen categories.
+            $last = Cache::get(self::cacheKey($tenant->id));
+
+            return ['categories' => is_array($last) ? $last : $this->fromSavedTabs($saved->all(), $chosen), 'store_read' => false];
         }
 
         $titles = $saved->pluck('category_title', 'category_handle');
@@ -57,7 +62,42 @@ class TopLevelTabs
             'gid' => $category['gid'] ?? null,
         ], $menu);
 
-        return ['categories' => $this->inChosenOrder($menu, $chosen), 'store_read' => true];
+        $categories = $this->inChosenOrder($menu, $chosen);
+        Cache::put(self::cacheKey($tenant->id), $categories, self::LAST_READ_TTL);
+
+        return ['categories' => $categories, 'store_read' => true];
+    }
+
+    /**
+     * The top-level categories without calling the store, for checks that run on every save (the Setup
+     * step): the last list read from the store (the editor reads it), else the client's chosen categories
+     * with the details of their saved tabs.
+     *
+     * @return list<array{handle: string, title: string, gid: string|null}>
+     */
+    public function known(Tenant $tenant): array
+    {
+        $last = Cache::get(self::cacheKey($tenant->id));
+
+        if (is_array($last)) {
+            return $last;
+        }
+
+        $saved = HomeTab::where('tenant_id', $tenant->id)->whereNotNull('category_gid')->get()->keyBy('category_gid');
+
+        return array_values(array_map(fn (string $gid): array => [
+            'handle' => (string) ($saved->get($gid)?->category_handle ?? $gid),
+            'title' => self::title($saved->get($gid)?->category_title, null),
+            'gid' => $gid,
+        ], array_values(array_unique(array_filter($this->storeCategories->selection($tenant), 'is_string')))));
+    }
+
+    /** How long the last list read from the store stands in while the store can't be read. */
+    public const LAST_READ_TTL = 7 * 24 * 3600;
+
+    private static function cacheKey(int $tenantId): string
+    {
+        return "top-level-tabs:{$tenantId}";
     }
 
     /**

@@ -137,7 +137,7 @@ final class LandingPageActions
     }
 
     /**
-     * "Linked from Home screen: Default tab. Links to it stop working." or the general line.
+     * "Linked from Home screen: Home. Links to it stop working." or the general line.
      */
     public static function linksNote(LandingPage $record, string $effect): string
     {
