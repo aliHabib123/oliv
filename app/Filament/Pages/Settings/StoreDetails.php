@@ -3,7 +3,9 @@
 namespace App\Filament\Pages\Settings;
 
 use App\Enums\ShopifyConnectionState;
+use App\Filament\Contracts\EditsOneLanguageAtATime;
 use App\Filament\Forms\Components\LocalizedTextInput;
+use App\Filament\Pages\Concerns\EditsInLanguages;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Schemas\ShopifyConnection;
 use App\Filament\Schemas\StoreReset;
@@ -33,8 +35,10 @@ use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
-class StoreDetails extends AppConfigurationPage
+class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATime
 {
+    use EditsInLanguages;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
 
     protected static ?string $navigationLabel = 'Store details';
@@ -208,6 +212,8 @@ class StoreDetails extends AppConfigurationPage
                 Section::make('Delivery')
                     ->description('A short line under the app header, e.g. "Delivery in 60 minutes". Leave it empty to hide it.')
                     ->schema([
+                        // Card 9.4: the line in one language at a time.
+                        $this->editingLanguageSwitch(),
                         LocalizedTextInput::make('store.delivery_eta_text')
                             ->label('Delivery time')
                             ->maxLength(60)
@@ -476,5 +482,13 @@ class StoreDetails extends AppConfigurationPage
                 $layout,
             ),
         ];
+    }
+
+    /** Card 9.4: the client whose languages the "Editing:" switch offers. */
+    protected function languagesClient(): ?Tenant
+    {
+        $tenant = auth()->user()?->tenant;
+
+        return $tenant instanceof Tenant ? $tenant : null;
     }
 }

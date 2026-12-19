@@ -321,7 +321,7 @@ class InAppMessagesTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('purple', $html);
         $page->assertSee('Winter sale')->assertSee('Up to 50% off')->assertSee('Shop now');
 
-        $page->call('setLocale', 'ar')->assertSee('تخفيضات')->assertSee('dir="rtl"', false);
+        $page->call('setEditingLanguage', 'ar')->assertSee('تخفيضات')->assertSee('dir="rtl"', false);
 
         foreach (array_reverse(array_keys(InAppMessage::TYPES)) as $type) {
             $page->call('chooseType', $type)->assertSee('data-inapp-preview="'.$type.'"', false);

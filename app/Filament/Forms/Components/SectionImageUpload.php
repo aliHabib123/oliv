@@ -228,11 +228,16 @@ class SectionImageUpload extends Component
 
     /**
      * Number of items in the list this image's item belongs to (e.g. banners in a banner
-     * grid row), read from the form state; 0 when it can't be told.
+     * grid row), read from the form state; 0 when it can't be told. $levelsUp: how far the item is above
+     * this image's container (1 for a picture per language, which sits in the item's image_by_language).
      */
-    public function siblingCount(): int
+    public function siblingCount(int $levelsUp = 0): int
     {
         $path = $this->getContainer()->getStatePath();
+
+        for ($i = 0; $i < $levelsUp && str_contains($path, '.'); $i++) {
+            $path = substr($path, 0, strrpos($path, '.'));
+        }
 
         if (! str_contains($path, '.')) {
             return 0;

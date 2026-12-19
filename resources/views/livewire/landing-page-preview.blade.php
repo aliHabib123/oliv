@@ -136,6 +136,11 @@
     <div class="yc-preview-toolbar">
         <span class="yc-preview-caption">{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
 
-        @include('livewire.partials.preview-languages')
+        {{-- Card 9.4: in the editor the phone follows the "Editing:" switch. --}}
+        @if ($followsEditor)
+            @include('livewire.partials.preview-language-shown')
+        @else
+            @include('livewire.partials.preview-languages')
+        @endif
     </div>
 </div>

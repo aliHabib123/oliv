@@ -4,11 +4,15 @@ namespace App\Filament\Forms\Components;
 
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
+use App\Services\EditingLanguage;
 use App\Support\LocalizedText;
 use Closure;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\Str;
 
 /**
  * Text shoppers read, one input per language of the client being edited (card 3.18), labelled with
@@ -18,6 +22,10 @@ use Filament\Schemas\Components\Component;
  *
  * The client is the one given with tenant(), else the form's record when it is a client, else the
  * signed-in client user's own; without one, English only.
+ *
+ * Card 9.4: on a page with the "Editing:" switch (EditsOneLanguageAtATime) only the picked language's input
+ * shows, labelled just "Title", with the default language's text as its placeholder; the other inputs stay
+ * in the form, hidden, so their text is validated and saved as before. A hidden input with an error shows.
  *
  * State is keyed by language code; it saves as the contract localized_text (LocalizedText: empty
  * languages left out), or null when every language is empty. Text stored in a language the client
@@ -42,6 +50,10 @@ class LocalizedTextInput extends Component
 
     protected Tenant|Closure|null $tenant = null;
 
+    protected string|Closure|null $requiredLanguage = null;
+
+    protected ?Closure $configureInput = null;
+
     final public function __construct(string $name)
     {
         $this->statePath($name);
@@ -61,7 +73,8 @@ class LocalizedTextInput extends Component
         parent::setUp();
 
         // Closures get the component they run for (repeater items work on copies), not this one.
-        $this->columns(fn (self $component): array => count($component->languages()) > 1 ? ['default' => 1, 'sm' => 2] : ['default' => 1]);
+        // Card 9.4: on a page with the "Editing:" switch the inputs stack, and only the picked language's shows.
+        $this->columns(fn (self $component): array => count($component->languages()) > 1 && EditingLanguage::of($component) === null ? ['default' => 1, 'sm' => 2] : ['default' => 1]);
         $this->columnSpanFull();
 
         $this->schema(fn (self $component): array => $component->inputs());
@@ -102,6 +115,37 @@ class LocalizedTextInput extends Component
         $this->maxLength = $length;
 
         return $this;
+    }
+
+    /**
+     * The language whose input is required (with required()), e.g. the one a push goes to; the client's
+     * default language when it gives null or one the client doesn't have.
+     */
+    public function requiredLanguage(string|Closure|null $language): static
+    {
+        $this->requiredLanguage = $language;
+
+        return $this;
+    }
+
+    /**
+     * Extra settings for each language's input (counters, help): called with the input, its language and
+     * whether it is the default one.
+     *
+     * @param  Closure(TextInput|Textarea, string, bool): (TextInput|Textarea|null)  $callback
+     */
+    public function configureInputUsing(Closure $callback): static
+    {
+        $this->configureInput = $callback;
+
+        return $this;
+    }
+
+    private function requiredCode(string $default): string
+    {
+        $code = $this->evaluate($this->requiredLanguage);
+
+        return is_string($code) && in_array($code, array_column($this->languages(), 'code'), true) ? $code : $default;
     }
 
     /** The client whose languages the inputs are for. */
@@ -187,23 +231,38 @@ class LocalizedTextInput extends Component
 
         foreach ($codes as $code) {
             $input = $this->input($code)
-                ->label(self::inputLabel($this->label, $languages, $code))
+                // Card 9.4: with the switch, the picked language's input is just "Title"; the others are hidden
+                // and named with their language when an error shows them ("Title (English)").
+                ->label(fn (Field $component): string => EditingLanguage::of($component) === $code ? $this->label : self::inputLabel($this->label, $languages, $code))
+                ->extraFieldWrapperAttributes(fn (Field $component): array => self::languageWrapper($component, $code))
                 ->extraInputAttributes(['dir' => ClientLanguages::direction($code), 'lang' => $code]);
+
+            if ($code !== $default) {
+                // The default language's text, to translate from.
+                $input->placeholder(fn (Field $component, Get $get): ?string => EditingLanguage::of($component) !== null && is_string($text = $get($default)) && trim($text) !== ''
+                    ? Str::limit(trim($text), 120)
+                    : null);
+            }
 
             if ($this->isLiveOnBlur) {
                 $input->live(onBlur: true);
             }
 
-            if ($code === $default) {
-                $input->required($this->isRequired);
+            // The required language is the default one, unless requiredLanguage() names another (a push to one language).
+            $input->required(fn (): bool => $this->isRequired && $this->requiredCode($default) === $code);
 
+            if ($code === $default) {
                 if ($others !== [] && ! $this->isRequired) {
                     // Text in another language needs the default one too: the app falls back to it.
-                    $input->requiredWith($others)
+                    $input->requiredWith(fn (): array => $this->requiredCode($default) === $default ? $others : [])
                         ->validationMessages(['required_with' => "Add this text in {$defaultName} too."]);
                 }
             } else {
-                $input->hint('Optional');
+                $input->hint(fn (): ?string => $this->isRequired && $this->requiredCode($default) === $code ? null : 'Optional');
+            }
+
+            if ($this->configureInput !== null) {
+                $input = ($this->configureInput)($input, $code, $code === $default) ?? $input;
             }
 
             $inputs[] = $input;
@@ -244,6 +303,23 @@ class LocalizedTextInput extends Component
         }
 
         return [...$ordered, ...array_diff_key($state ?? [], $ordered), ...array_diff_key($raw, array_flip($codes))];
+    }
+
+    /**
+     * Card 9.4: the wrapper of one language's input on a page with the "Editing:" switch: marked with its
+     * language, and hidden (theme.css .yc-lang-off) unless it is the language being edited or shows an error.
+     *
+     * @return array<string, string>
+     */
+    public static function languageWrapper(Component $component, string $code): array
+    {
+        $editing = EditingLanguage::of($component);
+
+        if ($editing === null) {
+            return [];
+        }
+
+        return ['data-yc-lang' => $code, 'class' => $editing === $code ? 'yc-lang-field' : 'yc-lang-field yc-lang-off'];
     }
 
     private function input(string $language): TextInput|Textarea

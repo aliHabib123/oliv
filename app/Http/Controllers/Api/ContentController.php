@@ -196,6 +196,7 @@ class ContentController extends Controller
                     items: new OA\Items(
                         properties: [
                             new OA\Property(property: 'image', type: 'object', description: '{url, ratio}; single_hero and carousel; optional on benefits'),
+                            new OA\Property(property: 'image_by_language', type: 'object', description: 'Optional (card 9.4): {code: {url, ratio}}, the picture for some languages; show the shopper\'s, else image'),
                             new OA\Property(property: 'title', type: 'object', description: '{en, ar|null}'),
                             new OA\Property(property: 'text', type: 'object', description: '{en, ar|null}'),
                             new OA\Property(property: 'button_label', type: 'object', description: '{en, ar|null}; single_hero only'),

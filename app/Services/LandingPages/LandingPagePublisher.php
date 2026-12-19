@@ -223,6 +223,21 @@ class LandingPagePublisher
             unset($banner['image']);
         }
 
+        // Card 9.4: the banner's pictures per language, at the banner ratio, only next to its picture.
+        $pictures = [];
+
+        foreach (isset($banner['image']) && is_array($banner[StoredImage::PICTURES_BY_LANGUAGE] ?? null) ? $banner[StoredImage::PICTURES_BY_LANGUAGE] : [] as $code => $picture) {
+            if (is_string($code) && is_array($picture) && is_string($picture['url'] ?? null) && trim($picture['url']) !== '') {
+                $pictures[$code] = ['url' => StoredImage::toPath(trim($picture['url'])), 'ratio' => 'banner'];
+            }
+        }
+
+        unset($banner[StoredImage::PICTURES_BY_LANGUAGE]);
+
+        if ($pictures !== []) {
+            $banner = ['image' => $banner['image'], StoredImage::PICTURES_BY_LANGUAGE => $pictures] + $banner;
+        }
+
         if (is_array($banner['cta'] ?? null)) {
             $label = LocalizedText::clean($banner['cta']['label'] ?? null);
             $link = is_array($banner['cta']['link'] ?? null) ? $banner['cta']['link'] : null;

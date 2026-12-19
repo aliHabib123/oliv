@@ -81,7 +81,7 @@ class InAppMessage extends Model
     public const IMAGE_DIRECTORY = 'in-app-messages';
 
     protected $fillable = [
-        'tenant_id', 'type', 'title', 'message', 'image', 'button_label', 'link',
+        'tenant_id', 'type', 'title', 'message', 'image', 'image_by_language', 'button_label', 'link',
         'audience', 'audience_language', 'countries', 'frequency', 'active', 'starts_at', 'ends_at',
     ];
 
@@ -89,6 +89,8 @@ class InAppMessage extends Model
         'title' => 'array',
         'message' => 'array',
         'image' => 'array',
+        // Card 9.4: {code: {url, ratio}}, the picture for some languages; null when none.
+        'image_by_language' => 'array',
         'button_label' => 'array',
         'link' => 'array',
         // Card 9.3: the countries it shows in (CountryTargeting); null is all countries.
@@ -102,17 +104,21 @@ class InAppMessage extends Model
     {
         // Card 8.10: a replaced or deleted message's picture goes too, unless another message uses it.
         static::updated(function (InAppMessage $message): void {
-            if ($message->wasChanged('image')) {
-                $old = json_decode((string) $message->getRawOriginal('image'), true);
-                $new = $message->image['url'] ?? null;
+            if ($message->wasChanged('image') || $message->wasChanged('image_by_language')) {
+                $old = self::picturePaths(json_decode((string) $message->getRawOriginal('image'), true), json_decode((string) $message->getRawOriginal('image_by_language'), true));
+                $new = self::picturePaths($message->image, $message->image_by_language);
 
-                if (is_array($old) && ($old['url'] ?? null) !== $new) {
-                    self::deletePictureIfUnused($old['url'] ?? null);
+                foreach (array_diff($old, $new) as $path) {
+                    self::deletePictureIfUnused($path);
                 }
             }
         });
 
-        static::deleted(fn (InAppMessage $message) => self::deletePictureIfUnused($message->image['url'] ?? null));
+        static::deleted(function (InAppMessage $message): void {
+            foreach (self::picturePaths($message->image, $message->image_by_language) as $path) {
+                self::deletePictureIfUnused($path);
+            }
+        });
     }
 
     public function tenant(): BelongsTo
@@ -177,9 +183,57 @@ class InAppMessage extends Model
             return;
         }
 
-        if (! self::query()->where('image->url', $path)->exists()) {
+        // Pictures per language sit under language codes; their file names are unique (ULIDs).
+        $inUse = self::query()
+            ->where(fn (Builder $query) => $query->where('image->url', $path)->orWhere('image_by_language', 'like', '%'.basename($path).'%'))
+            ->exists();
+
+        if (! $inUse) {
             Storage::disk(StoredImage::DISK)->delete($path);
         }
+    }
+
+    /**
+     * Card 9.4: every picture file a message uses (its picture and its pictures per language).
+     *
+     * @return list<string>
+     */
+    public static function picturePaths(mixed $image, mixed $byLanguage): array
+    {
+        $paths = [];
+
+        foreach ([$image, ...(is_array($byLanguage) ? array_values($byLanguage) : [])] as $picture) {
+            if (is_array($picture) && is_string($picture['url'] ?? null) && $picture['url'] !== '') {
+                $paths[] = $picture['url'];
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    /**
+     * Card 9.4: the pictures per language with their full address ({code: {url, ratio}}), or null when there
+     * are none or the message has no picture (the app falls back to it).
+     *
+     * @return array<string, array{url: string, ratio: string}>|null
+     */
+    public function picturesForApp(): ?array
+    {
+        if ($this->imageForApp() === null || ! is_array($this->image_by_language)) {
+            return null;
+        }
+
+        $pictures = [];
+
+        foreach ($this->image_by_language as $code => $picture) {
+            $url = is_array($picture) ? StoredImage::url($picture['url'] ?? null) : null;
+
+            if (is_string($code) && $url !== null) {
+                $pictures[$code] = ['url' => $url, 'ratio' => (string) ($picture['ratio'] ?? self::RATIO_NAMES[$this->type] ?? 'square')];
+            }
+        }
+
+        return $pictures === [] ? null : $pictures;
     }
 
     /** The contract image with its full address, or null. */

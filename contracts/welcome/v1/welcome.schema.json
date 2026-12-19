@@ -46,6 +46,10 @@
     },
     "text": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" },
     "image": { "$ref": "../../sections/v1/common.schema.json#/$defs/image" },
+    "image_by_language": {
+      "description": "Added in card 9.4 (optional): the screen's picture for some languages (sections v1 image_by_language). The app shows the shopper's language's picture, else image.",
+      "$ref": "../../sections/v1/common.schema.json#/$defs/image_by_language"
+    },
     "icon_key": {
       "description": "A built-in icon. truck = delivery, return = returns/exchanges, secure = secure payment, wallet = cash on delivery / instalments, gift = gifts/rewards, star = quality, support = customer support, clock = fast service, tag = prices/deals, leaf = fresh/natural, heart = care, check = anything else (the default).",
       "type": "string",
@@ -58,6 +62,7 @@
       "additionalProperties": false,
       "properties": {
         "image": { "$ref": "#/$defs/image" },
+        "image_by_language": { "$ref": "#/$defs/image_by_language" },
         "title": { "$ref": "#/$defs/text" },
         "text": { "$ref": "#/$defs/text" },
         "button_label": { "$ref": "#/$defs/text" }
@@ -70,6 +75,7 @@
       "additionalProperties": false,
       "properties": {
         "image": { "$ref": "#/$defs/image" },
+        "image_by_language": { "$ref": "#/$defs/image_by_language" },
         "title": { "$ref": "#/$defs/text" },
         "text": { "$ref": "#/$defs/text" }
       }
@@ -81,6 +87,7 @@
       "additionalProperties": false,
       "properties": {
         "image": { "$ref": "#/$defs/image" },
+        "image_by_language": { "$ref": "#/$defs/image_by_language" },
         "title": { "$ref": "#/$defs/text" },
         "text": { "$ref": "#/$defs/text" },
         "items": {

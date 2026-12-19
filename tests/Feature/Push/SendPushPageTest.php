@@ -128,7 +128,7 @@ class SendPushPageTest extends TestCase
         $this->actingAs($this->owner);
 
         return Livewire::test(SendNotification::class)
-            ->fillForm($form + ['title' => 'Hello', 'message' => 'Sale today'])
+            ->fillForm($form + ['title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale today']])
             ->call('send');
     }
 

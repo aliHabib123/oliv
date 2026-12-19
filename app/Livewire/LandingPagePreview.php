@@ -10,6 +10,7 @@ use App\Services\ClientLanguages;
 use App\Services\Commerce\Data\CommerceContext;
 use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductSort;
+use App\Services\EditingLanguage;
 use App\Services\Home\CatalogLookup;
 use App\Services\Home\HomePreview;
 use App\Services\Home\HomeStoreHealth;
@@ -76,7 +77,8 @@ class LandingPagePreview extends Component
     {
         $this->content = $content;
         $this->followsEditor = $followsEditor;
-        $this->locale = ($tenant = $this->tenant()) ? $tenant->defaultLanguage() : $this->locale;
+        // Card 9.4: in an editor the phone shows the language being edited (the "Editing:" switch).
+        $this->locale = ($tenant = $this->tenant()) ? ($this->followsEditor ? EditingLanguage::current($tenant) : $tenant->defaultLanguage()) : $this->locale;
     }
 
     #[On(self::EVENT)]
@@ -84,6 +86,15 @@ class LandingPagePreview extends Component
     {
         if ($this->followsEditor) {
             $this->content = $content;
+        }
+    }
+
+    /** Card 9.4: the editor's "Editing:" switch changed language. */
+    #[On(EditingLanguage::EVENT)]
+    public function followEditingLanguage(string $language = ''): void
+    {
+        if ($this->followsEditor) {
+            $this->setLocale($language);
         }
     }
 
@@ -123,7 +134,8 @@ class LandingPagePreview extends Component
 
         $banner = is_array($this->content['banner'] ?? null) ? $this->content['banner'] : [];
         $banner = [
-            'image' => HomePreview::image($banner['image'] ?? null),
+            // Card 9.4: the banner's picture for the language shown, else its picture.
+            'image' => HomePreview::picture($banner, $locale),
             'title' => $t($banner['title'] ?? null),
             'text' => $t($banner['text'] ?? null),
             'cta' => $t(is_array($banner['cta'] ?? null) ? ($banner['cta']['label'] ?? null) : null),

@@ -119,7 +119,7 @@ class SettingsPagesTest extends TestCase
         $this->actingAs($this->makeClient($this->tenant));
 
         $this->get('/admin/branding')->assertOk()->assertSee('App name')->assertDontSee('Theme');
-        $this->get('/admin/store-details')->assertOk()->assertSee('WhatsApp number')->assertSee('Privacy policy')->assertSee('Terms and conditions')->assertSee('FAQ')->assertSee('Contact us')->assertSee('Delivery time (English)');
+        $this->get('/admin/store-details')->assertOk()->assertSee('WhatsApp number')->assertSee('Privacy policy')->assertSee('Terms and conditions')->assertSee('FAQ')->assertSee('Contact us')->assertSee('Editing:')->assertSee('Delivery time');
         $this->get('/admin/checkout-options')->assertOk()->assertSee('Shipping promise')->assertSee('Offer Tabby')->assertSee('Minimum order')->assertSee('Free delivery from');
     }
 

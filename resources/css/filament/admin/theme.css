@@ -390,6 +390,161 @@
         gap: 0.5rem;
     }
 
+    /* ---------- Editing in several languages (card 9.4) ---------- */
+
+    /* "Editing: English | العربية | Français", under Save / Publish in the sticky bar. */
+    .yc-editing-language {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.5rem;
+        font-size: 0.75rem;
+    }
+
+    .yc-editing-language-label {
+        font-weight: 600;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    .yc-editing-language-tabs {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 0.125rem;
+        padding: 0.125rem;
+        border-radius: 9999px;
+        background-color: var(--color-white);
+        box-shadow: var(--yc-shadow-card);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.06);
+            box-shadow: none;
+        }
+    }
+
+    .yc-editing-language-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-weight: 500;
+        color: var(--color-gray-600);
+
+        &:hover {
+            background-color: var(--yc-light-blue);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--yc-blue-strong);
+            outline-offset: 1px;
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+
+            &:hover {
+                background-color: rgb(255 255 255 / 0.08);
+            }
+        }
+    }
+
+    .yc-editing-language-on,
+    .yc-editing-language-on:hover {
+        background-color: var(--yc-navy);
+        color: var(--color-white);
+
+        &:where(.dark, .dark *) {
+            background-color: var(--yc-blue);
+            color: var(--yc-navy);
+        }
+    }
+
+    .yc-editing-language-default,
+    .yc-editing-language-missing {
+        padding: 0 0.375rem;
+        border-radius: 9999px;
+        font-size: 0.625rem;
+        font-weight: 600;
+        line-height: 1rem;
+    }
+
+    .yc-editing-language-default {
+        background-color: rgb(91 195 245 / 0.18);
+        color: #00334e;
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    .yc-editing-language-on .yc-editing-language-default {
+        background-color: rgb(255 255 255 / 0.2);
+        color: inherit;
+    }
+
+    .yc-editing-language-missing {
+        background-color: var(--color-warning-100);
+        color: var(--color-warning-800);
+
+        &:where(.dark, .dark *) {
+            background-color: color-mix(in oklab, var(--color-warning-500) 20%, transparent);
+            color: var(--color-warning-300);
+        }
+    }
+
+    /* On the picked language (light blue in dark mode) the count sits on navy, so it stays readable. */
+    .yc-editing-language-on .yc-editing-language-missing:where(.dark, .dark *) {
+        background-color: var(--yc-navy);
+        color: var(--color-warning-300);
+    }
+
+    .yc-editing-language-copy {
+        font-weight: 600;
+        color: #007ec1;
+
+        &:hover {
+            text-decoration: underline;
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    /*
+     * Only the language being edited shows; the other languages' inputs and pictures stay in the form (and are
+     * saved as they are), hidden. One with an error shows, so it can be fixed.
+     */
+    .yc-lang-off:not(:has(.fi-fo-field-wrp-error-message)),
+    .fi-grid-col:has(> .yc-lang-off):not(:has(.fi-fo-field-wrp-error-message)) {
+        display: none;
+    }
+
+    /* A row with text missing in the language being edited. */
+    .yc-missing-dot {
+        display: inline-block;
+        width: 0.5rem;
+        height: 0.5rem;
+        margin-inline-start: 0.375rem;
+        border-radius: 9999px;
+        background-color: var(--color-warning-500);
+        vertical-align: middle;
+    }
+
+    /* Under a phone that follows the switch: the language it shows. */
+    .yc-preview-language-shown {
+        font-size: 0.75rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
     /* The bar's Preview button opens the phone sheet on small screens; wider, the phone is always beside the form. */
     @media (min-width: 1024px) {
         .fi-btn.yc-editor-preview-action {

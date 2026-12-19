@@ -34,7 +34,8 @@ class WelcomePreview
         );
 
         $screens = array_map(fn (array $item): array => [
-            'image' => HomePreview::image($item['image'] ?? null),
+            // Card 9.4: the screen's picture for the language shown, else its image.
+            'image' => HomePreview::picture($item, $locale),
             'title' => $t($item['title'] ?? null),
             'text' => $t($item['text'] ?? null),
             'button' => $t($item['button_label'] ?? null),

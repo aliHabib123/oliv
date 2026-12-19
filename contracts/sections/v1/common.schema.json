@@ -26,6 +26,13 @@
         "alt": { "$ref": "#/$defs/localized_text" }
       }
     },
+    "image_by_language": {
+      "description": "Added in card 9.4 (optional, next to an image): pictures for some of the client's languages, keyed by language code, e.g. {\"ar\": {\"url\": ..., \"ratio\": \"hero\"}}. Each has the same ratio as the image beside it. The app shows the picture for the shopper's language (the same language it picks text in), else the image beside it. Never has the client's default language; absent when there are none.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/language_code" },
+      "additionalProperties": { "$ref": "#/$defs/image" }
+    },
     "ratio_name": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$"

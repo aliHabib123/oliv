@@ -149,7 +149,7 @@ class HomePreview
             ],
             'hero' => [
                 'slides' => array_map(fn (array $slide): array => [
-                    'image' => self::image($slide['image'] ?? null),
+                    'image' => self::picture($slide, $locale),
                     'badge' => $t($slide['badge'] ?? null),
                     'title' => $t($slide['title'] ?? null),
                     'subtitle' => $t($slide['subtitle'] ?? null),
@@ -173,21 +173,21 @@ class HomePreview
                 'label_style' => $choice('label_style', ['none', 'below', 'bar'], 'below'),
                 'items' => array_map(fn (array $item): array => [
                     'title' => $t($item['title'] ?? null),
-                    'image' => self::image($item['image'] ?? null),
+                    'image' => self::picture($item, $locale),
                 ], array_slice(self::list($props['items'] ?? null), 0, 20)),
             ],
             'banner_grid' => [
                 'title' => $t($props['title'] ?? null),
                 'see_all' => is_array($props['see_all'] ?? null) && filled($props['see_all']['type'] ?? null),
                 'gap' => $choice('gap', ['none', 'xs', 'sm', 'md'], 'sm'),
-                'rows' => array_map(function (array $row) use ($t): array {
+                'rows' => array_map(function (array $row) use ($t, $locale): array {
                     $items = array_slice(self::list($row['items'] ?? null), 0, 3);
 
                     return [
                         'ratio' => str_replace('_', '-', self::BANNER_GRID_RATIOS[max(1, count($items))]),
                         'items' => array_map(fn (array $item): array => [
                             'title' => $t($item['title'] ?? null),
-                            'image' => self::image($item['image'] ?? null),
+                            'image' => self::picture($item, $locale),
                             'flex' => is_int($item['flex'] ?? null) ? max(1, min(12, $item['flex'])) : 1,
                         ], $items),
                     ];
@@ -202,14 +202,14 @@ class HomePreview
                 ...$this->railProducts($tenant, is_array($props['source'] ?? null) ? $props['source'] : [], (int) ($props['limit'] ?? 10), $locale),
             ],
             'promo_banner' => [
-                'image' => self::image($props['image'] ?? null),
+                'image' => self::picture($props, $locale),
                 'title' => $t($props['title'] ?? null),
                 'text' => $t($props['text'] ?? null),
                 'cta' => $t($props['cta_label'] ?? null),
             ],
             'banner_pair' => [
                 'items' => array_map(fn (array $item): array => [
-                    'image' => self::image($item['image'] ?? null),
+                    'image' => self::picture($item, $locale),
                     'title' => $t($item['title'] ?? null),
                 ], array_slice(self::list($props['items'] ?? null), 0, 2)),
             ],
@@ -495,6 +495,19 @@ class HomePreview
     public static function text(mixed $text, string $locale, string $fallback = 'en'): ?string
     {
         return LocalizedText::pick($text, $locale, $fallback);
+    }
+
+    /**
+     * Card 9.4: the address of an item's picture in a language: its picture for that language
+     * (image_by_language), else its image.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    public static function picture(array $item, string $locale): ?string
+    {
+        $own = is_array($item[StoredImage::PICTURES_BY_LANGUAGE] ?? null) ? ($item[StoredImage::PICTURES_BY_LANGUAGE][$locale] ?? null) : null;
+
+        return self::image($own) ?? self::image($item['image'] ?? null);
     }
 
     /**

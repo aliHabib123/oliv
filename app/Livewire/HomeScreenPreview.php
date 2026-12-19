@@ -7,6 +7,7 @@ use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Branding\BrandingPreview;
+use App\Services\EditingLanguage;
 use App\Services\Home\HomePreview;
 use App\Services\Home\SectionValidator;
 use App\Support\ClientTime;
@@ -70,7 +71,8 @@ class HomeScreenPreview extends Component
         $this->sections = self::limit($sections);
         $this->tabs = self::tabs($tabs);
         $this->followsEditor = $followsEditor;
-        $this->locale = ($tenant = $this->tenant()) ? $tenant->defaultLanguage() : $this->locale;
+        // Card 9.4: in an editor the phone shows the language being edited (the "Editing:" switch).
+        $this->locale = ($tenant = $this->tenant()) ? ($this->followsEditor ? EditingLanguage::current($tenant) : $tenant->defaultLanguage()) : $this->locale;
     }
 
     /** The signed-in user's own client. */
@@ -104,6 +106,15 @@ class HomeScreenPreview extends Component
         $titles = array_values(array_filter(is_array($tabs['titles'] ?? null) ? $tabs['titles'] : [], 'is_string'));
 
         return ['titles' => array_slice($titles, 0, 20), 'selected' => min(max(0, (int) ($tabs['selected'] ?? 0)), max(0, count($titles) - 1))];
+    }
+
+    /** Card 9.4: the editor's "Editing:" switch changed language. */
+    #[On(EditingLanguage::EVENT)]
+    public function followEditingLanguage(string $language = ''): void
+    {
+        if ($this->followsEditor) {
+            $this->setLocale($language);
+        }
     }
 
     public function setLocale(string $locale): void

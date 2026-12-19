@@ -3,16 +3,20 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\RemembersMissingUploads;
+use App\Filament\Contracts\EditsOneLanguageAtATime;
 use App\Filament\Forms\Components\BenefitIconPicker;
+use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
 use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Pages\Concerns\EditsInLanguages;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\Components\EditorLayout;
 use App\Livewire\WelcomeScreensPreview;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\ClientLanguages;
+use App\Services\EditingLanguage;
 use App\Services\Welcome\InvalidWelcomeScreensException;
 use App\Services\Welcome\WelcomeEditor;
 use App\Services\Welcome\WelcomePublisher;
@@ -34,6 +38,8 @@ use Filament\Schemas\Components\View as ViewComponent;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -51,8 +57,9 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  * Form state follows the document: data.enabled and data.screens.{n}.{image, title, text,
  * button_label, items}. Only the open preset's fields are on the form.
  */
-class WelcomeScreens extends Page
+class WelcomeScreens extends Page implements EditsOneLanguageAtATime
 {
+    use EditsInLanguages;
     use RemembersMissingUploads;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
@@ -256,12 +263,30 @@ class WelcomeScreens extends Page
             }
         }
 
-        if (is_array($screen['image'] ?? null) && ! is_array($screen['image']['url'] ?? null)) {
-            $url = $screen['image']['url'] ?? null;
-            $screen['image']['url'] = is_string($url) && $url !== '' ? [(string) Str::uuid() => $url] : [];
+        if (array_key_exists('image', $screen)) {
+            $screen['image'] = self::rawImage($screen['image']);
+        }
+
+        // Card 9.4: pictures per language as upload state, with their switches on.
+        foreach (is_array($screen[LanguagePictures::STATE] ?? null) ? $screen[LanguagePictures::STATE] : [] as $code => $picture) {
+            $screen[LanguagePictures::STATE][$code] = self::rawImage($picture);
+            $screen[LanguagePictures::switchName((string) $code)] = LanguagePictures::hasPicture($picture);
         }
 
         return $screen;
+    }
+
+    /**
+     * An image as file-upload state ({url: [key => file]}), whether stored ({url: path}) or already upload state.
+     */
+    private static function rawImage(mixed $image): mixed
+    {
+        if (is_array($image) && ! is_array($image['url'] ?? null)) {
+            $url = $image['url'] ?? null;
+            $image['url'] = is_string($url) && $url !== '' ? [(string) Str::uuid() => $url] : [];
+        }
+
+        return $image;
     }
 
     /**
@@ -430,7 +455,29 @@ class WelcomeScreens extends Page
      */
     private function previewScreen(array $screen): array
     {
-        $image = $screen['image']['url'] ?? null;
+        $pictures = [];
+
+        foreach (is_array($screen[LanguagePictures::STATE] ?? null) ? $screen[LanguagePictures::STATE] : [] as $code => $picture) {
+            if (($url = self::previewUrl(is_array($picture) ? ($picture['url'] ?? null) : null)) !== null) {
+                $pictures[$code] = ['url' => $url, 'ratio' => WelcomeDocument::RATIO];
+            }
+        }
+
+        $image = self::previewUrl($screen['image']['url'] ?? null);
+
+        return [
+            'image' => $image ? ['url' => $image, 'ratio' => WelcomeDocument::RATIO] : null,
+            LanguagePictures::STATE => $pictures,
+            'title' => $screen['title'] ?? null,
+            'text' => $screen['text'] ?? null,
+            'button_label' => $screen['button_label'] ?? null,
+            'items' => array_values(array_filter(is_array($screen['items'] ?? null) ? $screen['items'] : [], 'is_array')),
+        ];
+    }
+
+    /** An image's address for the phone: a new upload's temporary URL, else the stored value. */
+    private static function previewUrl(mixed $image): ?string
+    {
         $image = is_array($image) ? (reset($image) ?: null) : $image;
 
         if ($image instanceof TemporaryUploadedFile) {
@@ -443,13 +490,7 @@ class WelcomeScreens extends Page
             $image = null;
         }
 
-        return [
-            'image' => $image ? ['url' => $image, 'ratio' => WelcomeDocument::RATIO] : null,
-            'title' => $screen['title'] ?? null,
-            'text' => $screen['text'] ?? null,
-            'button_label' => $screen['button_label'] ?? null,
-            'items' => array_values(array_filter(is_array($screen['items'] ?? null) ? $screen['items'] : [], 'is_array')),
-        ];
+        return $image;
     }
 
     protected function theme(): ?Theme
@@ -477,6 +518,7 @@ class WelcomeScreens extends Page
                 'single_hero' => [
                     $this->screenSection(0, 'Your welcome screen', [
                         $this->image()->required(),
+                        ...$this->languagePictures(),
                         $this->text('title')->label('Title')->required()->maxLength(80),
                         $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
                         $this->text('button_label')->label('Button label')->required()->maxLength(30),
@@ -486,6 +528,7 @@ class WelcomeScreens extends Page
                 'benefits' => [
                     $this->screenSection(0, 'Your benefits screen', [
                         $this->image()->label('Image (optional)'),
+                        ...$this->languagePictures(),
                         $this->text('title')->label('Title')->required()->maxLength(80),
                         $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
                         Forms\Components\Repeater::make('items')
@@ -503,7 +546,8 @@ class WelcomeScreens extends Page
                             ->reorderableWithButtons()
                             ->collapsible()
                             ->cloneable(false)
-                            ->itemLabel(fn (array $state): ?string => LocalizedText::pick($state['title'] ?? null, $this->resolveTenant()->defaultLanguage()))
+                            ->itemLabel(fn (array $state): Htmlable => new HtmlString(e(LocalizedText::pick($state['title'] ?? null, $this->resolveTenant()->defaultLanguage()) ?? '')
+                                .EditingLanguage::missingDot($state, $this->editingLanguage(), $this->resolveTenant())))
                             ->required(),
                     ]),
                 ],
@@ -547,6 +591,7 @@ class WelcomeScreens extends Page
             ->schema([
                 Group::make([
                     $this->image()->required(),
+                    ...$this->languagePictures(),
                     $this->text('title')->label('Title')->required()->maxLength(80),
                     $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
                 ])
@@ -566,7 +611,8 @@ class WelcomeScreens extends Page
             ->reorderableWithButtons()
             ->collapsible()
             ->collapsed(EditorLayout::onlyFirstItemOpen())
-            ->itemLabel(fn (string $key, array $state): string => $this->slideLabel($key, $state))
+            ->itemLabel(fn (string $key, array $state): Htmlable => new HtmlString(e($this->slideLabel($key, $state))
+                .EditingLanguage::missingDot($state, $this->editingLanguage(), $this->resolveTenant())))
             ->collapseAllAction(fn (Action $action): Action => $action->hidden())
             ->expandAllAction(fn (Action $action): Action => $action->hidden())
             // Working in a slide (focus, a click on its panel) shows it on the phone.
@@ -643,13 +689,23 @@ class WelcomeScreens extends Page
         return LocalizedTextInput::make($name)->tenant(fn (): Tenant => $this->resolveTenant());
     }
 
-    private function image(): SectionImageUpload
+    private function image(string $name = 'image'): SectionImageUpload
     {
-        return SectionImageUpload::make('image', WelcomeDocument::RATIO)
+        return SectionImageUpload::make($name, WelcomeDocument::RATIO)
             ->label('Image')
             ->baseDirectory('welcome-screens')
             ->tenantId($this->resolveTenant()->id)
             ->themeRatios($this->theme()?->image_ratios);
+    }
+
+    /**
+     * Card 9.4: "Use a different picture for <language>" under a screen's image.
+     *
+     * @return list<Component>
+     */
+    private function languagePictures(): array
+    {
+        return LanguagePictures::make($this->resolveTenant(), fn (string $code): SectionImageUpload => $this->image($code));
     }
 
     public function content(Schema $schema): Schema
@@ -688,6 +744,8 @@ class WelcomeScreens extends Page
                 SchemaActions::make($this->getFormActions())
                     ->key('form-actions')
                     ->extraAttributes(['class' => 'yc-editor-bar']),
+                // Card 9.4: "Editing: English | العربية | …", in the bar, so it stays in view.
+                $this->editingLanguageSwitch(),
             ]);
     }
 
@@ -742,5 +800,17 @@ class WelcomeScreens extends Page
             'saved' => $tenant->welcome_screens_draft_saved_at?->diffForHumans(),
             'published' => $tenant->welcome_screens_published_at?->diffForHumans(),
         ];
+    }
+
+    /** Card 9.4: the client whose languages the "Editing:" switch offers. */
+    protected function languagesClient(): ?Tenant
+    {
+        return $this->resolveTenant();
+    }
+
+    /** Card 9.4: the phone shows the copied texts. */
+    protected function translationsCopied(): void
+    {
+        $this->refreshPreview();
     }
 }

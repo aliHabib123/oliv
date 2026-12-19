@@ -1759,6 +1759,10 @@
                                                         "description": "{url, ratio}; single_hero and carousel; optional on benefits",
                                                         "type": "object"
                                                     },
+                                                    "image_by_language": {
+                                                        "description": "Optional (card 9.4): {code: {url, ratio}}, the picture for some languages; show the shopper's, else image",
+                                                        "type": "object"
+                                                    },
                                                     "title": {
                                                         "description": "{en, ar|null}",
                                                         "type": "object"

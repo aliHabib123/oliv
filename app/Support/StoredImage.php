@@ -12,11 +12,17 @@ use Illuminate\Support\Facades\Storage;
  * (e.g. cdn.shopify.com) are stored as their URL and served as they are.
  *
  * In home sections and welcome screens an image is the contract image {url, ratio, alt?}; stored,
- * its url holds the path.
+ * its url holds the path. Pictures per language (image_by_language) are such images too.
  */
 class StoredImage
 {
     public const DISK = 'public';
+
+    /**
+     * Card 9.4: next to an image, optional pictures for some languages ({"ar": image}); the app shows the
+     * shopper's language's picture, else the image (contracts sections/v1 common image_by_language).
+     */
+    public const PICTURES_BY_LANGUAGE = 'image_by_language';
 
     /** Top folders our uploads go to. An old full address of one of them, on any host, is ours. */
     public const FOLDERS = ['home-screen', 'welcome-screens', 'home-layout', 'app-settings', 'templates', 'notifications', 'addons', 'card-brands', 'landing-pages', 'app-assets'];
@@ -181,6 +187,11 @@ class StoredImage
             }
 
             $data[$key] = self::map($value, $change);
+
+            // Card 9.4: pictures per language with none left (their files are gone) are left out, not an empty map.
+            if ($key === self::PICTURES_BY_LANGUAGE && $data[$key] === []) {
+                unset($data[$key]);
+            }
         }
 
         return $data;

@@ -4,10 +4,12 @@ namespace App\Filament\Pages;
 
 use App\Enums\HomeLayoutMode;
 use App\Filament\Concerns\RemembersMissingUploads;
+use App\Filament\Contracts\EditsOneLanguageAtATime;
 use App\Filament\Guides\Guide;
 use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Pages\Concerns\BuildsSections;
+use App\Filament\Pages\Concerns\EditsInLanguages;
 use App\Filament\Pages\Concerns\EditsSections;
 use App\Filament\Pages\Concerns\ManagesHomeTabs;
 use App\Filament\Resources\TenantResource;
@@ -47,9 +49,10 @@ use Livewire\Attributes\Locked;
  * client publishes (HomeTabPublisher). Publishing also publishes a layout switch once it is ready
  * (HomeLayoutSwitch::publishLayout()).
  */
-class HomeScreen extends Page
+class HomeScreen extends Page implements EditsOneLanguageAtATime
 {
     use BuildsSections;
+    use EditsInLanguages;
     use EditsSections;
     use ManagesHomeTabs;
     use RemembersMissingUploads;
@@ -572,6 +575,8 @@ class HomeScreen extends Page
                 SchemaActions::make($this->getFormActions())
                     ->key('form-actions')
                     ->extraAttributes(['class' => 'yc-editor-bar']),
+                // Card 9.4: "Editing: English | العربية | …", in the bar, so it stays in view.
+                $this->editingLanguageSwitch(),
             ]);
     }
 
@@ -632,5 +637,17 @@ class HomeScreen extends Page
             'saved' => $tab?->draft_updated_at?->diffForHumans(),
             'published' => $tab?->published_at?->diffForHumans(),
         ];
+    }
+
+    /** Card 9.4: the client whose languages the "Editing:" switch offers. */
+    protected function languagesClient(): ?Tenant
+    {
+        return $this->resolveTenant();
+    }
+
+    /** Card 9.4: the phone shows the copied texts. */
+    protected function translationsCopied(): void
+    {
+        $this->refreshPreview();
     }
 }

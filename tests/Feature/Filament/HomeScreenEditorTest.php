@@ -151,7 +151,8 @@ class HomeScreenEditorTest extends TestCase
 
         $page->assertOk()
             ->assertSee(['Announcement bar', 'Hero banner', 'Shop by category', 'Shop by brand', 'Product row', 'Promo banner', 'Two banners'])
-            ->assertSee(['When tapped, open', 'Products shown', 'Shown: always', 'Title (English)', 'Title (العربية)'])
+            // Card 9.4: the language being edited (English) is just "Title"; Arabic is there, hidden, named with its language.
+            ->assertSee(['When tapped, open', 'Products shown', 'Shown: always', 'Title', 'Title (العربية)', 'Use a different picture for العربية'])
             // Card 8.17: shown or hidden is the row's eye only.
             ->assertDontSee('Show on the home screen');
     }

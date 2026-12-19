@@ -3,10 +3,13 @@
 namespace App\Filament\Resources\LandingPages\Pages;
 
 use App\Filament\Concerns\RemembersMissingUploads;
+use App\Filament\Contracts\EditsOneLanguageAtATime;
+use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
 use App\Filament\Pages\Concerns\BuildsSections;
+use App\Filament\Pages\Concerns\EditsInLanguages;
 use App\Filament\Pages\Concerns\EditsSections;
 use App\Filament\Resources\LandingPages\LandingPageActions;
 use App\Filament\Resources\LandingPages\LandingPageResource;
@@ -61,9 +64,10 @@ use Livewire\Attributes\Locked;
  *
  * @property-read Schema $form
  */
-class EditLandingPage extends Page
+class EditLandingPage extends Page implements EditsOneLanguageAtATime
 {
     use BuildsSections;
+    use EditsInLanguages;
     use EditsSections;
     use InteractsWithRecord;
     use RemembersMissingUploads;
@@ -173,6 +177,7 @@ class EditLandingPage extends Page
             'ends_at' => $content['ends_at'],
             'banner' => [
                 'image' => $image === null ? null : array_diff_key($image, ['alt' => true]),
+                LanguagePictures::STATE => $banner[LanguagePictures::STATE] ?? null,
                 'alt' => $image['alt'] ?? null,
                 'title' => $banner['title'] ?? null,
                 'text' => $banner['text'] ?? null,
@@ -248,10 +253,9 @@ class EditLandingPage extends Page
                 ->collapsible()
                 ->collapsed()
                 ->schema([
-                    SectionImageUpload::make('image', 'banner')
-                        ->themeRatios($theme?->image_ratios)
-                        ->tenantId($tenant->id)
-                        ->baseDirectory(self::IMAGE_DIRECTORY),
+                    $this->bannerPicture('image', $theme),
+                    // Card 9.4: "Use a different picture for <language>".
+                    ...LanguagePictures::make($tenant, fn (string $code): SectionImageUpload => $this->bannerPicture($code, $theme)),
                     LocalizedTextInput::make('alt')->label('Image description')->tenant($tenant)->liveOnBlur(),
                     LocalizedTextInput::make('title')->label('Title')->tenant($tenant)->liveOnBlur(),
                     LocalizedTextInput::make('text')->label('Text')->tenant($tenant)->multiline()->maxLength(500)->liveOnBlur(),
@@ -381,6 +385,15 @@ class EditLandingPage extends Page
         return "Saving changes the link right away. Links to “{$old}” stop working, including push notifications already sent.{$where} Update those links after saving.";
     }
 
+    /** The banner's picture upload (or one language's), at the theme's banner ratio. */
+    private function bannerPicture(string $name, ?Theme $theme): SectionImageUpload
+    {
+        return SectionImageUpload::make($name, 'banner')
+            ->themeRatios($theme?->image_ratios)
+            ->tenantId($this->resolveTenant()->id)
+            ->baseDirectory(self::IMAGE_DIRECTORY);
+    }
+
     public function content(Schema $schema): Schema
     {
         return $schema->components([
@@ -417,6 +430,8 @@ class EditLandingPage extends Page
                 SchemaActions::make($this->getFormActions())
                     ->key('form-actions')
                     ->extraAttributes(['class' => 'yc-editor-bar']),
+                // Card 9.4: "Editing: English | العربية | …", in the bar, so it stays in view.
+                $this->editingLanguageSwitch(),
             ]);
     }
 
@@ -566,6 +581,8 @@ class EditLandingPage extends Page
 
         $banner = array_filter([
             'image' => $image,
+            // Card 9.4: only next to a picture (shoppers in other languages see it).
+            LanguagePictures::STATE => $image === null ? null : ($banner[LanguagePictures::STATE] ?? null),
             'title' => $banner['title'] ?? null,
             'text' => $banner['text'] ?? null,
             'cta' => $cta === [] ? null : $cta,
@@ -662,6 +679,7 @@ class EditLandingPage extends Page
             'title' => $raw['title'] ?? null,
             'banner' => [
                 'image' => $banner['image'] ?? null,
+                LanguagePictures::STATE => $banner[LanguagePictures::STATE] ?? null,
                 'title' => $banner['title'] ?? null,
                 'text' => $banner['text'] ?? null,
                 'cta' => ['label' => $banner['cta']['label'] ?? null],
@@ -678,5 +696,17 @@ class EditLandingPage extends Page
         if (str_starts_with($name, 'data.')) {
             $this->refreshPreview();
         }
+    }
+
+    /** Card 9.4: the client whose languages the "Editing:" switch offers. */
+    protected function languagesClient(): ?Tenant
+    {
+        return $this->resolveTenant();
+    }
+
+    /** Card 9.4: the phone shows the copied texts. */
+    protected function translationsCopied(): void
+    {
+        $this->refreshPreview();
     }
 }

@@ -5,6 +5,7 @@ namespace App\Services\Welcome;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
 use App\Support\LocalizedText;
+use App\Support\StoredImage;
 use Illuminate\Support\Str;
 
 /**
@@ -63,6 +64,11 @@ class WelcomeEditor
                 $screen['image'] = $from['image'];
             }
 
+            // Card 9.4: pictures per language stay with the screen.
+            if (is_array($from[StoredImage::PICTURES_BY_LANGUAGE] ?? null)) {
+                $screen[StoredImage::PICTURES_BY_LANGUAGE] = $from[StoredImage::PICTURES_BY_LANGUAGE];
+            }
+
             if ($preset === 'benefits') {
                 $items = array_values(array_filter(is_array($from['items'] ?? null) ? $from['items'] : [], 'is_array'));
                 $screen['items'] = self::padItems(array_map(fn (array $item): array => [
@@ -90,7 +96,11 @@ class WelcomeEditor
         $document = [];
 
         foreach (array_slice(array_values(array_filter($screens, 'is_array')), 0, self::screenCount($preset)) as $screen) {
-            $document[] = match ($preset) {
+            $pictures = is_array($screen[StoredImage::PICTURES_BY_LANGUAGE] ?? null) && $screen[StoredImage::PICTURES_BY_LANGUAGE] !== []
+                ? [StoredImage::PICTURES_BY_LANGUAGE => $screen[StoredImage::PICTURES_BY_LANGUAGE]]
+                : [];
+
+            $document[] = $pictures + match ($preset) {
                 'single_hero' => [
                     'image' => $screen['image'] ?? null,
                     'title' => $screen['title'] ?? null,
@@ -166,6 +176,8 @@ class WelcomeEditor
 
         $target = self::blankScreens($to, $tenant);
         $target[0]['image'] = $first['image'] ?? $target[0]['image'];
+        // Card 9.4: the first screen's pictures per language move with its image.
+        $target[0][StoredImage::PICTURES_BY_LANGUAGE] = $first[StoredImage::PICTURES_BY_LANGUAGE] ?? null;
         $target[0]['title'] = $first['title'] ?? null;
         $target[0]['text'] = $first['text'] ?? null;
 

@@ -14,6 +14,7 @@ use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\ClientLanguages;
 use App\Services\Commerce\CommerceManager;
+use App\Services\EditingLanguage;
 use App\Services\Home\LegacyBlockConverter;
 use App\Services\Welcome\WelcomeEditor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -116,7 +117,8 @@ class ClientLanguageFieldsTest extends TestCase
         $tenant = $this->client([self::EN, self::AR]);
 
         $page = $this->homeWithBar(['en' => 'Free delivery', 'ar' => 'توصيل مجاني'])
-            ->assertSeeHtmlInOrder(['Message (English)', 'Message (العربية)', 'Optional'])
+            // Card 9.4: editing English, its input is just "Message"; Arabic's is hidden, named with its language.
+            ->assertSeeHtmlInOrder(['Message', 'Message (العربية)', 'Optional'])
             ->assertSeeHtml('="'.self::MESSAGE.'.en"')
             ->assertSeeHtml('="'.self::MESSAGE.'.ar"')
             ->assertSeeHtml('dir="rtl" lang="ar"')
@@ -156,7 +158,7 @@ class ClientLanguageFieldsTest extends TestCase
         $tenant = $this->client([self::FR, self::EN]);
 
         $page = $this->homeWithBar(['fr' => 'Livraison offerte', 'en' => 'Free delivery'])
-            ->assertSeeHtmlInOrder(['Message (Français)', 'Message (English)', 'Optional'])
+            ->assertSeeHtmlInOrder(['Message', 'Message (English)', 'Optional'])
             ->assertSeeHtml('dir="ltr" lang="fr"')
             ->assertSee('Every text needs Français; English is optional.');
 
@@ -226,20 +228,26 @@ class ClientLanguageFieldsTest extends TestCase
     {
         $this->client([self::FR, self::EN, self::AR]);
 
+        // Card 9.4: in the editors the phone follows the "Editing:" switch (no switch of its own).
         Livewire::test(HomeScreenPreview::class, ['sections' => []])
             ->assertSet('locale', 'fr')
-            ->assertSeeHtmlInOrder(['Français', 'English', 'العربية'])
-            ->call('setLocale', 'ar')
+            ->assertDontSeeHtml('yc-preview-locale"')
+            ->dispatch(EditingLanguage::EVENT, language: 'ar')
             ->assertSet('locale', 'ar')
             ->assertSeeHtml('dir="rtl"')
-            ->call('setLocale', 'de')
+            ->dispatch(EditingLanguage::EVENT, language: 'de')
             ->assertSet('locale', 'fr');
 
         Livewire::test(WelcomeScreensPreview::class)
             ->assertSet('locale', 'fr')
-            ->assertSeeHtmlInOrder(['Français', 'English', 'العربية'])
-            ->call('setLocale', 'en')
+            ->dispatch(EditingLanguage::EVENT, language: 'en')
             ->assertSet('locale', 'en');
+
+        // Elsewhere (a template's or tab's preview) the phone keeps its own switch, in the client's order.
+        Livewire::test(HomeScreenPreview::class, ['sections' => [], 'followsEditor' => false])
+            ->assertSeeHtmlInOrder(['Français', 'English', 'العربية'])
+            ->call('setLocale', 'ar')
+            ->assertSet('locale', 'ar');
     }
 
     public function test_a_one_language_client_has_no_preview_switch(): void
@@ -294,7 +302,7 @@ class ClientLanguageFieldsTest extends TestCase
         $tenant = $this->client([self::FR, self::EN]);
 
         $this->get('/admin/store-details')->assertOk()
-            ->assertSeeInOrder(['Delivery time (Français)', 'Delivery time (English)'])
+            ->assertSeeInOrder(['Editing:', 'Delivery time', 'Delivery time (English)'])
             ->assertDontSee('Arabic');
 
         Livewire::test(StoreDetails::class)

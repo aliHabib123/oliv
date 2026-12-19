@@ -48,6 +48,8 @@ class InAppMessageFeed
     public static function toContract(InAppMessage $message): array
     {
         $banner = $message->type === InAppMessage::TYPE_TOP_BANNER;
+        // Card 9.4: only when the client set pictures for other languages (optional in the contract).
+        $pictures = $message->picturesForApp();
 
         return [
             'id' => $message->id,
@@ -55,6 +57,7 @@ class InAppMessageFeed
             'title' => $message->title,
             'message' => $message->message ?: null,
             'image' => $message->imageForApp(),
+            ...($pictures === null ? [] : ['image_by_language' => $pictures]),
             'button_label' => $banner ? null : ($message->button_label ?: null),
             'link' => $message->link ?: null,
             'frequency' => $message->frequency,

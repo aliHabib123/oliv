@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Tenant;
+use App\Services\EditingLanguage;
 use App\Services\Home\HomePreview;
 use App\Services\Welcome\WelcomeEditor;
 use App\Services\Welcome\WelcomePreview;
@@ -63,7 +64,8 @@ class WelcomeScreensPreview extends Component
     public function mount(array $welcome = []): void
     {
         $this->welcome = $welcome;
-        $this->locale = ($tenant = $this->tenant()) ? $tenant->defaultLanguage() : $this->locale;
+        // Card 9.4: in an editor the phone shows the language being edited (the "Editing:" switch).
+        $this->locale = ($tenant = $this->tenant()) ? EditingLanguage::current($tenant) : $this->locale;
     }
 
     /** The signed-in user's own client. */
@@ -72,6 +74,13 @@ class WelcomeScreensPreview extends Component
         $tenantId = auth()->user()?->tenant_id;
 
         return $tenantId ? Tenant::find($tenantId) : null;
+    }
+
+    /** Card 9.4: the editor's "Editing:" switch changed language. */
+    #[On(EditingLanguage::EVENT)]
+    public function followEditingLanguage(string $language = ''): void
+    {
+        $this->setLocale($language);
     }
 
     public function setLocale(string $locale): void

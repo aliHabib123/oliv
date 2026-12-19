@@ -23,6 +23,13 @@
         "image": {
           "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/image" }]
         },
+        "image_by_language": {
+          "description": "Added in card 9.4 (optional, only when the client set one): the picture for some languages, keyed by language code, each of the same shape as image. The app shows the picture for the shopper's language, else image. Absent when there are none or there is no image.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/language_code" },
+          "additionalProperties": { "$ref": "#/$defs/image" }
+        },
         "button_label": {
           "description": "The primary button's text. Always null for top_banner (the whole card is tapped). Present whenever a popup, bottom_sheet or full_screen message has a link.",
           "anyOf": [{ "type": "null" }, { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/localized_text" }]
@@ -38,19 +45,19 @@
       "allOf": [
         {
           "if": { "properties": { "type": { "const": "top_banner" } } },
-          "then": { "properties": { "button_label": { "type": "null" }, "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "square" } } }] } } }
+          "then": { "properties": { "image_by_language": { "additionalProperties": { "properties": { "ratio": { "const": "square" } } } }, "button_label": { "type": "null" }, "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "square" } } }] } } }
         },
         {
           "if": { "properties": { "type": { "const": "popup" } } },
-          "then": { "properties": { "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "landscape" } } }] } } }
+          "then": { "properties": { "image_by_language": { "additionalProperties": { "properties": { "ratio": { "const": "landscape" } } } }, "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "landscape" } } }] } } }
         },
         {
           "if": { "properties": { "type": { "const": "bottom_sheet" } } },
-          "then": { "properties": { "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "wide" } } }] } } }
+          "then": { "properties": { "image_by_language": { "additionalProperties": { "properties": { "ratio": { "const": "wide" } } } }, "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "wide" } } }] } } }
         },
         {
           "if": { "properties": { "type": { "const": "full_screen" } } },
-          "then": { "properties": { "image": { "$ref": "#/$defs/image", "properties": { "ratio": { "const": "portrait" } } } } }
+          "then": { "properties": { "image": { "$ref": "#/$defs/image", "properties": { "ratio": { "const": "portrait" } } }, "image_by_language": { "additionalProperties": { "properties": { "ratio": { "const": "portrait" } } } } } }
         }
       ]
     },

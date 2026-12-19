@@ -187,7 +187,7 @@ class FirebaseMessagingTest extends TestCase
 
         $this->actingAs($this->makeClient($bare));
         Livewire::test(SendNotification::class)
-            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Hello', 'message' => 'Sale today'])
+            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale today']])
             ->call('send')
             ->assertNotified(Notification::make()->title('Failed to send notification')->body('Push notifications aren\'t set up for this app yet. Contact YottoCode support.')->danger());
 
@@ -205,13 +205,13 @@ class FirebaseMessagingTest extends TestCase
 
         foreach (['not json', '["a"]'] as $data) {
             Livewire::withQueryParams(['client' => $this->tenant->id])->test(SendNotification::class)
-                ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Hello', 'message' => 'Sale', 'custom_data' => $data])
+                ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale'], 'custom_data' => $data])
                 ->call('send')
                 ->assertHasFormErrors(['custom_data']);
         }
 
         Livewire::withQueryParams(['client' => $this->tenant->id])->test(SendNotification::class)
-            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Hello', 'message' => 'Sale', 'custom_data' => '{"link": {"type": "category", "value": "shoes"}}'])
+            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale'], 'custom_data' => '{"link": {"type": "category", "value": "shoes"}}'])
             ->call('send')
             ->assertHasNoFormErrors()
             ->assertNotified('Notification sent successfully');
@@ -230,7 +230,7 @@ class FirebaseMessagingTest extends TestCase
         $this->actingAs($this->makeClient($this->tenant));
 
         Livewire::test(SendNotification::class)
-            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Hello', 'message' => 'Sale'])
+            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale']])
             ->call('send')
             ->assertNotified(Notification::make()->title('Notification is being sent')->body('Sending to '.(PushSender::INLINE_LIMIT + 1).' device(s) in the background.')->success());
 

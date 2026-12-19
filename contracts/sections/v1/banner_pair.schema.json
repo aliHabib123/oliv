@@ -22,6 +22,7 @@
             "additionalProperties": false,
             "properties": {
               "image": { "$ref": "common.schema.json#/$defs/image" },
+              "image_by_language": { "$ref": "common.schema.json#/$defs/image_by_language" },
               "title": { "$ref": "common.schema.json#/$defs/localized_text" },
               "link": { "$ref": "common.schema.json#/$defs/link" }
             }

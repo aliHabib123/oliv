@@ -6,6 +6,7 @@ use App\Jobs\SendPushBatch;
 use App\Models\PushSend;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\ClientLanguages;
 use App\Services\Push\Firebase\FirebaseException;
 use App\Services\Push\Firebase\FirebaseMessaging;
 use App\Services\Push\Firebase\FirebaseNotConfigured;
@@ -19,6 +20,8 @@ use Throwable;
  * and records the send. Up to INLINE_LIMIT devices are sent right away; larger audiences go
  * out in queued batches of BATCH_SIZE devices (status `sending` until the last one is done).
  * Card 8.10: a push can also be scheduled; it is recorded with its data and sent when due.
+ * Card 9.4: a push can be written in several of the client's languages; each device gets the text in
+ * its app's language (else the default language's), in its own group of batches.
  */
 class PushSender
 {
@@ -32,7 +35,12 @@ class PushSender
         private FirebaseMessaging $firebase,
     ) {}
 
-    public function send(Tenant $tenant, ?User $sender, string $target, array $options, string $title, string $message, ?array $data = null): PushSend
+    /**
+     * @param  array<string, array{title?: string, message?: string}>  $translations  card 9.4: the title and message in
+     *                                                                                the client's other languages; devices in
+     *                                                                                such a language get it (else $title, $message)
+     */
+    public function send(Tenant $tenant, ?User $sender, string $target, array $options, string $title, string $message, ?array $data = null, array $translations = []): PushSend
     {
         $audience = $this->audience->count($tenant, $target, $options);
 
@@ -43,6 +51,7 @@ class PushSender
             'target_options' => self::recordedOptions($target, $options) ?: null,
             'title' => $title,
             'message' => $message,
+            'translations' => self::translations($tenant, $target, $translations),
             'data' => $data ?: null,
         ]);
 
@@ -53,7 +62,7 @@ class PushSender
      * Card 8.10: records the push to go out at $at (stored in UTC); `push:send-scheduled` sends it
      * then, to the audience as it is at that time. The counts recorded now are an estimate.
      */
-    public function schedule(Tenant $tenant, ?User $sender, string $target, array $options, string $title, string $message, ?array $data, CarbonInterface $at): PushSend
+    public function schedule(Tenant $tenant, ?User $sender, string $target, array $options, string $title, string $message, ?array $data, CarbonInterface $at, array $translations = []): PushSend
     {
         $audience = $this->audience->count($tenant, $target, $options);
 
@@ -64,6 +73,7 @@ class PushSender
             'target_options' => self::recordedOptions($target, $options) ?: null,
             'title' => $title,
             'message' => $message,
+            'translations' => self::translations($tenant, $target, $translations),
             'data' => $data ?: null,
             'customer_count' => $audience['customers'],
             'device_count' => $audience['devices'],
@@ -117,9 +127,8 @@ class PushSender
     {
         $target = $send->target;
         $options = $send->target_options ?? [];
-        $title = $send->title;
-        $message = $send->message;
         $data = $send->data;
+        $texts = self::texts($send, $tenant);
 
         $send->fill(['customer_count' => $audience['customers'], 'device_count' => $audience['devices'], 'sent_at' => now()]);
 
@@ -139,11 +148,15 @@ class PushSender
 
         $send->fill(['status' => PushSend::STATUS_SENDING, 'recipients' => 0, 'failed_count' => 0])->save();
         $send->setRelation('tenant', $tenant);
-        $tokens = $this->audience->pushTokens($tenant, $target, $options, self::BATCH_SIZE);
+        $tokens = fn (?string $language) => $this->audience->pushTokens($tenant, $target, $options, self::BATCH_SIZE, $language);
 
         if ($audience['devices'] <= self::INLINE_LIMIT) {
             try {
-                $this->deliver($send, $tokens->all(), $title, $message, $data);
+                foreach ($texts as [$language, $title, $message]) {
+                    if (($group = $tokens($language)->all()) !== []) {
+                        $this->deliver($send, $group, $title, $message, $data);
+                    }
+                }
             } finally {
                 self::finish($send->id);
             }
@@ -162,9 +175,13 @@ class PushSender
         }
 
         $sendId = $send->id;
-        $jobs = $tokens->chunk(self::BATCH_SIZE)
-            ->map(fn ($chunk) => new SendPushBatch($sendId, $chunk->values()->all(), $title, $message, $data))
-            ->all();
+        $jobs = [];
+
+        foreach ($texts as [$language, $title, $message]) {
+            foreach ($tokens($language)->chunk(self::BATCH_SIZE) as $chunk) {
+                $jobs[] = new SendPushBatch($sendId, $chunk->values()->all(), $title, $message, $data);
+            }
+        }
 
         Bus::batch($jobs)
             ->name("push-send-{$sendId}")
@@ -231,6 +248,58 @@ class PushSender
             'failed_count' => $failed,
             'error' => $failed === 0 ? null : ($send->error ?? "{$failed} device(s) were not reached: removed since the send started, or their batch did not finish."),
         ]);
+    }
+
+    /**
+     * Card 9.4: what each group of devices gets, as [device language (null: every device), title, message].
+     * Without translations, everyone gets the title and message. With them, each of the client's languages
+     * is a group (devices in no language of the client's count as the default one); a language without its
+     * own title or message gets the default one.
+     *
+     * @return list<array{0: ?string, 1: string, 2: string}>
+     */
+    public static function texts(PushSend $send, Tenant $tenant): array
+    {
+        $translations = is_array($send->translations) ? $send->translations : [];
+
+        if ($translations === [] || $send->target === PushAudience::LANGUAGE) {
+            return [[null, $send->title, $send->message]];
+        }
+
+        return array_map(fn (string $code): array => [
+            $code,
+            is_string($translations[$code]['title'] ?? null) && $translations[$code]['title'] !== '' ? $translations[$code]['title'] : $send->title,
+            is_string($translations[$code]['message'] ?? null) && $translations[$code]['message'] !== '' ? $translations[$code]['message'] : $send->message,
+        ], ClientLanguages::codesOf($tenant));
+    }
+
+    /**
+     * The translations as recorded: the client's languages other than the default, with a title or message.
+     * None for a push to one language (it is written in that language).
+     *
+     * @param  array<string, mixed>  $translations
+     * @return array<string, array{title?: string, message?: string}>|null
+     */
+    private static function translations(Tenant $tenant, string $target, array $translations): ?array
+    {
+        if ($target === PushAudience::LANGUAGE) {
+            return null;
+        }
+
+        $kept = [];
+
+        foreach (array_diff(ClientLanguages::codesOf($tenant), [$tenant->defaultLanguage()]) as $code) {
+            $text = array_filter([
+                'title' => is_string($translations[$code]['title'] ?? null) ? trim($translations[$code]['title']) : '',
+                'message' => is_string($translations[$code]['message'] ?? null) ? trim($translations[$code]['message']) : '',
+            ], fn (string $value): bool => $value !== '');
+
+            if ($text !== []) {
+                $kept[$code] = $text;
+            }
+        }
+
+        return $kept === [] ? null : $kept;
     }
 
     private static function recordedOptions(string $target, array $options): array

@@ -36,6 +36,7 @@ class PushSend extends Model
         'target_options',
         'title',
         'message',
+        'translations',
         'data',
         'customer_count',
         'device_count',
@@ -49,6 +50,8 @@ class PushSend extends Model
 
     protected $casts = [
         'target_options' => 'array',
+        // Card 9.4: {code: {title?, message?}} in the client's other languages; null for one language.
+        'translations' => 'array',
         'data' => 'array',
         'scheduled_at' => 'datetime',
         'sent_at' => 'datetime',

@@ -124,6 +124,7 @@
     <div class="yc-preview-toolbar">
         <span class="yc-preview-caption">Preview of your draft</span>
 
-        @include('livewire.partials.preview-languages')
+        {{-- Card 9.4: the phone follows the editor's "Editing:" switch. --}}
+        @include('livewire.partials.preview-language-shown')
     </div>
 </div>

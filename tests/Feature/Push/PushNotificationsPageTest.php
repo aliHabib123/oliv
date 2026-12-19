@@ -117,7 +117,7 @@ class PushNotificationsPageTest extends TestCase
         $this->device('phone-1');
 
         $this->page()
-            ->fillForm(['title' => 'Hi', 'message' => 'Sale', 'link' => ['type' => 'screen', 'value' => 'home']])
+            ->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale'], 'link' => ['type' => 'screen', 'value' => 'home']])
             ->set('data.custom_data', '{"campaign": "sneaky"}')
             ->call('send')
             ->assertHasNoFormErrors();
@@ -134,8 +134,8 @@ class PushNotificationsPageTest extends TestCase
             ->assertSeeText('Advanced')
             ->assertFormFieldIsVisible('custom_data')
             ->fillForm([
-                'title' => 'Hi',
-                'message' => 'Sale',
+                'title' => ['en' => 'Hi'],
+                'message' => ['en' => 'Sale'],
                 'link' => ['type' => 'screen', 'value' => 'basket'],
                 'custom_data' => '{"campaign": "winter-sale", "link": "overridden"}',
             ])
@@ -186,7 +186,7 @@ class PushNotificationsPageTest extends TestCase
         $this->device('phone-1');
 
         $this->page()
-            ->fillForm(['title' => 'Hi', 'message' => 'Sale', 'link' => $link])
+            ->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale'], 'link' => $link])
             ->call('send')
             ->assertHasNoFormErrors();
 
@@ -203,7 +203,7 @@ class PushNotificationsPageTest extends TestCase
     {
         $this->device('phone-1');
 
-        $this->page()->fillForm(['title' => 'Hi', 'message' => 'Sale'])->call('send')->assertHasNoFormErrors();
+        $this->page()->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale']])->call('send')->assertHasNoFormErrors();
 
         $this->assertArrayNotHasKey('data', $this->fcmSent[0]['message']);
     }
@@ -213,17 +213,17 @@ class PushNotificationsPageTest extends TestCase
         $this->device('phone-1');
 
         $this->page()
-            ->fillForm(['title' => 'Hi', 'message' => 'Sale', 'link' => ['type' => 'screen', 'value' => 'settings']])
+            ->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale'], 'link' => ['type' => 'screen', 'value' => 'settings']])
             ->call('send')
             ->assertHasFormErrors(['link.value']);
 
         $this->page()
-            ->fillForm(['title' => 'Hi', 'message' => 'Sale', 'link' => ['type' => 'url', 'value' => 'javascript:alert(1)']])
+            ->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale'], 'link' => ['type' => 'url', 'value' => 'javascript:alert(1)']])
             ->call('send')
             ->assertHasFormErrors(['link.value']);
 
         $this->page()
-            ->fillForm(['title' => 'Hi', 'message' => 'Sale', 'link' => ['type' => 'brand', 'value' => 'Maison Nour']])
+            ->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale'], 'link' => ['type' => 'brand', 'value' => 'Maison Nour']])
             ->call('send')
             ->assertHasFormErrors(['link.type']);
 
@@ -247,7 +247,7 @@ class PushNotificationsPageTest extends TestCase
             ->fillForm(['language' => 'en'])
             ->assertSee('About 3 devices will get this notification');
 
-        $page->fillForm(['target' => PushAudience::LANGUAGE, 'language' => 'ar', 'title' => 'مرحبا', 'message' => 'تخفيضات'])
+        $page->fillForm(['target' => PushAudience::LANGUAGE, 'language' => 'ar', 'title' => ['ar' => 'مرحبا'], 'message' => ['ar' => 'تخفيضات']])
             ->call('send')
             ->assertHasNoFormErrors();
 
@@ -261,7 +261,7 @@ class PushNotificationsPageTest extends TestCase
         $this->device('fr-phone', 'fr');
 
         $this->page()
-            ->fillForm(['target' => PushAudience::LANGUAGE, 'language' => 'fr', 'title' => 'Salut', 'message' => 'Soldes'])
+            ->fillForm(['target' => PushAudience::LANGUAGE, 'language' => 'fr', 'title' => ['fr' => 'Salut'], 'message' => ['fr' => 'Soldes']])
             ->call('send')
             ->assertHasFormErrors(['language']);
 
@@ -275,7 +275,7 @@ class PushNotificationsPageTest extends TestCase
         $this->get(SendNotification::getUrl())->assertOk()->assertSeeText('Everyone')->assertDontSeeText('By language');
 
         $this->page()
-            ->fillForm(['target' => PushAudience::LANGUAGE, 'language' => 'en', 'title' => 'Hi', 'message' => 'Sale'])
+            ->fillForm(['target' => PushAudience::LANGUAGE, 'language' => 'en', 'title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale']])
             ->call('send')
             ->assertHasFormErrors(['target']);
     }
@@ -300,14 +300,14 @@ class PushNotificationsPageTest extends TestCase
     public function test_title_and_message_show_counters_against_what_phones_show(): void
     {
         $this->page()
-            ->fillForm(['title' => str_repeat('a', 12), 'message' => str_repeat('b', 151)])
+            ->fillForm(['title' => ['en' => str_repeat('a', 12)], 'message' => ['en' => str_repeat('b', 151)]])
             ->assertSee('12 / '.SendNotification::TITLE_VISIBLE)
             ->assertSee('151 / '.SendNotification::MESSAGE_VISIBLE);
 
         $this->page()
-            ->fillForm(['title' => str_repeat('a', SendNotification::TITLE_MAX + 1), 'message' => 'Sale'])
+            ->fillForm(['title' => ['en' => str_repeat('a', SendNotification::TITLE_MAX + 1)], 'message' => ['en' => 'Sale']])
             ->call('send')
-            ->assertHasFormErrors(['title']);
+            ->assertHasFormErrors(['title.en']);
     }
 
     // ---------- Schedule ----------
@@ -319,7 +319,7 @@ class PushNotificationsPageTest extends TestCase
 
         // 9:00 in Dubai (GMT+4) is 5:00 UTC.
         $this->page()
-            ->fillForm(['title' => 'Morning deal', 'message' => 'Today only', 'link' => ['type' => 'screen', 'value' => 'basket'], 'when' => SendNotification::SEND_LATER, 'send_at' => '2026-12-20 09:00:00'])
+            ->fillForm(['title' => ['en' => 'Morning deal'], 'message' => ['en' => 'Today only'], 'link' => ['type' => 'screen', 'value' => 'basket'], 'when' => SendNotification::SEND_LATER, 'send_at' => '2026-12-20 09:00:00'])
             ->call('send')
             ->assertHasNoFormErrors()
             ->assertNotified('Notification scheduled');
@@ -352,7 +352,7 @@ class PushNotificationsPageTest extends TestCase
 
         // 11:30 in Dubai is 7:30 UTC: already past.
         $this->page()
-            ->fillForm(['title' => 'Hi', 'message' => 'Sale', 'when' => SendNotification::SEND_LATER, 'send_at' => '2026-12-19 11:30:00'])
+            ->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale'], 'when' => SendNotification::SEND_LATER, 'send_at' => '2026-12-19 11:30:00'])
             ->call('send')
             ->assertHasFormErrors(['send_at']);
 
@@ -364,7 +364,7 @@ class PushNotificationsPageTest extends TestCase
         Carbon::setTestNow('2026-12-19 08:00:00');
         $this->device('phone-1');
         $this->page()
-            ->fillForm(['title' => 'Hi', 'message' => 'Sale', 'when' => SendNotification::SEND_LATER, 'send_at' => '2026-12-20 09:00:00'])
+            ->fillForm(['title' => ['en' => 'Hi'], 'message' => ['en' => 'Sale'], 'when' => SendNotification::SEND_LATER, 'send_at' => '2026-12-20 09:00:00'])
             ->call('send');
         $send = PushSend::sole();
 
@@ -393,7 +393,7 @@ class PushNotificationsPageTest extends TestCase
         $mine = $this->device('owner-phone', 'en', 'c-owner');
         $this->device('other-client', tenant: $this->landingClient('Other'));
 
-        $page = $this->page()->fillForm(['title' => 'Test title', 'message' => 'Test message', 'link' => ['type' => 'landing_page', 'value' => 'back-to-school']]);
+        $page = $this->page()->fillForm(['title' => ['en' => 'Test title'], 'message' => ['en' => 'Test message'], 'link' => ['type' => 'landing_page', 'value' => 'back-to-school']]);
 
         $options = $page->instance()->testDeviceOptions();
         $this->assertSame($mine->id, array_key_first($options));
@@ -413,7 +413,7 @@ class PushNotificationsPageTest extends TestCase
         $foreign = $this->device('other-client', tenant: $this->landingClient('Other'));
 
         $this->page()
-            ->fillForm(['title' => 'Test', 'message' => 'Test'])
+            ->fillForm(['title' => ['en' => 'Test'], 'message' => ['en' => 'Test']])
             ->callAction('sendTest', ['device_id' => $foreign->id]);
 
         $this->assertSame([], $this->fcmSent);
@@ -428,7 +428,7 @@ class PushNotificationsPageTest extends TestCase
         $this->page()
             ->assertSee('data-yc-push-device="ios"', false)
             ->assertSee('Your title')
-            ->fillForm(['title' => 'Winter sale', 'message' => 'Up to 50% off coats'])
+            ->fillForm(['title' => ['en' => 'Winter sale'], 'message' => ['en' => 'Up to 50% off coats']])
             ->assertSee('Winter sale')
             ->assertSee('Up to 50% off coats')
             ->assertSee('--yc-app-primary: #112233', false)
@@ -450,7 +450,7 @@ class PushNotificationsPageTest extends TestCase
         $this->device('phone-2');
         $this->fcmRespond = fn (string $token) => $token === 'phone-2' ? self::fcmError(500, 'INTERNAL', 'Internal error') : null;
 
-        $page = $this->page()->fillForm(['title' => 'Flash sale', 'message' => 'Two hours only'])->call('send');
+        $page = $this->page()->fillForm(['title' => ['en' => 'Flash sale'], 'message' => ['en' => 'Two hours only']])->call('send');
         $send = PushSend::sole();
 
         $this->assertSame('yc-push-'.$send->id, $this->fcmSent[0]['message']['fcm_options']['analytics_label']);
@@ -513,7 +513,7 @@ class PushNotificationsPageTest extends TestCase
         // The test send reads the form's raw state: a javascript: link is left out.
         $mine = $this->device('owner-phone');
         $this->page()
-            ->fillForm(['title' => 'Test', 'message' => 'Test'])
+            ->fillForm(['title' => ['en' => 'Test'], 'message' => ['en' => 'Test']])
             ->set('data.link', ['type' => 'url', 'value' => 'javascript:alert(1)'])
             ->callAction('sendTest', ['device_id' => $mine->id]);
 

@@ -4,6 +4,25 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — pictures per language: image_by_language (card 9.4)
+
+Additive, every version unchanged (sections v1, home v2, landing-pages v1, welcome v1, in-app-messages v1). App side: M9.4
+(sync first). Without it nothing changes: the app shows `image` as before.
+
+- New `sections/v1/common.schema.json#/$defs/image_by_language`: an optional object next to an `image`, language code →
+  image (`{url, ratio}`, the same ratio as the image beside it), at least one entry, never the client's default language.
+  The app shows the picture for the shopper's language (the language it picks text in), else `image`.
+- Where: hero slides, `promo_banner` props, `banner_pair` items, `banner_grid` row items, `tile_rail` items; the landing
+  page `banner` (ratio `banner`); welcome screens (single_hero, carousel slides, benefits); in-app messages (same ratio as
+  the type's `image`, only when the message has an `image`). Absent when the client set none; a picture whose file is
+  gone is left out (and the key with it when none is left).
+- Fixtures: `home-v2/pictures-by-language-fashion.json` (hero, banner_pair, promo_banner),
+  `home-v2/pictures-by-language-grocery.json` (hero, tile_rail, promo_banner, banner_grid),
+  `landing-pages-v1/landing_page.winter-edit.json`, `welcome-v1/pictures-by-language.json`,
+  `in-app-messages-v1/messages.pictures-by-language.json`.
+- Push texts (portal) can now be written per language; nothing changes in the push payload: each phone gets the title
+  and message in its registered `language`, else the client's default language.
+
 ## 2026-12-19 — devices v1: the device's country; content follows X-Country (card 9.3)
 
 Additive, devices stays v1. App side: M9.3.

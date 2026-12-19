@@ -306,7 +306,8 @@ class LanguagesPageTest extends TestCase
             ->assertFormFieldExists('store.delivery_eta_text.fr')
             ->assertFormFieldDoesNotExist('store.delivery_eta_text.ar');
 
-        Livewire::test(HomeScreenPreview::class, ['sections' => []])
+        // Card 9.4: the switch that lists languages is the preview's own outside the editors.
+        Livewire::test(HomeScreenPreview::class, ['sections' => [], 'followsEditor' => false])
             ->assertSeeHtmlInOrder(['English', 'Français'])
             ->assertDontSeeHtml('العربية')
             ->call('setLocale', 'ar')

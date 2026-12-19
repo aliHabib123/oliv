@@ -2,8 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Contracts\EditsOneLanguageAtATime;
 use App\Filament\Forms\Components\LinkPicker;
+use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Pages\Concerns\EditsInLanguages;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\Components\EditorLayout;
 use App\Models\AppConfiguration;
@@ -18,11 +21,13 @@ use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Customer;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Home\ThemeBranding;
+use App\Services\InAppMessages\InAppMessageFeed;
 use App\Services\Push\Firebase\FirebaseException;
 use App\Services\Push\Firebase\FirebaseMessaging;
 use App\Services\Push\PushAudience;
 use App\Services\Push\PushSender;
 use App\Support\ClientTime;
+use App\Support\LocalizedText;
 use App\Support\StoredImage;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -55,8 +60,9 @@ use Livewire\Attributes\Locked;
  * (?client=<id>) and get an Advanced field for extra push data; without a client they are sent
  * to the client list.
  */
-class SendNotification extends Page implements HasForms
+class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
 {
+    use EditsInLanguages;
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-bell';
@@ -213,11 +219,12 @@ class SendNotification extends Page implements HasForms
         /** @var User $user */
         $user = auth()->user();
         $payload = $this->pushData($data);
+        [$title, $message, $translations] = $this->pushTexts($data, $target);
 
         try {
             if (($data['when'] ?? self::SEND_NOW) === self::SEND_LATER) {
                 $at = Carbon::parse((string) $data['send_at'], 'UTC');
-                $send = app(PushSender::class)->schedule($this->tenant, $user, $target, $options, $data['title'], $data['message'], $payload, $at);
+                $send = app(PushSender::class)->schedule($this->tenant, $user, $target, $options, $title, $message, $payload, $at, $translations);
 
                 Notification::make()
                     ->title('Notification scheduled')
@@ -235,9 +242,10 @@ class SendNotification extends Page implements HasForms
                 sender: $user,
                 target: $target,
                 options: $options,
-                title: $data['title'],
-                message: $data['message'],
+                title: $title,
+                message: $message,
                 data: $payload,
+                translations: $translations,
             );
         } catch (\InvalidArgumentException $e) {
             Notification::make()->title('Check who gets it')->body($e->getMessage())->danger()->send();
@@ -282,6 +290,37 @@ class SendNotification extends Page implements HasForms
                 ->danger()
                 ->send();
         }
+    }
+
+    /**
+     * Card 9.4: the push's title and message (the default language's, or for a push to one language, that
+     * language's) and its translations for the client's other languages.
+     *
+     * @param  array<string, mixed>  $data  the form's state
+     * @return array{0: string, 1: string, 2: array<string, array{title: ?string, message: ?string}>}
+     */
+    private function pushTexts(array $data, string $target): array
+    {
+        $default = $this->tenant->defaultLanguage();
+        $title = is_array($data['title'] ?? null) ? $data['title'] : [];
+        $message = is_array($data['message'] ?? null) ? $data['message'] : [];
+        $in = fn (array $text, string $code): ?string => LocalizedText::pick(LocalizedText::clean([$code => $text[$code] ?? null]), $code);
+
+        if ($target === PushAudience::LANGUAGE) {
+            $language = PushAudience::language($this->tenant, ['language' => $data['language'] ?? null]);
+
+            return [$in($title, $language) ?? (string) $in($title, $default), $in($message, $language) ?? (string) $in($message, $default), []];
+        }
+
+        $translations = [];
+
+        foreach (ClientLanguages::codesOf($this->tenant) as $code) {
+            if ($code !== $default) {
+                $translations[$code] = ['title' => $in($title, $code), 'message' => $in($message, $code)];
+            }
+        }
+
+        return [(string) $in($title, $default), (string) $in($message, $default), $translations];
     }
 
     /** After a send: the same audience, an empty message. */
@@ -354,6 +393,9 @@ class SendNotification extends Page implements HasForms
 
     public function form(Schema $schema): Schema
     {
+        // A push to one language is written in that language (its text is the one required).
+        $pushLanguage = fn (Get $get): ?string => $get('target') === PushAudience::LANGUAGE ? $get('language') : null;
+
         return $schema
             ->statePath('data')
             ->schema([
@@ -368,6 +410,8 @@ class SendNotification extends Page implements HasForms
                             ->default(PushAudience::ALL_DEVICES)
                             ->columns(['default' => 1, 'sm' => 2])
                             ->required()
+                            // Card 9.4: "By language" shows that language's inputs.
+                            ->afterStateUpdated(fn (?string $state, Get $get) => $state === PushAudience::LANGUAGE && is_string($get('language')) ? $this->setEditingLanguage($get('language')) : null)
                             ->live(),
 
                         Forms\Components\Select::make('customer_id')
@@ -389,6 +433,8 @@ class SendNotification extends Page implements HasForms
                             ->helperText('Write the message in this language. Phones that haven\'t told us their language count as your main language.')
                             ->visible(fn (Get $get): bool => $get('target') === PushAudience::LANGUAGE)
                             ->required(fn (Get $get): bool => $get('target') === PushAudience::LANGUAGE)
+                            // Card 9.4: the form shows that language's inputs.
+                            ->afterStateUpdated(fn (?string $state) => is_string($state) ? $this->setEditingLanguage($state) : null)
                             ->live(),
 
                         Forms\Components\TextInput::make('days')
@@ -411,26 +457,36 @@ class SendNotification extends Page implements HasForms
                     ->compact()
                     ->extraAttributes(['data-yc-part' => 'push-notification'])
                     ->schema([
-                        Forms\Components\TextInput::make('title')
+                        // Card 9.4: in each of the client's languages, one at a time ("Editing:" switch). Phones get the
+                        // text in their app's language, else the default language's. A push to one language is
+                        // written in that language.
+                        LocalizedTextInput::make('title')
                             ->label('Title')
+                            ->tenant(fn (): ?Tenant => $this->tenant)
                             ->required()
+                            ->requiredLanguage($pushLanguage)
                             ->maxLength(self::TITLE_MAX)
-                            ->placeholder('New season, new styles')
-                            ->live(debounce: 300)
-                            ->hint(fn (?string $state): string => self::counter($state, self::TITLE_VISIBLE))
-                            ->hintColor(fn (?string $state): string => mb_strlen((string) $state) > self::TITLE_VISIBLE ? 'warning' : 'gray')
-                            ->helperText('About '.self::TITLE_VISIBLE.' characters show on one line; longer titles are cut off.'),
+                            ->configureInputUsing(fn (Forms\Components\TextInput $input, string $code, bool $isDefault) => $input
+                                ->placeholder($isDefault ? 'New season, new styles' : $input->getPlaceholder())
+                                ->live(debounce: 300)
+                                ->hint(fn (?string $state): string => self::counter($state, self::TITLE_VISIBLE))
+                                ->hintColor(fn (?string $state): string => mb_strlen((string) $state) > self::TITLE_VISIBLE ? 'warning' : 'gray')
+                                ->helperText('About '.self::TITLE_VISIBLE.' characters show on one line; longer titles are cut off.')),
 
-                        Forms\Components\Textarea::make('message')
+                        LocalizedTextInput::make('message')
                             ->label('Message')
+                            ->tenant(fn (): ?Tenant => $this->tenant)
+                            ->multiline()
                             ->required()
+                            ->requiredLanguage($pushLanguage)
                             ->maxLength(self::MESSAGE_MAX)
-                            ->rows(3)
-                            ->placeholder('Take 20% off everything until Sunday.')
-                            ->live(debounce: 300)
-                            ->hint(fn (?string $state): string => self::counter($state, self::MESSAGE_VISIBLE))
-                            ->hintColor(fn (?string $state): string => mb_strlen((string) $state) > self::MESSAGE_VISIBLE ? 'warning' : 'gray')
-                            ->helperText('iOS shows about '.self::MESSAGE_VISIBLE.' characters (4 lines); Android shows one line until the shopper expands it.'),
+                            ->configureInputUsing(fn (Forms\Components\Textarea $input, string $code, bool $isDefault) => $input
+                                ->rows(3)
+                                ->placeholder($isDefault ? 'Take 20% off everything until Sunday.' : $input->getPlaceholder())
+                                ->live(debounce: 300)
+                                ->hint(fn (?string $state): string => self::counter($state, self::MESSAGE_VISIBLE))
+                                ->hintColor(fn (?string $state): string => mb_strlen((string) $state) > self::MESSAGE_VISIBLE ? 'warning' : 'gray')
+                                ->helperText('iOS shows about '.self::MESSAGE_VISIBLE.' characters (4 lines); Android shows one line until the shopper expands it.')),
 
                         LinkPicker::make('link')
                             ->types(LinkPicker::PUSH_TYPES)
@@ -629,19 +685,22 @@ class SendNotification extends Page implements HasForms
             ])
             ->action(function (array $data): void {
                 $state = $this->data ?? [];
-                $title = trim((string) ($state['title'] ?? ''));
-                $message = trim((string) ($state['message'] ?? ''));
+                $device = $this->tenant ? DeviceToken::where('tenant_id', $this->tenant->id)->whereKey($data['device_id'] ?? null)->first() : null;
 
-                if (! $this->tenant || $title === '' || $message === '') {
-                    Notification::make()->danger()->title('Write a title and message first')->send();
+                if (! $device) {
+                    Notification::make()->danger()->title('Pick one of the phones listed')->send();
 
                     return;
                 }
 
-                $device = DeviceToken::where('tenant_id', $this->tenant->id)->whereKey($data['device_id'] ?? null)->first();
+                // Card 9.4: the phone gets the text in its app's language, else the default language's.
+                $language = InAppMessageFeed::shopperLanguage($this->tenant, $device->language);
+                $default = $this->tenant->defaultLanguage();
+                $title = trim((string) LocalizedText::pick($state['title'] ?? null, $language, $default));
+                $message = trim((string) LocalizedText::pick($state['message'] ?? null, $language, $default));
 
-                if (! $device) {
-                    Notification::make()->danger()->title('Pick one of the phones listed')->send();
+                if ($title === '' || $message === '') {
+                    Notification::make()->danger()->title('Write a title and message first')->send();
 
                     return;
                 }
@@ -809,8 +868,9 @@ class SendNotification extends Page implements HasForms
             'on_primary' => $primary ? ThemeBranding::onColor($primary) : null,
             'app_name' => $name,
             'icon' => StoredImage::url($this->tenant?->app_icon),
-            'title' => trim((string) ($state['title'] ?? '')),
-            'message' => trim((string) ($state['message'] ?? '')),
+            // Card 9.4: in the language being edited, else the default language's text (as the phone gets it).
+            'title' => trim((string) LocalizedText::pick($state['title'] ?? null, $this->editingLanguage() ?? $this->tenant?->defaultLanguage(), $this->tenant?->defaultLanguage())),
+            'message' => trim((string) LocalizedText::pick($state['message'] ?? null, $this->editingLanguage() ?? $this->tenant?->defaultLanguage(), $this->tenant?->defaultLanguage())),
             'time' => $now->format('G:i'),
             'date' => $now->format('l j F'),
         ];
@@ -844,6 +904,8 @@ class SendNotification extends Page implements HasForms
                 SchemaActions::make($this->getFormActions())
                     ->key('form-actions')
                     ->extraAttributes(['class' => 'yc-editor-bar']),
+                // Card 9.4: "Editing: English | العربية | …", in the bar, so it stays in view.
+                $this->editingLanguageSwitch(),
             ]);
     }
 
@@ -865,5 +927,11 @@ class SendNotification extends Page implements HasForms
             ->label(fn (): string => ($this->data['when'] ?? self::SEND_NOW) === self::SEND_LATER ? 'Schedule' : 'Send now')
             ->icon(fn (): string => ($this->data['when'] ?? self::SEND_NOW) === self::SEND_LATER ? 'heroicon-o-clock' : 'heroicon-o-paper-airplane')
             ->submit('send');
+    }
+
+    /** Card 9.4: the client whose languages the "Editing:" switch offers. */
+    protected function languagesClient(): ?Tenant
+    {
+        return $this->tenant;
     }
 }

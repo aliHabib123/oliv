@@ -2,10 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Contracts\EditsOneLanguageAtATime;
+use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
 use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Pages\Concerns\EditsInLanguages;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\Components\EditorLayout;
 use App\Models\InAppMessage;
@@ -41,8 +44,9 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  * the client's theme (colours, fonts, radius) over their app. Saved messages are listed under the
  * form. Clients (owner, admin) only; staff go to the client list.
  */
-class Notifications extends Page implements HasForms
+class Notifications extends Page implements EditsOneLanguageAtATime, HasForms
 {
+    use EditsInLanguages;
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-bottom-center-text';
@@ -79,9 +83,6 @@ class Notifications extends Page implements HasForms
     #[Locked]
     public ?int $editingId = null;
 
-    /** The language the phone shows the message in. */
-    public string $previewLocale = '';
-
     public function mount(): void
     {
         $user = auth()->user();
@@ -93,7 +94,6 @@ class Notifications extends Page implements HasForms
         }
 
         $this->tenant = $user?->tenant ?? abort(403, 'Your account isn\'t linked to a client.');
-        $this->previewLocale = $this->tenant->defaultLanguage();
 
         $edit = request()->query('message');
         $message = is_scalar($edit) ? InAppMessage::forTenant($this->tenant)->find((int) $edit) : null;
@@ -125,6 +125,7 @@ class Notifications extends Page implements HasForms
         $this->form->fill([
             'type' => $message->type,
             'image' => $message->image,
+            'image_by_language' => $message->image_by_language,
             'title' => $message->title,
             'message' => $message->message,
             'button_label' => $message->button_label,
@@ -142,6 +143,15 @@ class Notifications extends Page implements HasForms
     private function timezone(): string
     {
         return $this->tenant?->timezoneName() ?? Tenant::DEFAULT_TIMEZONE;
+    }
+
+    /** The message's picture upload (or one language's), cropped to the type's shape. */
+    private function picture(string $name): SectionImageUpload
+    {
+        return SectionImageUpload::make($name, fn (): string => InAppMessage::RATIO_NAMES[$this->type()])
+            ->themeRatios(InAppMessage::RATIOS)
+            ->baseDirectory(InAppMessage::IMAGE_DIRECTORY)
+            ->tenantId($this->tenant?->id);
     }
 
     private function type(): string
@@ -175,12 +185,12 @@ class Notifications extends Page implements HasForms
                     ->compact()
                     ->extraAttributes(['data-yc-part' => 'message'])
                     ->schema([
-                        SectionImageUpload::make('image', fn (): string => InAppMessage::RATIO_NAMES[$this->type()])
-                            ->themeRatios(InAppMessage::RATIOS)
-                            ->baseDirectory(InAppMessage::IMAGE_DIRECTORY)
-                            ->tenantId($this->tenant?->id)
+                        $this->picture('image')
                             ->label('Picture')
                             ->required($this->type() === InAppMessage::TYPE_FULL_SCREEN),
+
+                        // Card 9.4: "Use a different picture for <language>", cropped like the picture.
+                        ...($this->tenant ? LanguagePictures::make($this->tenant, fn (string $code): SectionImageUpload => $this->picture($code)) : []),
 
                         LocalizedTextInput::make('title')
                             ->label('Title')
@@ -298,10 +308,17 @@ class Notifications extends Page implements HasForms
 
         // Each type has its own picture shape: a picture cropped for another one is dropped.
         $image = $this->data['image'] ?? null;
-        $hasFile = is_array($image) && array_filter((array) ($image['url'] ?? null)) !== [];
+        $hasFile = (is_array($image) && array_filter((array) ($image['url'] ?? null)) !== [])
+            || collect($this->data[LanguagePictures::STATE] ?? [])->contains(fn (mixed $picture): bool => LanguagePictures::hasPicture($picture));
 
         if ($hasFile && InAppMessage::RATIO_NAMES[$before] !== InAppMessage::RATIO_NAMES[$type]) {
             $this->data['image'] = null;
+            // Card 9.4: the pictures per language have the old shape too.
+            $this->data[LanguagePictures::STATE] = null;
+
+            foreach (ClientLanguages::codesOf($this->tenant) as $code) {
+                $this->data[LanguagePictures::switchName($code)] = false;
+            }
 
             Notification::make()
                 ->info()
@@ -338,6 +355,8 @@ class Notifications extends Page implements HasForms
             throw ValidationException::withMessages(['data.image.url' => 'Upload the picture again: '.InAppMessage::TYPES[$type].' pictures are '.InAppMessage::RATIOS[InAppMessage::RATIO_NAMES[$type]].'.']);
         }
 
+        $pictures = $this->picturesByLanguage($data, $type);
+
         $tz = $this->timezone();
         // getState() gives the pickers' times in UTC.
         $startsAt = filled($data['starts_at'] ?? null) ? Carbon::parse($data['starts_at'], 'UTC') : null;
@@ -350,6 +369,7 @@ class Notifications extends Page implements HasForms
         $attributes = [
             'type' => $type,
             'image' => $image,
+            'image_by_language' => $pictures,
             'title' => $data['title'],
             'message' => $data['message'] ?? null,
             'button_label' => $label,
@@ -383,6 +403,38 @@ class Notifications extends Page implements HasForms
             ->send();
     }
 
+    /**
+     * Card 9.4: the pictures per language to save, each checked like the picture (this client's, of the
+     * type's shape); one that isn't is dropped and asked for again. They need the picture itself: shoppers
+     * in other languages see it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array<string, mixed>>|null
+     */
+    private function picturesByLanguage(array $data, string $type): ?array
+    {
+        $pictures = is_array($data[LanguagePictures::STATE] ?? null) ? $data[LanguagePictures::STATE] : [];
+
+        if ($pictures === []) {
+            return null;
+        }
+
+        if (! is_array($data['image'] ?? null)) {
+            throw ValidationException::withMessages(['data.image.url' => 'Add this picture too: shoppers in your other languages see it.']);
+        }
+
+        foreach ($pictures as $code => $picture) {
+            if (! str_starts_with((string) ($picture['url'] ?? ''), InAppMessage::IMAGE_DIRECTORY.'/'.$this->tenant->id.'/') || ! InAppMessage::pictureFits($picture, $type)) {
+                $this->data[LanguagePictures::STATE][$code] = null;
+                InAppMessage::deletePictureIfUnused($picture['url'] ?? null);
+
+                throw ValidationException::withMessages(["data.image_by_language.{$code}.url" => 'Upload this picture again: '.InAppMessage::TYPES[$type].' pictures are '.InAppMessage::RATIOS[InAppMessage::RATIO_NAMES[$type]].'.']);
+            }
+        }
+
+        return $pictures;
+    }
+
     public function newMessage(): void
     {
         $this->fillNew();
@@ -407,11 +459,6 @@ class Notifications extends Page implements HasForms
         $deleted
             ? Notification::make()->success()->title('Message deleted')->send()
             : Notification::make()->warning()->title('That message no longer exists')->send();
-    }
-
-    public function setLocale(string $locale): void
-    {
-        $this->previewLocale = HomePreview::locale($this->tenant, $locale);
     }
 
     /**
@@ -467,7 +514,8 @@ class Notifications extends Page implements HasForms
     public function preview(): array
     {
         $state = $this->data ?? [];
-        $screen = app(HomePreview::class)->screen($this->tenant, $this->previewLocale ?: null);
+        // Card 9.4: the phone shows the language being edited.
+        $screen = app(HomePreview::class)->screen($this->tenant, $this->editingLanguage());
         $locale = $screen['locale'];
         $default = $this->tenant->defaultLanguage();
         $text = fn (mixed $value): ?string => is_array($value) ? (LocalizedText::pick(LocalizedText::clean($value), $locale, $default)) : null;
@@ -476,7 +524,8 @@ class Notifications extends Page implements HasForms
         return [
             ...$screen,
             'type' => $type,
-            'image' => $this->imageUrl($state['image']['url'] ?? null),
+            // Card 9.4: the picture for the language shown, else the picture.
+            'image' => $this->imageUrl($state[LanguagePictures::STATE][$locale]['url'] ?? null) ?? $this->imageUrl($state['image']['url'] ?? null),
             'title' => $text($state['title'] ?? null),
             'message' => $text($state['message'] ?? null),
             'button' => $type === InAppMessage::TYPE_TOP_BANNER ? null : $text($state['button_label'] ?? null),
@@ -549,11 +598,19 @@ class Notifications extends Page implements HasForms
                 ])
                     ->key('form-actions')
                     ->extraAttributes(['class' => 'yc-editor-bar']),
+                // Card 9.4: "Editing: English | العربية | …", in the bar, so it stays in view.
+                $this->editingLanguageSwitch(),
             ]);
     }
 
     public function getTitle(): string
     {
         return 'In-app messages';
+    }
+
+    /** Card 9.4: the client whose languages the "Editing:" switch offers. */
+    protected function languagesClient(): ?Tenant
+    {
+        return $this->tenant;
     }
 }

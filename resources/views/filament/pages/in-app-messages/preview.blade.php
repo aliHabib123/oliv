@@ -102,6 +102,7 @@
     <div class="yc-preview-toolbar">
         <span class="yc-preview-caption">{{ \App\Models\InAppMessage::TYPES[$type] }}</span>
 
-        @include('livewire.partials.preview-languages', ['languages' => $p['languages'], 'locale' => $p['locale']])
+        {{-- Card 9.4: the phone follows the editor's "Editing:" switch. --}}
+        @include('livewire.partials.preview-language-shown', ['languages' => $p['languages'], 'locale' => $p['locale']])
     </div>
 </div>

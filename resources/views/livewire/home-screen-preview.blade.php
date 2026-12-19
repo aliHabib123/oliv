@@ -47,7 +47,12 @@
     <div class="yc-preview-toolbar">
         <span @class(['yc-preview-caption', 'yc-sr-only' => $followsEditor])>{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
 
-        @include('livewire.partials.preview-languages')
+        {{-- Card 9.4: in the editor the phone follows the "Editing:" switch. --}}
+        @if ($followsEditor)
+            @include('livewire.partials.preview-language-shown')
+        @else
+            @include('livewire.partials.preview-languages')
+        @endif
 
         @if ($followsEditor)
             <div class="yc-preview-at" title="{{ $previewingLater ? 'Showing what shoppers see on '.$previewAtLabel.'.' : 'Showing what shoppers see now.' }} Times in {{ $timezoneLabel }}.">

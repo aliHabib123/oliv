@@ -2,11 +2,13 @@
 
 namespace App\Filament\Schemas;
 
+use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\EditingLanguage;
 use App\Services\Home\CatalogLookup;
 use App\Services\Home\GridSourceResolver;
 use App\Services\Home\HomeStoreHealth;
@@ -118,7 +120,7 @@ class HomeSectionBlocks
             }
 
             $blocks[] = Block::make($allowed['type'])
-                ->label(fn (?array $state): Htmlable => $this->blockLabel($allowed['type'], $state))
+                ->label(fn (?array $state, Block $component): Htmlable => $this->blockLabel($allowed['type'], $state, EditingLanguage::of($component)))
                 ->icon(self::ICONS[$allowed['type']] ?? 'heroicon-o-square-3-stack-3d')
                 ->maxItems($allowed['max'])
                 ->schema([
@@ -276,6 +278,7 @@ class HomeSectionBlocks
                     ->label('Slides')
                     ->schema([
                         $this->image('hero')->required(),
+                        ...$this->languagePictures('hero'),
                         $this->text('badge')->label('Badge'),
                         $this->text('title')->label('Title'),
                         $this->text('subtitle')->label('Subtitle'),
@@ -315,6 +318,7 @@ class HomeSectionBlocks
             ],
             'promo_banner' => [
                 $this->image('promo_banner')->required(),
+                ...$this->languagePictures('promo_banner'),
                 $this->text('title')->label('Title'),
                 $this->text('text')->label('Text')->multiline()->maxLength(500),
                 $this->text('cta_label')->label('Button label'),
@@ -325,6 +329,7 @@ class HomeSectionBlocks
                     ->label('Banners')
                     ->schema([
                         $this->image('banner_pair')->required(),
+                        ...$this->languagePictures('banner_pair'),
                         $this->text('title')->label('Title'),
                         $this->link(),
                     ])
@@ -363,6 +368,7 @@ class HomeSectionBlocks
                     ->label('Tiles')
                     ->schema([
                         $this->image('tile_rail')->required(),
+                        ...$this->languagePictures('tile_rail'),
                         $this->text('title')->label('Name shown'),
                         $this->link()->required(),
                     ])
@@ -385,11 +391,9 @@ class HomeSectionBlocks
                         $this->itemRows(Repeater::make('items')
                             ->label('Banners in this row')
                             ->schema([
-                                SectionImageUpload::make('image', fn (SectionImageUpload $component): string => self::BANNER_GRID_RATIOS[max(1, min(3, $component->siblingCount()))])
-                                    ->themeRatios($this->theme->image_ratios)
-                                    ->tenantId($this->tenant->id)
-                                    ->previewHeight(self::IMAGE_PREVIEW_HEIGHT)
-                                    ->required(),
+                                $this->bannerGridImage('image')->required(),
+                                // A picture per language sits one level down (image_by_language), so its row is one further up.
+                                ...LanguagePictures::make($this->tenant, fn (string $code): SectionImageUpload => $this->bannerGridImage($code, 1)),
                                 $this->text('title')->label('Title'),
                                 $this->link(),
                                 TextInput::make('flex')
@@ -453,12 +457,13 @@ class HomeSectionBlocks
             ->reorderableWithDragAndDrop()
             ->reorderableWithButtons()
             ->cloneable(false)
-            ->itemLabel(function (string $key, array $state, Repeater $component) use ($noun, $title): string {
+            ->itemLabel(function (string $key, array $state, Repeater $component) use ($noun, $title): Htmlable {
                 $at = array_search($key, array_keys((array) $component->getRawState()), true);
                 $position = $at === false ? 1 : $at + 1;
                 $label = $title($state, $position);
+                $label = is_string($label) && trim($label) !== '' ? Str::limit(trim($label), 60) : $noun.' '.$position;
 
-                return is_string($label) && trim($label) !== '' ? Str::limit(trim($label), 60) : $noun.' '.$position;
+                return new HtmlString(e($label).$this->missingDot($state, EditingLanguage::of($component)));
             })
             ->collapseAllAction(fn (Action $action): Action => $action->hidden())
             ->expandAllAction(fn (Action $action): Action => $action->hidden())
@@ -700,6 +705,29 @@ class HomeSectionBlocks
         return LinkPicker::make($name)->tenant($this->tenant);
     }
 
+    /**
+     * Card 9.4: "Use a different picture for <language>" under a section picture, for each of the client's
+     * other languages (LanguagePictures), cropped like the picture itself.
+     *
+     * @return list<Component>
+     */
+    private function languagePictures(string $type): array
+    {
+        return LanguagePictures::make($this->tenant, fn (string $code): SectionImageUpload => SectionImageUpload::make($code, self::RATIOS[$type])
+            ->themeRatios($this->theme->image_ratios)
+            ->tenantId($this->tenant->id)
+            ->previewHeight(self::IMAGE_PREVIEW_HEIGHT));
+    }
+
+    /** A banner grid picture: its crop follows the number of banners in its row ($levelsUp: see siblingCount()). */
+    private function bannerGridImage(string $name, int $levelsUp = 0): SectionImageUpload
+    {
+        return SectionImageUpload::make($name, fn (SectionImageUpload $component): string => self::BANNER_GRID_RATIOS[max(1, min(3, $component->siblingCount($levelsUp)))])
+            ->themeRatios($this->theme->image_ratios)
+            ->tenantId($this->tenant->id)
+            ->previewHeight(self::IMAGE_PREVIEW_HEIGHT);
+    }
+
     private function image(string $type): SectionImageUpload
     {
         return SectionImageUpload::make('image', self::RATIOS[$type])
@@ -745,7 +773,7 @@ class HomeSectionBlocks
      *
      * @param  array<string, mixed>|null  $state
      */
-    private function blockLabel(string $type, ?array $state): Htmlable
+    private function blockLabel(string $type, ?array $state, ?string $editing = null): Htmlable
     {
         $hidden = is_array($state) && ($state['visible'] ?? true) === false;
         $summary = $this->summary($type, is_array($state['props'] ?? null) ? $state['props'] : []);
@@ -757,7 +785,7 @@ class HomeSectionBlocks
             $html .= '<span class="yc-section-row-summary">'.e($summary).'</span>';
         }
 
-        $html .= '</span>';
+        $html .= '</span>'.$this->missingDot($state, $editing);
 
         if ($hidden) {
             $html .= ' <span class="yc-section-row-hidden">Hidden</span>';
@@ -811,6 +839,17 @@ class HomeSectionBlocks
         $parts = array_filter([is_string($title) ? trim($title) : '', trim((string) $detail)], fn (string $part): bool => $part !== '');
 
         return Str::limit(implode(' · ', array_unique($parts)), 70);
+    }
+
+    /**
+     * Card 9.4: a small dot on a section's or list item's row when it has text in the default language that
+     * is missing in the language being edited; nothing while editing the default language.
+     *
+     * @param  array<string, mixed>|null  $state
+     */
+    public function missingDot(?array $state, ?string $editing): string
+    {
+        return EditingLanguage::missingDot($state, $editing, $this->tenant);
     }
 
     private function lookup(): CatalogLookup

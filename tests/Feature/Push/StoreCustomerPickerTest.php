@@ -134,7 +134,7 @@ class StoreCustomerPickerTest extends TestCase
 
         $page = $this->page();
         $this->search($page, 'sara');
-        $page->fillForm(['customer_id' => $sara, 'title' => 'Hello', 'message' => 'Sale today'])
+        $page->fillForm(['customer_id' => $sara, 'title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale today']])
             ->call('send')
             ->assertHasNoFormErrors()
             ->assertNotified('Notification sent successfully');
@@ -151,7 +151,7 @@ class StoreCustomerPickerTest extends TestCase
         $this->search($page, 'omar');
         $page->fillForm(['customer_id' => $omar])
             ->assertSee('This customer isn&#039;t signed in to the app on any device, so nothing will be sent', false)
-            ->fillForm(['title' => 'Hello', 'message' => 'Sale today'])
+            ->fillForm(['title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale today']])
             ->call('send')
             ->assertHasNoFormErrors()
             ->assertNotified(Notification::make()->title('Nothing sent')->body('This customer isn\'t signed in to the app on any device.')->warning());
@@ -167,7 +167,7 @@ class StoreCustomerPickerTest extends TestCase
 
         $page = $this->page();
         $this->search($page, 'foreign');
-        $page->fillForm(['customer_id' => $foreign, 'title' => 'Hello', 'message' => 'Sale today'])
+        $page->fillForm(['customer_id' => $foreign, 'title' => ['en' => 'Hello'], 'message' => ['en' => 'Sale today']])
             ->call('send')
             ->assertHasFormErrors(['customer_id']);
 

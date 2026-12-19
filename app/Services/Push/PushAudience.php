@@ -139,13 +139,21 @@ class PushAudience
     }
 
     /**
-     * The target's push tokens, read $chunk rows at a time.
+     * The target's push tokens, read $chunk rows at a time; with $language, only the devices in it.
      *
      * @return LazyCollection<int, string>
      */
-    public function pushTokens(Tenant $tenant, string $target, array $options = [], int $chunk = 1000): LazyCollection
+    public function pushTokens(Tenant $tenant, string $target, array $options = [], int $chunk = 1000, ?string $language = null): LazyCollection
     {
-        return $this->devices($tenant, $target, $options)
+        $devices = $this->devices($tenant, $target, $options);
+
+        // Card 9.4: only the devices whose app is in this language (devices in none of the client's
+        // languages, or that haven't told us, count as the default language).
+        if ($language !== null) {
+            $devices->inLanguage($language, ClientLanguages::codesOf($tenant), $language === ClientLanguages::defaultOf($tenant));
+        }
+
+        return $devices
             ->select(['device_tokens.id', 'device_tokens.push_token'])
             ->lazyById($chunk, 'device_tokens.id', 'id')
             ->map(fn (DeviceToken $device): string => $device->push_token);

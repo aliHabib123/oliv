@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Services\ClientLanguages;
+
 /**
  * Text shoppers read: the contract localized_text (contracts/sections/v1/common.schema.json), a map of
  * the client's language codes to non-empty text, e.g. {"fr": "Nouveautés", "en": "New arrivals"}. A
@@ -129,6 +131,82 @@ final class LocalizedText
         }
 
         return reset($text);
+    }
+
+    /**
+     * Card 9.4: a text in an editor's state that has text in the default language, i.e. one that can be
+     * translated: a {code: text} map whose keys are all languages the app supports, with $default filled.
+     * Read from the shape, so it finds every text field of any editor (Home sections, welcome screens,
+     * landing pages, in-app messages, push) without a list of field names.
+     */
+    public static function isTranslatable(mixed $value, string $default): bool
+    {
+        if (! self::isText($value) || $value === [] || ! is_string($value[$default] ?? null) || trim($value[$default]) === '') {
+            return false;
+        }
+
+        foreach (array_keys($value) as $code) {
+            if (! ClientLanguages::isSupported((string) $code)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Card 9.4: how many texts in an editor's state (at any depth) have text in $default but none in $language.
+     */
+    public static function untranslated(mixed $state, string $default, string $language): int
+    {
+        if (! is_array($state) || $language === $default) {
+            return 0;
+        }
+
+        if (self::isTranslatable($state, $default)) {
+            return self::isEmpty($state[$language] ?? null) ? 1 : 0;
+        }
+
+        $count = 0;
+
+        foreach ($state as $value) {
+            $count += self::untranslated($value, $default, $language);
+        }
+
+        return $count;
+    }
+
+    /**
+     * Card 9.4: "Copy from <default>": every text in an editor's state that is empty in $language gets the
+     * $default text. Text already written in $language is never changed. $filled counts the texts filled.
+     */
+    public static function fillUntranslated(mixed $state, string $default, string $language, int &$filled = 0): mixed
+    {
+        if (! is_array($state) || $language === $default) {
+            return $state;
+        }
+
+        if (self::isTranslatable($state, $default)) {
+            if (self::isEmpty($state[$language] ?? null)) {
+                $state[$language] = trim($state[$default]);
+                $filled++;
+            }
+
+            return $state;
+        }
+
+        foreach ($state as $key => $value) {
+            if (is_array($value)) {
+                $state[$key] = self::fillUntranslated($value, $default, $language, $filled);
+            }
+        }
+
+        return $state;
+    }
+
+    private static function isEmpty(mixed $text): bool
+    {
+        return ! is_string($text) || trim($text) === '';
     }
 
     /**

@@ -50,6 +50,13 @@
             { "properties": { "ratio": { "const": "banner" } } }
           ]
         },
+        "image_by_language": {
+          "description": "Added in card 9.4 (optional): the banner's picture for some languages (sections v1 image_by_language), at the banner ratio too. The app shows the shopper's language's picture, else image.",
+          "allOf": [
+            { "$ref": "../../sections/v1/common.schema.json#/$defs/image_by_language" },
+            { "additionalProperties": { "properties": { "ratio": { "const": "banner" } } } }
+          ]
+        },
         "title": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" },
         "text": { "$ref": "../../sections/v1/common.schema.json#/$defs/localized_text" },
         "cta": {

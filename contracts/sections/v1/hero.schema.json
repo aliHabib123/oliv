@@ -23,6 +23,7 @@
             "dependentRequired": { "cta_label": ["link"] },
             "properties": {
               "image": { "$ref": "common.schema.json#/$defs/image" },
+              "image_by_language": { "$ref": "common.schema.json#/$defs/image_by_language" },
               "badge": { "$ref": "common.schema.json#/$defs/localized_text" },
               "title": { "$ref": "common.schema.json#/$defs/localized_text" },
               "subtitle": { "$ref": "common.schema.json#/$defs/localized_text" },

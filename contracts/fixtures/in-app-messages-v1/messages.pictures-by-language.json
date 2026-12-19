@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "messages": [
+    {
+      "id": 3,
+      "type": "full_screen",
+      "title": {
+        "en": "The winter edit",
+        "ar": "تشكيلة الشتاء"
+      },
+      "message": {
+        "en": "Coats, knits and boots, new this week."
+      },
+      "image": {
+        "url": "https://portal.yottocode.com/storage/in-app-messages/1/winter.jpg",
+        "ratio": "portrait"
+      },
+      "image_by_language": {
+        "ar": {
+          "url": "https://portal.yottocode.com/storage/in-app-messages/1/winter-ar.jpg",
+          "ratio": "portrait"
+        }
+      },
+      "button_label": {
+        "en": "Shop the edit",
+        "ar": "تسوقي الآن"
+      },
+      "link": {
+        "type": "collection",
+        "value": "winter-edit"
+      },
+      "frequency": "once",
+      "starts_at": "2026-12-20T05:00:00Z",
+      "ends_at": "2027-01-05T20:00:00Z"
+    }
+  ]
+}

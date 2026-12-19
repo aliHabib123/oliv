@@ -312,9 +312,10 @@ class CompactSectionEditingTest extends TestCase
         // Rows show the title, else the kind and place.
         $slides = self::field($page, "data.sections.{$hero}.data.props.slides");
         [$first, $second] = array_keys($page->get("data.sections.{$hero}.data.props.slides"));
-        $this->assertSame('Coats', $slides->getItemLabel($first));
-        $this->assertSame('Slide 2', $slides->getItemLabel($second));
-        $this->assertSame('Free delivery', self::field($page, "data.sections.{$bar}.data.props.messages")->getItemLabel(array_key_first($page->get("data.sections.{$bar}.data.props.messages"))));
+        // Card 9.4: labels are HTML (a dot marks text missing in the language being edited).
+        $this->assertSame('Coats', (string) $slides->getItemLabel($first));
+        $this->assertSame('Slide 2', (string) $slides->getItemLabel($second));
+        $this->assertSame('Free delivery', (string) self::field($page, "data.sections.{$bar}.data.props.messages")->getItemLabel(array_key_first($page->get("data.sections.{$bar}.data.props.messages"))));
 
         $html = $page->html();
         $this->assertStringNotContainsString('Collapse all', $html);
