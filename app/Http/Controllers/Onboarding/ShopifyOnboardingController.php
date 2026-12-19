@@ -145,6 +145,9 @@ class ShopifyOnboardingController extends Controller
             ]);
         }
 
+        // From here on use the canonical domain stored for the attempt, never the raw query value.
+        $shop = $session['shop'];
+
         if (self::fromPortal($session)) {
             // Only the person who started it, still signed in and still allowed, may finish it.
             $user = $request->user();

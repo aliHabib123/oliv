@@ -362,6 +362,18 @@ class ShopifyConnectErrorsTest extends TestCase
         $this->assertSame('shpat_new', $this->tenant->fresh()->shopify_admin_token);
     }
 
+    public function test_a_signed_non_canonical_shop_is_stored_and_called_in_its_canonical_form(): void
+    {
+        $this->fakeShopify();
+        $state = $this->startOnboarding();
+
+        $this->get($this->callbackUrl('https://ACME.myshopify.com', $state))
+            ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/template');
+
+        $this->assertSame('acme.myshopify.com', $this->tenant->fresh()->shopify_shop_domain);
+        Http::assertNotSent(fn ($request) => ! str_starts_with($request->url(), 'https://acme.myshopify.com/'));
+    }
+
     // ---------- Portal reconnect ----------
 
     public function test_a_portal_reconnect_that_fails_returns_to_the_page_with_try_again_until_the_next_try(): void
