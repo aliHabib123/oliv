@@ -29,6 +29,9 @@ class CheckStoreMarketsCommand extends Command
             if ($markets === null) {
                 $failed++;
                 $this->error("Client #{$tenant->id}: not checked");
+            } elseif ($markets->countries === []) {
+                $failed++;
+                $this->error("Client #{$tenant->id}: the store names no country; last answer kept");
             } else {
                 $this->info("Client #{$tenant->id}: ".count($markets->countries).' countries');
             }

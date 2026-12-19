@@ -134,6 +134,12 @@ class CountriesPageTest extends TestCase
             ->assertNotified('Countries read from your store')
             ->assertFormSet(['countries' => ['AE' => true, 'SA' => true, 'KW' => false, 'QA' => false]]);
 
+        $this->store->markets = new StoreMarkets([], null);
+        Livewire::test(Countries::class)
+            ->call('refreshFromStore')
+            ->assertNotified('Your store sells to no country yet');
+        $this->assertSame(['AE', 'SA'], ClientCountries::codesOf($this->tenant));
+
         $this->store->markets = null;
         Livewire::test(Countries::class)
             ->call('refreshFromStore')

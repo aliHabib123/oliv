@@ -4,6 +4,13 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — catalog v1 countries: a store selling to no country (card 9.1 QA)
+
+`GET /v1/catalog/countries` no longer answers 503 when the store answered but its markets name no country (and none
+were read before): it answers `countries: []` and `default_country: null`; the app then sends no X-Country and the
+store's own defaults apply. 503 stays for a store that isn't connected or can't be reached. Schema: `countries` may be
+empty, `default_country` is null exactly when it is. Fixture `countries.none.json`.
+
 ## 2026-12-19 — checkout v1 / payments v1: currency_not_supported before a charge (card 9.1 QA)
 
 Additive. `POST /v1/checkout/wallet-pay` and `POST /v1/payments/tamara/initialize` answer 422 `currency_not_supported`

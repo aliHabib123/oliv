@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Log;
  * Card 9.1: reads the countries the client's store sells to and stores them on the client
  * (CountrySettings), on connect (CheckStoreMarkets) and nightly (commerce:check-markets). Country
  * names are read in each of the client's languages. A store that can't be read, or that names no
- * country, keeps the last answer.
+ * country, keeps the last answer: check() answers null for the first and an empty StoreMarkets for
+ * the second.
  */
 class StoreMarketsCheck
 {
@@ -24,7 +25,10 @@ class StoreMarketsCheck
         private CommerceManager $commerce,
     ) {}
 
-    /** The store's answer in the client's default language, or null when it couldn't be read (nothing stored). */
+    /**
+     * The store's answer in the client's default language (stored unless it names no country), or null
+     * when the store isn't connected or couldn't be read.
+     */
     public function check(Tenant $tenant): ?StoreMarkets
     {
         if (blank($tenant->shopify_shop_domain) || blank($tenant->shopify_admin_token)) {
@@ -47,9 +51,9 @@ class StoreMarketsCheck
         $markets = reset($answers);
 
         if ($markets->countries === []) {
-            Log::warning('Store countries not checked: the store named none', ['tenant_id' => $tenant->id]);
+            Log::warning('Store countries not stored: the store named none', ['tenant_id' => $tenant->id]);
 
-            return null;
+            return $markets;
         }
 
         $countries = array_map(fn (StoreCountry $country) => [

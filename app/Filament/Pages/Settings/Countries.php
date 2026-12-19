@@ -134,9 +134,18 @@ class Countries extends Page implements HasForms
 
     public function refreshFromStore(): void
     {
-        if (app(StoreMarketsCheck::class)->check($this->tenant()) === null) {
+        $markets = app(StoreMarketsCheck::class)->check($this->tenant());
+
+        if ($markets === null) {
             Notification::make()->danger()->title('Your store can\'t be reached')
                 ->body('Check that your store is connected on Setup, then try again in a minute. Your app keeps the countries it has.')->send();
+
+            return;
+        }
+
+        if ($markets->countries === []) {
+            Notification::make()->warning()->title('Your store sells to no country yet')
+                ->body('Add your countries to your store\'s markets, then refresh. Your app keeps the countries it has.')->send();
 
             return;
         }

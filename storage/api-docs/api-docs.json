@@ -1221,7 +1221,7 @@
                     "Catalog"
                 ],
                 "summary": "The countries the client's app offers: the store's countries (its markets) the client picked, with their currency (contracts/catalog/v1/countries)",
-                "description": "Card 9.1: read from the store on connect and nightly; until then the store is read once. Names are in the shopper's language (Accept-Language), else the client's default language. Send the chosen code as X-Country: a country not listed here, or none, is treated as default_country everywhere. phone_code is the international calling code, null for a territory without one.",
+                "description": "Card 9.1: read from the store on connect and nightly; until then the store is read once. Names are in the shopper's language (Accept-Language), else the client's default language. Send the chosen code as X-Country: a country not listed here, or none, is treated as default_country everywhere. A store that sells to no country yet gives an empty list and a null default_country (the store's own defaults apply). phone_code is the international calling code, null for a territory without one.",
                 "operationId": "fef497c9deb9bb8e7f5c072f2031cdb4",
                 "parameters": [
                     {
@@ -1230,7 +1230,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "At least one country, in the store's order",
+                        "description": "The countries, in the store's order; empty only when the store sells to none",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1242,7 +1242,8 @@
                                             "properties": {
                                                 "default_country": {
                                                     "type": "string",
-                                                    "example": "AE"
+                                                    "example": "AE",
+                                                    "nullable": true
                                                 },
                                                 "countries": {
                                                     "type": "array",
@@ -1294,7 +1295,7 @@
                         }
                     },
                     "503": {
-                        "description": "No countries read yet and the store is unavailable"
+                        "description": "No countries read yet and the store isn't connected or can't be reached"
                     }
                 },
                 "security": [

@@ -300,14 +300,14 @@ class CatalogController extends Controller
         path: '/v1/catalog/countries',
         tags: ['Catalog'],
         summary: 'The countries the client\'s app offers: the store\'s countries (its markets) the client picked, with their currency (contracts/catalog/v1/countries)',
-        description: 'Card 9.1: read from the store on connect and nightly; until then the store is read once. Names are in the shopper\'s language (Accept-Language), else the client\'s default language. Send the chosen code as X-Country: a country not listed here, or none, is treated as default_country everywhere. phone_code is the international calling code, null for a territory without one.',
+        description: 'Card 9.1: read from the store on connect and nightly; until then the store is read once. Names are in the shopper\'s language (Accept-Language), else the client\'s default language. Send the chosen code as X-Country: a country not listed here, or none, is treated as default_country everywhere. A store that sells to no country yet gives an empty list and a null default_country (the store\'s own defaults apply). phone_code is the international calling code, null for a territory without one.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceLanguage')]
-    #[OA\Response(response: 200, description: 'At least one country, in the store\'s order', content: new OA\JsonContent(properties: [
+    #[OA\Response(response: 200, description: 'The countries, in the store\'s order; empty only when the store sells to none', content: new OA\JsonContent(properties: [
         new OA\Property(property: 'ok', type: 'boolean'),
         new OA\Property(property: 'data', type: 'object', properties: [
-            new OA\Property(property: 'default_country', type: 'string', example: 'AE'),
+            new OA\Property(property: 'default_country', type: 'string', nullable: true, example: 'AE'),
             new OA\Property(property: 'countries', type: 'array', items: new OA\Items(properties: [
                 new OA\Property(property: 'code', type: 'string', description: 'ISO 3166-1 alpha-2', example: 'AE'),
                 new OA\Property(property: 'name', type: 'string', example: 'United Arab Emirates'),
@@ -320,7 +320,7 @@ class CatalogController extends Controller
             ])),
         ]),
     ]))]
-    #[OA\Response(response: 503, description: 'No countries read yet and the store is unavailable')]
+    #[OA\Response(response: 503, description: 'No countries read yet and the store isn\'t connected or can\'t be reached')]
     public function countries(Request $request, StoreMarketsCheck $check): JsonResponse
     {
         if (! $this->provider($request)) {
@@ -329,6 +329,7 @@ class CatalogController extends Controller
 
         $tenant = $request->attributes->get('tenant');
 
+        // Nothing read yet: ask the store now. A store that answers with no country gets an empty list.
         if (! ClientCountries::hasStored($tenant) && $check->check($tenant) === null) {
             return response()->json(['ok' => false, 'error' => 'Store unavailable.'], 503);
         }

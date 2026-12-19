@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Countries;
 
+use App\Models\CountrySettings;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\StoreCountry;
@@ -86,6 +87,27 @@ class CountriesApiTest extends TestCase
         $this->store->markets = null;
 
         $this->countries()->assertStatus(503)->assertJsonPath('ok', false);
+    }
+
+    public function test_a_store_selling_to_no_country_is_an_empty_list_not_a_503(): void
+    {
+        $this->store->markets = new StoreMarkets([], null);
+
+        $this->countries()->assertOk()->assertExactJson(['ok' => true, 'data' => ['default_country' => null, 'countries' => []]]);
+        $this->assertFalse(ClientCountries::hasStored($this->tenant));
+
+        // Once countries were read, a store that later names none keeps the stored answer.
+        $this->store->markets = new StoreMarkets([new StoreCountry('AE', 'United Arab Emirates', 'AED', 'د.إ')], 'AE');
+        $this->countries()->assertOk()->assertJsonPath('data.default_country', 'AE');
+        $this->store->markets = new StoreMarkets([], null);
+        $this->assertSame([], app(StoreMarketsCheck::class)->check($this->tenant)->countries);
+        $this->countries()->assertOk()->assertJsonPath('data.countries.0.code', 'AE');
+
+        // A client without a connected store is a 503.
+        $this->tenant->forceFill(['shopify_admin_token' => null])->save();
+        CountrySettings::query()->delete();
+        ClientCountries::forget($this->tenant->id);
+        $this->countries()->assertStatus(503);
     }
 
     public function test_a_country_the_app_doesnt_offer_falls_back_to_the_default(): void

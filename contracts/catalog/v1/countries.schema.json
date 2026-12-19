@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/catalog/v1/countries.schema.json",
   "title": "Catalog countries v1",
-  "description": "Response of GET /v1/catalog/countries (card 9.1): the countries the client's app offers, i.e. the countries the client's store sells to (its markets) that the client picked on Store details > Countries (all of them until the client picks), in the store's order. Read from the store when the client connects it and nightly; until then the store is read once. Never empty. default_country is the client's pick, else the store's default country, and is always in countries. The app shows these in its country picker and sends the chosen code as X-Country (or ?country=). The server treats a country not in this list, or none, as default_country on every endpoint that reads X-Country, so prices, currency and payment methods follow default_country. name is in the shopper's language (Accept-Language), else the client's default language. currency is what shoppers in that country pay in (ISO 4217 code and the symbol the store shows, the code when the store gives none); payment methods in GET /v1/payment-settings follow it. flag is the country's flag emoji. phone_code is the international calling code for phone fields, null for a territory without its own. A 503 means no countries are stored yet and the store couldn't be reached; the app keeps the list it had.",
+  "description": "Response of GET /v1/catalog/countries (card 9.1): the countries the client's app offers, i.e. the countries the client's store sells to (its markets) that the client picked on Store details > Countries (all of them until the client picks), in the store's order. Read from the store when the client connects it and nightly; until then the store is read once. default_country is the client's pick, else the store's default country, and is always in countries. Empty only while the store sells to no country (its markets name none and none were read before): then default_country is null, no country is sent and the store's own defaults apply. The app shows these in its country picker and sends the chosen code as X-Country (or ?country=). The server treats a country not in this list, or none, as default_country on every endpoint that reads X-Country, so prices, currency and payment methods follow default_country. name is in the shopper's language (Accept-Language), else the client's default language. currency is what shoppers in that country pay in (ISO 4217 code and the symbol the store shows, the code when the store gives none); payment methods in GET /v1/payment-settings follow it. flag is the country's flag emoji. phone_code is the international calling code for phone fields, null for a territory without its own. A 503 means no countries are stored yet and the store isn't connected or couldn't be reached; the app keeps the list it had.",
   "type": "object",
   "required": ["ok", "data"],
   "additionalProperties": false,
@@ -12,11 +12,13 @@
       "type": "object",
       "required": ["default_country", "countries"],
       "additionalProperties": false,
+      "if": { "properties": { "countries": { "maxItems": 0 } } },
+      "then": { "properties": { "default_country": { "type": "null" } } },
+      "else": { "properties": { "default_country": { "type": "string" } } },
       "properties": {
-        "default_country": { "$ref": "#/$defs/code" },
+        "default_country": { "anyOf": [{ "$ref": "#/$defs/code" }, { "type": "null" }] },
         "countries": {
           "type": "array",
-          "minItems": 1,
           "items": { "$ref": "#/$defs/country" }
         }
       }

@@ -118,12 +118,23 @@ class CatalogCountriesV1ContractTest extends TestCase
         $this->assertAnswers('countries.picked', $tenant);
     }
 
+    public function test_the_api_answers_a_store_selling_to_no_country(): void
+    {
+        $this->store->markets = new StoreMarkets([], null);
+        $tenant = tap($this->tenant())->save();
+
+        $this->assertAnswers('countries.none', $tenant);
+    }
+
     public static function brokenPayloads(): array
     {
         return [
-            'no countries' => [function (stdClass $r) {
+            'no countries but a default' => [function (stdClass $r) {
                 $r->data->countries = [];
-            }, 'needs at least 1 items'],
+            }, 'default_country'],
+            'countries without a default' => [function (stdClass $r) {
+                $r->data->default_country = null;
+            }, 'default_country'],
             'lowercase code' => [function (stdClass $r) {
                 $r->data->countries[0]->code = 'ae';
             }, "'ae' does not match"],
