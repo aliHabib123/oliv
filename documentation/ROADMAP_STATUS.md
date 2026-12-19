@@ -116,6 +116,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.6 | Mobile | todo | main | yottocode-app | Needs 8.10. |
 | M8.7 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.14 (Ali, 19 Dec). |
 | M8.8 | Mobile | in-progress | main | yottocode-app | Needs 8.9. |
+| 8.16 | Portal | todo | main | oliv | Needs 8.9, M8.8. Portal welcome/landing previews follow the app (6 differences found in M8.8). |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
