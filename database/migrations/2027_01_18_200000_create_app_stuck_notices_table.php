@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * leaving the status and coming back to it later is a new one.
  *
  * Also an index for the Apps page and the check, which find where each platform's current run
- * started from its status entries (App\Services\Apps\AppsBoard::runStarts()).
+ * started from its status and reset entries (App\Services\Apps\AppsBoard::runStarts()).
  */
 return new class extends Migration
 {
@@ -30,7 +30,8 @@ return new class extends Migration
         });
 
         Schema::table('app_status_events', function (Blueprint $table) {
-            $table->index(['tenant_id', 'platform', 'kind', 'id'], 'app_status_events_runs_index');
+            // The runs are read per client and platform in id order, from the status and reset entries.
+            $table->index(['tenant_id', 'platform', 'id', 'kind'], 'app_status_events_runs_index');
         });
     }
 

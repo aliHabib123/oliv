@@ -212,18 +212,19 @@ class AppsBoard
 
     /**
      * Per client and platform, the timeline entry that started the latest run of one status: the
-     * newest status entry whose status differs from the entry before it (window functions: SQLite
-     * 3.25+, MySQL 8+). One pass over app_status_events, index (tenant_id, platform, kind, id).
+     * newest move whose status differs from the entry before it, or a store reset (card 10.4: a reset
+     * entry always starts over, even at Setting up). Window functions: SQLite 3.25+, MySQL 8+. One
+     * pass over the status and reset entries of app_status_events, index (tenant_id, platform, id, kind).
      */
     private static function runStarts(): QueryBuilder
     {
         $entries = DB::table('app_status_events')
-            ->where('kind', AppStatusEvent::KIND_STATUS)
-            ->select(['id', 'tenant_id', 'platform', 'status', 'created_at'])
+            ->whereIn('kind', [AppStatusEvent::KIND_STATUS, AppStatusEvent::KIND_RESET])
+            ->select(['id', 'tenant_id', 'platform', 'kind', 'status', 'created_at'])
             ->selectRaw('lag(status) over (partition by tenant_id, platform order by id) as previous_status');
 
         $starts = DB::query()->fromSub($entries, 'e')
-            ->where(fn (QueryBuilder $query) => $query->whereNull('previous_status')->orWhereColumn('previous_status', '<>', 'status'))
+            ->where(fn (QueryBuilder $query) => $query->whereNull('previous_status')->orWhereColumn('previous_status', '<>', 'status')->orWhere('kind', AppStatusEvent::KIND_RESET))
             ->select(['id', 'tenant_id', 'platform', 'status', 'created_at'])
             ->selectRaw('row_number() over (partition by tenant_id, platform order by id desc) as newest');
 

@@ -317,6 +317,36 @@ class AppsDashboardTest extends TestCase
         $this->assertSame(2, $this->staff->notifications()->count());
     }
 
+    public function test_a_store_reset_starts_a_new_run(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-01 09:00:00', 'UTC'));
+        $tenant = $this->client('Acme', ['ios' => [AppStatus::Submitted, 0]]);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-18 09:00:00', 'UTC'));
+        Artisan::call('apps:check-stuck');
+        $this->assertSame(1, $this->staff->notifications()->count());
+
+        Carbon::setTestNow(Carbon::parse('2026-12-19 09:00:00', 'UTC'));
+        app(AppStatusChanger::class)->restart($tenant->fresh(), $this->staff);
+
+        // Submitted again the next day: the same status as before the reset, but a new run.
+        Carbon::setTestNow(Carbon::parse('2026-12-20 09:00:00', 'UTC'));
+        app(AppStatusChanger::class)->change($tenant->fresh(), AppStatus::Submitted, platforms: [AppPlatform::Ios], notifyOwners: false);
+
+        $ios = AppsBoard::platform(AppsBoard::query()->whereKey($tenant->id)->sole(), AppPlatform::Ios);
+        $this->assertSame(AppStatus::Submitted, $ios['status']);
+        $this->assertSame(0, $ios['days']);
+        $this->assertSame((int) DB::table('app_status_events')->where('tenant_id', $tenant->id)->where('platform', 'ios')->max('id'), $ios['run']);
+
+        Artisan::call('apps:check-stuck');
+        $this->assertSame(1, $this->staff->notifications()->count());
+
+        Carbon::setTestNow(Carbon::parse('2026-12-28 09:00:00', 'UTC'));
+        Artisan::call('apps:check-stuck');
+        $this->assertSame(2, $this->staff->notifications()->count());
+        $this->assertStringContainsString('iOS has been at "Submitted to YottoCode" for 8 days', $this->latestNotice()->data['body']);
+    }
+
     public function test_setting_up_and_live_never_count_as_stuck(): void
     {
         $new = $this->client('New');
