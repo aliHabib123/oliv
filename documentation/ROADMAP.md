@@ -682,7 +682,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 
 **10.3 "Submit my app" `[Portal]` `[API]`** — needs 10.2
 - [x] A "Submit my app" button at the top of Setup and on the Overview: disabled with "N steps left: …" until every Setup step is done; the server checks again on click; a confirmation says what happens next. Replaces the automatic Setting up → Ready to publish move (PublishChecklist promote): the client submits instead
-- [ ] A `app_submissions` record (client, who, when, platforms) and status Submitted; staff get the admin bell notification + email; the client gets an email; a second submit while one is open is refused; pages whose changes need a new build (app name, icon, splash, Firebase, sign-in) say so once the app is submitted or live; tests
+- [x] A `app_submissions` record (client, who, when, platforms) and status Submitted; staff get the admin bell notification + email; the client gets an email; a second submit while one is open is refused; pages whose changes need a new build (app name, icon, splash, Firebase, sign-in) say so once the app is submitted or live; tests
 
 **10.4 Submission tracking per platform `[Portal]` `[API]`** — needs 10.3; Ali, 20 Dec: client approves the test build
 - [ ] A status per platform (iOS, Android), replacing the single AppStatus: Setting up → Submitted to YottoCode → In review by YottoCode → Building → Test version ready (TestFlight / Play internal test link) → Approved by you → Submitted to App Store / Google Play → In store review → Live; side states Needs your action (reason) and Rejected by Apple/Google (store's reason in plain words + what we do next). Existing statuses migrated
@@ -698,8 +698,8 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] Staff can send a request ("Upload a 1024 px icon", a question) that needs a text answer or a file; an open request sets the platform state to Needs your action with the request as the reason; answering it closes it and notifies staff; tests (access per client, attachments private, unread, request open/close)
 
 **10.7 Stripe for shoppers (server) `[API]` `[Portal]`** — Ali, 20 Dec; app side M10.1
-- [ ] Stripe becomes addable again: "Test connection" (one read call with the saved secret key), Test Mode keys, Show in countries (9.5) and currency advice (9.1)
-- [ ] Checkout session creates a PaymentIntent (amount from the session, idempotent per session) and returns the client secret + publishable key; confirm/record-payment verify with Stripe (status, amount, currency vs the session, as 3.12); a Stripe webhook (`payment_intent.succeeded` / `payment_failed`, signature checked, outside the tenant middleware, tenant from metadata) settles sessions the app never confirmed; reconciler covers it; Apple Pay / Google Pay through Stripe; contracts + OpenAPI; tests with faked Stripe answers
+- [x] Stripe becomes addable again: "Test connection" (one read call with the saved secret key), Test Mode keys, Show in countries (9.5) and currency advice (9.1)
+- [x] Checkout session creates a PaymentIntent (amount from the session, idempotent per session) and returns the client secret + publishable key; confirm/record-payment verify with Stripe (status, amount, currency vs the session, as 3.12); a Stripe webhook (`payment_intent.succeeded` / `payment_failed`, signature checked, outside the tenant middleware, tenant from metadata) settles sessions the app never confirmed; reconciler covers it; Apple Pay / Google Pay through Stripe; contracts + OpenAPI; tests with faked Stripe answers
 
 **10.8 PayPal for shoppers (server) `[API]` `[Portal]`** — Ali, 20 Dec; app side M10.2
 - [ ] PayPal becomes addable again: "Test connection" (OAuth token with the saved client id/secret), Test Mode (sandbox), Show in countries and currency advice

@@ -130,11 +130,11 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M9.5 | Mobile | merged | main | yottocode-app | On main (19 Dec; fc0952d, bb8c122, ee12350). QA FAIL (APS/Tap card refusals) → fixed with backend tap/hash 5f3b2e0 (1888 + 198 goldens). Payment methods follow the server per country; friendly refusals; Tabby currency guard. 🔑 Wallet refusal after sheet approval on a device. |
 | 10.1 | Portal | merged | main | oliv | On main (20 Dec; bf7f425, 09dabed). QA PASS. Panel logo 24px, sign-up pages 22px; /subscriptions two columns from 1280px with sticky sign-up panel. Browser check at 1280px+ and on phones. |
 | 10.2 | Portal | merged | main | oliv | On main (20 Dec; c9addca, 95e14d4). QA PASS + follow-ups (aria labels, send back only while waiting). Deploy: migrate (store invites). 🔑 Setup page is English only (portal not translated). Browser check /admin/setup store rows. |
-| 10.3 | Portal | in-progress | main | oliv | Needs 10.2. "Submit my app" replaces the automatic Ready to publish. |
-| 10.4 | Portal | todo | main | oliv | Needs 10.3. Per-platform tracking timeline; client approves the test build. |
+| 10.3 | Portal | merged | main | oliv | On main (20 Dec; 1df51b8). QA PASS (1 medium: new-version notice before any submission → follow-up with 10.4). Submit my app replaces auto Ready to publish; Submitted status. Deploy: migrate (app_submissions, ready_to_publish → submitted). |
+| 10.4 | Portal | in-progress | main | oliv | Needs 10.3. Per-platform tracking timeline; client approves the test build. |
 | 10.5 | Portal | todo | main | oliv | Needs 10.4. Staff apps dashboard + bell notifications. |
 | 10.6 | Portal | todo | main | oliv | Needs 10.4. Messages and information requests. |
-| 10.7 | API | in-progress | main | oliv + yottocode-app | Stripe for shoppers (server). |
+| 10.7 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ade8c3e, 98757ae, ea3ee36; app b978b2c). QA PASS + follow-ups (expired session, amount errors, webhook secret required, Stripe guide). PaymentIntent initialize, verify, webhook, reconciler. 🔑 Real Stripe test-mode payment; register the webhook per client. |
 | 10.8 | API | in-progress | main | oliv + yottocode-app | PayPal for shoppers (server). |
 | M10.1 | Mobile | in-progress | main | yottocode-app | Needs 10.7. Stripe Payment Sheet. |
 | M10.2 | Mobile | todo | main | yottocode-app | Needs 10.8. PayPal approval in a secure browser. |
@@ -463,3 +463,5 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 21:20 · M9.5 · payment providers per country in the app; QA FAIL (card refusals; backend tap/hash gap) → fixed → merged · bb8c122, ee12350; backend 5f3b2e0
 2026-12-20 01:00 · 10.1 · smaller logos, /subscriptions plans left + sticky sign-up right; QA PASS → merged · bf7f425, 09dabed
 2026-12-20 01:30 · 10.2 · App store accounts Setup step, invites + staff accept; QA PASS + follow-ups → merged · c9addca, 95e14d4
+2026-12-20 01:20 · 10.7 · Stripe for shoppers on the server; QA PASS + follow-ups → merged · ade8c3e, 98757ae, ea3ee36
+2026-12-20 01:25 · 10.3 · Submit my app, app_submissions, Submitted status; QA PASS (medium follow-up queued) → merged · 1df51b8
