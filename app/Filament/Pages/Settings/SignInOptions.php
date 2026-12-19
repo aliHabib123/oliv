@@ -51,7 +51,7 @@ class SignInOptions extends Page implements HasForms
 
     protected static ?string $slug = 'sign-in-options';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 8;
 
     public ?array $data = [];
 
