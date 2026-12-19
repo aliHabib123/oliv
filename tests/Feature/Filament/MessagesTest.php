@@ -598,4 +598,46 @@ class MessagesTest extends TestCase
 
         Storage::disk(MessageAttachments::DISK)->assertMissing($path);
     }
+
+    public function test_two_requests_with_the_same_question_are_never_confused(): void
+    {
+        Queue::fake();
+        $changer = app(AppStatusChanger::class);
+        $changer->change($this->tenant, AppStatus::Building);
+
+        $a = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Same question?');
+        $changer->change($this->tenant->fresh(), AppStatus::Reviewing, platforms: [AppPlatform::Ios]);
+        $b = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Same question?');
+
+        $this->assertSame(['ios'], array_keys($b->previous));
+        $this->assertSame($b->id, $this->tenant->fresh()->platforms()['ios']->held_by_request_id);
+        $this->assertSame($a->id, $this->tenant->fresh()->platforms()['android']->held_by_request_id);
+
+        // Closing A must not move iOS, which B holds; Android goes to B.
+        $this->requests()->cancel($a->fresh(), $this->staff);
+        $this->assertSame(AppStatus::NeedsAction, $this->platform(AppPlatform::Ios));
+        $this->assertSame(AppStatus::NeedsAction, $this->platform(AppPlatform::Android));
+        $this->assertSame($b->id, $this->tenant->fresh()->platforms()['android']->held_by_request_id);
+
+        $this->requests()->cancel($b->fresh(), $this->staff);
+        $this->assertSame(AppStatus::Reviewing, $this->platform(AppPlatform::Ios));
+        $this->assertSame(AppStatus::Building, $this->platform(AppPlatform::Android));
+        $this->assertNull($this->tenant->fresh()->platforms()['ios']->held_by_request_id);
+    }
+
+    public function test_a_failed_attachment_row_leaves_no_file(): void
+    {
+        Queue::fake();
+        ClientMessageAttachment::creating(fn () => throw new \RuntimeException('Database is down'));
+
+        try {
+            $this->thread()->post($this->tenant, $this->owner, 'Logo', [self::png()]);
+            $this->fail('The post went through.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Database is down', $e->getMessage());
+        }
+
+        $this->assertSame([], Storage::disk(MessageAttachments::DISK)->allFiles());
+        $this->assertSame(0, ClientMessage::count());
+    }
 }

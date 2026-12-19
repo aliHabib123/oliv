@@ -70,6 +70,18 @@ final class MessageAttachments
 
         Storage::disk(self::DISK)->put($path, (string) file_get_contents($file->getRealPath()));
 
+        try {
+            return self::record($message, $file, $path, $mime);
+        } catch (\Throwable $e) {
+            // No row, no file.
+            Storage::disk(self::DISK)->delete($path);
+
+            throw $e;
+        }
+    }
+
+    private static function record(ClientMessage $message, UploadedFile $file, string $path, string $mime): ClientMessageAttachment
+    {
         return ClientMessageAttachment::create([
             'tenant_id' => $message->tenant_id,
             'client_message_id' => $message->id,

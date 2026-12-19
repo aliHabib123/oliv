@@ -84,6 +84,7 @@ class ClientRequests
 
             if ($moving !== []) {
                 $this->changer->change($tenant, AppStatus::NeedsAction, $question, platforms: $moving, by: $staff);
+                $this->hold($tenant, $moving, $request);
             }
 
             return $request;
@@ -168,6 +169,7 @@ class ClientRequests
                 // Still waiting on the client: the next request holds the platform, with its question as the reason.
                 $next->forceFill(['previous' => [...($next->previous ?? []), $value => $before]])->save();
                 $this->changer->change($tenant, AppStatus::NeedsAction, $next->question, platforms: [AppPlatform::from($value)], by: $by);
+                $this->hold($tenant, [AppPlatform::from($value)], $next);
 
                 continue;
             }
@@ -194,12 +196,23 @@ class ClientRequests
             ->first(fn (ClientRequest $request): bool => self::heldBy($row, $request));
     }
 
-    /** The request put the platform at Needs your action, and it is still there with its question. */
+    /**
+     * The request put the platform at Needs your action and nothing moved it since: AppStatusChanger
+     * clears the hold on any move, so two requests with the same question are never confused.
+     */
     private static function heldBy(AppPlatformStatus $row, ClientRequest $request): bool
     {
-        return array_key_exists($row->platform->value, $request->previous ?? [])
-            && $row->status === AppStatus::NeedsAction
-            && $row->reason === $request->question;
+        return $row->held_by_request_id !== null
+            && (int) $row->held_by_request_id === $request->id
+            && $row->status === AppStatus::NeedsAction;
+    }
+
+    /** @param  list<AppPlatform>  $platforms  now held by the request */
+    private function hold(Tenant $tenant, array $platforms, ClientRequest $request): void
+    {
+        AppPlatformStatus::where('tenant_id', $tenant->id)
+            ->whereIn('platform', array_map(fn (AppPlatform $platform): string => $platform->value, $platforms))
+            ->update(['held_by_request_id' => $request->id]);
     }
 
     /** @return array{status: string, reason: ?string, test_link: ?string} */

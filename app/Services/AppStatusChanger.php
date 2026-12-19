@@ -89,7 +89,8 @@ class AppStatusChanger
                     continue;
                 }
 
-                $row->forceFill(['status' => $status, 'reason' => $reason, 'test_link' => $testLink, 'changed_at' => now()])->save();
+                // Card 10.6: any move ends a request's hold on the platform (ClientRequests sets it again).
+                $row->forceFill(['status' => $status, 'reason' => $reason, 'test_link' => $testLink, 'held_by_request_id' => null, 'changed_at' => now()])->save();
 
                 AppStatusEvent::create([
                     'tenant_id' => $tenant->id,
@@ -135,7 +136,7 @@ class AppStatusChanger
 
             foreach ($current as $row) {
                 if ($row->status !== AppStatus::DEFAULT || $row->reason !== null) {
-                    $row->forceFill(['status' => AppStatus::DEFAULT, 'reason' => null, 'test_link' => null, 'changed_at' => now()])->save();
+                    $row->forceFill(['status' => AppStatus::DEFAULT, 'reason' => null, 'test_link' => null, 'held_by_request_id' => null, 'changed_at' => now()])->save();
                 }
 
                 // Always recorded: the client is back on its first setup from here (Tenant::inFirstSetup()).
