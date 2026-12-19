@@ -10,8 +10,8 @@ use App\Http\Controllers\Onboarding\ShopifyOnboardingController as Connect;
 use App\Http\Middleware\RequireSetupFirst;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Commerce\Shopify\ShopifyGrantedScopes;
 use App\Services\Shopify\ShopifyConnectFlow;
-use App\Services\Shopify\ShopifyOAuthService;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -45,6 +45,9 @@ class ShopifyConnectErrorsTest extends TestCase
     private int $tokenStatus = 200;
 
     private bool $faked = false;
+
+    /** @var list<string>|null what /admin/oauth/access_scopes.json lists; null: that call fails */
+    private ?array $accessScopes = [];
 
     /** @var list<array{level: string, message: string, context: array}> */
     private array $logged = [];
@@ -102,11 +105,17 @@ class ShopifyConnectErrorsTest extends TestCase
         return session(ShopifyConnectFlow::SESSION_KEY)['state'];
     }
 
-    /** Shopify's token answer; changeable mid-test (Http::fake keeps the first stub that matches). */
-    private function fakeShopify(string $scope = 'read_products,write_orders,unauthenticated_read_product_listings', int $status = 200): void
+    /**
+     * Shopify's token answer and its access-scopes list (by default only the token's scopes);
+     * changeable mid-test (Http::fake keeps the first stub that matches).
+     *
+     * @param  list<string>|null|false  $accessScopes  false: the token's scopes; null: the call fails
+     */
+    private function fakeShopify(string $scope = 'read_products,write_orders,unauthenticated_read_product_listings', int $status = 200, array|null|false $accessScopes = false): void
     {
         $this->grantedScope = $scope;
         $this->tokenStatus = $status;
+        $this->accessScopes = $accessScopes === false ? explode(',', $scope) : $accessScopes;
 
         if ($this->faked) {
             return;
@@ -120,6 +129,9 @@ class ShopifyConnectErrorsTest extends TestCase
                     : ['error' => 'invalid_request'],
                 $this->tokenStatus,
             ),
+            '*/admin/oauth/access_scopes.json' => fn () => $this->accessScopes === null
+                ? Http::response(['errors' => 'Internal error'], 503)
+                : Http::response(['access_scopes' => array_map(fn (string $handle): array => ['handle' => $handle], $this->accessScopes)]),
             '*/admin/api/*/graphql.json' => Http::response(['data' => ['storefrontAccessTokenCreate' => [
                 'storefrontAccessToken' => ['accessToken' => 'sft_new'],
                 'userErrors' => [],
@@ -321,8 +333,9 @@ class ShopifyConnectErrorsTest extends TestCase
 
         $context = $this->assertLoggedReason('missing_scopes');
         $this->assertSame(['write_orders', 'unauthenticated_read_product_listings'], $context['missing_scopes']);
-        // Nothing used the token: no storefront access was made with it.
-        Http::assertSentCount(1);
+        // Shopify's own list was asked and agreed; no storefront access was made with the token.
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/admin/oauth/access_scopes.json') && $request->header('X-Shopify-Access-Token') === ['shpat_new']);
+        Http::assertSentCount(2);
         $this->assertNoSecretsLogged();
     }
 
@@ -412,14 +425,58 @@ class ShopifyConnectErrorsTest extends TestCase
 
     // ---------- Scopes ----------
 
+    public function test_scopes_missing_from_the_token_answer_but_listed_by_shopify_connect(): void
+    {
+        $state = $this->startOnboarding();
+        // The token answer leaves out the storefront scope; Shopify's access list has it.
+        $this->fakeShopify(scope: 'read_products,write_orders', accessScopes: ['read_products', 'write_orders', 'unauthenticated_read_product_listings']);
+
+        $this->get($this->callbackUrl('acme.myshopify.com', $state))
+            ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/template');
+
+        $this->assertSame('shpat_new', $this->tenant->fresh()->shopify_admin_token);
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/admin/oauth/access_scopes.json'));
+    }
+
+    public function test_when_shopify_cannot_confirm_the_access_the_connect_is_kept_and_staff_are_told(): void
+    {
+        $state = $this->startOnboarding();
+        $this->fakeShopify(scope: 'read_products,write_orders', accessScopes: null);
+
+        $this->get($this->callbackUrl('acme.myshopify.com', $state))
+            ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/template');
+
+        $this->assertSame('shpat_new', $this->tenant->fresh()->shopify_admin_token);
+        $warning = collect($this->logged)->first(fn (array $line): bool => $line['message'] === 'Shopify connect: access not confirmed, connect kept');
+        $this->assertNotNull($warning);
+        $this->assertSame('warning', $warning['level']);
+        $this->assertSame(['unauthenticated_read_product_listings'], $warning['context']['unconfirmed_scopes']);
+        // Staff alert: logged as critical and sent to staff in the admin panel.
+        $this->assertTrue(collect($this->logged)->contains(fn (array $line): bool => $line['level'] === 'critical' && $line['message'] === 'Staff alert: Shopify access not confirmed'));
+        $this->assertNoSecretsLogged();
+    }
+
+    public function test_the_token_answer_listing_everything_needs_no_second_call(): void
+    {
+        $state = $this->startOnboarding();
+        // Write scopes stand in for their read scopes, as Shopify reports them.
+        $this->fakeShopify(scope: 'write_products,write_orders,unauthenticated_read_product_listings');
+
+        $this->get($this->callbackUrl('acme.myshopify.com', $state))->assertRedirectContains('/template');
+
+        Http::assertNotSent(fn ($request): bool => str_ends_with($request->url(), '/admin/oauth/access_scopes.json'));
+    }
+
     public function test_a_write_scope_covers_its_read_scope(): void
     {
-        config()->set('services.shopify.scopes', 'read_products,read_orders,write_orders,unauthenticated_read_checkouts');
-        $oauth = new ShopifyOAuthService;
+        $requested = ['read_products', 'read_orders', 'write_orders', 'unauthenticated_read_checkouts'];
 
-        $this->assertSame([], $oauth->missingScopes('write_products,write_orders,unauthenticated_write_checkouts'));
-        $this->assertSame([], $oauth->missingScopes('read_products, read_orders, write_orders, unauthenticated_read_checkouts'));
-        $this->assertSame(['read_orders', 'write_orders', 'unauthenticated_read_checkouts'], $oauth->missingScopes('read_products'));
-        $this->assertSame(['read_products', 'read_orders', 'write_orders', 'unauthenticated_read_checkouts'], $oauth->missingScopes(''));
+        $this->assertSame([], ShopifyGrantedScopes::missingFrom($requested, ['write_products', 'write_orders', 'unauthenticated_write_checkouts']));
+        $this->assertSame([], ShopifyGrantedScopes::missingFrom($requested, ['read_products', 'read_orders', 'write_orders', 'unauthenticated_read_checkouts']));
+        $this->assertSame(['read_orders', 'write_orders', 'unauthenticated_read_checkouts'], ShopifyGrantedScopes::missingFrom($requested, ['read_products']));
+        // A read scope never stands in for its write scope.
+        $this->assertSame(['write_orders'], ShopifyGrantedScopes::missingFrom($requested, ['read_products', 'read_orders', 'unauthenticated_read_checkouts']));
+        $this->assertSame(['read_products', 'unauthenticated_read_product_listings', 'unauthenticated_write_checkouts', 'unauthenticated_read_checkouts'],
+            ShopifyGrantedScopes::expand(['read_products', 'unauthenticated_read_product_listings', 'unauthenticated_write_checkouts']));
     }
 }

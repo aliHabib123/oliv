@@ -6,6 +6,7 @@ use App\Filament\Pages\Settings\StoreDetails;
 use App\Http\Controllers\Controller;
 use App\Jobs\RegisterStoreWebhooks;
 use App\Models\Tenant;
+use App\Services\Commerce\Shopify\ShopifyGrantedScopes;
 use App\Services\Shopify\ShopifyConnectException;
 use App\Services\Shopify\ShopifyConnectFlow;
 use App\Services\Shopify\ShopifyOAuthService;
@@ -23,6 +24,7 @@ class ShopifyOnboardingController extends Controller
     public function __construct(
         private ShopifyOAuthService $oauth,
         private ShopifyConnectFlow $connectFlow,
+        private ShopifyGrantedScopes $grantedScopes,
     ) {}
 
     public const SHOP_TAKEN = ShopifyConnectFlow::SHOP_TAKEN;
@@ -165,8 +167,9 @@ class ShopifyOnboardingController extends Controller
             return $this->failRedirect($session, 'token_exchange_failed', self::TOKEN_FAILED);
         }
 
-        // Shopify lets the approval screen be edited: connect only with all the access the app needs.
-        $missing = $this->oauth->missingScopes((string) $tokens['scope']);
+        // Shopify lets the approval screen be edited: connect only with all the access the app needs
+        // (refused only when Shopify confirms a scope is missing; see ShopifyGrantedScopes).
+        $missing = $this->grantedScopes->confirmedMissing($tenant, $shop, $tokens['access_token'], (string) $tokens['scope']);
 
         if ($missing !== []) {
             return $this->failRedirect($session, 'missing_scopes', self::MISSING_ACCESS, ['missing_scopes' => $missing]);
