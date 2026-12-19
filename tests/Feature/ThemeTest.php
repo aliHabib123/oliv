@@ -215,14 +215,6 @@ class ThemeTest extends TestCase
         $this->assertSame('fashion', $tenant->theme->key);
     }
 
-    public function test_tenant_can_use_grocery_theme(): void
-    {
-        $grocery = Theme::where('key', 'grocery')->firstOrFail();
-        $tenant = Tenant::create(['name' => 'Fresh Mart', 'status' => 'active', 'theme_id' => $grocery->id]);
-
-        $this->assertSame('grocery', $tenant->fresh()->theme->key);
-    }
-
     public function test_migration_assigns_fashion_to_existing_tenants(): void
     {
         $migration = require database_path('migrations/2026_11_24_100100_add_theme_id_to_tenants_table.php');

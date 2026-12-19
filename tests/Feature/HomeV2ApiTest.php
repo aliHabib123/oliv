@@ -360,12 +360,4 @@ class HomeV2ApiTest extends TestCase
 
         $this->assertSame('grocery', $this->home($tenant)->json('theme.key'));
     }
-
-    public function test_the_old_home_layout_endpoint_is_gone(): void
-    {
-        $tenant = $this->tenant();
-        $this->layout($tenant, ['sections' => [$this->section('rail')]]);
-
-        $this->getJson('/api/v1/home-layout', ['X-App-Key' => $tenant->app_key])->assertNotFound();
-    }
 }

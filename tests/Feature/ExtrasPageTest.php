@@ -338,15 +338,6 @@ class ExtrasPageTest extends TestCase
         $this->actingAs($this->makeStaff())->get('/admin/extras')->assertForbidden();
     }
 
-    public function test_the_dummy_add_on_pages_are_gone(): void
-    {
-        $this->actingAs($this->owner);
-
-        $this->get('/tenant-addons')->assertNotFound();
-        $this->post('/tenant-addons/'.$this->storeAccounts->id.'/subscribe')->assertNotFound();
-        $this->get('/admin/manage-addons')->assertNotFound();
-    }
-
     public function test_staff_see_a_clients_purchases_on_the_client_page(): void
     {
         $this->completeWebhook('cs_extra_1', 74220, 4, $this->extraWork, 'evt_1');

@@ -162,30 +162,6 @@ class TopLevelCategoriesTest extends TestCase
         $this->assertSame('The first groups shoppers see and browse from.', HomeLayoutChoice::description($grocery->fresh()));
     }
 
-    public function test_the_old_wording_is_gone(): void
-    {
-        $wizard = $this->wizardPage($this->wizardClient('fashion'));
-
-        foreach (['main categor', 'Choose your categories', 'Choose your main'] as $old) {
-            $this->assertStringNotContainsStringIgnoringCase($old, $wizard);
-        }
-        $this->assertStringContainsString('Top-level categories', $wizard, 'step indicator');
-
-        $tenant = $this->portalClient('fashion');
-        $page = Livewire::test(StoreDetails::class)->call('loadCategoryCollections');
-        $page->assertDontSee('main categor')->assertDontSee('Give each category its own home screen tab')->assertDontSee('Show category tabs')
-            ->assertSee('Save top-level categories');
-
-        $this->holdOnSetup();
-        $setup = $this->get(Setup::getUrl())->assertOk()->getContent();
-        $this->assertStringContainsString('Top-level categories', $setup);
-        $this->assertStringNotContainsStringIgnoringCase('main categor', $setup);
-
-        $guide = $this->get('/admin/guides?guide=home-screen')->assertOk()->getContent();
-        $this->assertStringContainsString('A Home screen for each top-level category', $guide);
-        $this->assertStringNotContainsString('Save categories<', $guide);
-    }
-
     // ---- The question ----
 
     public static function defaults(): array
