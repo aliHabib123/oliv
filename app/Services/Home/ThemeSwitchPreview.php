@@ -41,10 +41,12 @@ class ThemeSwitchPreview
 
     /**
      * Sections shoppers see with the client's current theme but would not see with $to.
+     * $exceptDefaultTab leaves out the default tab, for when it is about to be replaced (card 8.4:
+     * a template that fills Home).
      *
      * @return list<array{tab: string, section: string, reason: string}>
      */
-    public function hiddenSections(Tenant $tenant, Theme $to): array
+    public function hiddenSections(Tenant $tenant, Theme $to, bool $exceptDefaultTab = false): array
     {
         $from = $tenant->theme ?? Theme::default();
 
@@ -54,7 +56,11 @@ class ThemeSwitchPreview
 
         $hidden = [];
 
-        foreach ($this->tabs($tenant) as [$tab, $sections]) {
+        foreach ($this->tabs($tenant) as [$tab, $sections, $isDefault]) {
+            if ($exceptDefaultTab && $isDefault) {
+                continue;
+            }
+
             $shownNow = $this->shown($sections, $from);
             $shownAfter = $this->shown($sections, $to);
 
@@ -75,7 +81,7 @@ class ThemeSwitchPreview
     /**
      * The client's sections per tab, with the tab name shown in the Home screen page.
      *
-     * @return list<array{0: string, 1: list<array<string, mixed>>}>
+     * @return list<array{0: string, 1: list<array<string, mixed>>, 2: bool}>
      */
     private function tabs(Tenant $tenant): array
     {
@@ -90,12 +96,12 @@ class ThemeSwitchPreview
         foreach ($homeTabs as $homeTab) {
             $name = $homeTab->is_default ? 'Default tab' : ($homeTab->category_title ?: ($homeTab->category_handle ?: $homeTab->name));
 
-            $tabs[] = [$name, array_values($homeTab->sections ?? [])];
+            $tabs[] = [$name, array_values($homeTab->sections ?? []), (bool) $homeTab->is_default];
         }
 
         // Same fallback as HomeScreenService: without a default tab, shoppers get the client's own banners.
         if (! $homeTabs->contains('is_default', true) && ! empty($tenant->home_layout)) {
-            $tabs[] = ['Default tab', array_values($this->converter->convert($tenant->home_layout, ['tenant_id' => $tenant->id], $tenant->defaultLanguage()))];
+            $tabs[] = ['Default tab', array_values($this->converter->convert($tenant->home_layout, ['tenant_id' => $tenant->id], $tenant->defaultLanguage())), true];
         }
 
         return $tabs;

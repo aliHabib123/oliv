@@ -26,6 +26,10 @@ class PresetsTable
                     ->label('Theme')
                     ->placeholder('No theme yet')
                     ->sortable(),
+                TextColumn::make('best_for')
+                    ->label('Best for')
+                    ->placeholder('Not set')
+                    ->toggleable(),
                 TextColumn::make('style')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),

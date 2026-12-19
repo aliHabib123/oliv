@@ -41,6 +41,7 @@ class PortalSidebarTest extends TestCase
         'Overview',
         'Clients',
         '# Content library',
+        'Industries',
         'Presets',
         'Design system',
         '# Billing',
@@ -107,7 +108,7 @@ class PortalSidebarTest extends TestCase
 
         $sidebar = $this->sidebar($response);
 
-        foreach (['Clients', '# Content library', 'Presets', 'Design system', '# Billing', 'Plans', 'Plan pricing', 'Add-on pricing', '# System', 'Privacy requests', 'Reset clients', 'APS logs'] as $staffItem) {
+        foreach (['Clients', '# Content library', 'Industries', 'Presets', 'Design system', '# Billing', 'Plans', 'Plan pricing', 'Add-on pricing', '# System', 'Privacy requests', 'Reset clients', 'APS logs'] as $staffItem) {
             $this->assertNotContains($staffItem, $sidebar);
         }
     }

@@ -8,8 +8,10 @@ use App\Models\Theme;
 use App\Models\User;
 use App\Services\Home\StarterHome;
 use App\Services\Home\StarterHomeException;
+use App\Services\Home\TemplateCatalog;
 use App\Services\Home\ThemeBranding;
 use App\Services\Home\ThemeSwitchPreview;
+use App\Services\Onboarding\WizardPreview;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -19,22 +21,26 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View;
 use Filament\Support\Enums\Width;
+use Illuminate\Contracts\View\View as ViewContract;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
  * Theme picker, in two places:
  *
- * - make(): staff, on the Client edit form (card 3.17). Themes by name ("Fashion", "Grocery").
+ * - make(): staff, on the Client edit form (card 3.17). Themes by name ("Fashion", "Grocery"),
+ *   switching the theme alone.
  * - forClient(): the client's Branding page (card 3.22), a collapsed "Industry and template" section
- *   showing the current industry (and the template chosen at sign-up) and a "Change industry"
- *   action. One vocabulary with the sign-up Template step (card 6.13): industries are
- *   Theme::industryLabel() ("Fashion and lifestyle"), templates are the preset names. Staff keep
- *   the technical theme name ("Fashion") on the Client form.
+ *   showing the current industry (and the template in use) and a "Change industry or template"
+ *   action. Card 8.4: that action opens the same industry and template picker as the sign-up
+ *   Template step (<x-template-picker>, TemplateCatalog), and "Use this template" saves the choice
+ *   through StarterHome::apply exactly as sign-up does, so Setup's template step has one rule.
+ *   Industries are Theme::industryLabel() ("Fashion and lifestyle"), templates the preset names.
  *
- * Switching goes through a confirm modal listing the sections the new theme would hide.
- * Nothing is deleted: the Tenant hook bumps the home cache and HomeScreenService filters at
- * serve time. Every switch is authorised on the server (authorizedTenant), so it can't be
- * called through Livewire by someone who isn't allowed.
+ * Every change goes through a confirm modal: what happens to the Home screen and, when the industry
+ * changes, the sections the new one would hide. Nothing is deleted: the Tenant hook bumps the home
+ * cache and HomeScreenService filters at serve time. Every change is authorised on the server
+ * (authorizedTenant), so it can't be called through Livewire by someone who isn't allowed.
  */
 class ThemePicker
 {
@@ -51,7 +57,7 @@ class ThemePicker
         return Section::make('Theme')
             ->description('Sets the client\'s app colors, fonts and the sections their home screen can use. Switching never deletes anything: sections the new theme doesn\'t use are hidden, and come back if you switch back.')
             ->visible(fn (): bool => self::isStaff())
-            ->schema([self::cards($tenant, forClient: false)]);
+            ->schema([self::cards($tenant)]);
     }
 
     /**
@@ -90,67 +96,151 @@ class ThemePicker
             ])
             ->footer([
                 Action::make('changeTemplate')
-                    ->label('Change industry')
+                    ->label('Change industry or template')
                     ->icon('heroicon-o-arrows-right-left')
                     ->color('gray')
                     ->visible(fn (Action $action): bool => self::mayChange(auth()->user(), $action->evaluate($tenant)))
-                    ->modalHeading('Change industry')
-                    ->modalDescription('Pick the industry your app is set up for. Fonts, layout and some accent colors change; your brand colors stay. You\'ll see what changes before anything is switched.')
+                    ->modalHeading('Choose your industry and template')
+                    ->modalDescription('Pick the kind of store you run, then a template for your Home screen. Fonts, layout and some accent colors come with the industry; your brand colors stay. You\'ll see what changes before anything is switched.')
                     ->modalIcon('heroicon-o-swatch')
-                    ->modalWidth(Width::FiveExtraLarge)
+                    ->modalWidth(Width::SevenExtraLarge)
+                    ->stickyModalFooter()
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close')
-                    ->schema([self::cards($tenant, forClient: true)]),
+                    ->modalContent(fn (Action $action) => self::picker(self::authorizedTenant($action->evaluate($tenant), true)))
+                    ->extraModalFooterActions([self::useTemplateAction($tenant)]),
             ]);
     }
 
-    private static function cards(Closure $tenant, bool $forClient): Grid
+    /** The shared picker (card 8.4), opened on the template the client uses now. */
+    private static function picker(Tenant $client): ViewContract
     {
-        $themes = Theme::query()->orderBy('id')->get();
+        $catalog = app(TemplateCatalog::class);
+        $industries = $catalog->industries();
+        $current = self::templateInUse($client, $catalog->templates($industries));
+        $selected = $catalog->selected($client, $industries, [$current]);
 
-        // Card 8.2: every industry's templates in one query, and the client's chosen template read
-        // once per render (not per card or per button).
-        $templates = $forClient
-            ? Preset::query()->availableForThemes($themes->modelKeys())->orderBy('id')->get()->groupBy('theme_id')
-            : collect();
-        $chosenId = self::onceFor(fn (Action $action): ?int => ($client = $action->evaluate($tenant)) instanceof Tenant
-            ? app(StarterHome::class)->chosenPresetId($client)
-            : null);
+        return view('filament.components.template-picker', [
+            'industries' => app(WizardPreview::class)->industries($client, $industries),
+            'selectedTemplate' => $selected?->id,
+            'selectedIndustry' => $selected?->theme_id,
+            'currentTemplate' => $current,
+        ]);
+    }
 
+    /**
+     * The id of the template the client chose, while it is offered and belongs to their current industry.
+     *
+     * @param  Collection<int, Preset>  $offered
+     */
+    private static function templateInUse(Tenant $client, Collection $offered): ?int
+    {
+        $preset = $offered->get((int) app(StarterHome::class)->chosenPresetId($client));
+
+        return $preset !== null && $preset->theme_id === self::currentThemeId($client) ? $preset->id : null;
+    }
+
+    /**
+     * "Use this template" in the picker's footer: sends the ticked template (the picker's radios are
+     * plain inputs, read on click) and asks to confirm, showing what happens to the Home screen and the
+     * sections a new industry would hide. Saved through StarterHome::apply, as at sign-up.
+     */
+    private static function useTemplateAction(Closure $tenant): Action
+    {
+        // One lookup per template per request, however often the modal asks.
+        $found = [];
+        $offered = function (array $arguments) use (&$found): ?Preset {
+            $id = $arguments['preset'] ?? null;
+
+            if (! is_numeric($id)) {
+                return null;
+            }
+
+            if (! array_key_exists((int) $id, $found)) {
+                $found[(int) $id] = app(TemplateCatalog::class)->find($id);
+            }
+
+            return $found[(int) $id];
+        };
+
+        return Action::make('useTemplate')
+            ->label('Use this template')
+            ->icon('heroicon-o-check')
+            ->color('primary')
+            ->alpineClickHandler("\$wire.mountAction('useTemplate', { preset: Number(document.querySelector('[data-template-picker] [data-template-choice]:checked')?.value) || null })")
+            ->requiresConfirmation()
+            ->modalIcon('heroicon-o-squares-2x2')
+            ->modalWidth(Width::Large)
+            ->modalHeading(fn (array $arguments): string => ($preset = $offered($arguments)) ? 'Use the '.$preset->name.' template?' : 'Pick a template')
+            ->modalDescription('Nothing changes until you confirm.')
+            ->modalContent(function (Action $action, array $arguments) use ($tenant, $offered) {
+                $client = self::authorizedTenant($action->evaluate($tenant), true);
+                $preset = $offered($arguments);
+
+                if ($preset === null) {
+                    return view('filament.components.template-change-confirm', ['preset' => null]);
+                }
+
+                $fills = app(StarterHome::class)->wouldFill($client);
+                $changesIndustry = self::currentThemeId($client) !== $preset->theme_id;
+
+                return view('filament.components.template-change-confirm', [
+                    'preset' => $preset,
+                    'fills' => $fills,
+                    'changesIndustry' => $changesIndustry,
+                    'hidden' => $changesIndustry ? app(ThemeSwitchPreview::class)->hiddenSections($client, $preset->theme, exceptDefaultTab: $fills) : [],
+                ]);
+            })
+            ->modalSubmitAction(fn (Action $action, array $arguments): Action|false => $offered($arguments) ? $action : false)
+            ->modalSubmitActionLabel(fn (array $arguments): string => 'Use '.($offered($arguments)?->name ?? 'template'))
+            ->action(function (Action $action, array $arguments) use ($tenant, $offered): void {
+                $client = self::authorizedTenant($action->evaluate($tenant), true);
+                $preset = $offered($arguments);
+
+                if ($preset === null) {
+                    Notification::make()->title('Pick one of the templates shown')->danger()->send();
+
+                    return;
+                }
+
+                $changesIndustry = self::currentThemeId($client) !== $preset->theme_id;
+
+                try {
+                    $filled = app(StarterHome::class)->apply($client, $preset);
+                } catch (StarterHomeException) {
+                    Notification::make()
+                        ->title('This template can\'t be used right now')
+                        ->body('Nothing was changed. Try another template, or contact us.')
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                // The page re-renders with the new industry.
+                $client->unsetRelation('theme');
+
+                Notification::make()
+                    ->title('Template changed to '.$preset->name)
+                    ->body(trim(($changesIndustry ? 'Your industry is now '.$preset->theme->industryLabel().'. ' : '')
+                        .($filled ? 'Your Home screen now starts from it.' : 'Your edited Home screen was kept as it is.')))
+                    ->success()
+                    ->send();
+
+                $action->cancelParentActions();
+            });
+    }
+
+    /** Staff's theme cards on the Client form. */
+    private static function cards(Closure $tenant): Grid
+    {
         return Grid::make(['default' => 1, 'lg' => 2])
-            ->schema($themes
-                ->map(fn (Theme $theme): Component => self::card($theme, $tenant, $forClient, $templates->get($theme->id, collect())->all(), $chosenId))
+            ->schema(Theme::query()->ordered()->get()
+                ->map(fn (Theme $theme): Component => self::card($theme, $tenant))
                 ->all());
     }
 
-    /**
-     * The first answer of $resolve, kept for every later call (one render).
-     *
-     * @template T
-     *
-     * @param  Closure(Action): T  $resolve
-     * @return Closure(Action): T
-     */
-    private static function onceFor(Closure $resolve): Closure
-    {
-        $resolved = false;
-        $value = null;
-
-        return function (Action $action) use ($resolve, &$resolved, &$value) {
-            if (! $resolved) {
-                $value = $resolve($action);
-                $resolved = true;
-            }
-
-            return $value;
-        };
-    }
-
-    /**
-     * @param  list<Preset>  $templates  the industry's templates (clients only)
-     * @param  Closure(Action): ?int  $chosenId  the client's chosen template
-     */
-    private static function card(Theme $theme, Closure $tenant, bool $forClient, array $templates = [], ?Closure $chosenId = null): Section
+    private static function card(Theme $theme, Closure $tenant): Section
     {
         $isCurrent = function (Component|Action $component) use ($theme, $tenant): bool {
             $client = $component->evaluate($tenant);
@@ -158,46 +248,29 @@ class ThemePicker
             return $client instanceof Tenant && self::currentThemeId($client) === $theme->id;
         };
 
-        // Clients see each template with their own brand colors over it, as their app would look.
-        $viewData = fn (View $component): array => [
-            'theme' => $theme,
-            'brand' => $forClient ? self::brand($component->evaluate($tenant)) : [],
-        ];
-
-        $preview = [View::make('filament.components.theme-preview')->viewData($viewData)];
-
-        if ($forClient) {
-            $preview[] = View::make('filament.components.theme-sample')->viewData($viewData);
-        }
-
-        return Section::make($forClient ? $theme->industryLabel() : $theme->name)
-            ->key($forClient ? 'template-'.$theme->id : 'theme-'.$theme->key)
+        return Section::make($theme->name)
+            ->key('theme-'.$theme->key)
             ->compact()
             ->extraAttributes(fn (Section $component): array => [
                 'class' => $isCurrent($component) ? 'yc-theme-card yc-theme-card-current' : 'yc-theme-card',
             ])
             ->afterHeader([
-                Text::make($forClient ? 'Current industry' : 'Current theme')
+                Text::make('Current theme')
                     ->badge()
                     ->color('success')
                     ->visible(fn (Text $component): bool => $isCurrent($component)),
 
-                self::switchAction($theme, $tenant, $forClient)
+                self::switchAction($theme, $tenant)
                     ->visible(fn (Action $action): bool => ! $isCurrent($action)),
-
-                // Card 8.2: clients pick one of the industry's templates here too, saved the same
-                // way as the sign-up Template step (StarterHome::apply), so Setup's template step
-                // has one rule wherever the template was picked.
-                ...($forClient ? self::templateActions($theme, $tenant, $templates, $chosenId) : []),
             ])
-            ->schema($preview);
+            ->schema([View::make('filament.components.theme-preview')->viewData(['theme' => $theme, 'brand' => []])]);
     }
 
-    private static function switchAction(Theme $theme, Closure $tenant, bool $forClient): Action
+    private static function switchAction(Theme $theme, Closure $tenant): Action
     {
-        $label = $forClient ? $theme->industryLabel() : $theme->name;
+        $label = $theme->name;
 
-        return Action::make($forClient ? 'useTemplate'.$theme->id : Str::camel('use_theme_'.$theme->key))
+        return Action::make(Str::camel('use_theme_'.$theme->key))
             ->label('Use '.$label)
             ->size('sm')
             ->requiresConfirmation()
@@ -206,84 +279,28 @@ class ThemePicker
             ->modalWidth(Width::Large)
             ->modalHeading('Switch to '.$label.'?')
             ->modalDescription(null)
-            ->modalContent(function (Action $action) use ($theme, $tenant, $forClient) {
-                $client = self::authorizedTenant($action->evaluate($tenant), $forClient);
+            ->modalContent(function (Action $action) use ($theme, $tenant) {
+                $client = self::authorizedTenant($action->evaluate($tenant), false);
 
                 return view('filament.components.theme-switch-confirm', [
                     'hidden' => app(ThemeSwitchPreview::class)->hiddenSections($client, $theme),
                 ]);
             })
             ->modalSubmitActionLabel('Switch to '.$label)
-            ->action(function (Action $action) use ($theme, $tenant, $forClient, $label): void {
-                $client = self::authorizedTenant($action->evaluate($tenant), $forClient);
+            ->action(function (Action $action) use ($theme, $tenant, $label): void {
+                $client = self::authorizedTenant($action->evaluate($tenant), false);
 
                 // The Tenant updated hook clears the client's home cache after commit. associate()
-                // keeps the loaded relation in step, so the page re-renders with the new industry.
+                // keeps the loaded relation in step, so the page re-renders with the new theme.
                 $client->theme()->associate($theme)->save();
 
                 Notification::make()
-                    ->title(($forClient ? 'Industry changed to ' : 'Theme switched to ').$label)
+                    ->title('Theme switched to '.$label)
                     ->success()
                     ->send();
 
-                // Back to the page, which now shows the new industry.
                 $action->cancelParentActions();
             });
-    }
-
-    /**
-     * "Use <template>" for each of the industry's templates, except the one already chosen.
-     *
-     * @param  list<Preset>  $templates
-     * @param  Closure(Action): ?int  $chosenId
-     * @return list<Action>
-     */
-    private static function templateActions(Theme $theme, Closure $tenant, array $templates, Closure $chosenId): array
-    {
-        return collect($templates)
-            ->map(fn (Preset $preset): Action => Action::make('useStarter'.$preset->id)
-                ->label('Use '.$preset->name.' template')
-                ->size('sm')
-                ->color('gray')
-                ->requiresConfirmation()
-                ->icon('heroicon-o-squares-2x2')
-                ->modalIcon('heroicon-o-squares-2x2')
-                ->modalWidth(Width::Large)
-                ->modalHeading('Use the '.$preset->name.' template?')
-                ->modalDescription('Your Home screen starts from this template unless you have changed it since; your own changes are kept.')
-                ->modalContent(function (Action $action) use ($theme, $tenant) {
-                    $client = self::authorizedTenant($action->evaluate($tenant), true);
-
-                    return view('filament.components.theme-switch-confirm', [
-                        'hidden' => app(ThemeSwitchPreview::class)->hiddenSections($client, $theme),
-                    ]);
-                })
-                ->modalSubmitActionLabel('Use '.$preset->name)
-                ->visible(fn (Action $action): bool => $chosenId($action) !== $preset->id)
-                ->action(function (Action $action) use ($preset, $tenant): void {
-                    $client = self::authorizedTenant($action->evaluate($tenant), true);
-
-                    try {
-                        $filled = app(StarterHome::class)->apply($client, $preset);
-                    } catch (StarterHomeException) {
-                        Notification::make()
-                            ->title('This template can\'t be used right now')
-                            ->body('Nothing was changed. Try another template, or contact us.')
-                            ->danger()
-                            ->send();
-
-                        return;
-                    }
-
-                    Notification::make()
-                        ->title('Template changed to '.$preset->name)
-                        ->body($filled ? 'Your Home screen now starts from it.' : 'Your edited Home screen was kept as it is.')
-                        ->success()
-                        ->send();
-
-                    $action->cancelParentActions();
-                }))
-            ->all();
     }
 
     /**

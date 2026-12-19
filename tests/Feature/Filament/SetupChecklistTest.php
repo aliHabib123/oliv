@@ -413,7 +413,7 @@ class SetupChecklistTest extends TestCase
         Livewire::test(Branding::class)
             ->mountAction([
                 TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'),
-                TestAction::make('useStarter'.$preset->id)->schemaComponent('template-'.$theme->id),
+                TestAction::make('useTemplate')->arguments(['preset' => $preset->id]),
             ])
             ->assertMountedActionModalSee('Use the '.$preset->name.' template?')
             ->callMountedAction()
@@ -470,8 +470,8 @@ class SetupChecklistTest extends TestCase
         Livewire::test(Branding::class)
             ->mountAction(TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'));
 
-        // Two renders (the page, then with the modal open), one templates query each.
-        $this->assertSame(2, $templateQueries);
+        // Card 8.4: the page itself reads no templates; the open picker reads them once.
+        $this->assertSame(1, $templateQueries);
     }
 
     // ---- Setup page ----

@@ -320,7 +320,7 @@ class OnboardingLinksTest extends TestCase
         // Steps 2–5, following each page's own form and redirect: the preselected template is the staff-set theme's.
         $page = $this->get($next)->assertOk()->getContent();
         $grocery = Preset::where('theme_id', $this->tenant->theme_id)->orderBy('id')->firstOrFail();
-        $this->assertMatchesRegularExpression('/value="'.$grocery->id.'"\s+class="peer sr-only"\s+checked/', $page);
+        $this->assertMatchesRegularExpression('/name="template" value="'.$grocery->id.'"\s+class="yc-picker-input"\s+data-template-choice\s+checked/', $page);
         $next = $this->post($this->formAction($page), ['template' => $grocery->id])->headers->get('Location');
         $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding', $next);
         Storage::fake('public');

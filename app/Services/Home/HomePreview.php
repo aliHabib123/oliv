@@ -49,9 +49,12 @@ class HomePreview
      * @param  string|null  $locale  one of the client's languages; their default language otherwise
      * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>, sections: list<array<string, mixed>>}
      */
-    public function build(Tenant $tenant, array $sections, ?string $locale = null, ?Carbon $now = null): array
+    public function build(Tenant $tenant, array $sections, ?string $locale = null, ?Carbon $now = null, ?array $brand = null): array
     {
-        $screen = $this->screen($tenant, $locale);
+        // $brand: the client's brand colours when the caller already read them (card 8.4: one read for every template preview).
+        $screen = $brand === null
+            ? $this->screen($tenant, $locale)
+            : $this->themeScreen($tenant->theme ?? Theme::default(), self::locale($tenant, $locale), $brand);
         $locale = $screen['locale'];
         $now ??= Carbon::now();
         $this->railReads = 0;

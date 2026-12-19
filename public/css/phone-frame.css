@@ -1307,3 +1307,482 @@ button.yc-welcome-button {
     font-family: var(--font-family), system-ui, sans-serif;
     font-size: 0.875rem;
 }
+
+/*
+ * Card 8.4: the industry and template picker (resources/views/components/template-picker.blade.php),
+ * on the sign-up Template step and in Branding's "Change industry or template" window. Plain radios
+ * drawn as cards; the ticked card has a blue ring, a tinted background and a "Selected" tick.
+ * Behaviour: public/js/template-picker.js (html.yc-js once it runs).
+ */
+.yc-picker {
+    --yc-picker-ink: var(--yc-navy, #0f1626);
+    --yc-picker-muted: #5b6478;
+    --yc-picker-line: rgb(15 22 38 / 0.12);
+    --yc-picker-card: #ffffff;
+    --yc-picker-tint: var(--yc-light-blue, #f6fcff);
+    --yc-picker-accent: var(--yc-blue-strong, #2aabee);
+
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    color: var(--yc-picker-ink);
+}
+
+.yc-picker:where(.dark, .dark *) {
+    --yc-picker-ink: #f3f4f6;
+    --yc-picker-muted: #9ca3af;
+    --yc-picker-line: rgb(255 255 255 / 0.12);
+    --yc-picker-card: rgb(255 255 255 / 0.04);
+    --yc-picker-tint: rgb(42 171 238 / 0.12);
+}
+
+.yc-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.yc-picker-step {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.yc-picker-step[hidden] {
+    display: none;
+}
+
+.yc-picker-step-title {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-bottom: 0.875rem;
+    padding: 0;
+    font-family: var(--yc-font-heading, 'Manrope', sans-serif);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--yc-picker-ink);
+}
+
+.yc-picker-step-number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    background: var(--yc-title-gradient, linear-gradient(110deg, #00334e 0%, #007ec1 100%));
+    color: #fff;
+    font-size: 0.875rem;
+}
+
+.yc-picker-step-note {
+    margin: -0.5rem 0 1rem;
+    font-size: 0.8125rem;
+    color: var(--yc-picker-muted);
+}
+
+/* The radio sits on top of its card, invisible, so the native control keeps focus and keyboard behaviour. */
+.yc-picker-option {
+    position: relative;
+    display: block;
+    cursor: pointer;
+}
+
+.yc-picker-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* Step 1: industries. */
+.yc-picker-industries {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
+.yc-picker-industry,
+.yc-picker-template-card {
+    position: relative;
+    display: flex;
+    box-sizing: border-box;
+    height: 100%;
+    border: 1px solid var(--yc-picker-line);
+    border-radius: 1.25rem;
+    background-color: var(--yc-picker-card);
+    box-shadow: var(--yc-shadow-card, 0 2px 16px rgba(0, 0, 0, 0.06));
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.yc-picker-industry {
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.25rem;
+}
+
+.yc-picker-industry-art {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background-color: var(--yc-picker-tint);
+    color: #007ec1;
+}
+
+.yc-picker-industry-art:where(.dark, .dark *) {
+    color: var(--yc-blue, #5bc3f5);
+}
+
+.yc-picker-industry-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.yc-picker-industry-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yc-picker-industry-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-right: 1.5rem;
+}
+
+.yc-picker-industry-name {
+    font-family: var(--yc-font-heading, 'Manrope', sans-serif);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.yc-picker-industry-hint {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--yc-picker-muted);
+}
+
+.yc-picker-industry-count {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--yc-picker-muted);
+}
+
+.yc-picker-tick {
+    position: absolute;
+    top: 0.875rem;
+    right: 0.875rem;
+    display: none;
+    color: var(--yc-picker-accent);
+}
+
+.yc-picker-tick svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+/* Step 2: templates, side by side; a row to swipe through on narrow screens. */
+.yc-picker-templates {
+    display: grid;
+    gap: 1rem;
+    padding-top: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+}
+
+@media (max-width: 639.98px) {
+    .yc-picker-templates {
+        display: flex;
+        margin: 0 -1rem;
+        padding: 1rem 1rem 0.75rem;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-padding: 0 1rem;
+    }
+
+    .yc-picker-template {
+        flex: 0 0 min(18.5rem, 86%);
+        scroll-snap-align: start;
+    }
+}
+
+.yc-picker-template {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+}
+
+.yc-picker-template-card {
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.5rem 0.75rem 1rem;
+}
+
+.yc-picker-template-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    text-align: center;
+}
+
+.yc-picker-template-name {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: var(--yc-font-heading, 'Manrope', sans-serif);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.yc-picker-template-best {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #007ec1;
+}
+
+.yc-picker-template-best:where(.dark, .dark *) {
+    color: var(--yc-blue, #5bc3f5);
+}
+
+.yc-picker-template-about {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--yc-picker-muted);
+}
+
+.yc-picker-badge {
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.625rem;
+    background-color: rgb(15 22 38 / 0.06);
+    font-family: var(--yc-font-body, 'Inter', sans-serif);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--yc-picker-muted);
+}
+
+.yc-picker-badge:where(.dark, .dark *) {
+    background-color: rgb(255 255 255 / 0.08);
+}
+
+.yc-picker-selected {
+    position: absolute;
+    top: -0.8rem;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.625rem 0.25rem 0.375rem;
+    border-radius: 9999px;
+    background-color: var(--yc-picker-accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.yc-picker-selected svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* Selected, hover and keyboard focus. */
+.yc-picker-option:hover > .yc-picker-input:not(:checked) + .yc-picker-industry,
+.yc-picker-option:hover > .yc-picker-input:not(:checked) + .yc-picker-template-card {
+    border-color: rgb(42 171 238 / 0.5);
+}
+
+.yc-picker-input:checked + .yc-picker-industry,
+.yc-picker-input:checked + .yc-picker-template-card {
+    border-color: var(--yc-picker-accent);
+    background-color: var(--yc-picker-tint);
+    box-shadow: 0 0 0 2px var(--yc-picker-accent), var(--yc-shadow-raised, 0 12px 40px rgba(0, 51, 78, 0.08));
+}
+
+.yc-picker-input:focus-visible + .yc-picker-industry,
+.yc-picker-input:focus-visible + .yc-picker-template-card {
+    outline: 3px solid var(--yc-picker-accent);
+    outline-offset: 3px;
+}
+
+.yc-picker-input:checked + .yc-picker-industry .yc-picker-tick {
+    display: block;
+}
+
+.yc-picker-input:checked + .yc-picker-template-card .yc-picker-selected {
+    display: inline-flex;
+}
+
+/* Preview: only with JavaScript (it opens a dialog). */
+.yc-picker-preview-button {
+    display: none;
+    align-self: center;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.45rem 1rem;
+    border: 1px solid var(--yc-picker-line);
+    border-radius: 0.375rem;
+    background-color: var(--yc-picker-card);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--yc-picker-ink);
+    cursor: pointer;
+}
+
+.yc-js .yc-picker-preview-button {
+    display: inline-flex;
+}
+
+.yc-picker-preview-button:hover {
+    border-color: var(--yc-picker-accent);
+}
+
+.yc-picker-preview-button:focus-visible,
+.yc-picker-dialog-close:focus-visible,
+.yc-picker-dialog-choose:focus-visible {
+    outline: 3px solid var(--yc-picker-accent);
+    outline-offset: 2px;
+}
+
+.yc-picker-button-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+/* The larger phone. */
+.yc-picker-dialog {
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: 0;
+    border: 0;
+    border-radius: 1.5rem;
+    background: transparent;
+    color: var(--yc-picker-ink);
+}
+
+.yc-picker-dialog::backdrop {
+    background-color: rgb(15 22 38 / 0.6);
+}
+
+.yc-picker-dialog-panel {
+    display: flex;
+    box-sizing: border-box;
+    width: min(32rem, calc(100vw - 1rem));
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1rem 1.25rem;
+    border-radius: 1.5rem;
+    background-color: #fff;
+}
+
+.yc-picker-dialog-panel:where(.dark, .dark *) {
+    background-color: #111827;
+}
+
+.yc-picker-dialog-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+}
+
+.yc-picker-dialog-title {
+    margin: 0;
+    font-family: var(--yc-font-heading, 'Manrope', sans-serif);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.yc-picker-dialog-best {
+    margin: 0.125rem 0 0;
+    font-size: 0.875rem;
+    color: var(--yc-picker-muted);
+}
+
+.yc-picker-dialog-note {
+    width: 100%;
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--yc-picker-muted);
+}
+
+.yc-picker-dialog-close {
+    display: inline-flex;
+    padding: 0.375rem;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--yc-picker-muted);
+    cursor: pointer;
+}
+
+.yc-picker-dialog-close:hover {
+    background-color: rgb(15 22 38 / 0.06);
+}
+
+.yc-picker-dialog-phone .yc-phone-screen {
+    overscroll-behavior: contain;
+}
+
+.yc-picker-dialog-phone .yc-phone-screen:focus-visible {
+    outline: 3px solid var(--yc-picker-accent);
+    outline-offset: 4px;
+}
+
+.yc-picker-dialog-foot {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+.yc-picker-dialog-choose {
+    padding: 0.625rem 1.5rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background-color: var(--yc-navy, #0f1626);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+}
+
+.yc-picker-dialog-choose:hover {
+    background-color: var(--yc-navy-hover, #1e2a44);
+}
+
+.yc-picker-dialog-choose:where(.dark, .dark *) {
+    background-color: var(--yc-blue-strong, #2aabee);
+    color: var(--yc-navy, #0f1626);
+}

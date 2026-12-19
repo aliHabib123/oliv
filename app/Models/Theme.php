@@ -4,9 +4,11 @@ namespace App\Models;
 
 use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Theme extends Model
 {
@@ -31,7 +33,44 @@ class Theme extends Model
         'image_ratios',
         'allowed_sections',
         'default_order',
+        'industry_name',
+        'industry_examples',
+        'industry_icon',
+        'industry_image',
+        'sort_order',
     ];
+
+    /** Attributes the app reads (toContract); only a change to one of them changes what clients' apps get. */
+    private const CONTRACT_ATTRIBUTES = ['key', 'version', 'name', 'tokens', 'image_ratios', 'allowed_sections', 'default_order'];
+
+    /**
+     * Card 8.4: icons staff can give an industry (Heroicons outline set, bundled with the portal),
+     * shown on the industry cards of the template picker when the industry has no image.
+     */
+    public const INDUSTRY_ICONS = [
+        'heroicon-o-shopping-bag' => 'Shopping bag',
+        'heroicon-o-shopping-cart' => 'Shopping cart',
+        'heroicon-o-building-storefront' => 'Shop front',
+        'heroicon-o-sparkles' => 'Sparkles (beauty)',
+        'heroicon-o-heart' => 'Heart (health)',
+        'heroicon-o-home-modern' => 'House (home and living)',
+        'heroicon-o-device-phone-mobile' => 'Phone (electronics)',
+        'heroicon-o-computer-desktop' => 'Computer',
+        'heroicon-o-gift' => 'Gift',
+        'heroicon-o-cake' => 'Cake (bakery and sweets)',
+        'heroicon-o-beaker' => 'Beaker (pharmacy)',
+        'heroicon-o-book-open' => 'Book',
+        'heroicon-o-puzzle-piece' => 'Puzzle piece (toys)',
+        'heroicon-o-face-smile' => 'Smile (kids)',
+        'heroicon-o-musical-note' => 'Music',
+        'heroicon-o-paint-brush' => 'Paint brush (art)',
+        'heroicon-o-wrench-screwdriver' => 'Tools',
+        'heroicon-o-truck' => 'Truck',
+        'heroicon-o-sun' => 'Sun (outdoor)',
+        'heroicon-o-star' => 'Star',
+    ];
+
+    public const DEFAULT_INDUSTRY_ICON = 'heroicon-o-building-storefront';
 
     protected $casts = [
         'version' => 'integer',
@@ -39,11 +78,17 @@ class Theme extends Model
         'image_ratios' => 'array',
         'allowed_sections' => 'array',
         'default_order' => 'array',
+        'sort_order' => 'integer',
     ];
 
     protected static function booted(): void
     {
         static::updated(function (Theme $theme): void {
+            // Card 8.4: the industry name, examples, icon and order are portal-only.
+            if (! $theme->wasChanged(self::CONTRACT_ATTRIBUTES)) {
+                return;
+            }
+
             DB::afterCommit(fn () => self::forgetClientCaches($theme->id, $theme->key));
         });
     }
@@ -69,27 +114,44 @@ class Theme extends Model
         return $this->hasMany(Tenant::class);
     }
 
+    public function presets(): HasMany
+    {
+        return $this->hasMany(Preset::class);
+    }
+
     public static function default(): ?self
     {
         return static::where('key', self::DEFAULT_KEY)->first();
     }
 
-    /** Card 6.13: what a client picks at sign-up, by theme key: [industry name, who it suits]. */
-    private const INDUSTRIES = [
-        'fashion' => ['Fashion and lifestyle', 'Clothing, shoes, accessories, beauty, home and gifts.'],
-        'grocery' => ['Food and grocery', 'Supermarkets, fresh food, drinks and everyday essentials.'],
-    ];
-
-    /** The industry name the sign-up Template step shows (one per theme); a new theme shows its own name until it is listed above. */
-    public function industryLabel(): string
+    /** Card 8.4: industries in the order staff set on Industries. */
+    public function scopeOrdered(Builder $query): Builder
     {
-        return self::INDUSTRIES[$this->key][0] ?? $this->name;
+        return $query->orderBy('sort_order')->orderBy('id');
     }
 
-    /** One line on the kind of store this industry suits. */
+    /** The industry name clients see (card 8.4: set by staff on Industries); the theme's own name until one is set. */
+    public function industryLabel(): string
+    {
+        return filled($this->industry_name) ? $this->industry_name : $this->name;
+    }
+
+    /** Examples of the stores this industry suits ("Clothing, shoes, accessories"). */
     public function industryHint(): ?string
     {
-        return self::INDUSTRIES[$this->key][1] ?? null;
+        return filled($this->industry_examples) ? $this->industry_examples : null;
+    }
+
+    /** The industry's icon (a Heroicon name); a shop front until staff pick one. */
+    public function industryIcon(): string
+    {
+        return array_key_exists((string) $this->industry_icon, self::INDUSTRY_ICONS) ? $this->industry_icon : self::DEFAULT_INDUSTRY_ICON;
+    }
+
+    /** The industry's picture, shown instead of the icon when staff uploaded one. */
+    public function industryImageUrl(): ?string
+    {
+        return filled($this->industry_image) ? Storage::disk('public')->url($this->industry_image) : null;
     }
 
     /**

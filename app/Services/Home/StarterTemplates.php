@@ -40,6 +40,7 @@ class StarterTemplates
                     ['theme_id' => $themes[$themeKey], 'name' => $template['name']],
                     array_intersect_key([
                         'description' => $template['description'],
+                        'best_for' => $template['best_for'],
                         'sections' => $template['sections'],
                         'is_active' => true,
                     ], $columns),
@@ -51,7 +52,7 @@ class StarterTemplates
     /**
      * Starter templates by theme key, in the order clients see them.
      *
-     * @return array<string, list<array{name: string, description: string, sections: list<array<string, mixed>>}>>
+     * @return array<string, list<array{name: string, description: string, best_for: string, sections: list<array<string, mixed>>}>>
      */
     public static function templates(): array
     {
@@ -83,6 +84,7 @@ class StarterTemplates
                 [
                     'name' => 'Classic',
                     'description' => 'A calm start: your categories first, then your newest products and the brands you sell.',
+                    'best_for' => 'stores with many categories and brands',
                     'sections' => [
                         $announcement('Free delivery on your first order', 'توصيل مجاني لطلبك الأول'),
                         $categories('Shop by category', 'تسوق حسب الفئة'),
@@ -94,6 +96,7 @@ class StarterTemplates
                 [
                     'name' => 'Showcase',
                     'description' => 'Products first: your newest pieces and two collections up top, categories in a grid below.',
+                    'best_for' => 'brands that lead with new arrivals',
                     'sections' => [
                         $announcement('New pieces arrive every week', 'قطع جديدة كل أسبوع'),
                         $newest('Just landed', 'وصل للتو', 8),
@@ -107,6 +110,7 @@ class StarterTemplates
                 [
                     'name' => 'Fresh market',
                     'description' => 'Categories in a grid so shoppers find aisles fast, then new arrivals and your collections.',
+                    'best_for' => 'supermarkets with many aisles',
                     'sections' => [
                         $announcement('Fresh groceries delivered to your door', 'مشتريات طازجة تصلك إلى بابك'),
                         $categories('Shop by category', 'تسوق حسب الفئة', ['layout' => 'grid', 'columns' => 4, 'show_view_all' => true]),
@@ -118,6 +122,7 @@ class StarterTemplates
                 [
                     'name' => 'Weekly deals',
                     'description' => 'Puts offers first: a highlighted deals row, then your categories, collection and brands.',
+                    'best_for' => 'stores that run weekly offers',
                     'sections' => [
                         $announcement('Weekly deals on your favourites', 'عروض أسبوعية على مشترياتك المفضلة'),
                         $newest('Deals this week', 'عروض هذا الأسبوع', 10, ['layout' => 'compact', 'background' => 'sale_surface']),

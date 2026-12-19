@@ -6,8 +6,7 @@
     <title>Your template — YottoCode</title>
     @include('partials.yottocode-head')
     <script src="https://cdn.tailwindcss.com"></script>
-    {{-- Without JavaScript every industry's templates stay visible, so nobody is stuck. --}}
-    <noscript><style>[data-industry-panel][hidden] { display: block; }</style></noscript>
+    <script src="{{ asset('js/template-picker.js') }}?v={{ @filemtime(public_path('js/template-picker.js')) }}" defer></script>
 </head>
 <body class="bg-gray-50 flex flex-col" style="min-height: 100vh; margin: 0;">
     <header class="bg-white shadow-sm py-4">
@@ -17,7 +16,7 @@
     </header>
 
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
-        <div class="max-w-4xl mx-auto">
+        <div class="max-w-5xl mx-auto">
 
             @include('onboarding.partials.steps', ['current' => 1])
 
@@ -53,62 +52,10 @@
                 <form method="POST" action="{{ $saveUrl }}" data-template-form>
                     @csrf
 
-                    {{-- 1. Industry --}}
-                    <fieldset class="mb-8">
-                        <legend class="text-sm font-semibold text-gray-900 mb-3">What kind of store do you run?</legend>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            @foreach ($industries as $industry)
-                                <label class="block cursor-pointer">
-                                    <input type="radio" name="industry" value="{{ $industry['theme']->id }}" class="peer sr-only"
-                                        data-industry-choice @checked($selectedIndustry === $industry['theme']->id)>
-                                    <span class="block rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition peer-checked:border-transparent peer-checked:ring-2 peer-focus-visible:ring-2" style="--tw-ring-color: var(--yc-blue-strong);">
-                                        <span class="block text-base font-semibold text-gray-900">{{ $industry['theme']->industryLabel() }}</span>
-                                        @if ($industry['theme']->industryHint())
-                                            <span class="block text-sm text-gray-500 mt-1">{{ $industry['theme']->industryHint() }}</span>
-                                        @endif
-                                    </span>
-                                </label>
-                            @endforeach
-                        </div>
-                    </fieldset>
+                    {{-- Card 8.4: the shared industry and template picker (also on Branding). --}}
+                    <x-template-picker :industries="$industries" :selected-template="$selectedTemplate" :selected-industry="$selectedIndustry" />
 
-                    {{-- 2. Template of the chosen industry --}}
-                    @foreach ($industries as $industry)
-                        <fieldset data-industry-panel="{{ $industry['theme']->id }}" @if ($selectedIndustry !== $industry['theme']->id) hidden @endif>
-                            <legend class="text-sm font-semibold text-gray-900 mb-3">Pick a template for {{ \Illuminate\Support\Str::lower($industry['theme']->industryLabel()) }}</legend>
-                            <p class="text-xs text-gray-500 -mt-1 mb-3">Categories, brands and products in these previews come from your store. Categories fill in once you've chosen them in a later step.</p>
-                            <div class="grid gap-4 sm:grid-cols-2">
-                                @foreach ($industry['templates'] as $template)
-                                    @php($preset = $template['preset'])
-                                    @php($screen = $template['screen'])
-                                    <label class="block cursor-pointer">
-                                        <input type="radio" name="template" value="{{ $preset->id }}" class="peer sr-only"
-                                            @checked($selectedTemplate === $preset->id)>
-                                        <span class="flex flex-col items-center rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition peer-checked:border-transparent peer-checked:ring-2 peer-focus-visible:ring-2" style="--tw-ring-color: var(--yc-blue-strong);">
-                                            @if ($screen['font_url'])
-                                                <link rel="stylesheet" href="{{ $screen['font_url'] }}">
-                                            @endif
-                                            <x-phone-frame size="sm" :inert="true" data-template-preview dir="{{ $screen['dir'] }}" lang="{{ $screen['locale'] }}" style="{{ $screen['style'] }}">
-                                                @forelse ($screen['sections'] as $section)
-                                                    @include('livewire.partials.preview-section', ['section' => $section, 'index' => $loop->index, 'preview' => $screen])
-                                                @empty
-                                                    <p class="yc-app-empty" dir="ltr" lang="en">Your sections appear here.</p>
-                                                @endforelse
-                                            </x-phone-frame>
-                                            <span class="block text-center mt-4">
-                                                <span class="block text-base font-semibold text-gray-900">{{ $preset->name }}</span>
-                                                @if ($preset->description)
-                                                    <span class="block text-sm text-gray-500 mt-1">{{ $preset->description }}</span>
-                                                @endif
-                                            </span>
-                                        </span>
-                                    </label>
-                                @endforeach
-                            </div>
-                        </fieldset>
-                    @endforeach
-
-                    <div class="mt-6 flex items-center justify-between gap-4">
+                    <div class="mt-8 flex items-center justify-between gap-4">
                         <a href="{{ \App\Http\Controllers\Onboarding\ShopifyOnboardingController::signedShowUrl($tenant) }}"
                             class="text-sm font-medium text-gray-500 hover:text-gray-700 transition">← Back</a>
                         <button type="submit" data-template-submit @disabled($selectedTemplate === null)
@@ -128,45 +75,5 @@
         </div>
     </footer>
 
-    <script>
-        // Picking an industry shows its templates and ticks the first one when the ticked template belongs to another industry; Save & continue needs a ticked template.
-        (function () {
-            var form = document.querySelector('[data-template-form]');
-
-            if (!form) {
-                return;
-            }
-
-            var panels = form.querySelectorAll('[data-industry-panel]');
-            var submit = form.querySelector('[data-template-submit]');
-
-            function ready() {
-                submit.disabled = !form.querySelector('input[name=template]:checked');
-            }
-
-            function show(id) {
-                panels.forEach(function (panel) {
-                    panel.hidden = panel.dataset.industryPanel !== id;
-                });
-
-                var open = form.querySelector('[data-industry-panel="' + id + '"]');
-                var ticked = open && open.querySelector('input[name=template]:checked');
-
-                if (open && !ticked) {
-                    open.querySelector('input[name=template]').checked = true;
-                }
-
-                ready();
-            }
-
-            form.querySelectorAll('[data-industry-choice]').forEach(function (radio) {
-                radio.addEventListener('change', function () { show(radio.value); });
-            });
-
-            form.querySelectorAll('input[name=template]').forEach(function (radio) {
-                radio.addEventListener('change', ready);
-            });
-        })();
-    </script>
 </body>
 </html>

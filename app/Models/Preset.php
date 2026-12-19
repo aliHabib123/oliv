@@ -18,9 +18,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Preset extends Model
 {
+    /** Card 8.4: the most active templates an industry may have (the picker shows them side by side). */
+    public const MAX_ACTIVE_PER_THEME = 3;
+
     protected $fillable = [
         'name',
         'description',
+        'best_for',
         'theme_id',
         'style',
         'preview_image',
@@ -34,6 +38,16 @@ class Preset extends Model
         'is_active' => 'boolean',
         'sections' => 'array',
     ];
+
+    /** Active templates of a theme, other than $except (the one being edited). */
+    public static function activeCountForTheme(int $themeId, ?int $except = null): int
+    {
+        return static::query()
+            ->where('theme_id', $themeId)
+            ->where('is_active', true)
+            ->when($except !== null, fn (Builder $query) => $query->whereKeyNot($except))
+            ->count();
+    }
 
     public function theme(): BelongsTo
     {

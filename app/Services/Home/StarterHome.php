@@ -100,7 +100,7 @@ class StarterHome
             $previous = $full['onboarding']['template']['sections_hash'] ?? null;
 
             $tab = HomeTab::where('tenant_id', $tenant->id)->default()->first();
-            $mayFill = $this->mayReplace($tab, $previous) && empty($tenant->home_layout);
+            $mayFill = $this->mayFill($tenant, $tab, $previous);
 
             if ($mayFill) {
                 $attributes = [
@@ -143,6 +143,22 @@ class StarterHome
         $id = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['onboarding']['template']['preset_id'] ?? null;
 
         return is_numeric($id) ? (int) $id : null;
+    }
+
+    /**
+     * Card 8.4: whether choosing a template now would fill the client's Home screen (it is empty or
+     * still exactly what an earlier choice wrote), or keep it because the client has changed it.
+     */
+    public function wouldFill(Tenant $tenant): bool
+    {
+        $previous = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['onboarding']['template']['sections_hash'] ?? null;
+
+        return $this->mayFill($tenant, HomeTab::where('tenant_id', $tenant->id)->default()->first(), is_string($previous) ? $previous : null);
+    }
+
+    private function mayFill(Tenant $tenant, ?HomeTab $tab, ?string $previousHash): bool
+    {
+        return $this->mayReplace($tab, $previousHash) && empty($tenant->home_layout);
     }
 
     /** No Home yet, an empty one, or still exactly what an earlier choice wrote. */

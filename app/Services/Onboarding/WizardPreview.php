@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\HomePreview;
 use App\Services\Home\ThemeBranding;
+use Illuminate\Support\Collection;
 
 /**
  * What the sign-up steps (Branding, Categories, Store info) draw in their phone preview (card 6.11).
@@ -41,18 +42,37 @@ class WizardPreview
      *
      * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>, sections: list<array<string, mixed>>}
      */
-    public function template(Tenant $tenant, Preset $preset): array
+    public function template(Tenant $tenant, Preset $preset, ?array $brand = null): array
     {
         // The client as if on the template's theme, so the preview takes its look; nothing is saved.
         $as = (clone $tenant)->setRelation('theme', $preset->theme);
 
-        $screen = $this->home->build($as, $preset->startingSections($as) ?? []);
+        $screen = $this->home->build($as, $preset->startingSections($as) ?? [], brand: $brand ?? ThemeBranding::brandColors($tenant));
 
         // The editor greys sections shoppers wouldn't see (e.g. a category list with no categories yet) and
         // labels them; here they are left out, as in the app, and fill in once the store has the content.
         $screen['sections'] = array_values(array_filter($screen['sections'], fn (array $section): bool => $section['state'] === null));
 
         return $screen;
+    }
+
+    /**
+     * Card 8.4: what <x-template-picker> draws: every industry with a phone preview per template.
+     *
+     * @param  Collection<int, array{theme: Theme, templates: Collection<int, Preset>}>  $industries  TemplateCatalog::industries()
+     * @return list<array{theme: Theme, templates: list<array{preset: Preset, screen: array<string, mixed>}>}>
+     */
+    public function industries(Tenant $tenant, Collection $industries): array
+    {
+        $brand = ThemeBranding::brandColors($tenant);
+
+        return $industries->map(fn (array $industry): array => [
+            'theme' => $industry['theme'],
+            'templates' => $industry['templates']->map(fn (Preset $preset): array => [
+                'preset' => $preset,
+                'screen' => $this->template($tenant, $preset, $brand),
+            ])->all(),
+        ])->all();
     }
 
     /**
