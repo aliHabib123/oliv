@@ -668,6 +668,52 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 **M9.3 Country targeting** — needs 9.3
 - [x] Device registration sends the shopper's country and re-registers on country change; content refreshes on country change (Home, landing pages, in-app messages); tests
 
+## Week 10 (Ali, 20 Dec: management demo — submit for build, submission tracking, messages, Stripe and PayPal for shoppers)
+
+### Phase 10 · Submit, track and talk `[Portal & API]`
+
+**10.1 Smaller logos + /subscriptions layout `[Portal]`** — Ali, 20 Dec
+- [ ] Panel logo smaller (brandLogoHeight 2rem → 1.5rem, light and dark); the logo on /subscriptions, /subscriptions payment and success pages smaller (h-8 → about 22 px)
+- [ ] /subscriptions: plans side by side on the left, the sign-up panel on the right and sticky so it stays in view; stacks (plans, then sign-up) on phones; `?plan=` / `&billing=` preselection unchanged; test the preselection still works
+
+**10.2 App store accounts step `[Portal]` `[API]`** — Ali, 20 Dec ("a missing step on the dashboard: I have invited YottoCode")
+- [ ] New Setup step "App store accounts" (after Firebase): Apple Developer and Google Play Console, each with its own status; short guides (enroll, D-U-N-S for companies, organization account not personal, invite YottoCode with the role we need) linked like the Firebase guide; an "I've invited YottoCode" button per store (as `markFirebaseInvited`), stored with the date
+- [ ] Staff confirm "Invite accepted" per store on the Client form (or set back to "not received" with a reason); the step is Done only when both are accepted; staff get a notice when a client marks an invite sent; it counts towards readiness (SetupChecklist); tests
+
+**10.3 "Submit my app" `[Portal]` `[API]`** — needs 10.2
+- [ ] A "Submit my app" button at the top of Setup and on the Overview: disabled with "N steps left: …" until every Setup step is done; the server checks again on click; a confirmation says what happens next. Replaces the automatic Setting up → Ready to publish move (PublishChecklist promote): the client submits instead
+- [ ] A `app_submissions` record (client, who, when, platforms) and status Submitted; staff get the admin bell notification + email; the client gets an email; a second submit while one is open is refused; pages whose changes need a new build (app name, icon, splash, Firebase, sign-in) say so once the app is submitted or live; tests
+
+**10.4 Submission tracking per platform `[Portal]` `[API]`** — needs 10.3; Ali, 20 Dec: client approves the test build
+- [ ] A status per platform (iOS, Android), replacing the single AppStatus: Setting up → Submitted to YottoCode → In review by YottoCode → Building → Test version ready (TestFlight / Play internal test link) → Approved by you → Submitted to App Store / Google Play → In store review → Live; side states Needs your action (reason) and Rejected by Apple/Google (store's reason in plain words + what we do next). Existing statuses migrated
+- [ ] Staff move each platform from the Client page with a note (and the test link where it applies); a "Start build" action (manual now) and a "Run build workflow" button shown disabled until build automation exists (B27); every change is a timeline entry (date, note, who) and emails the owner (queued, client's language)
+- [ ] The client sees both platforms' timelines on the Overview; "Approve test version" / "Report a problem" buttons when a test version is ready; approving notifies staff; tests
+
+**10.5 Staff apps dashboard + notifications `[Portal]`** — needs 10.4
+- [ ] Staff dashboard: count tiles per state (setting up, submitted, in review, building, testing, in store review, live, needs action, rejected) and a clients table: setup %, missing steps, each platform's state, days in the current state, last activity; "Stuck more than 7 days" filter; rows open the client
+- [ ] Admin bell (database notifications) for new submissions, store invites sent, test approvals/problems, client replies (10.6) and apps stuck more than 7 days (daily scheduled check, once per app per state); tests
+
+**10.6 Messages and information requests `[Portal]` `[API]`** — needs 10.4
+- [ ] A Messages page per client (client portal, and a tab on the client for staff): a thread of messages with attachments (images/PDF, size-limited, private storage); unread counts on both sides; email to the other side on a new message (batched, not one per message)
+- [ ] Staff can send a request ("Upload a 1024 px icon", a question) that needs a text answer or a file; an open request sets the platform state to Needs your action with the request as the reason; answering it closes it and notifies staff; tests (access per client, attachments private, unread, request open/close)
+
+**10.7 Stripe for shoppers (server) `[API]` `[Portal]`** — Ali, 20 Dec; app side M10.1
+- [ ] Stripe becomes addable again: "Test connection" (one read call with the saved secret key), Test Mode keys, Show in countries (9.5) and currency advice (9.1)
+- [ ] Checkout session creates a PaymentIntent (amount from the session, idempotent per session) and returns the client secret + publishable key; confirm/record-payment verify with Stripe (status, amount, currency vs the session, as 3.12); a Stripe webhook (`payment_intent.succeeded` / `payment_failed`, signature checked, outside the tenant middleware, tenant from metadata) settles sessions the app never confirmed; reconciler covers it; Apple Pay / Google Pay through Stripe; contracts + OpenAPI; tests with faked Stripe answers
+
+**10.8 PayPal for shoppers (server) `[API]` `[Portal]`** — Ali, 20 Dec; app side M10.2
+- [ ] PayPal becomes addable again: "Test connection" (OAuth token with the saved client id/secret), Test Mode (sandbox), Show in countries and currency advice
+- [ ] Checkout session creates a PayPal order (Orders v2, amount from the session, request id per session) and returns its approval link; after approval the server captures and verifies amount + currency; webhook (`PAYMENT.CAPTURE.COMPLETED` / `DENIED`, verified with PayPal's verify-webhook-signature, outside the tenant middleware) settles orders the app never confirmed; reconciler; contracts + OpenAPI; tests with faked PayPal answers
+
+### Phase M10 · App follows `[Mobile]`
+
+**M10.1 Stripe in the app** — needs 10.7
+- [ ] Stripe Payment Sheet (flutter_stripe) with the session's client secret, Apple Pay and Google Pay inside the sheet; then confirm with the server as other providers; cancel/decline handled with the existing messages; contract synced; tests + goldens of the payment choice
+
+**M10.2 PayPal in the app** — needs 10.8
+- [ ] PayPal approval page in a secure in-app browser session (as store sign-in), return via the app's callback scheme, then confirm with the server; cancel handled; contract synced; tests
+
+
 ---
 
 ## Backlog (after week 3)
@@ -695,7 +741,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 | B25 Own API address per client | Ops + Mobile + API | Every client's app is built with its own API host, `<client>.api.yottocode.com` (build script default for `api_base_url`), all pointing at the shared servers via a Cloudflare wildcard record and certificate. Moving one client to a dedicated server is then one DNS change, with no app release. Tenant stays resolved by `X-App-Key`, so no routing code; check trusted hosts, storage URLs and Shopify/PSP webhook URLs still work |
 | B26 Firebase setup command | Ops + API | The client creates the Firebase project in their own Google account (or reuses an existing one, keeping the existing app registration if the bundle id matches) and adds us as Owner; fallback: we create it and make the client owner. Artisan command that, through the Firebase Management API (our Google Cloud service account invited on their project), adds the iOS and Android apps with the client's bundle ids, downloads `GoogleService-Info.plist` / `google-services.json` and saves them on the client (Firebase section), ready for `client:firebase-files`. The Apple push key stays manual (no Apple API). Cuts setup step 2 from 0.5 h to 0.25 h |
 | B27 Build from the portal | Ops + Mobile + API | Ali, 19 Dec: later. A build export (artisan command or staff API) that collects everything the build needs from the portal in one go (app name, bundle ids, icon, splash, theme design values, Firebase files, analytics and sign-in settings from 8.11/8.12, `app_key`, API address), then fastlane builds and signs. One command that reads the client's app name, icon, colours, bundle id, `app_key` and API address from the portal, writes `clients/<client>.json` and runs `scripts/build_client.sh` to build and sign both apps (signing via fastlane match or the client's certificates). Cuts setup step 3 from 1 h to 0.25 h |
-| B28 Store listing page + screenshots | Portal + Mobile | "Store listing" page on the client: app name, subtitle, description per language, keywords, support and privacy URLs, icon. Privacy and age-rating answers saved once as a template for all clients. Screenshots taken automatically from the app (integration-test screenshots per device size). Cuts setup step 4 from 1.5 h to 0.5 h |
+| B28 Store listing page + screenshots | Portal + Mobile | Ali, 20 Dec: later (after Phase 10; becomes a Setup step that 10.3's button waits for). "Store listing" page on the client: app name, subtitle, description per language, keywords, support and privacy URLs, icon. Privacy and age-rating answers saved once as a template for all clients. Screenshots taken automatically from the app (integration-test screenshots per device size). Cuts setup step 4 from 1.5 h to 0.5 h |
 | B29 One-command store upload | Ops | fastlane `deliver` (App Store) and `supply` (Google Play) upload the build, listing and screenshots from B28 and submit for review, using an App Store Connect API key and a Play service account created in the client's accounts after they invite us. Cuts setup step 5 from 1.5 h to 1 h |
 | B30 Test checklist + app tests on every build | Mobile + QA | A fixed real-phone checklist (browse, sign in, one test order, a push, Arabic) and automated app tests run on every client build. Cuts setup step 6 from 1 h to 0.5 h |
 | B31 Ad pixels | Mobile + Portal | Meta and TikTok app events (after 8.11), with the iOS tracking permission prompt and a consent setting |

@@ -128,6 +128,16 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M9.4 | Mobile | merged | main | yottocode-app | On main (19 Dec; ff969db, 3611710, faa9569, 5f7d8b6). QA PASS (1845 + 198 goldens). Pictures per language with fallback, live switch, ratio always from the default image. 🔑 Device check with an Arabic picture set. |
 | 9.5 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 7c1d3ae, 725fbbb, 84e9d99, bdb2f0b). QA FAIL (Tap/APS start points) → fixed (3178 pass). Show in all/only/except per provider; payment-settings filtered by country; 422 provider_not_available_in_country on session, wallet-pay, Tamara, Tabby, Tap, APS; currency lists only warn; providers shown nowhere flagged. Deploy: migrate (2027_01_13). Details: card-notes/9.5.md |
 | M9.5 | Mobile | merged | main | yottocode-app | On main (19 Dec; fc0952d, bb8c122, ee12350). QA FAIL (APS/Tap card refusals) → fixed with backend tap/hash 5f3b2e0 (1888 + 198 goldens). Payment methods follow the server per country; friendly refusals; Tabby currency guard. 🔑 Wallet refusal after sheet approval on a device. |
+| 10.1 | Portal | todo | main | oliv | Smaller logos, /subscriptions plans left + sticky sign-up right. |
+| 10.2 | Portal | todo | main | oliv | App store accounts Setup step: invites sent by the client, accepted by staff. |
+| 10.3 | Portal | todo | main | oliv | Needs 10.2. "Submit my app" replaces the automatic Ready to publish. |
+| 10.4 | Portal | todo | main | oliv | Needs 10.3. Per-platform tracking timeline; client approves the test build. |
+| 10.5 | Portal | todo | main | oliv | Needs 10.4. Staff apps dashboard + bell notifications. |
+| 10.6 | Portal | todo | main | oliv | Needs 10.4. Messages and information requests. |
+| 10.7 | API | todo | main | oliv + yottocode-app | Stripe for shoppers (server). |
+| 10.8 | API | todo | main | oliv + yottocode-app | PayPal for shoppers (server). |
+| M10.1 | Mobile | todo | main | yottocode-app | Needs 10.7. Stripe Payment Sheet. |
+| M10.2 | Mobile | todo | main | yottocode-app | Needs 10.8. PayPal approval in a secure browser. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
