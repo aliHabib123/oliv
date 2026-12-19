@@ -590,7 +590,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] Firebase Analytics added; the GA4 e-commerce events from 8.11 logged with the right parameters; off when the client turns analytics off; debug view check documented
 
 **M8.3 Google and Apple sign-in** — needs 8.12
-- [ ] Store with Shopify social sign-in: "Sign in" opens the store's Customer Account API login in a secure browser sheet and returns signed in. Store without: Sign in with Apple and Google buttons on the sign-in and sign-up screens (Apple's button rules followed), token sent to `/v1/customer/social-login`; build config gets the client ids and the iOS "Sign in with Apple" capability
+- [x] Store with Shopify social sign-in: "Sign in" opens the store's Customer Account API login in a secure browser sheet and returns signed in. Store without: Sign in with Apple and Google buttons on the sign-in and sign-up screens (Apple's button rules followed), token sent to `/v1/customer/social-login`; build config gets the client ids and the iOS "Sign in with Apple" capability
 
 **M8.4 Shopify checkout in the app** — needs 8.13
 - [ ] When the client uses Shopify checkout, Checkout opens Shopify's checkout in Checkout Kit, already signed in, with the cart; preload when the bag opens; completed → thank-you screen and cart cleared; cancelled → back to the bag; events sent to analytics. In-app checkout clients are unchanged
