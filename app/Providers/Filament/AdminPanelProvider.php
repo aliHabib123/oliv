@@ -82,7 +82,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(asset('img/yottocode-logo.svg'))
             ->darkModeBrandLogo(asset('img/yottocode-logo-white.svg'))
             ->favicon(asset('img/yottocode-favicon.png'))
-            ->brandLogoHeight('2rem')
+            ->brandLogoHeight('1.5rem')
             ->font('Inter')
             ->colors([
                 'primary' => self::PRIMARY,
