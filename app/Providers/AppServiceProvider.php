@@ -9,6 +9,7 @@ use App\Http\Responses\PortalLoginResponse;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Countries\ClientCountriesMemo;
 use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
 use App\Services\PublishChecklist;
@@ -52,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(NavigationManager::class, fn (): NavigationManager => new SetupLockedNavigation);
         // Card 8.2: the Setup statuses of one request; cleared between queue jobs and requests.
         $this->app->scoped(SetupStatusMemo::class);
+        // Card 9.3 QA: a client's countries, read once per request; cleared between queue jobs and requests.
+        $this->app->scoped(ClientCountriesMemo::class);
 
         // Icons heroicons doesn't have (resources/svg), used as "yc-<name>", e.g. the welcome
         // screens' leaf icon.

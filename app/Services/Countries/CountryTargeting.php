@@ -73,7 +73,7 @@ class CountryTargeting
             return [];
         }
 
-        return array_values(array_intersect(ClientCountries::codesOf($tenant), $countries));
+        return self::effectiveIn(ClientCountries::codesOf($tenant), $countries);
     }
 
     /**
@@ -81,9 +81,8 @@ class CountryTargeting
      */
     public static function allows(Tenant $tenant, mixed $countries, ?string $country): bool
     {
-        $effective = self::effective($tenant, $countries);
-
-        return $effective === [] || $country === null || in_array($country, $effective, true);
+        return $country === null || ! is_array($countries) || $countries === []
+            || self::allowsIn(ClientCountries::codesOf($tenant), $countries, $country);
     }
 
     /**
@@ -95,10 +94,15 @@ class CountryTargeting
     public static function filter(Tenant $tenant, array $items, ?string $country): array
     {
         $shown = [];
+        // The client's countries once for the whole list (card 9.3 QA).
+        $offered = null;
 
         foreach ($items as $item) {
             if (is_array($item)) {
-                if (! self::allows($tenant, $item[self::KEY] ?? null, $country)) {
+                $countries = $item[self::KEY] ?? null;
+
+                if ($country !== null && is_array($countries) && $countries !== []
+                    && ! self::allowsIn($offered ??= ClientCountries::codesOf($tenant), $countries, $country)) {
                     continue;
                 }
 
@@ -109,6 +113,25 @@ class CountryTargeting
         }
 
         return $shown;
+    }
+
+    /**
+     * @param  list<string>  $offered
+     * @return list<string>
+     */
+    private static function effectiveIn(array $offered, array $countries): array
+    {
+        return array_values(array_intersect($offered, $countries));
+    }
+
+    /**
+     * @param  list<string>  $offered
+     */
+    private static function allowsIn(array $offered, array $countries, string $country): bool
+    {
+        $effective = self::effectiveIn($offered, $countries);
+
+        return $effective === [] || in_array($country, $effective, true);
     }
 
     /**

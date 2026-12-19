@@ -9,6 +9,7 @@ use App\Models\InAppMessage;
 use App\Models\LandingPage;
 use App\Models\Tenant;
 use App\Services\Countries\ClientCountries;
+use App\Services\Countries\ClientCountriesMemo;
 use App\Services\Home\HomeTabCache;
 use App\Services\Home\HomeTabPublisher;
 use App\Services\Home\InvalidSectionsException;
@@ -19,6 +20,7 @@ use App\Services\Welcome\InvalidWelcomeScreensException;
 use App\Services\Welcome\WelcomePublisher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Tests\Support\JsonSchemaValidator;
@@ -349,5 +351,56 @@ class CountryTargetingTest extends TestCase
 
         $body->country = 'ae';
         $this->assertNotSame([], $validator->validate($body, self::BASE_URI.'devices/v1/requests/register.schema.json'));
+    }
+
+    /**
+     * Card 9.3 QA: with the database cache store, the client's countries are read once per request,
+     * however many sections or messages are targeted.
+     */
+    public function test_queries_stay_flat_however_many_items_are_targeted(): void
+    {
+        config(['cache.default' => 'database']);
+        Cache::setDefaultDriver('database');
+        $queries = function (string $uri): int {
+            $this->api($uri, 'SA')->assertOk();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->api($uri, 'SA')->assertOk();
+            $count = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $count;
+        };
+        $targeted = fn (int $n) => array_map(fn (int $i) => $this->section("sec_{$i}", ['countries' => $i % 2 ? ['SA'] : ['KW']]), range(1, $n));
+        $message = fn (int $i) => InAppMessage::create([
+            'tenant_id' => $this->tenant->id, 'type' => InAppMessage::TYPE_POPUP, 'title' => ['en' => "Message {$i}"],
+            'audience' => InAppMessage::AUDIENCE_EVERYONE, 'countries' => ['KW'], 'frequency' => InAppMessage::FREQUENCY_ONCE, 'active' => true,
+        ]);
+
+        $tab = $this->homeTab($targeted(1));
+        $message(1);
+        $oneSection = $queries('v1/home');
+        $oneMessage = $queries('v1/in-app-messages');
+
+        app(HomeTabPublisher::class)->saveDraft($tab->refresh(), $targeted(3), $this->tenant->theme);
+        app(HomeTabPublisher::class)->publish($tab->refresh(), $this->tenant->theme);
+        $message(2);
+        $message(3);
+
+        $this->assertSame($oneSection, $queries('v1/home'));
+        $this->assertSame($oneMessage, $queries('v1/in-app-messages'));
+    }
+
+    public function test_the_countries_memo_lasts_one_request_and_is_cleared_on_save(): void
+    {
+        $memo = app(ClientCountriesMemo::class);
+        $this->assertSame(['AE', 'SA', 'KW'], ClientCountries::codesOf($this->tenant));
+
+        ClientCountries::offer($this->tenant, ['AE'], 'AE');
+        $this->assertSame(['AE'], ClientCountries::codesOf($this->tenant));
+
+        // Scoped: a queue worker forgets it between jobs.
+        $this->app->forgetScopedInstances();
+        $this->assertNotSame($memo, app(ClientCountriesMemo::class));
     }
 }

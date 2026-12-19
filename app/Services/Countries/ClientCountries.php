@@ -16,7 +16,7 @@ use InvalidArgumentException;
  * on Store details > Countries, in the store's order; all of them until the client picks. The default
  * is the client's pick, else the store's default, else the first one offered. With nothing read from
  * the store yet the client has no countries and the store's own defaults apply, as before 9.1.
- * Cached per client; CountrySettings forgets it on save.
+ * Cached per client and kept for the request (ClientCountriesMemo); CountrySettings forgets both on save.
  */
 class ClientCountries
 {
@@ -30,6 +30,7 @@ class ClientCountries
     public static function forget(int $tenantId): void
     {
         Cache::forget(self::cacheKey($tenantId));
+        app(ClientCountriesMemo::class)->forget($tenantId);
     }
 
     /**
@@ -164,6 +165,15 @@ class ClientCountries
      * @return array{store: list<array{code: string, name: array<string, string>, currency: string, currency_symbol: ?string}>, store_default: ?string, offered: ?list<string>, default: ?string}
      */
     private static function stored(Tenant $tenant): array
+    {
+        // Card 9.3 QA: once per request (ClientCountriesMemo), however many items are targeted.
+        return app(ClientCountriesMemo::class)->remember($tenant->id, fn (): array => self::fromCache($tenant));
+    }
+
+    /**
+     * @return array{store: list<array{code: string, name: array<string, string>, currency: string, currency_symbol: ?string}>, store_default: ?string, offered: ?list<string>, default: ?string}
+     */
+    private static function fromCache(Tenant $tenant): array
     {
         return Cache::remember(self::cacheKey($tenant->id), self::CACHE_TTL, function () use ($tenant): array {
             $settings = CountrySettings::where('tenant_id', $tenant->id)->first();
