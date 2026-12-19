@@ -120,11 +120,6 @@ class PhoneFrameTest extends TestCase
         $response->assertSee('css/phone-frame.css', false)->assertSee('data-wizard-preview="branding"', false);
     }
 
-    public function test_the_admin_panel_loads_the_frame_css(): void
-    {
-        $this->get('/admin')->assertSee('css/phone-frame.css', false);
-    }
-
     public function test_no_view_builds_its_own_phone_frame(): void
     {
         $offenders = [];

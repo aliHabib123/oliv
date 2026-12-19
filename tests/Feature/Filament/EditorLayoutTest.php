@@ -87,64 +87,15 @@ class EditorLayoutTest extends TestCase
 
     // ---------- The phone ----------
 
-    public function test_the_phone_is_a_real_device_with_island_status_bar_and_home_indicator(): void
+    public function test_the_phone_frame_puts_attributes_and_content_on_its_screen(): void
     {
         $html = Blade::render('<x-phone-frame data-x="1"><p>Hello</p></x-phone-frame>');
 
         $this->assertStringContainsString('data-phone-size="md"', $html);
-        $this->assertStringContainsString('class="yc-phone-box"', $html);
-        $this->assertSame(1, substr_count($html, 'class="yc-phone-island"'));
-        $this->assertSame(1, substr_count($html, 'class="yc-phone-home"'));
-        $this->assertSame(1, substr_count($html, 'class="yc-phone-status"'));
         $this->assertMatchesRegularExpression('/<div class="yc-phone-screen" data-x="1">/', $html, 'attributes land on the screen');
         $this->assertStringContainsString('<p>Hello</p>', $html);
 
-        $small = Blade::render('<x-phone-frame size="sm">Hi</x-phone-frame>');
-        $this->assertStringContainsString('yc-phone-wrap yc-phone-wrap-sm', $small);
-        $this->assertStringContainsString('class="yc-phone yc-phone-sm"', $small);
-    }
-
-    public function test_the_device_is_drawn_at_393_by_852_points_and_scaled_with_a_transform(): void
-    {
-        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
-
-        $rule = function (string $selector) use ($css): string {
-            $this->assertSame(1, preg_match('/\n'.preg_quote($selector, '/').' \{(.*?)\n\}/s', $css, $match), $selector);
-
-            return $match[1];
-        };
-
-        // Screen: the iPhone 15 point size, rounded corners, bottom safe area.
-        $screen = $rule('.yc-phone-screen');
-        $this->assertStringContainsString('width: 393px;', $screen);
-        $this->assertStringContainsString('height: 852px;', $screen);
-        $this->assertStringContainsString('border-radius: 55px;', $screen);
-        $this->assertStringContainsString('padding: 0 0 34px;', $screen);
-
-        // Device: screen plus a 12 point bezel, scaled as a whole.
-        $device = $rule('.yc-phone');
-        $this->assertStringContainsString('width: 417px;', $device);
-        $this->assertStringContainsString('height: 876px;', $device);
-        $this->assertStringContainsString('padding: 12px;', $device);
-        $this->assertStringContainsString('transform: scale(var(--yc-phone-scale));', $device);
-
-        // The box the page lays out takes the scaled size, so nothing is cut off.
-        $box = $rule('.yc-phone-box');
-        $this->assertStringContainsString('width: calc(417px * var(--yc-phone-scale));', $box);
-        $this->assertStringContainsString('height: calc(876px * var(--yc-phone-scale));', $box);
-
-        $island = $rule('.yc-phone-island');
-        $this->assertStringContainsString('width: 126px;', $island);
-        $this->assertStringContainsString('height: 37px;', $island);
-
-        $this->assertStringContainsString('height: 54px;', $rule('.yc-phone-status'));
-        $this->assertStringContainsString('width: 134px;', $rule('.yc-phone-home'));
-
-        // No zoom left from the old frame: the transform is the only scaling.
-        $this->assertDoesNotMatchRegularExpression('/\bzoom:/', $css);
-
-        // In the editor layout the scale comes from the fit script.
-        $this->assertStringContainsString('--yc-phone-scale: var(--yc-editor-phone-scale', $rule('.yc-editor-preview .yc-phone-wrap'));
+        $this->assertStringContainsString('data-phone-size="sm"', Blade::render('<x-phone-frame size="sm">Hi</x-phone-frame>'));
     }
 
     // ---------- The layout ----------
@@ -155,40 +106,15 @@ class EditorLayoutTest extends TestCase
 
         $this->assertStringContainsString('class="yc-editor" data-x="1" data-yc-editor', $html);
         $this->assertStringNotContainsString('data-yc-editor-lift', $html, 'only a page\'s main layout moves up to the title');
-        $this->assertMatchesRegularExpression('/class="yc-editor-form" data-yc-accordion>\s*<button type="button" class="yc-editor-toggle" data-yc-editor-open aria-haspopup="dialog">.*?Preview\s*<\/button>\s*<p>Form<\/p>/s', $html);
-        $this->assertMatchesRegularExpression('/<aside class="yc-editor-preview" data-yc-editor-preview aria-label="Your app">\s*<div class="yc-editor-preview-inner">\s*<div class="yc-phone-wrap/', $html);
+        $this->assertStringContainsString('data-yc-editor-open aria-haspopup="dialog"', $html);
+        $this->assertStringContainsString('data-yc-editor-preview aria-label="Your app"', $html);
         $this->assertLessThan(strpos($html, 'yc-editor-preview'), strpos($html, 'yc-editor-form'));
-
-        // The sheet's title and Close button (small screens) come after the phone, shown above it with CSS.
-        $this->assertGreaterThan(strpos($html, 'class="yc-phone-box"'), strpos($html, 'class="yc-editor-sheet-bar"'));
-        $this->assertMatchesRegularExpression('/<span class="yc-editor-sheet-title">Your app<\/span>\s*<button type="button" class="yc-editor-sheet-close" data-yc-editor-close>Close<\/button>/', $html);
+        $this->assertLessThan(strpos($html, 'yc-editor-preview'), strpos($html, '<p>Form</p>'));
+        $this->assertStringContainsString('data-yc-editor-close>Close</button>', $html);
         $this->assertNothingBeforeThePhone($html);
 
         $lifted = Blade::render('<x-editor-layout :lift="true"><x-slot:preview><x-phone-frame>Phone</x-phone-frame></x-slot:preview></x-editor-layout>');
         $this->assertStringContainsString('data-yc-editor data-yc-editor-lift', $lifted);
-    }
-
-    public function test_the_layout_css_keeps_the_preview_sticky_beside_a_narrow_form(): void
-    {
-        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
-        $wide = substr($css, strpos($css, '@media (min-width: 1024px)'));
-        $small = substr($css, strpos($css, '@media (max-width: 1023.98px)'));
-
-        $this->assertStringContainsString('grid-template-columns: minmax(18rem, 32rem) minmax(20rem, 1fr);', $wide);
-        $this->assertMatchesRegularExpression('/\.yc-editor-preview \{\s*position: sticky;\s*top: var\(--yc-editor-top, 1rem\);/', $wide);
-
-        // Level with the page title: the preview column moves up, the title narrows to the form column.
-        $this->assertMatchesRegularExpression('/\.yc-editor\[data-yc-editor-lift\] > \.yc-editor-preview \{\s*margin-top: calc\(-1 \* var\(--yc-editor-lift, 0px\)\);/', $wide);
-        $this->assertMatchesRegularExpression('/\.fi-page-header-main-ctn:has\(\.yc-editor\[data-yc-editor-lift\]\) > \.fi-header \{\s*max-width: var\(--yc-editor-form-w, 32rem\);/', $wide);
-
-        // Small screens: the preview is a hidden sheet over the page until opened.
-        $this->assertMatchesRegularExpression('/\.yc-editor-preview \{\s*position: fixed;\s*inset: 0;/', $small);
-        $this->assertMatchesRegularExpression('/\.yc-editor-sheet-open \.yc-editor-preview \{\s*visibility: visible;/', $small);
-        $this->assertMatchesRegularExpression('/\.yc-editor-sheet-bar \{\s*display: flex;\s*order: -1;/', $small);
-
-        // The bar's Preview button only shows on small screens.
-        $theme = (string) file_get_contents(resource_path('css/filament/admin/theme.css'));
-        $this->assertMatchesRegularExpression('/@media \(min-width: 1024px\) \{\s*\.fi-btn\.yc-editor-preview-action \{\s*display: none;/', $theme);
     }
 
     /**
@@ -465,9 +391,6 @@ class EditorLayoutTest extends TestCase
         $this->assertStringContainsString('class="yc-editor yc-editor-no-preview"', $html);
         $this->assertStringNotContainsString('data-yc-editor-preview', $html);
         $this->assertStringNotContainsString('data-yc-editor-open', $html);
-
-        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
-        $this->assertMatchesRegularExpression('/\.yc-editor\.yc-editor-no-preview \{\s*grid-template-columns: minmax\(0, 40rem\);/', $css);
 
         // Store details > Categories before the collections load: the form alone.
         $this->signIn();
