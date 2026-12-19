@@ -320,6 +320,8 @@
     // ---------- Hover: form markers with data-yc-hover outline their parts while the pointer is on them ----------
 
     var hovered = null;
+    // The part of the group opened last (a click on a section's row): outlined when nothing else is.
+    var lastOpened = null;
 
     function focusedPart() {
         var active = document.activeElement;
@@ -337,7 +339,7 @@
         }
 
         hovered = key;
-        highlight(key || focusedPart());
+        highlight(key || focusedPart() || lastOpened);
     });
 
     // The form group for a key: the marked element, then the collapsible item it is or holds.
@@ -383,6 +385,7 @@
             openItem(item);
         }
 
+        lastOpened = key;
         highlight(key);
 
         window.setTimeout(function () {
@@ -395,18 +398,6 @@
 
         if (form) {
             highlight(partOf(event.target));
-        }
-    });
-
-    // Card 8.8: opening a section's row (a click on its header) scrolls the phone to that section.
-    document.addEventListener('click', function (event) {
-        var header = event.target instanceof Element ? event.target.closest('[data-yc-editor] .yc-editor-form .fi-fo-builder-item-header') : null;
-        var item = header ? header.closest(ITEM) : null;
-
-        if (item) {
-            window.setTimeout(function () {
-                highlight(partOf(item));
-            }, 80);
         }
     });
 
@@ -560,13 +551,18 @@
         }
     });
 
-    // One group open at a time (capture: builder headers stop the click from bubbling).
+    // One group open at a time (capture: builder headers stop the click from bubbling, x-on:click.stop).
+    // Card 8.8 / 8.17 QA: opening a section's row also outlines that section on the phone and scrolls the
+    // phone to it, replacing the outline of a field focused before.
     document.addEventListener('click', function (event) {
         var item = event.target instanceof Element ? event.target.closest(ITEM) : null;
 
         if (!item || !item.closest('[data-yc-accordion]')) {
             return;
         }
+
+        var header = event.target.closest('.fi-fo-builder-item-header');
+        var row = header && header.closest(ITEM) === item ? item : null;
 
         // After Alpine has toggled the item (its own handler runs after this capture listener).
         window.setTimeout(function () {
@@ -576,6 +572,17 @@
                 closeSiblings(item);
             }
         }, 0);
+
+        if (row) {
+            window.setTimeout(function () {
+                var data = alpineData(row);
+
+                if (data && data.isCollapsed === false) {
+                    lastOpened = partOf(row);
+                    highlight(lastOpened);
+                }
+            }, 80);
+        }
     }, true);
 
     var mutationObserver = new MutationObserver(function (mutations) {

@@ -427,7 +427,7 @@ class HomeSectionBlocks
     /**
      * Card 8.17: a list inside a section (messages, slides, banners, tiles, rows) as compact rows like the section
      * rows: the item's title (from $title, given the item's state and its place from 1), else "Slide 2"; drag or Move up / Move down to reorder (keyboard); delete; open.
-     * Every row starts closed (a lone empty item, as in a section just added, starts open) and one is open at a
+     * Every row starts closed except the first empty one (a section just added opens its first item) and one is open at a
      * time (public/js/editor-layout.js); an item just added opens. Styles: .yc-item-list in the admin theme.
      *
      * @param  Closure(array<string, mixed>, int): ?string  $title
@@ -437,9 +437,18 @@ class HomeSectionBlocks
         return $repeater
             ->collapsible()
             ->collapsed(function (?Schema $item, Repeater $component): bool {
-                $items = (array) $component->getRawState();
+                if ($item === null) {
+                    return true;
+                }
 
-                return ! (count($items) === 1 && $item !== null && self::isEmptyItem((array) $item->getRawState()));
+                // The first item still empty opens (a section just added opens Slide 1, Banner 1); the rest are closed.
+                foreach ((array) $component->getRawState() as $key => $state) {
+                    if (self::isEmptyItem((array) $state)) {
+                        return ! str_ends_with((string) $item->getStatePath(), '.'.$key);
+                    }
+                }
+
+                return true;
             })
             ->reorderableWithDragAndDrop()
             ->reorderableWithButtons()

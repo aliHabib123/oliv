@@ -325,17 +325,34 @@ class CompactSectionEditingTest extends TestCase
         $this->assertStringContainsString(".fi-fo-repeater-item'", $js);
     }
 
-    public function test_a_lone_empty_item_starts_open(): void
+    public function test_the_first_empty_item_starts_open_and_the_others_closed(): void
     {
-        // As in a section just added: one empty message.
-        $this->home([['id' => 'sec_bar', 'type' => 'announcement_bar', 'version' => 1, 'visible' => true, 'props' => ['messages' => [[]]]]]);
+        $this->home([['id' => 'sec_bar', 'type' => 'announcement_bar', 'version' => 1, 'visible' => true, 'props' => ['messages' => [
+            ['text' => ['en' => 'Filled']], [], [],
+        ]]]]);
         $page = $this->editor();
-        $key = $this->key($page, 'sec_bar');
-        $path = "data.sections.{$key}.data.props.messages";
-
+        $path = "data.sections.{$this->key($page, 'sec_bar')}.data.props.messages";
         $list = self::field($page, $path);
-        $this->assertCount(1, $page->get($path));
-        $this->assertFalse($list->isCollapsed($list->getChildSchema(array_key_first($page->get($path)))));
+
+        $this->assertSame([true, false, true], array_map(
+            fn (string $item): bool => $list->isCollapsed($list->getChildSchema($item)),
+            array_keys($page->get($path)),
+        ));
+    }
+
+    public function test_a_new_two_banners_section_opens_banner_1(): void
+    {
+        $this->home([self::hero('sec_hero', ['Coats'])]);
+        $page = $this->editor()->call('addSection', 'banner_pair');
+
+        $key = array_key_last($page->get('data.sections'));
+        $this->assertSame('banner_pair', $page->get("data.sections.{$key}.type"));
+        $path = "data.sections.{$key}.data.props.items";
+        $this->assertCount(2, $page->get($path));
+
+        // Each row's starting state, as drawn: Banner 1 open, Banner 2 closed.
+        preg_match_all('/isCollapsed:\s+(true|false)\s*,(?:(?!isCollapsed:).)*?(Banner \d)\s/s', $page->html(), $rows, PREG_SET_ORDER);
+        $this->assertSame(['Banner 1' => 'false', 'Banner 2' => 'true'], array_column($rows, 1, 2));
     }
 
     public function test_move_up_and_down_reorder_a_sections_messages_and_the_order_is_published(): void
@@ -374,6 +391,33 @@ class CompactSectionEditingTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame(['C', 'A', 'B'], array_map(fn (array $slide): string => $slide['title']['en'], $tab->fresh()->draft_sections[0]['props']['slides']));
+    }
+
+    /**
+     * QA 8.17: Filament's builder header stops the click (x-on:click.stop), so a bubbling listener never ran and
+     * the phone kept the outline of a field focused before. The row's open click is handled in the capture
+     * listener (after Alpine toggles) and the opened section stays the hover fallback. Checked in Chrome
+     * against the real page (card-notes/8.17.md); the script has no JS test runner.
+     */
+    public function test_opening_a_sections_row_moves_the_phone_outline_to_it(): void
+    {
+        $js = file_get_contents(public_path('js/editor-layout.js'));
+
+        $this->assertStringNotContainsString("closest('[data-yc-editor] .yc-editor-form .fi-fo-builder-item-header')", $js, 'No bubbling header listener left.');
+
+        // The capture listener (…, true) opens one group at a time and outlines the opened row.
+        $this->assertMatchesRegularExpression(
+            "/document\\.addEventListener\\('click', function \\(event\\) \\{(?:(?!addEventListener).)*?closest\\('\\.fi-fo-builder-item-header'\\)(?:(?!addEventListener).)*?closeSiblings\\(item\\)(?:(?!addEventListener).)*?lastOpened = partOf\\(row\\);\\s*highlight\\(lastOpened\\);(?:(?!addEventListener).)*?\\}, true\\);/s",
+            $js,
+        );
+        $this->assertStringContainsString('highlight(key || focusedPart() || lastOpened);', $js);
+        $this->assertStringContainsString("lastOpened = key;\n        highlight(key);", $js, 'A click on the phone opens and remembers its section too.');
+
+        // The page marks each section's fields with its key, which partOf() finds from the row.
+        $this->home([self::bar('sec_bar', ['Sale']), self::hero('sec_hero', ['Coats'])]);
+        $html = $this->editor()->html();
+        $this->assertStringContainsString('data-yc-part="section-sec_bar"', $html);
+        $this->assertStringContainsString('data-yc-part="section-sec_hero"', $html);
     }
 
     public function test_section_fields_use_the_compact_size(): void
