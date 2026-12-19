@@ -120,15 +120,15 @@ class SocialSignInApiTest extends CustomerApiTestCase
         $this->assertError($this->google($this->googleToken()), 409, 'sign_in_not_offered');
     }
 
-    public function test_google_signs_in_an_existing_customer_by_verified_email(): void
+    public function test_google_signs_in_an_existing_customer_without_a_password_by_verified_email(): void
     {
-        $existing = $this->store->seedCustomer('sara.ali@example.com', 'web-password', ['first_name' => 'Sara', 'last_name' => 'Ali', 'email_verified' => true]);
+        // E.g. created by an order: no one holds a password for it.
+        $existing = $this->store->seedCustomer('sara.ali@example.com', '', ['first_name' => 'Sara', 'last_name' => 'Ali']);
 
         $response = $this->assertContract($this->google($this->googleToken())->assertOk(), 'session');
 
         $response->assertJsonPath('sign_in', 'google')->assertJsonPath('customer.id', $existing);
         $this->assertCount(1, $this->store->accounts);
-        $this->assertSame('web-password', $this->store->accounts[$existing]['password']);
         $this->assertSame(CustomerToken::SIGN_IN_GOOGLE, CustomerToken::sole()->sign_in);
 
         // The session works with the customer routes and renews as google.
@@ -160,10 +160,10 @@ class SocialSignInApiTest extends CustomerApiTestCase
         $this->customerApi('POST', 'social-login', ['provider' => 'apple', 'id_token' => $this->appleToken(['aud' => self::SERVICES_ID]), 'nonce' => 'raw-nonce-1'])->assertOk();
     }
 
-    public function test_an_unverified_password_account_is_never_handed_over(): void
+    public function test_a_password_account_is_never_handed_over(): void
     {
-        // Someone signed up with the shopper's email and a password, and never verified it.
-        $attacker = $this->store->seedCustomer('sara.ali@example.com', 'attacker-password');
+        // Someone signed up with the shopper's email and a password (verified or not: never trusted).
+        $attacker = $this->store->seedCustomer('sara.ali@example.com', 'attacker-password', ['email_verified' => true]);
 
         $this->assertError($this->google($this->googleToken()), 409, 'account_exists_sign_in_with_password');
         $this->assertSame(0, CustomerToken::count());

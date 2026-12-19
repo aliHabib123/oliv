@@ -226,8 +226,8 @@ interface CommerceProvider
      * Card 8.12 path 2: sign in a shopper whose email Google or Apple verified, on a store without
      * its own sign-in page. The store's customer with that email (case-insensitive) is used, or one
      * is created with the names given. The session needs no password and works with every customer
-     * method; it can't change the email or password. A customer someone signed up for with a
-     * password and never verified is never used (pre-hijack).
+     * method; it can't change the email or password. A customer with a password is never used
+     * (someone may have signed it up with the shopper's email first).
      *
      * @throws AccountExistsException when only a password sign-in may use that account
      * @throws InvalidInputException when the store refuses to create the customer

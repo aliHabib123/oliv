@@ -540,9 +540,9 @@ class FakeCommerceProvider implements CommerceProvider
         $this->verifiedLogins[] = $identity;
         $id = $this->customerIdByEmail($identity->email);
 
-        // An account with a password whose email was never verified isn't handed over.
-        if ($id !== null && $this->accounts[$id]['password'] !== '' && ! ($this->accounts[$id]['email_verified'] ?? false)) {
-            throw new AccountExistsException('An unverified password account has this email.');
+        // An account with a password is never handed over.
+        if ($id !== null && $this->accounts[$id]['password'] !== '') {
+            throw new AccountExistsException('A password account has this email.');
         }
 
         $id ??= $this->seedCustomer($identity->email, '', ['first_name' => $identity->firstName, 'last_name' => $identity->lastName]);
