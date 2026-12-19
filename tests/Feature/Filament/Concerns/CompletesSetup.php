@@ -5,6 +5,7 @@ namespace Tests\Feature\Filament\Concerns;
 use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\PaymentGateway;
+use App\Models\SignInSettings;
 use App\Models\Tenant;
 use Tests\Support\FakesFirebase;
 use Tests\Support\StoresAppAssets;
@@ -84,6 +85,12 @@ trait CompletesSetup
         $this->settings($tenant, ['analytics' => ['enabled' => $enabled, 'ga4_property_id' => $enabled ? '123456789' : null]]);
     }
 
+    /** Card 8.12: the client saved Sign-in options for a store without its own sign-in (email only). */
+    protected function chooseSignIn(Tenant $tenant): void
+    {
+        SignInSettings::for($tenant)->forceFill(['store_hosted_sign_in' => false, 'store_checked_at' => now(), 'saved_at' => now()])->save();
+    }
+
     /**
      * Publishes the client's Home screen: the Home, and (card 8.8) a tab for each top-level category they
      * chose, so it is done in either Home layout.
@@ -119,6 +126,7 @@ trait CompletesSetup
         $this->gatewayThatPassed($tenant);
         $this->connectFirebase($tenant);
         $this->chooseAnalytics($tenant);
+        $this->chooseSignIn($tenant);
         $this->publishHome($tenant);
     }
 }

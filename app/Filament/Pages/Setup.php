@@ -8,6 +8,7 @@ use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Pages\Settings\Analytics;
 use App\Filament\Pages\Settings\Branding;
+use App\Filament\Pages\Settings\SignInOptions;
 use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Resources\TenantResource;
@@ -129,6 +130,9 @@ class Setup extends Page
             },
             'analytics' => Analytics::canAccess()
                 ? $link(Analytics::getUrl(), $done ? 'Edit analytics' : 'Set up analytics')
+                : null,
+            'sign_in' => SignInOptions::canAccess()
+                ? $link(SignInOptions::getUrl(), $done ? 'Edit sign-in options' : 'Set up sign-in')
                 : null,
             'home_screen' => HomeScreen::canAccess()
                 ? $link(HomeScreen::getUrl(), $done ? 'Edit Home screen' : 'Open Home screen')

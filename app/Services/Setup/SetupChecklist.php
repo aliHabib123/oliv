@@ -6,11 +6,13 @@ use App\Enums\AppStatus;
 use App\Enums\HomeLayoutMode;
 use App\Models\AppConfiguration;
 use App\Models\PaymentGateway;
+use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Rules\AppImage;
 use App\Services\Home\HomeLayoutChoice;
 use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\TopLevelTabs;
+use App\Services\SignIn\OwnSignIn;
 use Illuminate\Support\Arr;
 
 /**
@@ -32,10 +34,9 @@ class SetupChecklist
     public const CRITICAL = ['shopify', 'template', 'branding', 'categories', 'store_details'];
 
     /**
-     * Needed before we publish, in any order, once the critical steps are done. Joining later:
-     * Google/Apple sign-in (8.12), once its page exists.
+     * Needed before we publish, in any order, once the critical steps are done.
      */
-    public const BEFORE_PUBLISH = ['payments', 'firebase', 'analytics', 'home_screen'];
+    public const BEFORE_PUBLISH = ['payments', 'firebase', 'analytics', 'sign_in', 'home_screen'];
 
     public const STEPS = [...self::CRITICAL, ...self::BEFORE_PUBLISH];
 
@@ -172,6 +173,7 @@ class SetupChecklist
             'payments' => $this->payments($tenant),
             'firebase' => $this->firebase($tenant),
             'analytics' => $this->analytics($tenant),
+            'sign_in' => $this->signIn($tenant),
             'home_screen' => $this->homeScreen($tenant),
         ];
     }
@@ -317,6 +319,30 @@ class SetupChecklist
             : [SetupStatus::NeedsFirebase, 'Analytics uses your Firebase project. This step is done once the Firebase step is; you can set it up already.'];
     }
 
+    /**
+     * Card 8.12: Sign-in options finished for the sign-in the store has: the store's own (its client id
+     * saved), or ours (saved; Google with Apple and every id, or neither). Until the store has been
+     * checked (on connect, nightly, or when the page opens) the step is to do.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function signIn(Tenant $tenant): array
+    {
+        $settings = SignInSettings::where('tenant_id', $tenant->id)->first();
+
+        return match ($settings?->path()) {
+            null => [SetupStatus::ToDo, 'Open Sign-in options: we check how your store signs shoppers in.'],
+            SignInSettings::PATH_STORE => filled($settings->store_client_id)
+                ? [SetupStatus::Done, '']
+                : [SetupStatus::ToDo, 'Add your store\'s Customer Account API client ID, as the guide shows.'],
+            default => match (true) {
+                $settings->saved_at === null => [SetupStatus::ToDo, 'Choose Google and Apple sign-in, or neither, and save.'],
+                ($missing = OwnSignIn::missing($settings)) !== [] => [SetupStatus::NeedsAttention, 'Still missing: '.implode(', ', $missing).'.'],
+                default => [SetupStatus::Done, ''],
+            },
+        };
+    }
+
     /** Staff saved the Firebase server key and both app files: pushes can be sent and the app built. */
     public static function firebaseConnected(Tenant $tenant): bool
     {
@@ -415,6 +441,12 @@ class SetupChecklist
             'what' => 'Link your Firebase project to Google Analytics and choose whether your app collects analytics.',
             'why' => 'See what shoppers view, add to their bag and buy, in your own Google Analytics.',
             'minutes' => 5,
+        ],
+        'sign_in' => [
+            'title' => 'Google and Apple sign-in',
+            'what' => 'Choose how shoppers sign in: your store\'s own sign-in, or Google and Apple in your app.',
+            'why' => 'Shoppers sign in in one tap. Apple requires Sign in with Apple when an app offers Google.',
+            'minutes' => 15,
         ],
         'home_screen' => [
             'title' => 'Publish your Home screen',

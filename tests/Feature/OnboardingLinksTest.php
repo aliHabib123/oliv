@@ -300,6 +300,8 @@ class OnboardingLinksTest extends TestCase
             $mock->shouldReceive('upsertFlutterMenu')->once();
             // Card 3.14: connecting subscribes the store to the webhooks YottoCode handles.
             $mock->shouldReceive('syncWebhookSubscriptions')->once()->andReturn([]);
+            // Card 8.12: the store's sign-in is checked on connect.
+            $mock->shouldReceive('customerAccountsVersion')->once()->andReturn(['id' => 'gid://shopify/Shop/1', 'version' => 'CLASSIC']);
         });
 
         // A client who has not chosen a template yet.
