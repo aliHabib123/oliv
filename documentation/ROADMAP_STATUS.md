@@ -102,8 +102,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.7 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; oliv 418d1a0, cf597c2, 1b029ef; app 1a712bd, a33a3b8). QA PASS (2729 pass; app contract 216). `/v1/home` serves `home_layout` (single / per_category); "Top-level categories" + layout choice on wizard and Store details; default stored as null. Deploy: migrate (2 migrations). App fallback for unknown values → M8.1. Details: card-notes/8.7.md |
 | 8.8 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; eed3ce5, 812fb36, 9b1595f, eb61df8, 3b6f6d5; app 7aba2f1). QA FAIL ×2 → fixed (2774 pass; Home suites 235 pass after the last fix). Editor follows one Home / tabs (names from categories, gid-first matching), switching keeps drafts, `published_home_layout_mode` pins what shoppers get until the new layout has content; builder rows + gallery + Move up/down; empty state. Deploy: migrate (2027_01_01). Details: card-notes/8.8.md |
 | M8.1 | Mobile | merged | main | yottocode-app | On main (19 Dec; f4011c9, d788b37, f2bec76). QA PASS (1443 tests + 138 goldens, analyze unchanged). single: no tab row, no ?category; per_category: tabs in catalog order; unknown → single; Grocery tabs under the search bar. 🔑 Device checks: both themes × both layouts, switch while open, first launch, Grocery header height on small phones. Details: card-notes/M8.1.md |
-| 8.9 | Portal | in-progress | main | oliv | Needs 8.5. |
-| 8.10 | Portal | todo | main | oliv | Needs 8.5. Pulls in B6. |
+| 8.9 | Portal | merged | main | oliv | On main (19 Dec; ad541f6, 19e8add, 0b5a3c3, 11ffa8e; 3 view moves landed in docs commit 8bd6087). QA FAIL (accessibility) → fixed (8.9 suites 116 pass). Shared BuildsSections for Home + landing pages, welcome slides as sortable panels, landing settings panel, app-accurate phones with real products. Details: card-notes/8.9.md |
+| 8.10 | Portal | in-progress | main | oliv | Needs 8.5. Pulls in B6. |
 | 8.11 | Portal | todo | main | oliv + yottocode-app | |
 | M8.2 | Mobile | todo | main | yottocode-app | Needs 8.11. |
 | 8.12 | API | todo | main | oliv + yottocode-app | Ali, 19 Dec: store's own social sign-in when it has it (Customer Account API), else ours (Google + Apple verified by the API). Feasibility note first. |
@@ -115,7 +115,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.5 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.15 (Ali, 19 Dec). |
 | M8.6 | Mobile | todo | main | yottocode-app | Needs 8.10. |
 | M8.7 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.14 (Ali, 19 Dec). |
-| M8.8 | Mobile | todo | main | yottocode-app | Needs 8.9. |
+| M8.8 | Mobile | in-progress | main | yottocode-app | Needs 8.9. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
@@ -417,3 +417,5 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 14:00 · 8.8 · Home editor follows the layout choice, draft switching with a publish pin, builder (rows, gallery, move up/down), empty state; QA FAIL ×2 (hidden tabs, gid matching, keyboard; then un-hiding migration) → fixed → merged · eed3ce5, 812fb36, 9b1595f, eb61df8, 3b6f6d5
 2026-12-19 14:15 · M8.1 · app follows home_layout (one Home or tabs), unknown → single, Grocery tabs design, 8 goldens; QA PASS + follow-up (wait for categories, keep first answer, dead code) → merged · f4011c9, d788b37, f2bec76
 2026-12-19 14:30 · 8.15, M8.5 · put on hold by Ali (automated pushes); manual pushes unchanged
+2026-12-19 15:00 · 8.9 · welcome screens + landing pages on the new layout, shared section builder, app-accurate phones; QA FAIL (hover-only help) → fixed → merged · ad541f6, 19e8add, 11ffa8e
+2026-12-19 15:00 · tooling · ParaTest added (suite ~1 min), agents use --parallel; test cleanup + per-process test storage in progress · e71efc6, edabf2b
