@@ -545,7 +545,7 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 
 **8.11 Analytics `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.2
 - [x] Best practice for apps: **Google Analytics 4 through Firebase Analytics**, using the client's Firebase project already set up for push (3.20). An Analytics section (Setup checklist, before-publish) with on/off, a guide to link the Firebase project to a GA4 property, and the GA4 property id shown for reference
-- [x] The app logs GA4's standard e-commerce events (view_item_list, view_item, add_to_cart, begin_checkout, add_payment_info, purchase, search, login, sign_up) with currency and value; the setting is exported for the build (B27) and served in the app config
+- [x] Spec for the app's GA4 e-commerce events (the app logs them in M8.2): (view_item_list, view_item, add_to_cart, begin_checkout, add_payment_info, purchase, search, login, sign_up) with currency and value; the setting is exported for the build (B27) and served in the app config
 - [ ] Optional Meta Pixel / TikTok events → backlog B31 (needs the iOS tracking prompt)
 
 **8.12 Google and Apple sign-in, the store's own or ours `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.3
