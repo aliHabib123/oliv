@@ -113,6 +113,15 @@ class TapController extends Controller
             ], 409);
         }
 
+        // A PayPal order still open (PayPal unreachable or busy, or approved but not captured yet) could still be paid.
+        if ($this->openPayments->payPalStillOpen($session)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Another payment is already on this session',
+                'current_status' => $session->status,
+            ], 409);
+        }
+
         try {
             $hash = $this->tapService->generateHash(
                 amount: $validated['amount'],
@@ -255,10 +264,12 @@ class TapController extends Controller
         }
 
         // Card 10.8: just before the PSP call (OpenPayments::blocker()).
-        if ($this->openPayments->blocker($session, 'tap') !== null) {
+        $blocker = $this->openPayments->blocker($session, 'tap');
+
+        if ($blocker !== null) {
             return response()->json([
                 'ok' => false,
-                'error' => 'Session is not in pending state',
+                'error' => $blocker === OpenPayments::IN_PROGRESS ? 'Another payment is already on this session' : 'Session is not in pending state',
                 'current_status' => $session->status,
             ], 409);
         }

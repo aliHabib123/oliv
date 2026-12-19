@@ -94,10 +94,12 @@ class TabbyController extends Controller
         }
 
         // Card 10.8: just before the PSP call (OpenPayments::blocker()).
-        if ($this->openPayments->blocker($session, 'tabby') !== null) {
+        $blocker = $this->openPayments->blocker($session, 'tabby');
+
+        if ($blocker !== null) {
             return response()->json([
                 'ok' => false,
-                'error' => 'Session is not in pending state',
+                'error' => $blocker === OpenPayments::IN_PROGRESS ? 'Another payment is already on this session' : 'Session is not in pending state',
                 'current_status' => $session->status,
             ], 409);
         }

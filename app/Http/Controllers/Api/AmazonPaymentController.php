@@ -112,6 +112,16 @@ class AmazonPaymentController extends Controller
             ], 409);
         }
 
+        // A PayPal order still open (PayPal unreachable or busy, or approved but not captured yet) could still be
+        // paid. APS's own earlier sdk-token rows don't block: each attempt gets its own.
+        if ($this->openPayments->payPalStillOpen($session)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Another payment is already on this session',
+                'current_status' => $session->status,
+            ], 409);
+        }
+
         try {
             $result = $this->apsService->generateSdkToken($session, $gateway, $validated['device_id']);
 

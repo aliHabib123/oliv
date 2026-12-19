@@ -34,19 +34,29 @@ class OpenPayments
     public const IN_PROGRESS = 'in_progress';
 
     /**
-     * Just before $pspType starts a payment (its own checks passed): releaseAbandoned(), then what
-     * still stops it, if anything. A payment_initiated session whose payments are all closed may
-     * start any method.
+     * Just before $pspType starts a payment (its own checks passed): releaseAbandoned() (unless the
+     * caller did so already, before taking its own lock), then what still stops it, if anything. A
+     * payment_initiated session whose payments are all closed may start any method.
      */
-    public function blocker(CheckoutSession $session, string $pspType): ?string
+    public function blocker(CheckoutSession $session, string $pspType, bool $release = true): ?string
     {
-        $this->releaseAbandoned($session, $pspType);
+        if ($release) {
+            $this->releaseAbandoned($session, $pspType);
+        }
+
+        $session->refresh();
 
         return match (true) {
             ! in_array($session->status, [CheckoutSession::STATUS_PENDING, CheckoutSession::STATUS_PAYMENT_INITIATED], true) => self::NOT_PAYABLE,
             $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists() => self::IN_PROGRESS,
             default => null,
         };
+    }
+
+    /** Whether a PayPal order is still open on the session (after releaseAbandoned(): PayPal unreachable, busy, or approved). */
+    public function payPalStillOpen(CheckoutSession $session): bool
+    {
+        return $session->paymentTransactions()->where('psp_type', 'paypal')->where('status', PaymentTransaction::STATUS_PENDING)->exists();
     }
 
     /** Just before $pspType's PSP call on the session, once its own checks have passed. */

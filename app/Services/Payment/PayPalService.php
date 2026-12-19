@@ -28,8 +28,11 @@ class PayPalService
     /** Webhook events the client subscribes to (Guide::PayPal, the Webhook ID hint). */
     public const WEBHOOK_EVENTS = ['CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED'];
 
-    /** Longer than a token, an order read and a capture (30 s timeouts). */
-    private const ORDER_LOCK_SECONDS = 120;
+    /**
+     * Longer than the worst case under the lock: token (15 s) and order read (30 s), each retried once
+     * after a 401, then the capture (30 s) with its own 401 retry, or a re-read after "already captured".
+     */
+    private const ORDER_LOCK_SECONDS = 300;
 
     private const ORDER_LOCK_WAIT_SECONDS = 20;
 

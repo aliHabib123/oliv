@@ -747,6 +747,53 @@ class PayPalCheckoutTest extends TestCase
         Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/capture'));
     }
 
+    /** @return array<string, array{string}> */
+    public static function payPalStillOpen(): array
+    {
+        return ['paypal unreachable' => ['unreachable'], 'approved but not captured' => ['approved']];
+    }
+
+    #[DataProvider('payPalStillOpen')]
+    public function test_tap_hash_and_aps_sdk_token_refuse_while_a_paypal_order_is_still_open(string $case): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('tap');
+        $this->otherGateway('tabby');
+        PaymentGateway::create([
+            'tenant_id' => $this->tenant->id, 'gateway_type' => 'amazon_payment_services', 'is_enabled' => true, 'is_test_mode' => true,
+            'config' => ['merchant_identifier' => 'aps-merchant', 'access_code' => 'aps-access', 'sha_request_phrase' => 'aps-phrase'],
+        ]);
+        $this->reads = [$this->order('APPROVED')];
+        $this->answer = $case === 'unreachable'
+            ? fn (Request $request) => str_contains($request->url(), 'paypal.com') ? Http::failedConnection() : null
+            : fn (Request $request) => str_ends_with($request->url(), '/capture') ? Http::response(['name' => 'INTERNAL_SERVER_ERROR'], 503) : null;
+        $headers = ['X-App-Key' => $this->tenant->app_key];
+
+        $this->postJson('/api/v1/payments/tap/hash', ['session_id' => $session->session_uuid, 'amount' => '313.50', 'currency' => 'USD', 'transaction_reference' => 'ref-1'], $headers)
+            ->assertStatus(409)->assertJson(['ok' => false, 'error' => 'Another payment is already on this session']);
+        $this->postJson('/api/v1/payments/aps/sdk-token', ['session_id' => $session->session_uuid, 'device_id' => 'device-1'], $headers)
+            ->assertStatus(409)->assertJson(['ok' => false, 'error' => 'Another payment is already on this session']);
+        $this->postJson('/api/v1/payments/tabby/initialize', ['session_id' => $session->session_uuid], $headers)
+            ->assertStatus(409)->assertJson(['error' => 'Another payment is already on this session']);
+        $this->postJson('/api/v1/payments/tap/initialize', ['session_id' => $session->session_uuid], $headers)
+            ->assertStatus(409)->assertJson(['error' => 'Another payment is already on this session']);
+
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::where('psp_type', 'paypal')->sole()->status);
+        $this->assertSame(1, PaymentTransaction::count(), 'no APS attempt recorded');
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'payfort.com') || str_contains($request->url(), 'api.tap.company'));
+    }
+
+    public function test_tap_hash_answers_once_the_paypal_order_is_given_up(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('tap');
+
+        $this->postJson('/api/v1/payments/tap/hash', ['session_id' => $session->session_uuid, 'amount' => '313.50', 'currency' => 'USD', 'transaction_reference' => 'ref-1'], ['X-App-Key' => $this->tenant->app_key])
+            ->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, PaymentTransaction::where('psp_type', 'paypal')->sole()->status);
+    }
+
     private function otherGateway(string $type): void
     {
         PaymentGateway::create([

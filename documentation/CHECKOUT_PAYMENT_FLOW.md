@@ -260,7 +260,12 @@ call, once its own checks (gateway set up, shown in the country, session payable
 Tap initialize, Tap hash, APS sdk-token, wallet-pay), an open PayPal order is read from PayPal: not approved (`CREATED`,
 `SAVED`, `PAYER_ACTION_REQUIRED`) → the PayPal payment is failed ("Abandoned") and never captured afterwards; approved →
 captured and settled (on a session closed meanwhile as `paid_after_close`), so the new method is refused as already paid;
-PayPal unreachable → left open (still blocks). record-payment only gives up an unapproved order and never captures (the
+PayPal unreachable or its order lock busy → left open (still blocks). Tap hash and APS sdk-token, which allow
+several attempts of their own, answer 409 "Another payment is already on this session" while a PayPal order is still
+open (APS's own earlier sdk-token rows don't block); so do Tabby and Tap initialize. Stripe and Tamara give the order up
+before taking their own creation lock (once their own checks would pass), so a slow PayPal call never outlasts that
+lock; the PayPal order lock lasts 300 s, above its worst case (token and read each retried after a 401, then the
+capture). record-payment only gives up an unapproved order and never captures (the
 other PSP has usually charged already; PayPal's webhook captures an approved order and staff get the "paid twice"
 alert). Giving up and capturing run under one lock per session (`checkout:paypal-order:{tenant}:{session}`), and a
 capture re-reads the payment under it, so an order given up is never captured. A session in `payment_initiated` whose

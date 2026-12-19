@@ -100,6 +100,15 @@ class TamaraController extends Controller
             return $this->error('session_not_found', 'Checkout session not found.', 404);
         }
 
+        // Card 10.8: PayPal's order lock can take a while, so an abandoned PayPal order is given up
+        // before this method's lock, once Tamara's own checks would pass.
+        $gateway = $tenant->paymentGateways()->where('gateway_type', 'tamara')->where('is_enabled', true)->first();
+
+        if (in_array($session->status, [CheckoutSession::STATUS_PENDING, CheckoutSession::STATUS_PAYMENT_INITIATED], true)
+            && ! $session->expires_at?->isPast() && $gateway?->isShownIn($session->country)) {
+            $this->openPayments->releaseAbandoned($session, 'tamara');
+        }
+
         $lock = Cache::lock("checkout:tamara:{$tenant->id}:{$session->id}", self::LOCK_SECONDS);
 
         if (! $lock->get()) {
@@ -156,7 +165,7 @@ class TamaraController extends Controller
         }
 
         // Card 10.8: just before the PSP call (OpenPayments::blocker()).
-        $blocker = $this->openPayments->blocker($session, 'tamara');
+        $blocker = $this->openPayments->blocker($session, 'tamara', release: false);
 
         if ($blocker === OpenPayments::NOT_PAYABLE) {
             return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => $session->status]);

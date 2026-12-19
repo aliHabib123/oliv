@@ -109,6 +109,12 @@ class StripeController extends Controller
             return $this->error('session_not_found', 'Checkout session not found.', 404);
         }
 
+        // Card 10.8: PayPal's order lock can take a while, so an abandoned PayPal order is given up
+        // before this method's lock, once Stripe's own checks would pass.
+        if ($this->mayStart($session, $tenant)) {
+            $this->openPayments->releaseAbandoned($session, 'stripe');
+        }
+
         $lock = Cache::lock("checkout:stripe:{$tenant->id}:{$session->id}", self::LOCK_SECONDS);
 
         if (! $lock->get()) {
@@ -212,10 +218,22 @@ class StripeController extends Controller
         return $this->paymentIntentResponse($transaction, $result['client_secret'], $gateway, $session, $tenant);
     }
 
+    /** Card 10.8: a new PaymentIntent would pass Stripe's own checks (payable, set up, shown in the country). */
+    private function mayStart(CheckoutSession $session, Tenant $tenant): bool
+    {
+        $gateway = $tenant->paymentGateways()->where('gateway_type', 'stripe')->where('is_enabled', true)->first();
+
+        return in_array($session->status, [CheckoutSession::STATUS_PENDING, CheckoutSession::STATUS_PAYMENT_INITIATED], true)
+            && ! $session->expires_at?->isPast()
+            && $gateway !== null
+            && filled($gateway->getPublicConfig()['publishable_key'] ?? null)
+            && $gateway->isShownIn($session->country);
+    }
+
     /** Card 10.8: what stops a new payment just before the PSP call (OpenPayments::blocker()). */
     private function otherPaymentOpen(CheckoutSession $session, string $pspType): ?JsonResponse
     {
-        return match ($this->openPayments->blocker($session, $pspType)) {
+        return match ($this->openPayments->blocker($session, $pspType, release: false)) {
             OpenPayments::NOT_PAYABLE => $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => $session->status]),
             OpenPayments::IN_PROGRESS => $this->error('payment_in_progress', 'Another payment is already on this session.', 409),
             default => null,
