@@ -133,7 +133,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 10.3 | Portal | merged | main | oliv | On main (20 Dec; 1df51b8). QA PASS (1 medium: new-version notice before any submission → follow-up with 10.4). Submit my app replaces auto Ready to publish; Submitted status. Deploy: migrate (app_submissions, ready_to_publish → submitted). |
 | 10.4 | Portal | in-progress | main | oliv | eb70596, c3f949d; QA FAIL (reset with one platform live, migration down, lock, approval rule) → fixing. |
 | 10.5 | Portal | merged | main | oliv | On main (20 Dec; 93fa0b1, 6793c41, AppsBoard part in ee066d8). QA PASS + follow-ups (stuck counted per status run, joins + index, StaffAlerts::appsStuck). Deploy: migrate (app_stuck_notices, events index); scheduler runs apps:check-stuck 07:00. 🔑 Confirm production MySQL ≥ 8 (window functions). Browser check /admin/apps. |
-| 10.6 | Portal | in-progress | main | oliv | Needs 10.4. Messages and information requests. |
+| 10.6 | Portal | merged | main | oliv | On main (20 Dec; ee066d8, 4ce9ef0, 3d714c1). QA FAIL (request hand-over over staff moves) → fixed → PASS; small follow-ups (request id, file on failed insert). Messages + attachments + digest + Ask for information. Deploy: migrate (client messages tables); queue worker for digests. Browser check /admin/messages. |
 | 10.7 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ade8c3e, 98757ae, ea3ee36; app b978b2c). QA PASS + follow-ups (expired session, amount errors, webhook secret required, Stripe guide). PaymentIntent initialize, verify, webhook, reconciler. 🔑 Real Stripe test-mode payment; register the webhook per client. |
 | 10.8 | API | in-progress | main | oliv + yottocode-app | ea78e84, 2910d3b; re-QA FAIL on the new switch-method logic → second fix round. |
 | M10.1 | Mobile | merged | main | yottocode-app | On main (20 Dec; 3cbb717, c4bd463). QA PASS + follow-ups. Stripe Payment Sheet with Apple/Google Pay, confirm, all error codes; Android FlutterFragmentActivity + AppCompat themes. 🔑 Android build + splash + other payment flows on a device; Apple Pay entitlement per client; 3DS return. |
@@ -468,3 +468,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-20 02:00 · M10.1 · Stripe Payment Sheet in the app; QA PASS → merged · 3cbb717
 2026-12-20 02:00 · 10.8 · PayPal server; QA FAIL (webhook verification body, cancel vs other methods) → fixing · ea78e84
 2026-12-20 03:00 · 10.5 · staff Apps page, tiles, stuck bell; QA PASS + follow-ups → merged · 93fa0b1, 6793c41
+2026-12-20 03:30 · 10.6 · Messages and information requests; QA FAIL → fixed → PASS → merged · ee066d8, 4ce9ef0, 3d714c1

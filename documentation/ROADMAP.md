@@ -694,8 +694,8 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] Admin bell (database notifications) for new submissions, store invites sent, test approvals/problems, client replies (10.6) and apps stuck more than 7 days (daily scheduled check, once per app per state); tests
 
 **10.6 Messages and information requests `[Portal]` `[API]`** — needs 10.4
-- [ ] A Messages page per client (client portal, and a tab on the client for staff): a thread of messages with attachments (images/PDF, size-limited, private storage); unread counts on both sides; email to the other side on a new message (batched, not one per message)
-- [ ] Staff can send a request ("Upload a 1024 px icon", a question) that needs a text answer or a file; an open request sets the platform state to Needs your action with the request as the reason; answering it closes it and notifies staff; tests (access per client, attachments private, unread, request open/close)
+- [x] A Messages page per client (client portal, and a tab on the client for staff): a thread of messages with attachments (images/PDF, size-limited, private storage); unread counts on both sides; email to the other side on a new message (batched, not one per message)
+- [x] Staff can send a request ("Upload a 1024 px icon", a question) that needs a text answer or a file; an open request sets the platform state to Needs your action with the request as the reason; answering it closes it and notifies staff; tests (access per client, attachments private, unread, request open/close)
 
 **10.7 Stripe for shoppers (server) `[API]` `[Portal]`** — Ali, 20 Dec; app side M10.1
 - [x] Stripe becomes addable again: "Test connection" (one read call with the saved secret key), Test Mode keys, Show in countries (9.5) and currency advice (9.1)
