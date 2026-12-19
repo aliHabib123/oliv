@@ -34,6 +34,9 @@ class CustomerToken extends Model
 
     protected $hidden = ['token_hash', 'platform_token'];
 
+    /** Card 8.12: set for this request when the store's credentials were just refreshed. */
+    public bool $platformTokenRefreshed = false;
+
     protected $casts = [
         'platform_token' => 'encrypted',
         'expires_at' => 'datetime',

@@ -116,8 +116,15 @@ class ShopifyProvider implements CommerceProvider
     /**
      * Customer error codes meaning the shopper's access token is no longer usable.
      */
-    /** Card 8.12: how long a linked (Google/Apple) session lasts before the app renews it. */
-    public const LINKED_SESSION_DAYS = 30;
+    /**
+     * Card 8.12: how long a hosted or linked (Google/Apple) session lasts before the app renews it.
+     * A hosted session's Shopify access token lasts about an hour and is refreshed on the server as
+     * needed (refreshedCustomerToken()).
+     */
+    public const SESSION_DAYS = 30;
+
+    /** Card 8.12: a Shopify access token this close to expiry is refreshed before use. */
+    private const ACCESS_TOKEN_MARGIN_SECONDS = 60;
 
     private const TOKEN_ERROR_CODES = ['TOKEN_INVALID', 'UNIDENTIFIED_CUSTOMER', 'CUSTOMER_DISABLED'];
 
@@ -622,7 +629,7 @@ class ShopifyProvider implements CommerceProvider
 
         return new CustomerAccess(
             AccountSession::linked($customerId, $identity->email)->encode(),
-            CarbonImmutable::now()->addDays(self::LINKED_SESSION_DAYS)->startOfSecond(),
+            CarbonImmutable::now()->addDays(self::SESSION_DAYS)->startOfSecond(),
         );
     }
 
@@ -646,13 +653,39 @@ class ShopifyProvider implements CommerceProvider
 
         if ($session->kind === AccountSession::LINKED) {
             return $session->customerId && $this->accounts->customer($session->customerId)
-                ? new CustomerAccess($customerToken, CarbonImmutable::now()->addDays(self::LINKED_SESSION_DAYS))
+                ? new CustomerAccess($customerToken, CarbonImmutable::now()->addDays(self::SESSION_DAYS))
                 : null;
         }
 
         $token = Arr::get($this->customerCall(CustomerQueries::ACCESS_TOKEN_RENEW, ['token' => $customerToken]), 'customerAccessTokenRenew.customerAccessToken');
 
         return $this->access($token);
+    }
+
+    /**
+     * Card 8.12: a hosted session whose Customer Account API access token has (nearly) expired gets a
+     * new one from its refresh token. Classic and linked sessions have nothing to refresh.
+     */
+    public function refreshedCustomerToken(string $customerToken): ?string
+    {
+        $session = AccountSession::decode($customerToken);
+
+        if ($session->kind !== AccountSession::HOSTED || ($session->expiresAt?->isAfter(now()->addSeconds(self::ACCESS_TOKEN_MARGIN_SECONDS)) ?? false)) {
+            return null;
+        }
+
+        $tokens = $session->refreshToken && $session->customerId
+            ? $this->accountApi->refresh($this->tenant, (string) $session->clientId, $session->refreshToken)
+            : null;
+
+        if ($tokens === null) {
+            throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+        }
+
+        $tokens['refresh_token'] ??= $session->refreshToken;
+        $tokens['id_token'] ??= $session->idToken;
+
+        return $this->hostedSession($session->customerId, $tokens, (string) $session->clientId)->encode();
     }
 
     public function logOut(string $customerToken): void
@@ -1401,10 +1434,25 @@ class ShopifyProvider implements CommerceProvider
             return null;
         }
 
-        $expiresAt = CarbonImmutable::now()->addSeconds($tokens['expires_in'])->startOfSecond();
-        $session = AccountSession::hosted($customerId, $tokens['access_token'], $tokens['refresh_token'], $tokens['id_token'], $clientId, $expiresAt);
+        return new CustomerAccess(
+            $this->hostedSession($customerId, $tokens, $clientId)->encode(),
+            CarbonImmutable::now()->addDays(self::SESSION_DAYS)->startOfSecond(),
+        );
+    }
 
-        return new CustomerAccess($session->encode(), $expiresAt);
+    /**
+     * @param  array{access_token: string, refresh_token: ?string, id_token: ?string, expires_in: int}  $tokens
+     */
+    private function hostedSession(string $customerId, array $tokens, string $clientId): AccountSession
+    {
+        return AccountSession::hosted(
+            $customerId,
+            $tokens['access_token'],
+            $tokens['refresh_token'],
+            $tokens['id_token'],
+            $clientId,
+            CarbonImmutable::now()->addSeconds($tokens['expires_in'])->startOfSecond(),
+        );
     }
 
     /**

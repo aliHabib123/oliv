@@ -110,6 +110,41 @@ class StoreSignInApiTest extends CustomerApiTestCase
         $this->customerApi('GET', 'profile', token: $renewed->json('token'))->assertUnauthorized();
     }
 
+    public function test_the_session_outlives_the_stores_access_token(): void
+    {
+        $response = $this->customerApi('POST', 'store-login', $this->code())->assertOk();
+        $token = $response->json('token');
+        $this->assertTrue(now()->addDays(29)->isBefore($response->json('expires_at')));
+        $headers = ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => 'device-1', 'X-Customer-Token' => $token];
+        $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers)->assertOk();
+        $before = CustomerToken::sole()->platform_token;
+        $cartId = array_key_first($this->store->carts);
+
+        // Idle past the store's hour-long access token: the next call still works, on a refreshed one.
+        $this->travel(2)->hours();
+        $this->customerApi('GET', 'profile', token: $token)->assertOk()->assertJsonPath('customer.id', $this->customerId);
+        $after = CustomerToken::sole()->platform_token;
+        $this->assertNotSame($before, $after);
+        $this->assertArrayHasKey($after, $this->store->hostedSessions);
+        $this->assertArrayNotHasKey($before, $this->store->sessions);
+
+        // The cart gets the refreshed token on the next call after a refresh.
+        $this->travel(2)->hours();
+        $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers)->assertOk();
+        $this->assertSame(CustomerToken::sole()->platform_token, $this->store->cartBuyers[$cartId]);
+        $this->assertNotSame($after, $this->store->cartBuyers[$cartId]);
+    }
+
+    public function test_a_store_session_the_store_ended_is_signed_out(): void
+    {
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+        $this->store->sessions = [];
+
+        $this->travel(2)->hours();
+        $this->assertError($this->customerApi('GET', 'profile', token: $token), 401, 'token_invalid');
+        $this->assertNotNull(CustomerToken::sole()->revoked_at);
+    }
+
     public function test_a_refused_code_is_invalid_credentials(): void
     {
         $this->assertError($this->customerApi('POST', 'store-login', ['code' => 'unknown'] + $this->code()), 401, 'invalid_credentials');

@@ -234,6 +234,11 @@ class CachingCommerceProvider implements CommerceProvider
         return $this->inner->logInWithVerifiedEmail($identity);
     }
 
+    public function refreshedCustomerToken(string $customerToken): ?string
+    {
+        return $this->inner->refreshedCustomerToken($customerToken);
+    }
+
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess
     {
         return $this->inner->renewCustomerAccess($customerToken);

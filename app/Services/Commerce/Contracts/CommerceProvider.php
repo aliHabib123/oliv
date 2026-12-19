@@ -240,6 +240,15 @@ interface CommerceProvider
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess;
 
     /**
+     * Card 8.12: the session with fresh platform credentials when the ones it holds have expired
+     * (e.g. the store's short-lived access token), or null when nothing needed refreshing. The
+     * caller keeps the returned token instead of the old one. Cheap when nothing is due.
+     *
+     * @throws InvalidCustomerTokenException when the platform no longer accepts the session
+     */
+    public function refreshedCustomerToken(string $customerToken): ?string;
+
+    /**
      * End the platform session; an already invalid token is not an error.
      */
     public function logOut(string $customerToken): void;

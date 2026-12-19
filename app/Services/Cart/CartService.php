@@ -177,6 +177,7 @@ class CartService
             'device_id' => $request->header('X-Device-ID'),
             'shopify_token' => $session?->platform_token,
             'customer_id' => $session?->customer_id,
+            'token_refreshed' => (bool) $session?->platformTokenRefreshed,
             'context' => $request->attributes->get(ResolveCommerceContext::ATTRIBUTE),
         ];
     }

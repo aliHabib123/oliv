@@ -134,7 +134,7 @@ class FakeCommerceProvider implements CommerceProvider
      */
     public array $hostedCodes = [];
 
-    /** @var array<string, true> platform sessions from logInWithHostedCode() */
+    /** @var array<string, CarbonImmutable> platform sessions from logInWithHostedCode() => when their access token expires */
     public array $hostedSessions = [];
 
     /** @var list<VerifiedEmail> identities passed to logInWithVerifiedEmail() */
@@ -774,12 +774,25 @@ class FakeCommerceProvider implements CommerceProvider
         }
     }
 
+    /** Like Shopify: an access token for an hour; our session lasts 30 days and refreshes it. */
     private function hostedAccess(string $customerId): CustomerAccess
     {
         $token = $this->sessionFor($customerId);
-        $this->hostedSessions[$token] = true;
+        $this->hostedSessions[$token] = CarbonImmutable::now()->addHour();
 
-        return new CustomerAccess($token, CarbonImmutable::now()->addHour()->startOfSecond());
+        return new CustomerAccess($token, CarbonImmutable::now()->addDays(30)->startOfSecond());
+    }
+
+    public function refreshedCustomerToken(string $customerToken): ?string
+    {
+        if (! isset($this->hostedSessions[$customerToken]) || $this->hostedSessions[$customerToken]->isFuture()) {
+            return null;
+        }
+
+        $customerId = $this->sessions[$customerToken] ?? throw new InvalidCustomerTokenException('Session expired.');
+        unset($this->sessions[$customerToken], $this->hostedSessions[$customerToken]);
+
+        return $this->hostedAccess($customerId)->token;
     }
 
     private function customerDto(string $id): Customer

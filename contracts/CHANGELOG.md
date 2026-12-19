@@ -4,6 +4,12 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — push v1: a landing page shoppers can't open (card 8.16)
+
+Wording only, push stays v1 (in-app-messages v1 links use the same `push_link`). A `landing_page` link to a page
+shoppers can't open (ended, not started, unpublished or unknown) no longer "opens Home": the app opens the landing page
+screen, which shows its "page unavailable" state with Back to Home. Unknown link types and values still open Home.
+
 ## 2026-12-19 — customer v1: Google and Apple sign-in on classic stores (card 8.12)
 
 Additive, customer stays v1. App side: card M8.3.
@@ -37,7 +43,8 @@ Additive, so customer stays v1 (the product is not launched). App side: card M8.
   (S256) in a secure browser sheet; the schema description lists the parameters the app adds.
 - New `POST /v1/customer/store-login` (`requests/store_login.schema.json`: `code`, `code_verifier`, `redirect_uri`,
   optional `nonce`) → the usual `session`. The server swaps the code for the store's tokens and keeps them; renew
-  (refresh) and logout (ends the store's session) are unchanged for the app. 401 `invalid_credentials` when the store
+  (refresh) and logout (ends the store's session) are unchanged for the app. The session lasts 30 days; the server
+  refreshes the store's hour-long access token when it expires (QA) and puts the new one on the cart. 401 `invalid_credentials` when the store
   refuses the code.
 - `session`: new required `sign_in` (`password` | `store` | `google` | `apple`), kept on renewal. Only password sessions
   can change the email or password (others get 422 with reason `not_supported`) and need `current_password` to delete

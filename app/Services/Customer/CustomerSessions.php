@@ -8,7 +8,9 @@ use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\CustomerAccess;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -69,6 +71,11 @@ class CustomerSessions
             ->active()
             ->first();
 
+        // Only the store's own sign-in leaves short-lived store credentials in the session.
+        if ($record?->sign_in === CustomerToken::SIGN_IN_STORE) {
+            $record = $this->refreshPlatformToken($tenant, $record);
+        }
+
         if (! $record || ($record->last_used_at && $record->last_used_at->gte(now()->subSeconds(self::RECHECK_SECONDS)))) {
             return $record;
         }
@@ -88,6 +95,41 @@ class CustomerSessions
         $record->forceFill(['last_used_at' => now()])->saveQuietly();
 
         return $record;
+    }
+
+    /**
+     * Card 8.12: when the store's credentials in the session have expired (a store sign-in's access
+     * token lasts about an hour), get fresh ones and keep them, once per session even when requests
+     * arrive together (refresh tokens can be single-use). Null when the store no longer accepts the
+     * session, which revokes it; kept as it is when the store can't be reached.
+     */
+    private function refreshPlatformToken(Tenant $tenant, CustomerToken $record): ?CustomerToken
+    {
+        return Cache::lock("customer-token:{$tenant->id}:{$record->id}:refresh", 15)->block(10, function () use ($tenant, $record): ?CustomerToken {
+            // Another request may have refreshed it while this one waited.
+            $current = $record->fresh();
+
+            if (! $current || $current->revoked_at !== null) {
+                return null;
+            }
+
+            try {
+                $fresh = $this->commerce->forTenant($tenant)->refreshedCustomerToken($current->platform_token);
+            } catch (InvalidCustomerTokenException) {
+                $this->revoke($current);
+
+                return null;
+            } catch (CommerceException) {
+                return $current;
+            }
+
+            if ($fresh !== null) {
+                $current->forceFill(['platform_token' => $fresh])->saveQuietly();
+                $current->platformTokenRefreshed = true;
+            }
+
+            return $current;
+        });
     }
 
     /**

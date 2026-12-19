@@ -8,6 +8,7 @@ use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Data\AddressInput;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\HostedSignInCode;
+use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Shopify\AccountSession;
 use Closure;
@@ -205,6 +206,28 @@ class ShopifyHostedSignInTest extends TestCase
 
         $this->answers['token'] = fn () => [400, ['error' => 'invalid_grant']];
         $this->assertNull($this->provider()->renewCustomerAccess($token));
+    }
+
+    public function test_an_expired_access_token_is_refreshed_and_the_session_lasts_thirty_days(): void
+    {
+        $access = $this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', 'verifier-'.str_repeat('a', 40), 'shop.548380009.yottocode://callback', 'nonce-1'));
+        $this->assertTrue($access->expiresAt->isAfter(now()->addDays(29)));
+
+        // Fresh: nothing to do and no call.
+        $this->assertNull($this->provider()->refreshedCustomerToken($access->token));
+        $this->assertCount(1, $this->sent('/oauth/token'));
+        $this->assertNull($this->provider()->refreshedCustomerToken('classic-storefront-token'));
+        $this->assertNull($this->provider()->refreshedCustomerToken(AccountSession::linked(self::CUSTOMER, 'sara@example.com')->encode()));
+
+        $this->travel(59)->minutes();
+        $fresh = AccountSession::decode($this->provider()->refreshedCustomerToken($access->token));
+        $this->assertSame(['grant_type' => 'refresh_token', 'client_id' => 'shp_client_1', 'refresh_token' => 'refresh-1'], $this->sent('/oauth/token')[1]->data());
+        $this->assertSame(['access-2', self::CUSTOMER, 'refresh-1'], [$fresh->accessToken, $fresh->customerId, $fresh->refreshToken]);
+        $this->assertTrue($fresh->expiresAt->isAfter(now()->addMinutes(59)));
+
+        $this->answers['token'] = fn () => [400, ['error' => 'invalid_grant']];
+        $this->expectException(InvalidCustomerTokenException::class);
+        $this->provider()->refreshedCustomerToken($access->token);
     }
 
     public function test_the_shopper_goes_on_the_cart_as_buyer_identity(): void
