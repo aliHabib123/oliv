@@ -124,7 +124,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M9.2 | Mobile | in-progress | main | yottocode-app | Needs 9.2. French, Spanish, Italian. |
 | 9.3 | Portal | in-progress | main | oliv + yottocode-app | Needs 9.1. Country targeting for sections, landing pages, welcome, in-app, push. |
 | M9.3 | Mobile | todo | main | yottocode-app | Needs 9.3. |
-| 9.4 | Portal | in-progress | main | oliv + yottocode-app | Needs 9.2. Editing language switch, missing-translation counts, copy from default, pictures per language. |
+| 9.4 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 250e5da, fcdb4de, a1a5a76). QA PASS + follow-up. Editing-language switch on every editor, missing counts + dots, copy from default, pictures per language (contracts additive), push title/message per language. Deploy: migrate (2027_01_11). 🔑 Confirm push written per language. Details: card-notes/9.4.md |
 | M9.4 | Mobile | in-progress | main | yottocode-app | Needs 9.4. Picture per language. |
 | 9.5 | Portal | in-progress | main | oliv + yottocode-app | After 9.3. Ali, 19 Dec: per-provider Show in (all / only / except countries); currency lists become warnings only. |
 | M9.5 | Mobile | todo | main | yottocode-app | Needs 9.5. |
@@ -443,3 +443,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 18:30 · 8.17 · compact section editing (one-line schedule, eye-only visibility, compact rows); QA FAIL (phone outline not following opened row, from 8.8) → fixed → merged · bc4f5ad, 4cb2efa
 2026-12-19 19:40 · 9.2 · Languages page, fr/es/it supported, allowed set everywhere; QA FAIL (Accept-Language vs allowed set) → fixed → merged · f17cf0f, 14e76a2
 2026-12-19 20:00 · 9.1 · countries and currencies from Shopify Markets, Countries page, providers follow currency; QA PASS + follow-up (charge-step currency checks, wallet map, upsert, 503 split, hasConnectedStore) → merged · f06d0f5, 1c54670, c0d30b3, 73846eb, 1c21796, a22fbd1
+2026-12-19 20:30 · 9.4 · editing one language at a time, missing translations, copy from default, pictures per language, push per language; QA PASS + follow-up (regional double push, welcome picture rule, landing banner message, default-language key) → merged · 250e5da, a1a5a76
