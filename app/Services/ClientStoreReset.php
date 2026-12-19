@@ -63,6 +63,7 @@ class ClientStoreReset
         'shopper_data_requests',
         'payment_test_runs',
         'payment_gateways',
+        'sign_in_settings',
         'card_brands',
         'landing_pages',
         'home_tabs',

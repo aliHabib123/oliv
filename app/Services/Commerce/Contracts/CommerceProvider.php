@@ -25,6 +25,7 @@ use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
+use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
@@ -118,6 +119,12 @@ interface CommerceProvider
      * For the client's onboarding, never for shoppers.
      */
     public function storeBranding(): StoreBranding;
+
+    /**
+     * Card 8.12: whether the store has its own sign-in page for shoppers, for the client's
+     * portal and the nightly check, never for shoppers. Never cached.
+     */
+    public function storeSignIn(): StoreSignIn;
 
     /**
      * Every collection in the store by title, including ones shoppers can't see yet,

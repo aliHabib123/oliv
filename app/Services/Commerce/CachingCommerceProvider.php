@@ -22,6 +22,7 @@ use App\Services\Commerce\Data\ProductPage;
 use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
+use App\Services\Commerce\Data\StoreSignIn;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 
@@ -133,6 +134,11 @@ class CachingCommerceProvider implements CommerceProvider
     public function storeBranding(): StoreBranding
     {
         return $this->inner->storeBranding();
+    }
+
+    public function storeSignIn(): StoreSignIn
+    {
+        return $this->inner->storeSignIn();
     }
 
     public function allCollections(int $limit = 100): array

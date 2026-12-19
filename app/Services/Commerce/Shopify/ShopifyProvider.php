@@ -28,6 +28,7 @@ use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
+use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
@@ -341,6 +342,27 @@ class ShopifyProvider implements CommerceProvider
     public function storeBranding(): StoreBranding
     {
         return $this->mapper->storeBranding($this->storefront->query($this->tenant, ShopQueries::STORE_BRANDING));
+    }
+
+    /**
+     * New customer accounts have Shopify's hosted sign-in (Customer Account API); classic ones sign in
+     * with email and password. Shopify doesn't expose which sign-in options the merchant turned on.
+     * Mobile callbacks must use the `shop.{shop_id}.*` scheme.
+     */
+    public function storeSignIn(): StoreSignIn
+    {
+        $shop = $this->admin(fn () => $this->admin->customerAccountsVersion($this->tenant));
+
+        if ($shop['version'] === null) {
+            throw new CommerceException('The store did not say which customer accounts it uses.');
+        }
+
+        $shopId = $shop['id'] !== null && preg_match('~^gid://shopify/Shop/(\d+)$~', $shop['id'], $m) === 1 ? $m[1] : null;
+
+        return new StoreSignIn(
+            hosted: $shop['version'] === 'NEW_CUSTOMER_ACCOUNTS',
+            appCallbackScheme: $shopId !== null ? "shop.{$shopId}.yottocode" : null,
+        );
     }
 
     /**

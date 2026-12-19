@@ -406,6 +406,32 @@ class ShopifyAdminService
     }
 
     /**
+     * Card 8.12: the shop's id and its customer accounts version (CLASSIC or NEW_CUSTOMER_ACCOUNTS).
+     *
+     * @return array{id: ?string, version: ?string}
+     *
+     * @throws \RuntimeException
+     */
+    public function customerAccountsVersion(Tenant $tenant): array
+    {
+        $query = <<<'GRAPHQL'
+            query shopCustomerAccounts {
+                shop {
+                    id
+                    customerAccountsV2 { customerAccountsVersion }
+                }
+            }
+        GRAPHQL;
+
+        $shop = $this->adminGraphql($tenant, $query)['shop'] ?? [];
+
+        return [
+            'id' => is_string($shop['id'] ?? null) ? $shop['id'] : null,
+            'version' => is_string($shop['customerAccountsV2']['customerAccountsVersion'] ?? null) ? $shop['customerAccountsV2']['customerAccountsVersion'] : null,
+        ];
+    }
+
+    /**
      * Customer nodes matching a Shopify customer search string, most recently updated first.
      * Needs the `read_customers` scope.
      *

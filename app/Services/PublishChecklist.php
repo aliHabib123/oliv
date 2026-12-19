@@ -6,6 +6,7 @@ use App\Enums\AppStatus;
 use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\PaymentGateway;
+use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Services\Setup\SetupChecklist;
 use Illuminate\Support\Facades\DB;
@@ -109,6 +110,10 @@ class PublishChecklist
         PaymentGateway::saved(function (PaymentGateway $gateway) use ($check): void {
             SetupChecklist::forget($gateway->tenant_id);
             $check($gateway->tenant_id);
+        });
+        SignInSettings::saved(function (SignInSettings $settings) use ($check): void {
+            SetupChecklist::forget($settings->tenant_id);
+            $check($settings->tenant_id);
         });
         // A removed tab or provider can undo a step; nothing to promote, only forget.
         HomeTab::deleted(fn (HomeTab $tab) => SetupChecklist::forget($tab->tenant_id));

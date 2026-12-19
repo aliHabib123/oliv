@@ -34,6 +34,7 @@ class PortalSidebarTest extends TestCase
         'Payments',
         'Card brands',
         'Extras',
+        'Sign-in options',
         'Team',
     ];
 
@@ -66,6 +67,7 @@ class PortalSidebarTest extends TestCase
         '/admin/branding',
         '/admin/store-details',
         '/admin/checkout-options',
+        '/admin/sign-in-options',
     ];
 
     protected function setUp(): void
