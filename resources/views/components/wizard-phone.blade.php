@@ -5,13 +5,13 @@
     'kind',
     'label' => 'Preview',
 ])
-{{-- The phone preview beside a sign-up step's form (under it on narrow screens): the shared phone frame in the client's template. --}}
+{{-- The phone preview beside a sign-up step's form, in the shared editor layout's preview column: the shared phone frame in the client's template. --}}
 @if ($screen['font_url'])
     <link rel="stylesheet" href="{{ $screen['font_url'] }}">
 @endif
-<aside class="yc-wizard-preview" aria-label="{{ $label }}">
+<div class="yc-wizard-preview">
     <p class="yc-wizard-preview-label">{{ $label }}</p>
     <x-phone-frame size="sm" :inert="true" data-wizard-preview="{{ $kind }}" :data-live="json_encode($screen['live'])" dir="{{ $screen['dir'] }}" style="{{ $screen['style'] }}">
         {{ $slot }}
     </x-phone-frame>
-</aside>
+</div>

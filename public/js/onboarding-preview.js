@@ -71,6 +71,11 @@
             var empty = part('empty');
             var list = form.querySelector('[data-wz-list]');
 
+            // A store without collections has no list to follow.
+            if (!list) {
+                return;
+            }
+
             function items() { return Array.prototype.slice.call(list.querySelectorAll('[data-wz-item]')); }
 
             function draw() {

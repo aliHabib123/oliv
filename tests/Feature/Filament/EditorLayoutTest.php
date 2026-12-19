@@ -1,0 +1,347 @@
+<?php
+
+namespace Tests\Feature\Filament;
+
+use App\Filament\Pages\HomeScreen;
+use App\Filament\Pages\WelcomeScreens;
+use App\Filament\Resources\LandingPages\Pages\EditLandingPage;
+use App\Http\Controllers\Onboarding\BrandingController;
+use App\Http\Controllers\Onboarding\CategoriesController;
+use App\Http\Controllers\Onboarding\StoreInfoController;
+use App\Models\HomeTab;
+use App\Models\LandingPage;
+use App\Models\Tenant;
+use App\Services\LandingPages\LandingPagePublisher;
+use App\Services\Shopify\ShopifyAdminService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
+use Livewire\Livewire;
+use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\ChoosesTemplate;
+use Tests\Support\LandingPageFixtures;
+use Tests\TestCase;
+
+/**
+ * Card 8.5: one editor layout (compact form left, phone fixed right) for every page with a phone
+ * preview, and one real phone frame (iPhone 15 class, 393 x 852 points) scaled with a transform.
+ */
+class EditorLayoutTest extends TestCase
+{
+    use ChoosesTemplate;
+    use LandingPageFixtures;
+    use MakesPortalUsers;
+    use RefreshDatabase;
+
+    private Tenant $tenant;
+
+    private HomeTab $tab;
+
+    private LandingPage $page;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->setUpPortal();
+
+        $this->tenant = $this->landingClient('Acme');
+        $this->seedConfig($this->tenant);
+
+        $this->tab = HomeTab::create([
+            'tenant_id' => $this->tenant->id,
+            'is_default' => true,
+            'name' => 'Default tab',
+            'status' => 'active',
+            'sections' => [
+                ['id' => 'sec_one', 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'props' => [
+                    'image' => ['url' => 'https://cdn.example.com/one.jpg', 'ratio' => 'banner'],
+                ]],
+                ['id' => 'sec_two', 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'props' => [
+                    'image' => ['url' => 'https://cdn.example.com/two.jpg', 'ratio' => 'banner'],
+                ]],
+            ],
+            'sections_source' => HomeTab::SOURCE_V2,
+        ]);
+
+        $welcome = json_decode((string) file_get_contents(base_path('contracts/fixtures/welcome-v1/carousel.json')), true);
+        unset($welcome['ok']);
+        $this->tenant->forceFill(['welcome_screens' => $welcome])->save();
+
+        $this->page = app(LandingPagePublisher::class)->create($this->tenant, 'winter-sale', [
+            'title' => ['en' => 'Winter sale'],
+            'banner' => null,
+            'sections' => [],
+            'product_scope' => ['categories' => [], 'brands' => ['Atelier Noor']],
+            'starts_at' => null,
+            'ends_at' => null,
+        ]);
+    }
+
+    private function signIn(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+    }
+
+    // ---------- The phone ----------
+
+    public function test_the_phone_is_a_real_device_with_island_status_bar_and_home_indicator(): void
+    {
+        $html = Blade::render('<x-phone-frame data-x="1"><p>Hello</p></x-phone-frame>');
+
+        $this->assertStringContainsString('data-phone-size="md"', $html);
+        $this->assertStringContainsString('class="yc-phone-box"', $html);
+        $this->assertSame(1, substr_count($html, 'class="yc-phone-island"'));
+        $this->assertSame(1, substr_count($html, 'class="yc-phone-home"'));
+        $this->assertSame(1, substr_count($html, 'class="yc-phone-status"'));
+        $this->assertMatchesRegularExpression('/<div class="yc-phone-screen" data-x="1">/', $html, 'attributes land on the screen');
+        $this->assertStringContainsString('<p>Hello</p>', $html);
+
+        $small = Blade::render('<x-phone-frame size="sm">Hi</x-phone-frame>');
+        $this->assertStringContainsString('yc-phone-wrap yc-phone-wrap-sm', $small);
+        $this->assertStringContainsString('class="yc-phone yc-phone-sm"', $small);
+    }
+
+    public function test_the_device_is_drawn_at_393_by_852_points_and_scaled_with_a_transform(): void
+    {
+        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+
+        $rule = function (string $selector) use ($css): string {
+            $this->assertSame(1, preg_match('/\n'.preg_quote($selector, '/').' \{(.*?)\n\}/s', $css, $match), $selector);
+
+            return $match[1];
+        };
+
+        // Screen: the iPhone 15 point size, rounded corners, bottom safe area.
+        $screen = $rule('.yc-phone-screen');
+        $this->assertStringContainsString('width: 393px;', $screen);
+        $this->assertStringContainsString('height: 852px;', $screen);
+        $this->assertStringContainsString('border-radius: 55px;', $screen);
+        $this->assertStringContainsString('padding: 0 0 34px;', $screen);
+
+        // Device: screen plus a 12 point bezel, scaled as a whole.
+        $device = $rule('.yc-phone');
+        $this->assertStringContainsString('width: 417px;', $device);
+        $this->assertStringContainsString('height: 876px;', $device);
+        $this->assertStringContainsString('padding: 12px;', $device);
+        $this->assertStringContainsString('transform: scale(var(--yc-phone-scale));', $device);
+
+        // The box the page lays out takes the scaled size, so nothing is cut off.
+        $box = $rule('.yc-phone-box');
+        $this->assertStringContainsString('width: calc(417px * var(--yc-phone-scale));', $box);
+        $this->assertStringContainsString('height: calc(876px * var(--yc-phone-scale));', $box);
+
+        $island = $rule('.yc-phone-island');
+        $this->assertStringContainsString('width: 126px;', $island);
+        $this->assertStringContainsString('height: 37px;', $island);
+
+        $this->assertStringContainsString('height: 54px;', $rule('.yc-phone-status'));
+        $this->assertStringContainsString('width: 134px;', $rule('.yc-phone-home'));
+
+        // No zoom left from the old frame: the transform is the only scaling.
+        $this->assertDoesNotMatchRegularExpression('/\bzoom:/', $css);
+
+        // In the editor layout the scale comes from the fit script.
+        $this->assertStringContainsString('--yc-phone-scale: var(--yc-editor-phone-scale', $rule('.yc-editor-preview .yc-phone-wrap'));
+    }
+
+    // ---------- The layout ----------
+
+    public function test_the_layout_puts_the_form_left_and_the_preview_right(): void
+    {
+        $html = Blade::render('<x-editor-layout label="Your app" data-x="1"><p>Form</p><x-slot:preview><x-phone-frame>Phone</x-phone-frame></x-slot:preview></x-editor-layout>');
+
+        $this->assertStringContainsString('class="yc-editor" data-x="1" data-yc-editor', $html);
+        $this->assertMatchesRegularExpression('/class="yc-editor-form" data-yc-accordion>\s*<p>Form<\/p>/', $html);
+        $this->assertMatchesRegularExpression('/<aside class="yc-editor-preview" data-yc-editor-preview aria-label="Your app">\s*<div class="yc-phone-wrap/', $html);
+        $this->assertLessThan(strpos($html, 'yc-editor-preview'), strpos($html, 'yc-editor-form'));
+    }
+
+    public function test_the_layout_css_keeps_the_preview_sticky_beside_a_narrow_form(): void
+    {
+        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+
+        $this->assertStringContainsString('grid-template-columns: minmax(20rem, 32rem) minmax(0, 1fr);', $css);
+        $this->assertMatchesRegularExpression('/\.yc-editor-preview \{\s*position: sticky;\s*top: var\(--yc-editor-top, 1rem\);/', $css);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function editorPages(): array
+    {
+        // Page, and a piece of the form that must come after the Save / Publish bar.
+        return [
+            'Home screen' => ['/admin/home-screen', 'fi-fo-builder'],
+            'Welcome screens' => ['/admin/welcome-screens', 'data-welcome-slide'],
+            'Landing page edit' => ['/admin/landing-pages/{page}/edit', 'id="form.handle"'],
+        ];
+    }
+
+    #[DataProvider('editorPages')]
+    public function test_editor_pages_use_the_shared_layout_with_the_save_bar_on_top(string $url, string $formPart): void
+    {
+        $this->signIn();
+
+        $html = $this->get(str_replace('{page}', (string) $this->page->id, $url))->assertOk()->getContent();
+
+        $this->assertSharedLayout($html);
+
+        $bar = strpos($html, 'yc-editor-bar');
+        $this->assertNotFalse($bar, 'Save / Publish bar');
+        $this->assertLessThan(strpos($html, $formPart), $bar, 'the bar sits at the top of the form');
+        $this->assertGreaterThan(strpos($html, 'yc-editor-form'), $bar, 'the bar is in the form column');
+        $this->assertLessThan(strpos($html, 'yc-editor-preview'), $bar);
+    }
+
+    public function test_in_app_messages_use_the_shared_layout(): void
+    {
+        $this->signIn();
+
+        $this->assertSharedLayout($this->get('/admin/notifications')->assertOk()->getContent());
+    }
+
+    public function test_sign_up_steps_and_store_categories_use_the_shared_layout(): void
+    {
+        $this->mock(ShopifyAdminService::class, fn (MockInterface $mock) => $mock->shouldReceive('getCollections')->andReturn([
+            ['id' => 'c1', 'title' => 'Shoes', 'handle' => 'shoes', 'image_url' => null],
+        ]));
+
+        $shop = Tenant::create(['name' => 'Shop', 'status' => 'active', 'shopify_shop_domain' => 'mystore.myshopify.com', 'shopify_admin_token' => 'shpat_x']);
+        $this->seedConfig($shop);
+
+        foreach ([BrandingController::signedShowUrl($shop), CategoriesController::signedShowUrl($shop), StoreInfoController::signedShowUrl($shop)] as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+
+            $this->assertSharedLayout($html);
+            $this->assertStringContainsString('js/editor-layout.js', $html);
+        }
+
+        $this->signIn();
+        $html = $this->get('/admin/store-details')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/class="yc-editor"[^>]*data-store-categories|data-store-categories[^>]*class="yc-editor"/', $html);
+    }
+
+    public function test_the_portal_loads_the_layout_script(): void
+    {
+        $this->signIn();
+
+        $this->get('/admin')->assertSee('js/editor-layout.js', false)->assertSee('css/phone-frame.css', false);
+    }
+
+    /** No page lays out its own preview column, sticky offset or frame: they all go through EditorLayout. */
+    public function test_no_page_keeps_its_own_preview_layout(): void
+    {
+        $previewPages = [];
+
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path('Filament'))) as $file) {
+            if (! str_ends_with($file->getFilename(), '.php')) {
+                continue;
+            }
+
+            $code = (string) file_get_contents($file->getPathname());
+
+            if (preg_match('/LivewireComponent::make\(\w+Preview::class\)/', $code)) {
+                $previewPages[] = $file->getFilename();
+                $this->assertStringContainsString('EditorLayout::make(', $code, $file->getFilename().' must use the shared editor layout');
+            }
+
+            $this->assertStringNotContainsString('position: sticky', $code, $file->getFilename());
+        }
+
+        sort($previewPages);
+        $this->assertSame(['EditLandingPage.php', 'HomeScreen.php', 'Notifications.php', 'WelcomeScreens.php'], $previewPages);
+
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path())) as $file) {
+            if ($file->isFile()) {
+                $this->assertDoesNotMatchRegularExpression('/yc-wizard-layout|yc-home-preview/', (string) file_get_contents($file->getPathname()), $file->getPathname());
+            }
+        }
+    }
+
+    // ---------- Compact form: one group open at a time ----------
+
+    public function test_long_lists_start_with_only_the_first_group_open(): void
+    {
+        $this->signIn();
+
+        // Home: the first section open, the rest closed.
+        $html = Livewire::test(HomeScreen::class)->html();
+        preg_match_all('/isCollapsed:\s+(true|false)\s*,\s*\}"[^>]*class="fi-fo-builder-item /', $html, $home);
+        $this->assertSame(['false', 'true'], $home[1]);
+
+        // Welcome screens: slide 1 open, slides 2 and 3 closed.
+        $this->assertSame(
+            ['Slide 1' => 'false', 'Slide 2' => 'true', 'Slide 3' => 'true'],
+            $this->sectionStates(Livewire::test(WelcomeScreens::class)->html()),
+        );
+
+        // Landing page: Page open, Banner, Sections and Products closed.
+        $this->assertSame(
+            ['Page' => 'false', 'Banner' => 'true', 'Sections' => 'true', 'Products' => 'true'],
+            $this->sectionStates(Livewire::test(EditLandingPage::class, ['record' => $this->page->id])->html()),
+        );
+    }
+
+    /**
+     * Collapsible sections in the page, heading => whether it starts closed.
+     *
+     * @return array<string, string>
+     */
+    private function sectionStates(string $html): array
+    {
+        preg_match_all('/<section\s+x-data="\{\s*isCollapsed:\s+(true|false)\s*,.*?fi-section-header-heading[^>]*>\s*([^<]+?)\s*</s', $html, $matches, PREG_SET_ORDER);
+
+        return array_column(array_map(fn (array $m): array => [$m[2], $m[1]], $matches), 1, 0);
+    }
+
+    // ---------- Saving still works from the top bar ----------
+
+    public function test_saving_works_on_each_editor_page(): void
+    {
+        $this->signIn();
+
+        $home = Livewire::test(HomeScreen::class);
+        $second = array_keys($home->get('data.sections'))[1];
+        $home->set("data.sections.{$second}.data.visible", false)->call('save')->assertHasNoErrors();
+        $this->assertFalse($this->tab->fresh()->draft_sections[1]['visible']);
+
+        Livewire::test(WelcomeScreens::class)
+            ->set('data.screens.0.title.en', 'Hello there')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame('Hello there', $this->tenant->fresh()->welcome_screens_draft['screens'][0]['title']['en']);
+
+        Livewire::test(EditLandingPage::class, ['record' => $this->page->id])
+            ->set('data.title.en', 'Winter deals')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(['en' => 'Winter deals'], $this->page->refresh()->editorContent()['title']);
+    }
+
+    public function test_staff_are_sent_to_clients_from_the_editors(): void
+    {
+        $this->actingAs($this->makeStaff());
+
+        $this->get('/admin/home-screen')->assertRedirect('/admin/clients');
+        $this->get('/admin/welcome-screens')->assertRedirect('/admin/clients');
+        $this->get("/admin/landing-pages/{$this->page->id}/edit")->assertRedirect('/admin/clients');
+    }
+
+    private function assertSharedLayout(string $html): void
+    {
+        $this->assertSame(1, preg_match_all('/data-yc-editor(?![-\w])/', $html), 'one editor layout');
+        $this->assertSame(1, substr_count($html, 'data-yc-editor-preview'), 'one preview column');
+
+        $form = strpos($html, 'class="yc-editor-form"');
+        $preview = strpos($html, 'data-yc-editor-preview');
+        $phone = strpos($html, 'class="yc-phone-box"');
+
+        $this->assertNotFalse($form);
+        $this->assertLessThan($preview, $form, 'form on the left');
+        $this->assertNotFalse($phone);
+        $this->assertGreaterThan($preview, $phone, 'the phone is in the preview column');
+        $this->assertSame(1, substr_count($html, 'class="yc-phone-box"'), 'one phone');
+    }
+}

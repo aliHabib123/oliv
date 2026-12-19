@@ -1,5 +1,5 @@
 {{-- Settings > Store details > Categories: the client's collections to tick and reorder, beside the phone preview (card 6.16). --}}
-<div wire:init="loadCategoryCollections" class="yc-wizard-layout" data-store-categories>
+<x-editor-layout wire:init="loadCategoryCollections" data-store-categories>
     <div class="space-y-3">
         @if ($categoriesError)
             <x-filament::callout icon="heroicon-o-exclamation-triangle" color="danger">
@@ -48,7 +48,9 @@
         @endif
     </div>
 
-    @if ($categoryCollections !== [])
-        @include('onboarding.preview.categories', ['screen' => $categoryScreen, 'appName' => $categoryAppName, 'categories' => $categoryPreview])
-    @endif
-</div>
+    <x-slot:preview>
+        @if ($categoryCollections !== [])
+            @include('onboarding.preview.categories', ['screen' => $categoryScreen, 'appName' => $categoryAppName, 'categories' => $categoryPreview])
+        @endif
+    </x-slot:preview>
+</x-editor-layout>

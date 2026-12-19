@@ -32,7 +32,7 @@
         </div>
     @endif
 
-    <p class="text-sm text-gray-600 dark:text-gray-300">
+    <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">
         Welcome screens greet shoppers the first time they open your app.
         Pick a layout, then add your images and text.
         Colors and fonts come from your app’s design and your branding.
@@ -93,6 +93,6 @@
     </div>
 
     @if ($preset === null)
-        <p class="text-sm text-gray-600 dark:text-gray-300">You haven’t set up welcome screens yet, so your app opens straight on the home screen. Pick a layout to start.</p>
+        <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">You haven’t set up welcome screens yet, so your app opens straight on the home screen. Pick a layout to start.</p>
     @endif
 </div>

@@ -31,7 +31,7 @@
             <form method="POST" action="{{ $saveUrl }}" id="storeInfoForm" data-wizard-form>
                 @csrf
 
-                <div class="yc-wizard-layout">
+                <x-editor-layout label="Preview">
                 <div>
                 {{-- Contact --}}
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8 mb-5">
@@ -83,8 +83,10 @@
 
                 </div>
 
-                @include('onboarding.preview.store-info', ['screen' => $screen, 'appName' => $appName, 'info' => $info])
-                </div>
+                <x-slot:preview>
+                    @include('onboarding.preview.store-info', ['screen' => $screen, 'appName' => $appName, 'info' => $info])
+                </x-slot:preview>
+                </x-editor-layout>
 
                 <div class="mt-6 flex items-center justify-between gap-4">
                     <a href="{{ \App\Http\Controllers\Onboarding\CategoriesController::signedShowUrl($tenant) }}"

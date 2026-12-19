@@ -21,6 +21,7 @@ use Tests\TestCase;
 /**
  * Card 6.14: every preview draws inside the one shared phone frame
  * (resources/views/components/phone-frame.blade.php), never its own device markup.
+ * Card 8.5 replaced the frame with a real device (see EditorLayoutTest).
  */
 class PhoneFrameTest extends TestCase
 {
@@ -43,7 +44,8 @@ class PhoneFrameTest extends TestCase
 
     private function assertSharedFrame(string $html): void
     {
-        $this->assertSame(1, substr_count($html, 'class="yc-phone-notch"'), 'one notch');
+        $this->assertSame(1, substr_count($html, 'class="yc-phone-island"'), 'one Dynamic Island');
+        $this->assertSame(1, substr_count($html, 'class="yc-phone-home"'), 'one home indicator');
         $this->assertSame(1, substr_count($html, 'class="yc-phone-status"'), 'one status bar');
         $this->assertSame(1, preg_match_all('/class="yc-phone( [^"]*)?"/', $html), 'one device');
         $this->assertStringContainsString('yc-phone-screen', $html);
@@ -132,7 +134,7 @@ class PhoneFrameTest extends TestCase
                 continue;
             }
 
-            if (preg_match('/yc-phone-notch|class="yc-phone[ "]|iphone-13|rounded-\[2rem\] border-8/', (string) file_get_contents($file->getPathname()))) {
+            if (preg_match('/yc-phone-(notch|island)|class="yc-phone[ "]|iphone-13|rounded-\[2rem\] border-8/', (string) file_get_contents($file->getPathname()))) {
                 $offenders[] = $file->getPathname();
             }
         }

@@ -42,7 +42,7 @@
             <form method="POST" action="{{ $saveUrl }}" data-wizard-form>
                 @csrf
 
-                <div class="yc-wizard-layout">
+                <x-editor-layout label="Preview">
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
                     @if (empty($collections))
                         <div class="text-center py-10">
@@ -86,8 +86,10 @@
                     @endif
                 </div>
 
-                @include('onboarding.preview.categories', ['screen' => $screen, 'appName' => $appName, 'categories' => $categories])
-                </div>
+                <x-slot:preview>
+                    @include('onboarding.preview.categories', ['screen' => $screen, 'appName' => $appName, 'categories' => $categories])
+                </x-slot:preview>
+                </x-editor-layout>
 
                 <div class="mt-6 flex items-center justify-between gap-4">
                     <a href="{{ \App\Http\Controllers\Onboarding\BrandingController::signedShowUrl($tenant) }}"

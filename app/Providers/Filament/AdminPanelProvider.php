@@ -118,10 +118,12 @@ class AdminPanelProvider extends PanelProvider
             // Card 8.2: until the critical setup steps are done, every other page sends the client to
             // Setup. Persistent, so Livewire calls to a locked page's components are refused too.
             ->authMiddleware([RequireSetupFirst::class], isPersistent: true)
-            // The shared phone frame (components/phone-frame.blade.php) is plain CSS, also used by the sign-up pages.
+            // The shared phone frame and editor layout (components/phone-frame, components/editor-layout) are plain
+            // CSS and JS, also used by the sign-up pages.
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => '<link rel="stylesheet" href="'.e(asset('css/phone-frame.css')).'?v='.@filemtime(public_path('css/phone-frame.css')).'">'
+                    .'<script src="'.e(asset('js/editor-layout.js')).'?v='.@filemtime(public_path('js/editor-layout.js')).'" defer></script>'
             )
             ->renderHook(
                 PanelsRenderHook::SIDEBAR_FOOTER,

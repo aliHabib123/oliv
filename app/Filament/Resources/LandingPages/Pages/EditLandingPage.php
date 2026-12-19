@@ -12,6 +12,7 @@ use App\Filament\Resources\LandingPages\LandingPageResource;
 use App\Filament\Resources\LandingPages\LandingPageStatus;
 use App\Filament\Resources\LandingPages\Tables\LandingPagesTable;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\Components\EditorLayout;
 use App\Filament\Schemas\HomeSectionBlocks;
 use App\Livewire\LandingPagePreview;
 use App\Models\LandingPage;
@@ -38,7 +39,6 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Form;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
@@ -201,7 +201,9 @@ class EditLandingPage extends Page
         $timezoneHint = 'Times are in '.ClientTime::label($tenant->timezoneName()).', set in Store details.';
 
         return $schema->schema([
+            // Card 8.5: the groups open one at a time, Page first.
             Section::make('Page')
+                ->collapsible()
                 ->schema([
                     LocalizedTextInput::make('title')
                         ->label('Title')
@@ -240,6 +242,7 @@ class EditLandingPage extends Page
             Section::make('Banner')
                 ->description('The image at the top of the page, with an optional title, text and button.')
                 ->collapsible()
+                ->collapsed()
                 ->schema([
                     SectionImageUpload::make('image', 'banner')
                         ->themeRatios($theme?->image_ratios)
@@ -261,6 +264,7 @@ class EditLandingPage extends Page
             Section::make('Sections')
                 ->description('Shown under the banner, up to '.LandingPageValidator::MAX_WIDGETS.'. The list has every kind of section your app can use here.')
                 ->collapsible()
+                ->collapsed()
                 ->schema([
                     ViewComponent::make('filament.resources.landing-pages.left-out')
                         ->visible(fn (): bool => $this->sectionsLeftOut !== [])
@@ -275,6 +279,7 @@ class EditLandingPage extends Page
                         ->reorderableWithButtons()
                         ->cloneable(false)
                         ->collapsible()
+                        ->collapsed(EditorLayout::onlyFirstItemOpen())
                         ->blockNumbers(false)
                         ->live()
                         ->afterStateUpdated(fn () => $this->refreshPreview()),
@@ -282,6 +287,8 @@ class EditLandingPage extends Page
 
             Section::make('Products')
                 ->description('The products listed under the sections. Shoppers can narrow them with a chip per category and brand.')
+                ->collapsible()
+                ->collapsed()
                 ->schema([
                     Select::make('categories')
                         ->label('Categories')
@@ -365,24 +372,26 @@ class EditLandingPage extends Page
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            ViewComponent::make('filament.resources.landing-pages.editor-status')
-                ->viewData(fn (): array => [
-                    'status' => LandingPageStatus::of($this->page()),
-                    'label' => LandingPageStatus::label($this->page()),
-                    'color' => LandingPageStatus::color($this->page()),
-                    'sentence' => LandingPageStatus::sentence($this->page()),
-                    'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
-                ]),
-
-            Grid::make(2)
-                ->schema([
+            // Card 8.5: the shared editor layout, the form on the left and the phone on the right.
+            EditorLayout::make(
+                form: [
+                    ViewComponent::make('filament.resources.landing-pages.editor-status')
+                        ->viewData(fn (): array => [
+                            'status' => LandingPageStatus::of($this->page()),
+                            'label' => LandingPageStatus::label($this->page()),
+                            'color' => LandingPageStatus::color($this->page()),
+                            'sentence' => LandingPageStatus::sentence($this->page()),
+                            'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
+                        ]),
                     $this->getFormContentComponent(),
-
+                ],
+                preview: [
                     LivewireComponent::make(LandingPagePreview::class)
                         ->key('landing-page-preview')
                         ->data(fn (): array => ['content' => $this->previewContent])
-                        ->extraAttributes(['class' => 'yc-home-preview', 'id' => 'landing-page-preview']),
-                ]),
+                        ->extraAttributes(['id' => 'landing-page-preview']),
+                ],
+            ),
         ]);
     }
 
@@ -391,8 +400,11 @@ class EditLandingPage extends Page
         return Form::make([EmbeddedSchema::make('form')])
             ->id('form')
             ->livewireSubmitHandler('save')
-            ->footer([
-                SchemaActions::make($this->getFormActions())->key('form-actions'),
+            // Card 8.5: Save and Publish stay at the top of the form while it scrolls.
+            ->header([
+                SchemaActions::make($this->getFormActions())
+                    ->key('form-actions')
+                    ->extraAttributes(['class' => 'yc-editor-bar']),
             ]);
     }
 

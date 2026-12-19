@@ -1,61 +1,114 @@
 /*
- * The one phone frame (resources/views/components/phone-frame.blade.php).
+ * The one phone frame (resources/views/components/phone-frame.blade.php) and the shared editor layout
+ * (resources/views/components/editor-layout.blade.php).
  * Standalone on purpose: the admin panel loads it through a head hook and the sign-up
  * pages (plain Tailwind-CDN pages) through partials/yottocode-head. Every preview draws
- * inside this frame, so every preview has the same device outline, notch, status bar,
- * safe area and screen proportions. The screen's colours come from the client's theme
- * (custom properties set on .yc-phone-screen); the frame itself never changes.
+ * inside this frame, so every preview has the same device, status bar, safe areas and screen
+ * size. The screen's colours come from the client's theme (custom properties set on
+ * .yc-phone-screen); the frame itself never changes.
+ *
+ * The device is an iPhone 15 class phone drawn at its real size in points (1 CSS px = 1 point):
+ * a 393 x 852 screen inside a 12pt bezel. The whole device is scaled with a transform
+ * (--yc-phone-scale), so the app content keeps the app's own sizes and spacing; .yc-phone-box
+ * takes the scaled size so the page lays out around what is seen.
  */
 
-.yc-phone {
-    --yc-phone-width: 23rem;
-    --yc-phone-bezel: 0.75rem;
-    /* Screen width / 390: the app's logical phone width, so content keeps the app's real sizes. */
-    --yc-phone-zoom: 0.882;
+.yc-phone-wrap {
+    --yc-phone-scale: 0.75;
 
-    position: relative;
-    box-sizing: border-box;
-    width: var(--yc-phone-width);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     max-width: 100%;
-    aspect-ratio: 23 / 40;
-    padding: var(--yc-phone-bezel);
-    border-radius: calc(var(--yc-phone-width) * 0.12);
-    background-color: var(--yc-navy, #0f1626);
-    box-shadow: var(--yc-shadow-raised, 0 12px 40px rgba(0, 51, 78, 0.08));
+}
+
+/* Smaller phone for template samples: the same device. */
+.yc-phone-wrap-sm {
+    --yc-phone-scale: 0.6;
+}
+
+.yc-phone-box {
+    position: relative;
+    flex: none;
+    /* Device: 393 + 2 x 12 bezel wide, 852 + 2 x 12 tall. */
+    width: calc(417px * var(--yc-phone-scale));
+    height: calc(876px * var(--yc-phone-scale));
+}
+
+.yc-phone {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 417px;
+    height: 876px;
+    padding: 12px;
+    border-radius: 67px;
+    background-color: #0b0f19;
+    /* Metal rim, then a soft drop shadow. */
+    box-shadow:
+        inset 0 0 0 2px #3a4152,
+        inset 0 0 0 5px #0b0f19,
+        var(--yc-shadow-raised, 0 12px 40px rgba(0, 51, 78, 0.08));
+    transform: scale(var(--yc-phone-scale));
+    transform-origin: 0 0;
 }
 
 .yc-phone:where(.dark, .dark *) {
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+    box-shadow:
+        inset 0 0 0 2px #4a5265,
+        inset 0 0 0 5px #0b0f19,
+        0 0 0 1px rgb(255 255 255 / 0.12);
 }
 
-/* Smaller phone for template samples and the sign-up steps: same proportions. */
-.yc-phone-sm {
-    --yc-phone-width: 18rem;
-    --yc-phone-bezel: 0.6rem;
-    --yc-phone-zoom: 0.689;
-}
-
-.yc-phone-notch {
+/* Side buttons: action button and volume on the left, power on the right. */
+.yc-phone::before,
+.yc-phone::after {
     position: absolute;
-    top: calc(var(--yc-phone-bezel) + 0.35rem);
-    left: 50%;
-    z-index: 3;
-    width: 5.5rem;
-    height: 1.4rem;
-    border-radius: 9999px;
-    background-color: var(--yc-navy, #0f1626);
-    transform: translateX(-50%);
+    width: 3px;
+    border-radius: 2px;
+    background-color: #3a4152;
+    content: '';
 }
 
+.yc-phone::before {
+    top: 120px;
+    left: -3px;
+    height: 32px;
+    box-shadow: 0 70px 0 #3a4152, 0 140px 0 #3a4152;
+}
+
+.yc-phone::after {
+    top: 190px;
+    right: -3px;
+    height: 100px;
+}
+
+/* Dynamic Island: 126 x 37 points, 11 points below the top of the screen. */
+.yc-phone-island {
+    position: absolute;
+    top: 23px;
+    left: 50%;
+    z-index: 4;
+    width: 126px;
+    height: 37px;
+    border-radius: 9999px;
+    background-color: #000;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+/* Home indicator: 134 x 5 points, 8 points above the bottom of the screen; dark on light screens, light on dark. */
 .yc-phone-home {
     position: absolute;
-    bottom: calc(var(--yc-phone-bezel) + 0.4rem);
+    bottom: 20px;
     left: 50%;
-    z-index: 3;
-    width: 6rem;
-    height: 0.25rem;
+    z-index: 4;
+    width: 134px;
+    height: 5px;
     border-radius: 9999px;
-    background-color: rgb(128 128 128 / 0.55);
+    background-color: #fff;
+    mix-blend-mode: difference;
     transform: translateX(-50%);
     pointer-events: none;
 }
@@ -78,31 +131,34 @@
 
     display: flex;
     flex-direction: column;
-    gap: calc(var(--yc-app-section-gap, 16px) * var(--yc-phone-zoom));
+    gap: var(--yc-app-section-gap, 16px);
     box-sizing: border-box;
-    height: 100%;
-    /* Bottom safe area: the home indicator. */
-    padding: 0 0 1.5rem;
+    width: 393px;
+    height: 852px;
+    /* Bottom safe area: the home indicator (34 points). */
+    padding: 0 0 34px;
     overflow-x: hidden;
     overflow-y: auto;
-    border-radius: calc(var(--yc-phone-width) * 0.12 - var(--yc-phone-bezel));
+    border-radius: 55px;
     background-color: var(--yc-app-background);
     color: var(--yc-app-text-primary);
     font-family: var(--yc-app-font), system-ui, sans-serif;
     font-size: var(--yc-app-body-size, 14px);
     line-height: 1.4;
-    scrollbar-width: thin;
+    scrollbar-width: none;
 }
 
-/* App content is laid out at the app's own 390px width and scaled to the frame. */
-.yc-phone-screen:not(.yc-phone-screen-plain) > :not(.yc-phone-status) {
-    zoom: var(--yc-phone-zoom);
+.yc-phone-screen::-webkit-scrollbar {
+    display: none;
 }
 
 /* Content that draws its own look (notifications, wizard steps): no gap or padding added. */
 .yc-phone-screen-plain,
 .yc-phone-screen.yc-welcome {
     gap: 0;
+}
+
+.yc-phone-screen-plain {
     padding-bottom: 0;
 }
 
@@ -110,36 +166,48 @@
     pointer-events: none;
 }
 
-/* Status bar: the safe area at the top of the screen, stays put while the screen scrolls. */
+/* Status bar: the 54 point safe area at the top, either side of the Dynamic Island; stays put while the screen scrolls. */
 .yc-phone-status {
     position: sticky;
     top: 0;
     z-index: 2;
-    display: flex;
+    display: grid;
     flex: none;
+    grid-template-columns: 1fr 126px 1fr;
     align-items: center;
-    justify-content: space-between;
     box-sizing: border-box;
-    height: 2.5rem;
-    padding: 0.35rem 1.6rem 0;
+    height: 54px;
+    padding: 4px 0 0;
     background-color: var(--yc-app-background);
     color: var(--yc-app-text-primary);
-    font-family: system-ui, sans-serif;
-    font-size: 0.75rem;
+    font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+    font-size: 17px;
     font-weight: 600;
     line-height: 1;
 }
 
-.yc-phone-status svg {
-    width: 1.1rem;
-    height: 0.75rem;
-    fill: currentColor;
+.yc-phone-status-time {
+    grid-column: 1;
+    justify-self: center;
 }
 
 .yc-phone-status-icons {
     display: inline-flex;
+    grid-column: 3;
+    justify-self: center;
     align-items: center;
-    gap: 0.3rem;
+    gap: 6px;
+}
+
+.yc-phone-status svg {
+    width: 18px;
+    height: 12px;
+    fill: currentColor;
+}
+
+.yc-phone-status svg:last-child {
+    width: 27px;
+    height: 13px;
 }
 
 .yc-phone-caption {
@@ -149,11 +217,45 @@
     color: var(--color-gray-500, #6b7280);
 }
 
-.yc-phone-wrap {
+/*
+ * The shared editor layout (<x-editor-layout>, and App\Filament\Schemas\Components\EditorLayout in the portal):
+ * a compact form on the left that scrolls with the page, and the phone preview on the right that stays in view,
+ * scaled to fit the window (public/js/editor-layout.js sets --yc-editor-top and --yc-editor-phone-scale).
+ */
+.yc-editor {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.yc-editor-form {
     display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.yc-editor-preview {
+    display: flex;
+    min-width: 0;
     flex-direction: column;
     align-items: center;
-    max-width: 100%;
+    gap: 0.75rem;
+}
+
+.yc-editor-preview .yc-phone-wrap {
+    --yc-phone-scale: var(--yc-editor-phone-scale, 0.7);
+}
+
+@media (min-width: 1024px) {
+    .yc-editor {
+        grid-template-columns: minmax(20rem, 32rem) minmax(0, 1fr);
+    }
+
+    .yc-editor-preview {
+        position: sticky;
+        top: var(--yc-editor-top, 1rem);
+    }
 }
 
 /*
@@ -787,23 +889,7 @@
     display: none;
 }
 
-.yc-wizard-layout {
-    display: grid;
-    gap: 1.5rem;
-}
-
-@media (min-width: 768px) {
-    .yc-wizard-layout {
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: start;
-    }
-
-    .yc-wizard-preview {
-        position: sticky;
-        top: 1.5rem;
-    }
-}
-
+/* The sign-up steps' preview card, in the editor layout's preview column. */
 .yc-wizard-preview {
     display: flex;
     flex-direction: column;

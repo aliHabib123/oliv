@@ -22,7 +22,7 @@
         @endswitch
     </div>
 
-    <p class="text-sm text-gray-600 dark:text-gray-300">
+    <p class="text-xs leading-5 text-gray-600 dark:text-gray-300">
         Add, hide and drag sections to build this tab.
         The list shows every kind of section your app can use.
         @if ($languagesNote ?? null)

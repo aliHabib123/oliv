@@ -9,6 +9,7 @@ use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Pages\Concerns\EditsSections;
 use App\Filament\Pages\Concerns\ManagesHomeTabs;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\Components\EditorLayout;
 use App\Filament\Schemas\HomeSectionBlocks;
 use App\Livewire\HomeScreenPreview;
 use App\Models\HomeTab;
@@ -28,7 +29,6 @@ use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Components\View as ViewComponent;
 use Filament\Schemas\Schema;
@@ -408,6 +408,7 @@ class HomeScreen extends Page
                 ->reorderableWithButtons()
                 ->cloneable(false)
                 ->collapsible()
+                ->collapsed(EditorLayout::onlyFirstItemOpen())
                 ->blockNumbers(false)
                 ->live()
                 ->afterStateUpdated(fn () => $this->refreshPreview())
@@ -434,28 +435,24 @@ class HomeScreen extends Page
                 ViewComponent::make('filament.pages.home-screen.tabs')
                     ->viewData(fn (): array => $this->tabsViewData()),
 
-                ViewComponent::make('filament.pages.home-screen.editor-intro')
-                    ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null)
-                    ->viewData(fn (): array => [
-                        'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
-                        'leftOut' => $this->sectionsLeftOut,
-                        'draft' => $this->draftStatus(),
-                    ]),
-
-                // Two-column layout: builder on left, preview on right
-                Grid::make(2)
-                    ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null)
-                    ->schema([
-                        // Left column: Form builder
+                // Card 8.5: the shared editor layout, the section list on the left and the phone on the right.
+                EditorLayout::make(
+                    form: [
+                        ViewComponent::make('filament.pages.home-screen.editor-intro')
+                            ->viewData(fn (): array => [
+                                'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
+                                'leftOut' => $this->sectionsLeftOut,
+                                'draft' => $this->draftStatus(),
+                            ]),
                         $this->getFormContentComponent(),
-
-                        // Right column: Live preview with sticky positioning to stay on screen during scroll
+                    ],
+                    preview: [
                         LivewireComponent::make(HomeScreenPreview::class)
                             ->key('home-screen-preview')
-                            ->data(fn (): array => ['sections' => $this->previewSections])
-                            ->extraAttributes(['class' => 'yc-home-preview']),
-                    ])
-                    ->columns(2),
+                            ->data(fn (): array => ['sections' => $this->previewSections]),
+                    ],
+                )
+                    ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null),
             ]);
     }
 
@@ -464,9 +461,11 @@ class HomeScreen extends Page
         return Form::make([EmbeddedSchema::make('form')])
             ->id('form')
             ->livewireSubmitHandler('save')
-            ->footer([
+            // Card 8.5: Save and Publish stay at the top of the form while it scrolls.
+            ->header([
                 SchemaActions::make($this->getFormActions())
-                    ->key('form-actions'),
+                    ->key('form-actions')
+                    ->extraAttributes(['class' => 'yc-editor-bar']),
             ]);
     }
 

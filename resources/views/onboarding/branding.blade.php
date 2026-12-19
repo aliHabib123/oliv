@@ -33,7 +33,7 @@
                     <input type="hidden" name="use_suggested_logo" value="1">
                 @endif
 
-                <div class="yc-wizard-layout">
+                <x-editor-layout label="Preview">
                     {{-- Form card --}}
                     <div class="bg-white rounded-2xl shadow-lg p-8">
                         {{-- App name --}}
@@ -112,8 +112,10 @@
                     </div>
 
                     {{-- Live preview: the shared phone frame, in the client's template --}}
-                    @include('onboarding.preview.branding', ['screen' => $screen, 'appName' => old('app_name', $appName), 'logoUrl' => $initialLogo])
-                </div>
+                    <x-slot:preview>
+                        @include('onboarding.preview.branding', ['screen' => $screen, 'appName' => old('app_name', $appName), 'logoUrl' => $initialLogo])
+                    </x-slot:preview>
+                </x-editor-layout>
 
                 <div class="mt-6 flex items-center justify-between gap-4">
                     <a href="{{ \App\Http\Controllers\Onboarding\TemplateController::signedShowUrl($tenant) }}"

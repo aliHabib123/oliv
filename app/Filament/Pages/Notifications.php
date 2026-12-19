@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Schemas\Components\EditorLayout;
 use App\Livewire\NotificationPreview;
 use App\Support\StoredImage;
 use Filament\Forms;
@@ -101,8 +102,9 @@ class Notifications extends Page implements HasForms
     protected function getFormSchema(): array
     {
         return [
-            Grid::make(2)
-                ->schema([
+            // Card 8.5: the shared editor layout, the message on the left and the phone on the right.
+            EditorLayout::make(
+                form: [
                     Section::make()
                         ->schema([
                             Forms\Components\Placeholder::make('message_type_selector')
@@ -326,9 +328,9 @@ class Notifications extends Page implements HasForms
                                             ]);
                                         }),
                                 ]),
-                        ])
-                        ->columnSpan(1),
-
+                        ]),
+                ],
+                preview: [
                     LivewireComponent::make(NotificationPreview::class)
                         ->key('notification-preview')
                         ->data(fn () => [
@@ -344,11 +346,9 @@ class Notifications extends Page implements HasForms
                                 'button_background' => $this->button_background,
                                 'button_text_color' => $this->button_text_color,
                             ],
-                        ])
-                        ->extraAttributes(['style' => 'position: sticky; top: 4.5rem;'])
-                        ->columnSpan(1),
-                ])
-                ->columns(2),
+                        ]),
+                ],
+            ),
         ];
     }
 

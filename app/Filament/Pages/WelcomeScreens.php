@@ -8,6 +8,7 @@ use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\Components\EditorLayout;
 use App\Livewire\WelcomeScreensPreview;
 use App\Models\Tenant;
 use App\Models\Theme;
@@ -26,7 +27,6 @@ use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\View as ViewComponent;
@@ -515,6 +515,9 @@ class WelcomeScreens extends Page
         return Section::make($heading)
             ->extraAttributes(['x-on:focusin' => $follow, 'x-on:click' => $follow, 'data-welcome-slide' => $index])
             ->key("screen-{$index}")
+            // Card 8.5: one slide open at a time, the first to start with.
+            ->collapsible()
+            ->collapsed($index > 0)
             ->statePath("screens.{$index}")
             ->schema($fields)
             ->live(debounce: 600)
@@ -540,25 +543,25 @@ class WelcomeScreens extends Page
     {
         return $schema
             ->components([
-                ViewComponent::make('filament.pages.welcome-screens.intro')
-                    ->viewData(fn (): array => [
-                        'preset' => $this->preset,
-                        'presets' => WelcomeEditor::PRESET_LABELS,
-                        'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
-                        'draft' => $this->draftStatus(),
-                    ]),
-
-                Grid::make(2)
-                    ->visible(fn (): bool => $this->preset !== null)
-                    ->schema([
-                        $this->getFormContentComponent(),
-
+                // Card 8.5: the shared editor layout. Before a layout is picked, the phone says to choose one.
+                EditorLayout::make(
+                    form: [
+                        ViewComponent::make('filament.pages.welcome-screens.intro')
+                            ->viewData(fn (): array => [
+                                'preset' => $this->preset,
+                                'presets' => WelcomeEditor::PRESET_LABELS,
+                                'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
+                                'draft' => $this->draftStatus(),
+                            ]),
+                        $this->getFormContentComponent()
+                            ->visible(fn (): bool => $this->preset !== null),
+                    ],
+                    preview: [
                         LivewireComponent::make(WelcomeScreensPreview::class)
                             ->key('welcome-screens-preview')
-                            ->data(fn (): array => ['welcome' => $this->previewWelcome])
-                            ->extraAttributes(['class' => 'yc-home-preview']),
-                    ])
-                    ->columns(2),
+                            ->data(fn (): array => ['welcome' => $this->previewWelcome]),
+                    ],
+                ),
             ]);
     }
 
@@ -567,9 +570,11 @@ class WelcomeScreens extends Page
         return Form::make([EmbeddedSchema::make('form')])
             ->id('form')
             ->livewireSubmitHandler('save')
-            ->footer([
+            // Card 8.5: Save and Publish stay at the top of the form while it scrolls.
+            ->header([
                 SchemaActions::make($this->getFormActions())
-                    ->key('form-actions'),
+                    ->key('form-actions')
+                    ->extraAttributes(['class' => 'yc-editor-bar']),
             ]);
     }
 
