@@ -196,21 +196,21 @@ class ShopifyHostedSignInTest extends TestCase
         $this->assertNotNull($this->provider()->customer($session->encode()));
     }
 
-    public function test_renewal_refreshes_and_logout_ends_the_store_session(): void
+    public function test_renewal_only_extends_the_session_and_logout_ends_the_store_session(): void
     {
         $token = $this->signIn();
 
+        // The refresh token isn't spent: Shopify's tokens are refreshed when they expire.
         $renewed = $this->provider()->renewCustomerAccess($token);
-        $this->assertSame(['grant_type' => 'refresh_token', 'client_id' => 'shp_client_1', 'refresh_token' => 'refresh-1'], $this->sent('/oauth/token')[1]->data());
-        $this->assertSame('access-2', AccountSession::decode($renewed->token)->accessToken);
-        $this->assertTrue($renewed->expiresAt->isFuture());
+        $this->assertSame($token, $renewed->token);
+        $this->assertTrue($renewed->expiresAt->isAfter(now()->addDays(29)));
+        $this->assertCount(1, $this->sent('/oauth/token'));
 
         $this->provider()->logOut($renewed->token);
         $logout = $this->sent('/logout')[0];
         $this->assertStringStartsWith('https://shopify.com/authentication/548380009/logout?id_token_hint=', $logout->url());
 
-        $this->answers['token'] = fn () => [400, ['error' => 'invalid_grant']];
-        $this->assertNull($this->provider()->renewCustomerAccess($token));
+        $this->assertNull($this->provider()->renewCustomerAccess(AccountSession::hosted(self::CUSTOMER, 'access-1', null, null, 'shp_client_1', now()->toImmutable())->encode()));
     }
 
     public function test_an_expired_access_token_is_refreshed_and_the_session_lasts_thirty_days(): void

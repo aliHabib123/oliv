@@ -633,22 +633,18 @@ class ShopifyProvider implements CommerceProvider
         );
     }
 
+    /**
+     * A hosted session is only extended: its Shopify tokens are refreshed when they expire
+     * (refreshedCustomerToken()), so renewing never spends the refresh token.
+     */
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess
     {
         $session = AccountSession::decode($customerToken);
 
         if ($session->kind === AccountSession::HOSTED) {
-            $tokens = $session->refreshToken ? $this->accountApi->refresh($this->tenant, (string) $session->clientId, $session->refreshToken) : null;
-
-            if ($tokens === null) {
-                return null;
-            }
-
-            // Shopify may leave out a new refresh or ID token; the previous ones stay valid.
-            $tokens['refresh_token'] ??= $session->refreshToken;
-            $tokens['id_token'] ??= $session->idToken;
-
-            return $this->hostedAccess($tokens, (string) $session->clientId);
+            return $session->customerId && $session->refreshToken
+                ? new CustomerAccess($customerToken, CarbonImmutable::now()->addDays(self::SESSION_DAYS)->startOfSecond())
+                : null;
         }
 
         if ($session->kind === AccountSession::LINKED) {

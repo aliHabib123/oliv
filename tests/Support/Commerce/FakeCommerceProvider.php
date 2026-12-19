@@ -557,12 +557,9 @@ class FakeCommerceProvider implements CommerceProvider
     {
         $this->assertUp();
 
-        // A hosted session refreshes into a new access token.
+        // Like Shopify: a hosted session is only extended; its access token is refreshed separately.
         if (isset($this->hostedSessions[$customerToken], $this->sessions[$customerToken])) {
-            $customerId = $this->sessions[$customerToken];
-            unset($this->sessions[$customerToken], $this->hostedSessions[$customerToken]);
-
-            return $this->hostedAccess($customerId);
+            return new CustomerAccess($customerToken, CarbonImmutable::now()->addDays(30)->startOfSecond());
         }
 
         return isset($this->sessions[$customerToken])

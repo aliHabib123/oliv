@@ -100,12 +100,13 @@ class StoreSignInApiTest extends CustomerApiTestCase
         $this->customerApi('POST', 'addresses/create', $this->address(), $token)->assertCreated();
         $this->customerApi('GET', 'orders', token: $token)->assertOk();
 
-        // Renewing refreshes the store's tokens and keeps sign_in.
+        // Renewing gives a new token of ours and keeps sign_in, without spending the store's refresh token.
         $renewed = $this->assertContract($this->customerApi('POST', 'token/renew', token: $token)->assertOk(), 'session');
         $renewed->assertJsonPath('sign_in', 'store');
         $this->customerApi('GET', 'profile', token: $token)->assertUnauthorized();
         $newRecord = CustomerToken::where('customer_id', $this->customerId)->whereNull('revoked_at')->sole();
-        $this->assertNotSame($record->platform_token, $newRecord->platform_token);
+        $this->assertArrayHasKey($newRecord->platform_token, $this->store->hostedSessions);
+        $this->assertSame(0, $this->store->refreshCalls);
 
         // Signing out ends the store's session too.
         $this->customerApi('POST', 'logout', token: $renewed->json('token'))->assertOk();
