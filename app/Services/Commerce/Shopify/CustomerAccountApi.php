@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Services\Commerce\Exceptions\UnavailableException;
 use App\Services\Commerce\Exceptions\UnsupportedFeatureException;
 use App\Support\StoreTimeout;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -111,10 +112,21 @@ class CustomerAccountApi
      */
     public function customerId(Tenant $tenant, string $accessToken): ?string
     {
+        return $this->customer($tenant, $accessToken)['id'] ?? null;
+    }
+
+    /**
+     * The signed-in customer's id and when their account was created, or null when Shopify no
+     * longer accepts the token.
+     *
+     * @return array{id: string, created_at: ?CarbonImmutable}|null
+     */
+    public function customer(Tenant $tenant, string $accessToken): ?array
+    {
         $endpoint = $this->endpoints($tenant)['graphql_api'];
         $response = $this->send(fn () => $this->http()
             ->withHeaders(['Authorization' => $accessToken])
-            ->post($endpoint, ['query' => 'query CustomerId { customer { id } }', 'variables' => (object) []]));
+            ->post($endpoint, ['query' => 'query CustomerId { customer { id creationDate } }', 'variables' => (object) []]));
 
         if (in_array($response->status(), [401, 403], true)) {
             return null;
@@ -125,8 +137,12 @@ class CustomerAccountApi
         }
 
         $id = $response->json('data.customer.id');
+        $created = $response->json('data.customer.creationDate');
 
-        return is_string($id) && $id !== '' ? $id : null;
+        return is_string($id) && $id !== '' ? [
+            'id' => $id,
+            'created_at' => is_string($created) ? CarbonImmutable::parse($created) : null,
+        ] : null;
     }
 
     /**

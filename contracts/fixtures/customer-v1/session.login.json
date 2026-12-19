@@ -3,6 +3,7 @@
   "token": "c0a8f2b6e41d4f7a9b3e5d1c2f6a8b90",
   "expires_at": "2026-12-09T10:30:00Z",
   "sign_in": "password",
+  "created": false,
   "customer": {
     "id": "gid://shopify/Customer/7712345678901",
     "email": "sara.ali@example.com",

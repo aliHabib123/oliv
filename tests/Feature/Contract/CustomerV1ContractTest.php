@@ -340,6 +340,9 @@ class CustomerV1ContractTest extends TestCase
             'store login without a nonce' => ['requests/store_login', function (stdClass $p) {
                 unset($p->nonce);
             }, "missing required 'nonce'"],
+            'session without created' => ['session.login', function (stdClass $p) {
+                unset($p->created);
+            }, "missing required 'created'"],
             'session without sign_in' => ['session.login', function (stdClass $p) {
                 unset($p->sign_in);
             }, "missing required 'sign_in'"],

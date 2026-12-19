@@ -4919,6 +4919,10 @@
                             "apple"
                         ]
                     },
+                    "created": {
+                        "description": "The account was created by this sign-in (sign-up), e.g. to log sign_up rather than login",
+                        "type": "boolean"
+                    },
                     "customer": {
                         "$ref": "#/components/schemas/Customer"
                     }

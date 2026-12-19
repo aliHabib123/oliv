@@ -10,6 +10,15 @@ Wording only, push stays v1 (in-app-messages v1 links use the same `push_link`).
 shoppers can't open (ended, not started, unpublished or unknown) no longer "opens Home": the app opens the landing page
 screen, which shows its "page unavailable" state with Back to Home. Unknown link types and values still open Home.
 
+## 2026-12-19 — customer v1: session `created` (card 8.12 follow-up)
+
+Additive, customer stays v1. App side: M8.3 (analytics sign_up vs login).
+
+- `session`: new required `created` (boolean): true when this sign-in created the shopper's account (signup; social-login
+  that created the customer; store-login whose Shopify account was created during this sign-in), false for a login of
+  an existing account and always on renew. Fixtures: `session.login.json` false, `session.signup-minimal.json`,
+  `session.store-login.json` and `session.social-apple.json` true.
+
 ## 2026-12-19 — customer v1: Google and Apple sign-in on classic stores (card 8.12)
 
 Additive, customer stays v1. App side: card M8.3.

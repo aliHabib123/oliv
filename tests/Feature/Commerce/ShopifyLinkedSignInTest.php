@@ -74,6 +74,7 @@ class ShopifyLinkedSignInTest extends TestCase
         ]]]];
 
         $access = $this->provider()->logInWithVerifiedEmail(new VerifiedEmail('sara.ali@example.com', 'Sara'));
+        $this->assertFalse($access->created);
 
         $this->assertSame(['query' => 'email:"sara.ali@example.com"'], $this->calls('AdminCustomerByEmail')[0]['variables']);
         $this->assertStringContainsString('/admin/api/', $this->calls('AdminCustomerByEmail')[0]['url']);
@@ -118,6 +119,7 @@ class ShopifyLinkedSignInTest extends TestCase
 
         $this->assertSame(['input' => ['email' => 'x7k2m9p4q1@privaterelay.appleid.com', 'firstName' => 'Sara', 'lastName' => 'Ali']], $this->calls('AdminCustomerCreate')[0]['variables']);
         $this->assertSame(self::CUSTOMER, AccountSession::decode($access->token)->customerId);
+        $this->assertTrue($access->created);
     }
 
     public function test_the_session_reads_the_account_renews_and_goes_on_the_cart_by_email(): void

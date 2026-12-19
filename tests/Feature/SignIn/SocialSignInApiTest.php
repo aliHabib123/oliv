@@ -127,7 +127,7 @@ class SocialSignInApiTest extends CustomerApiTestCase
 
         $response = $this->assertContract($this->google($this->googleToken())->assertOk(), 'session');
 
-        $response->assertJsonPath('sign_in', 'google')->assertJsonPath('customer.id', $existing);
+        $response->assertJsonPath('sign_in', 'google')->assertJsonPath('customer.id', $existing)->assertJsonPath('created', false);
         $this->assertCount(1, $this->store->accounts);
         $this->assertSame(CustomerToken::SIGN_IN_GOOGLE, CustomerToken::sole()->sign_in);
 
@@ -144,6 +144,7 @@ class SocialSignInApiTest extends CustomerApiTestCase
         ])->assertOk(), 'session');
 
         $response->assertJsonPath('sign_in', 'apple')
+            ->assertJsonPath('created', true)
             ->assertJsonPath('customer.email', 'x7k2m9p4q1@privaterelay.appleid.com')
             ->assertJsonPath('customer.first_name', 'Sara');
 
@@ -151,7 +152,8 @@ class SocialSignInApiTest extends CustomerApiTestCase
         $this->customerApi('POST', 'social-login', ['provider' => 'apple', 'id_token' => $this->appleToken(), 'nonce' => 'raw-nonce-1'])
             ->assertOk()
             ->assertJsonPath('customer.id', $response->json('customer.id'))
-            ->assertJsonPath('customer.first_name', 'Sara');
+            ->assertJsonPath('customer.first_name', 'Sara')
+            ->assertJsonPath('created', false);
         $this->assertCount(1, $this->store->accounts);
     }
 

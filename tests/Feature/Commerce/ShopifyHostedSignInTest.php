@@ -131,6 +131,16 @@ class ShopifyHostedSignInTest extends TestCase
         $this->assertSame([AccountSession::HOSTED, self::CUSTOMER, 'access-1', 'refresh-1', 'shp_client_1'], [$session->kind, $session->customerId, $session->accessToken, $session->refreshToken, $session->clientId]);
     }
 
+    public function test_an_account_created_during_this_sign_in_is_new(): void
+    {
+        $this->answers['CustomerId'] = fn () => [200, ['data' => ['customer' => ['id' => self::CUSTOMER, 'creationDate' => now()->subMinutes(3)->toIso8601ZuluString()]]]];
+        $this->assertTrue($this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', str_repeat('v', 43), 'shop.1.yottocode://callback', 'nonce-1'))->created);
+
+        $this->answers['CustomerId'] = fn () => [200, ['data' => ['customer' => ['id' => self::CUSTOMER, 'creationDate' => '2025-03-01T10:00:00Z']]]];
+        $this->assertFalse($this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', str_repeat('v', 43), 'shop.1.yottocode://callback', 'nonce-1'))->created);
+        $this->assertStringContainsString('creationDate', $this->sent('CustomerId')[0]['query']);
+    }
+
     public function test_a_refused_code_or_another_nonce_signs_no_one_in(): void
     {
         $this->assertNull($this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', str_repeat('v', 43), 'shop.1.yottocode://callback', 'another-nonce')));

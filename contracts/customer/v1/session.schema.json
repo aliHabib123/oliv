@@ -4,13 +4,14 @@
   "title": "Customer session v1",
   "description": "Response of POST /v1/customer/signup (201), POST /v1/customer/login, POST /v1/customer/store-login, POST /v1/customer/social-login and POST /v1/customer/token/renew (200). token is opaque; the app sends it as X-Customer-Token until expires_at, renews it before then (the app renews 5 minutes ahead), and drops it on any 401 token_invalid. Renewing returns a new token and the old one stops working. sign_in says how the shopper signed in and is kept on renewal: password (email and password), store (the store's own sign-in page), google or apple. Only password sessions can change the email or password (profile/update) and need current_password to delete the account; the app hides those for the others. A store session lasts 30 days like the others; the server keeps the store's own short-lived token fresh.",
   "type": "object",
-  "required": ["ok", "token", "expires_at", "sign_in", "customer"],
+  "required": ["ok", "token", "expires_at", "sign_in", "created", "customer"],
   "additionalProperties": false,
   "properties": {
     "ok": { "const": true },
     "token": { "$ref": "common.schema.json#/$defs/customer_token" },
     "expires_at": { "$ref": "common.schema.json#/$defs/utc_datetime" },
     "sign_in": { "enum": ["password", "store", "google", "apple"] },
+    "created": { "type": "boolean", "description": "True when this sign-in created the shopper's account (signup; Google, Apple or the store's sign-in page for a new shopper): the app logs sign_up, else login. Always false on renew." },
     "customer": { "$ref": "common.schema.json#/$defs/customer" }
   }
 }

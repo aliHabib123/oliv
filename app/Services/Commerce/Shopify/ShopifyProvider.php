@@ -123,6 +123,9 @@ class ShopifyProvider implements CommerceProvider
      */
     public const SESSION_DAYS = 30;
 
+    /** Card 8.12: a store sign-in whose account is this young created it (the shopper signed up). */
+    private const NEW_ACCOUNT_MINUTES = 15;
+
     /** Card 8.12: a Shopify access token this close to expiry is refreshed before use. */
     private const ACCESS_TOKEN_MARGIN_SECONDS = 60;
 
@@ -625,11 +628,12 @@ class ShopifyProvider implements CommerceProvider
      */
     public function logInWithVerifiedEmail(VerifiedEmail $identity): CustomerAccess
     {
-        $customerId = $this->accounts->findOrCreate($identity);
+        [$customerId, $created] = $this->accounts->findOrCreate($identity);
 
         return new CustomerAccess(
             AccountSession::linked($customerId, $identity->email)->encode(),
             CarbonImmutable::now()->addDays(self::SESSION_DAYS)->startOfSecond(),
+            $created,
         );
     }
 
@@ -1426,21 +1430,24 @@ class ShopifyProvider implements CommerceProvider
     }
 
     /**
-     * Card 8.12: a session from Customer Account API tokens, for the customer they belong to.
+     * Card 8.12: a session from Customer Account API tokens, for the customer they belong to. Shopify
+     * creates the account on a shopper's first sign-in there, so an account created during this
+     * sign-in (within NEW_ACCOUNT_MINUTES) counts as new.
      *
      * @param  array{access_token: string, refresh_token: ?string, id_token: ?string, expires_in: int}  $tokens
      */
     private function hostedAccess(array $tokens, string $clientId): ?CustomerAccess
     {
-        $customerId = $this->accountApi->customerId($this->tenant, $tokens['access_token']);
+        $customer = $this->accountApi->customer($this->tenant, $tokens['access_token']);
 
-        if ($customerId === null) {
+        if ($customer === null) {
             return null;
         }
 
         return new CustomerAccess(
-            $this->hostedSession($customerId, $tokens, $clientId)->encode(),
+            $this->hostedSession($customer['id'], $tokens, $clientId)->encode(),
             CarbonImmutable::now()->addDays(self::SESSION_DAYS)->startOfSecond(),
+            $customer['created_at']?->isAfter(now()->subMinutes(self::NEW_ACCOUNT_MINUTES)) ?? false,
         );
     }
 

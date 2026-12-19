@@ -90,7 +90,7 @@ class StoreSignInApiTest extends CustomerApiTestCase
     public function test_the_code_signs_the_shopper_in_and_the_session_works_everywhere(): void
     {
         $response = $this->assertContract($this->customerApi('POST', 'store-login', $this->code())->assertOk(), 'session');
-        $response->assertJsonPath('sign_in', 'store')->assertJsonPath('customer.id', $this->customerId)->assertJsonPath('customer.first_name', 'Sara');
+        $response->assertJsonPath('sign_in', 'store')->assertJsonPath('created', false)->assertJsonPath('customer.id', $this->customerId)->assertJsonPath('customer.first_name', 'Sara');
         $token = $response->json('token');
 
         $record = CustomerToken::where('customer_id', $this->customerId)->sole();
@@ -104,7 +104,7 @@ class StoreSignInApiTest extends CustomerApiTestCase
 
         // Renewing gives a new token of ours and keeps sign_in, without spending the store's refresh token.
         $renewed = $this->assertContract($this->customerApi('POST', 'token/renew', token: $token)->assertOk(), 'session');
-        $renewed->assertJsonPath('sign_in', 'store');
+        $renewed->assertJsonPath('sign_in', 'store')->assertJsonPath('created', false);
         $this->customerApi('GET', 'profile', token: $token)->assertUnauthorized();
         $newRecord = CustomerToken::where('customer_id', $this->customerId)->whereNull('revoked_at')->sole();
         $this->assertArrayHasKey($newRecord->platform_token, $this->store->hostedSessions);
@@ -239,6 +239,14 @@ class StoreSignInApiTest extends CustomerApiTestCase
         app(CustomerSessions::class)->revokeAll($this->tenant, CustomerToken::whereNotNull('platform_token')->sole()->customer_id);
         $this->assertSame(0, CustomerToken::whereNotNull('platform_token')->count());
         $this->customerApi('GET', 'profile', token: $other)->assertUnauthorized();
+    }
+
+    public function test_a_first_sign_in_that_created_the_account_says_so(): void
+    {
+        $body = $this->code('code-new');
+        $this->store->hostedCodes['code-new']['created'] = true;
+
+        $this->assertContract($this->customerApi('POST', 'store-login', $body)->assertOk(), 'session')->assertJsonPath('created', true);
     }
 
     public function test_a_refused_code_is_invalid_credentials(): void

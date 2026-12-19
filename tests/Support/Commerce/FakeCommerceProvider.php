@@ -130,7 +130,7 @@ class FakeCommerceProvider implements CommerceProvider
     /**
      * Card 8.12 path 1: codes the store's sign-in page handed out, each usable once.
      *
-     * @var array<string, array{customer_id: string, client_id: string, verifier: string, redirect_uri: string, nonce: ?string}>
+     * @var array<string, array{customer_id: string, client_id: string, verifier: string, redirect_uri: string, nonce: ?string, created?: bool}>
      */
     public array $hostedCodes = [];
 
@@ -542,7 +542,10 @@ class FakeCommerceProvider implements CommerceProvider
             return null;
         }
 
-        return $this->hostedAccess($issued['customer_id']);
+        $access = $this->hostedAccess($issued['customer_id']);
+
+        // Like Shopify: the store's sign-in page creates the account on a first sign-in.
+        return new CustomerAccess($access->token, $access->expiresAt, $issued['created'] ?? false);
     }
 
     /** Like Shopify: the customer with that email, or a new one without a password. */
@@ -557,9 +560,10 @@ class FakeCommerceProvider implements CommerceProvider
             throw new AccountExistsException('A password account has this email.');
         }
 
+        $created = $id === null;
         $id ??= $this->seedCustomer($identity->email, '', ['first_name' => $identity->firstName, 'last_name' => $identity->lastName]);
 
-        return new CustomerAccess($this->sessionFor($id), CarbonImmutable::now()->addDays(30)->startOfSecond());
+        return new CustomerAccess($this->sessionFor($id), CarbonImmutable::now()->addDays(30)->startOfSecond(), $created);
     }
 
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess

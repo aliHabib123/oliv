@@ -57,16 +57,18 @@ final class AdminCustomerAccounts
 
     /**
      * The customer with this email (Shopify search, then an exact, case-insensitive match), or a new
-     * one with the names given. Returns the customer id.
+     * one with the names given. Returns the customer id and whether it was created now.
      *
      * An existing customer is only used when nobody holds a password for it (DISABLED, INVITED or
      * DECLINED: created by an order or by staff, or never activated). An ENABLED account has a
      * password, and someone may have signed it up with the shopper's email first: it signs in with
      * that password only.
      *
+     * @return array{0: string, 1: bool}
+     *
      * @throws AccountExistsException
      */
-    public function findOrCreate(VerifiedEmail $identity): string
+    public function findOrCreate(VerifiedEmail $identity): array
     {
         $email = mb_strtolower(trim($identity->email));
         $nodes = $this->query(AdminCustomerQueries::FIND_BY_EMAIL, ['query' => 'email:"'.addcslashes($email, '"\\').'"'])['customers']['nodes'] ?? [];
@@ -77,7 +79,7 @@ final class AdminCustomerAccounts
                     throw new AccountExistsException('A password account has this email.');
                 }
 
-                return $node['id'];
+                return [$node['id'], false];
             }
         }
 
@@ -89,7 +91,7 @@ final class AdminCustomerAccounts
 
         $this->throwErrors($payload['userErrors'] ?? [], 'email');
 
-        return $payload['customer']['id'] ?? throw new CommerceException('The store did not create the customer.');
+        return [$payload['customer']['id'] ?? throw new CommerceException('The store did not create the customer.'), true];
     }
 
     /** Null when the customer no longer exists. */

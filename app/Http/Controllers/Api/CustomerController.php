@@ -714,6 +714,7 @@ class CustomerController extends Controller
             'token' => $token,
             'expires_at' => self::utc($record),
             'sign_in' => $record->sign_in,
+            'created' => $status === 201 || $access->created,
             'customer' => $this->payload($tenant)->customer($customer),
         ], $status);
     }

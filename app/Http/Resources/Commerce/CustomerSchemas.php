@@ -49,6 +49,7 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'token', type: 'string', description: 'Send as X-Customer-Token; renew before expires_at'),
     new OA\Property(property: 'expires_at', type: 'string', format: 'date-time'),
     new OA\Property(property: 'sign_in', type: 'string', enum: ['password', 'store', 'google', 'apple'], description: 'How the shopper signed in; only password sessions can change the email or password'),
+    new OA\Property(property: 'created', type: 'boolean', description: 'The account was created by this sign-in (sign-up), e.g. to log sign_up rather than login'),
     new OA\Property(property: 'customer', ref: '#/components/schemas/Customer'),
 ])]
 #[OA\Schema(schema: 'CustomerSignInOptions', properties: [

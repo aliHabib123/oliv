@@ -19,6 +19,7 @@ class CustomerAuthApiTest extends CustomerApiTestCase
         ])->assertCreated(), 'session');
 
         $response->assertJsonPath('customer.email', 'sara.ali@example.com')
+            ->assertJsonPath('created', true)
             ->assertJsonPath('customer.phone', '+971501234567')
             ->assertJsonPath('customer.accepts_marketing', true)
             ->assertJsonPath('customer.default_address', null);
@@ -60,6 +61,7 @@ class CustomerAuthApiTest extends CustomerApiTestCase
         $this->store->seedCustomer('sara.ali@example.com', 'secret-pass');
 
         $response = $this->assertContract($this->customerApi('POST', 'login', ['email' => ' SARA.ALI@example.com ', 'password' => 'secret-pass'])->assertOk(), 'session');
+        $response->assertJsonPath('created', false);
 
         $this->assertSame(1, CustomerToken::where('tenant_id', $this->tenant->id)->count());
         $this->customerApi('GET', 'profile', token: $response->json('token'))->assertOk();
