@@ -580,10 +580,10 @@ Ali: some clients want their own Shopify checkout in a web view; the shopper mus
 - [ ] Tests for every trigger, quiet hours, frequency cap, cancel on order
 
 **8.17 Compact section editing `[Portal]`** — Ali, 19 Dec (screenshot: the Schedule box and fields inside a section are still too big)
-- [ ] Inside every section (Home, landing pages, presets), the schedule is one compact line ("Shown: always · Change") that opens two small date fields inline; the long help paragraph becomes a one-line hint ("Times in Dubai (GMT+4)"); no boxed fieldset
-- [ ] The "Show on the home screen" toggle inside the section is removed (the row's eye already does it), or reduced to the eye only, with one source of truth
-- [ ] Section fields use the compact size from 8.5 (smaller labels, inputs and gaps); repeaters inside sections (messages, slides, banners) are compact rows like the section rows (title, delete, open), one open at a time
-- [ ] Tests: schedule still saved/published the same; visibility toggled from the row only; screenshots before/after at 1440
+- [x] Inside every section (Home, landing pages, presets), the schedule is one compact line ("Shown: always · Change") that opens two small date fields inline; the long help paragraph becomes a one-line hint ("Times in Dubai (GMT+4)"); no boxed fieldset
+- [x] The "Show on the home screen" toggle inside the section is removed (the row's eye already does it), or reduced to the eye only, with one source of truth
+- [x] Section fields use the compact size from 8.5 (smaller labels, inputs and gaps); repeaters inside sections (messages, slides, banners) are compact rows like the section rows (title, delete, open), one open at a time
+- [x] Tests: schedule still saved/published the same; visibility toggled from the row only; screenshots before/after at 1440
 
 ### Phase M8 · App follows the new setup `[Mobile]`
 Same rule as above: no shopper-facing portal change ships without the app showing it. Map: 8.4/8.6 → served theme and Home (already read by the app, check goldens); 8.7/8.8 → M8.1; 8.10 → M8.6; 8.11 → M8.2; 8.12 → M8.3; 8.13 → M8.4; 8.14 → M8.7; 8.15 → M8.5; 8.9 → M8.8.
