@@ -100,9 +100,9 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.4 | Portal | merged | main | oliv | On main (19 Dec, c2b9d04, e524d61 + notes). QA PASS (2667 pass). Shared `<x-template-picker>` (sign-up + Branding), `TemplateCatalog`, staff Industries page, max 3 active templates per industry. Deploy: migrate (industry fields + best_for). 🔑 Check wording of industry examples / Best for lines; supply industry images if wanted (icons for now). Details: card-notes/8.4.md |
 | 8.6 | Portal | merged | main | oliv | On main (19 Dec, da8cd9c, 4313a03, 459654f, 677d6fc). QA FAIL ×2 → fixed → PASS (2692 pass). One live Branding phone (wizard + /admin/branding) matching the app: Home header, Sign in (logo, untinted), Product, Cart, App icon/splash; Fashion and Grocery screens; client language + RTL + currency. Details: card-notes/8.6.md |
 | 8.7 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; oliv 418d1a0, cf597c2, 1b029ef; app 1a712bd, a33a3b8). QA PASS (2729 pass; app contract 216). `/v1/home` serves `home_layout` (single / per_category); "Top-level categories" + layout choice on wizard and Store details; default stored as null. Deploy: migrate (2 migrations). App fallback for unknown values → M8.1. Details: card-notes/8.7.md |
-| 8.8 | Portal | in-progress | main | oliv + yottocode-app | Needs 8.5, 8.7. |
-| M8.1 | Mobile | todo | main | yottocode-app | Needs 8.8. |
-| 8.9 | Portal | todo | main | oliv | Needs 8.5. |
+| 8.8 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; eed3ce5, 812fb36, 9b1595f, eb61df8, 3b6f6d5; app 7aba2f1). QA FAIL ×2 → fixed (2774 pass; Home suites 235 pass after the last fix). Editor follows one Home / tabs (names from categories, gid-first matching), switching keeps drafts, `published_home_layout_mode` pins what shoppers get until the new layout has content; builder rows + gallery + Move up/down; empty state. Deploy: migrate (2027_01_01). Details: card-notes/8.8.md |
+| M8.1 | Mobile | in-progress | main | yottocode-app | Needs 8.8. |
+| 8.9 | Portal | in-progress | main | oliv | Needs 8.5. |
 | 8.10 | Portal | todo | main | oliv | Needs 8.5. Pulls in B6. |
 | 8.11 | Portal | todo | main | oliv + yottocode-app | |
 | M8.2 | Mobile | todo | main | yottocode-app | Needs 8.11. |
@@ -414,3 +414,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 12:00 · 8.7 · home_layout contract (both repos), Top-level categories naming + examples, one-Home-or-tabs choice with live phone; QA PASS + follow-up (hint, Arabic tiles, setup rule, default as null) → merged · 418d1a0, cf597c2, 1b029ef; app 1a712bd, a33a3b8
 2026-12-19 12:40 · 8.14, M8.7 · put on hold by Ali (wishlist sync + guest wishlist); existing wishlist unchanged
 2026-12-19 12:50 · 8.13, M8.4 · put on hold by Ali (Shopify checkout in the app); in-app checkout unchanged
+2026-12-19 14:00 · 8.8 · Home editor follows the layout choice, draft switching with a publish pin, builder (rows, gallery, move up/down), empty state; QA FAIL ×2 (hidden tabs, gid matching, keyboard; then un-hiding migration) → fixed → merged · eed3ce5, 812fb36, 9b1595f, eb61df8, 3b6f6d5

@@ -521,11 +521,11 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [x] Tests: choice saved and served, default per industry, phone preview data
 
 **8.8 Home screen editor: one Home or tabs, and an easier builder `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5, 8.7; app side M8.1
-- [ ] The editor follows the 8.7 choice: one Home shows no tab bar; per-category shows one tab per top-level category (named after the category, not Shopify collection handles like "Automated Collection" or "Hydrogen"), each with a status badge
-- [ ] Switching later (from the editor, with a clear dialog): **tabs → one Home** asks which tab to keep as the Home; the others are kept as drafts (not deleted) and come back if the client switches again. **One Home → tabs** asks, per new tab, "Copy your current Home" or "Start from the template"; nothing is published until the client publishes
-- [ ] Builder: sections as compact rows (icon, name, one-line summary, visibility eye, drag handle) in the left panel; Add section opens a gallery with a small picture of each section type, grouped (Banners, Products, Categories, Text); editing a section opens its fields in place; the phone (8.5) shows the whole Home and scrolls to the section being edited; schedule ("Preview at") moves into a small control above the phone
-- [ ] Empty state: a new tab offers "Start from template" or "Add your first section", never a blank page
-- [ ] Tests: switch both ways keeps drafts, copy vs template, publish per tab, section add/reorder/hide
+- [x] The editor follows the 8.7 choice: one Home shows no tab bar; per-category shows one tab per top-level category (named after the category, not Shopify collection handles like "Automated Collection" or "Hydrogen"), each with a status badge
+- [x] Switching later (from the editor, with a clear dialog): **tabs → one Home** asks which tab to keep as the Home; the others are kept as drafts (not deleted) and come back if the client switches again. **One Home → tabs** asks, per new tab, "Copy your current Home" or "Start from the template"; nothing is published until the client publishes
+- [x] Builder: sections as compact rows (icon, name, one-line summary, visibility eye, drag handle) in the left panel; Add section opens a gallery with a small picture of each section type, grouped (Banners, Products, Categories, Text); editing a section opens its fields in place; the phone (8.5) shows the whole Home and scrolls to the section being edited; schedule ("Preview at") is a small control under the phone (8.5)
+- [x] Empty state: a new tab offers "Start from template" or "Add your first section", never a blank page
+- [x] Tests: switch both ways keeps drafts, copy vs template, publish per tab, section add/reorder/hide
 
 **8.9 Welcome screens and landing pages on the new layout `[Portal]`** — Ali, 19 Dec; needs 8.5
 - [ ] Welcome screens: layout cards compact (smaller, one row), fields grouped per slide in collapsible panels, slides sortable by drag, the fixed phone (8.5) shows the slide being edited (6.15) and is never cut off
