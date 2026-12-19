@@ -23,6 +23,7 @@ use App\Services\StoreListing\StoreListings;
 use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -576,26 +577,75 @@ class StoreListingTest extends TestCase
         $this->assertStringContainsString('Category: (empty: YottoCode writes it)', $text);
     }
 
-    public function test_staff_download_the_pictures_as_a_zip(): void
+    /** @return array<string, string> entry name => contents */
+    private function zipEntries(string $path): array
     {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $entries = [];
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entries[$zip->getNameIndex($i)] = (string) $zip->getFromIndex($i);
+        }
+
+        $zip->close();
+        ksort($entries);
+
+        return $entries;
+    }
+
+    public function test_staff_download_the_pictures_as_fastlane_folders(): void
+    {
+        $first = $this->asset();
         $this->asset();
-        $this->asset();
+        StoreListingAssets::add($this->tenant, StoreAssetKind::Iphone65, [self::png(1242, 2688)]);
+        StoreListingAssets::add($this->tenant, StoreAssetKind::Ipad13, [self::png(2048, 2732)]);
+        StoreListingAssets::add($this->tenant, StoreAssetKind::AndroidPhone, [self::png(1080, 1920), self::jpeg(1080, 1920)]);
         StoreListingAssets::add($this->tenant, StoreAssetKind::FeatureGraphic, [self::png(1024, 500)]);
         $this->actingAs($this->makeStaff());
 
         $response = $this->get(route('store-listing.zip', ['tenant' => $this->tenant->id]))->assertOk()->assertDownload('acme-store-pictures.zip');
+        $entries = $this->zipEntries($response->baseResponse->getFile()->getPathname());
 
-        $zip = new ZipArchive;
-        $this->assertTrue($zip->open($response->baseResponse->getFile()->getPathname()));
-        $names = [];
+        $this->assertSame([
+            'metadata/android/en-US/images/featureGraphic.png',
+            'metadata/android/en-US/images/phoneScreenshots/01.png',
+            'metadata/android/en-US/images/phoneScreenshots/02.jpg',
+            'screenshots/en-US/APP_IPAD_PRO_3GEN_129_01.png',
+            'screenshots/en-US/APP_IPHONE_65_01.png',
+            'screenshots/en-US/APP_IPHONE_67_01.png',
+            'screenshots/en-US/APP_IPHONE_67_02.png',
+        ], array_keys($entries));
+        // The files themselves, byte for byte, in their order.
+        $this->assertSame(Storage::disk('local')->get($first->path), $entries['screenshots/en-US/APP_IPHONE_67_01.png']);
+    }
 
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $names[] = $zip->getNameIndex($i);
-        }
+    public function test_the_zip_uses_the_default_languages_locale_per_store(): void
+    {
+        $this->tenant->forceFill(['default_language' => 'ar'])->save();
+        $this->asset();
+        StoreListingAssets::add($this->tenant, StoreAssetKind::AndroidPhone, [self::png(1080, 1920)]);
+        $this->actingAs($this->makeStaff());
 
-        sort($names);
-        $this->assertSame(['app-store/iphone-6.9/01.png', 'app-store/iphone-6.9/02.png', 'google-play/feature-graphic/feature-graphic.png'], $names);
-        $zip->close();
+        $response = $this->get(route('store-listing.zip', ['tenant' => $this->tenant->id]))->assertOk();
+
+        $this->assertSame(
+            ['metadata/android/ar/images/phoneScreenshots/01.png', 'screenshots/ar-SA/APP_IPHONE_67_01.png'],
+            array_keys($this->zipEntries($response->baseResponse->getFile()->getPathname())),
+        );
+    }
+
+    public function test_the_page_reads_the_pictures_once_per_render(): void
+    {
+        $this->asset();
+        $this->actingAs($this->owner);
+        $component = Livewire::test(StoreListingPage::class);
+
+        DB::enableQueryLog();
+        $component->call('$refresh');
+        $reads = array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'from "store_listing_assets"'));
+
+        $this->assertCount(1, $reads);
     }
 
     public function test_no_pictures_no_zip(): void

@@ -256,7 +256,7 @@ class StoreListing extends Page implements EditsOneLanguageAtATime, HasForms
                 ->key('assets-'.$kind->value)
                 ->viewData(fn (): array => [
                     'kind' => $kind,
-                    'assets' => StoreListingAssets::byKind($this->tenant())[$kind->value],
+                    'assets' => $this->assetsByKind()[$kind->value],
                     'removable' => true,
                 ]),
             FileUpload::make('uploads.'.$kind->value)
@@ -269,6 +269,20 @@ class StoreListing extends Page implements EditsOneLanguageAtATime, HasForms
                 ->rule(new StoreListingImage($kind))
                 ->storeFiles(false),
         ])->key('asset-group-'.$kind->value);
+    }
+
+    /**
+     * The client's pictures by kind, read once per request (the five picture rows share it); forgotten
+     * when pictures are added or removed.
+     *
+     * @var array<string, list<StoreListingAsset>>|null
+     */
+    private ?array $assetsByKind = null;
+
+    /** @return array<string, list<StoreListingAsset>> */
+    private function assetsByKind(): array
+    {
+        return $this->assetsByKind ??= StoreListingAssets::byKind($this->tenant());
     }
 
     /** @return array{at: string, by: ?string}|null */
@@ -327,6 +341,7 @@ class StoreListing extends Page implements EditsOneLanguageAtATime, HasForms
         }
 
         if ($added > 0) {
+            $this->assetsByKind = null;
             $service->touched($tenant, auth()->user());
         }
 
@@ -352,6 +367,7 @@ class StoreListing extends Page implements EditsOneLanguageAtATime, HasForms
         }
 
         StoreListingAssets::remove($asset);
+        $this->assetsByKind = null;
         app(StoreListings::class)->touched($tenant, auth()->user());
 
         Notification::make()->success()->title('Picture removed')->send();

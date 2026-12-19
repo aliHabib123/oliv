@@ -187,8 +187,10 @@ class StoreListingExport
     }
 
     /**
-     * A zip of the client's pictures in a folder per store and device size; null when there are none.
-     * The caller deletes the file.
+     * A zip of the client's pictures laid out as fastlane's folders (StoreAssetKind::fastlanePath()),
+     * in the client's default language's locale for each store; null when there are none. Files are
+     * added from the disk, not read into memory, so a full listing stays small in memory. The caller
+     * deletes the file.
      */
     public function zip(Tenant $tenant): ?string
     {
@@ -198,18 +200,20 @@ class StoreListingExport
             return null;
         }
 
+        $default = $tenant->defaultLanguage();
         $path = tempnam(sys_get_temp_dir(), 'store-listing-');
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
         $disk = Storage::disk(StoreListingAssets::DISK);
 
         foreach ($byKind as $kind => $assets) {
-            foreach ($assets as $index => $asset) {
+            $kind = StoreAssetKind::from($kind);
+            $locale = $kind->isApple() ? self::appleLocale($default) : self::googleLocale($default);
+            $number = 0;
+
+            foreach ($assets as $asset) {
                 if ($disk->exists($asset->path)) {
-                    $name = StoreAssetKind::from($kind) === StoreAssetKind::FeatureGraphic
-                        ? 'feature-graphic'
-                        : sprintf('%02d', $index + 1);
-                    $zip->addFromString(StoreAssetKind::from($kind)->folder().'/'.$name.'.'.$asset->extension(), (string) $disk->get($asset->path));
+                    $zip->addFile($disk->path($asset->path), $kind->fastlanePath(++$number, $locale, $asset->extension()));
                 }
             }
         }

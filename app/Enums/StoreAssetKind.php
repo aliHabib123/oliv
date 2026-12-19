@@ -124,15 +124,31 @@ enum StoreAssetKind: string
         return null;
     }
 
-    /** The folder the zip download puts this kind in. */
-    public function folder(): string
+    /**
+     * Where the zip download puts the $number-th picture of this kind (from 1), laid out as fastlane
+     * expects: deliver's screenshots/<locale>/ for the App Store, each file prefixed with App Store
+     * Connect's display type (deliver reads the device from the size; the prefix keeps the sizes
+     * apart and in order), and supply's metadata/android/<locale>/images/ for Google Play.
+     */
+    public function fastlanePath(int $number, string $locale, string $extension): string
+    {
+        $nn = sprintf('%02d', $number);
+
+        return match ($this) {
+            self::Iphone69, self::Iphone65, self::Ipad13 => "screenshots/{$locale}/{$this->appleDisplayType()}_{$nn}.{$extension}",
+            self::AndroidPhone => "metadata/android/{$locale}/images/phoneScreenshots/{$nn}.{$extension}",
+            self::FeatureGraphic => "metadata/android/{$locale}/images/featureGraphic.{$extension}",
+        };
+    }
+
+    /** App Store Connect's screenshot display type (6.9" iPhones share the 6.7" slot, 13" iPads the 12.9" one). */
+    public function appleDisplayType(): ?string
     {
         return match ($this) {
-            self::Iphone69 => 'app-store/iphone-6.9',
-            self::Iphone65 => 'app-store/iphone-6.5',
-            self::Ipad13 => 'app-store/ipad-13',
-            self::AndroidPhone => 'google-play/phone',
-            self::FeatureGraphic => 'google-play/feature-graphic',
+            self::Iphone69 => 'APP_IPHONE_67',
+            self::Iphone65 => 'APP_IPHONE_65',
+            self::Ipad13 => 'APP_IPAD_PRO_3GEN_129',
+            default => null,
         };
     }
 }
