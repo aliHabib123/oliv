@@ -540,8 +540,8 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 **8.10 Push notifications and in-app messages made friendly `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5; pulls in B6
 - [x] Push: audience as clear choices (Everyone, Shoppers signed in, One customer, by language) with an estimated device count; title and message with character counters; "When tapped, open" as a picker (product, collection, category, landing page, screen, web link) that writes `data.link` — the Custom Data JSON field is removed for clients (staff keep an advanced field); Send now or Schedule; Send a test to my device
 - [x] Push preview on the fixed phone: iOS lock-screen banner and Android notification, switchable; sent history with delivered/opened counts where Firebase gives them
-- [ ] In-app messages: plain page title "In-app messages", type cards with a short explanation each (Top banner, Pop-up, Bottom sheet, Full screen), fields in the order they show, image crop at the right ratio, button with "When tapped, open" picker (same as push), audience and dates, preview with the client's branding (not the default purple)
-- [ ] Tests for link picker payloads, audience counts, schedule
+- [x] In-app messages: plain page title "In-app messages", type cards with a short explanation each (Top banner, Pop-up, Bottom sheet, Full screen), fields in the order they show, image crop at the right ratio, button with "When tapped, open" picker (same as push), audience and dates, preview with the client's branding (not the default purple)
+- [x] Tests for link picker payloads, audience counts, schedule
 
 **8.11 Analytics `[Portal]` `[API]`** — Ali, 19 Dec; app side M8.2
 - [x] Best practice for apps: **Google Analytics 4 through Firebase Analytics**, using the client's Firebase project already set up for push (3.20). An Analytics section (Setup checklist, before-publish) with on/off, a guide to link the Firebase project to a GA4 property, and the GA4 property id shown for reference
