@@ -11,7 +11,6 @@ use App\Jobs\ResetClientStore;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\AppStatusChanger;
 use App\Support\Onboarding\OnboardingLink;
 use Filament\Actions\Exceptions\ActionNotResolvableException;
 use Filament\Actions\Testing\TestAction;
@@ -22,6 +21,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\MovesAppToStore;
 use Tests\TestCase;
 
 /**
@@ -32,6 +32,7 @@ use Tests\TestCase;
 class StoreResetPortalTest extends TestCase
 {
     use MakesPortalUsers;
+    use MovesAppToStore;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -87,7 +88,7 @@ class StoreResetPortalTest extends TestCase
 
     private function goLive(): void
     {
-        app(AppStatusChanger::class)->change($this->tenant, AppStatus::Live);
+        $this->moveToStore($this->tenant, AppStatus::Live);
         $this->tenant->refresh();
     }
 

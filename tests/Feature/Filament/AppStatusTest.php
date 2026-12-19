@@ -112,7 +112,7 @@ class AppStatusTest extends TestCase
     {
         Queue::fake();
 
-        app(AppStatusChanger::class)->change($this->tenant, AppStatus::InReview);
+        app(AppStatusChanger::class)->change($this->tenant, AppStatus::Reviewing);
 
         Queue::assertPushed(SendQueuedNotifications::class, fn (SendQueuedNotifications $job): bool => $job->notification instanceof AppStatusChanged
             && $job->notifiables->first()->is($this->owner));
@@ -163,7 +163,7 @@ class AppStatusTest extends TestCase
         // A new reason is news for the client; moving on drops the reason.
         $this->assertTrue(app(AppStatusChanger::class)->change($this->tenant->fresh(), AppStatus::NeedsAction, 'Accept the Google Play invite.'));
         Notification::assertSentToTimes($this->owner, AppStatusChanged::class, 2);
-        app(AppStatusChanger::class)->change($this->tenant->fresh(), AppStatus::InReview, 'ignored');
+        app(AppStatusChanger::class)->change($this->tenant->fresh(), AppStatus::Building, 'ignored');
         $this->assertNull($this->tenant->fresh()->app_status_reason);
     }
 

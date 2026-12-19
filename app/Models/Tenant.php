@@ -288,6 +288,17 @@ class Tenant extends Model
     }
 
     /**
+     * Card 10.4: the client is still on its first setup: every platform at Setting up and never
+     * submitted. Only then do Setup's steps wait for each other and the portal lock (SetupLock); a
+     * platform sent back to Setting up later doesn't lock it again.
+     */
+    public function inFirstSetup(): bool
+    {
+        return $this->platformsSettingUp() === array_values(AppPlatform::cases())
+            && ! AppSubmission::where('tenant_id', $this->id)->exists();
+    }
+
+    /**
      * Card 10.4: the platforms at Setting up, which "Submit my app" sends to YottoCode.
      *
      * @return list<AppPlatform>

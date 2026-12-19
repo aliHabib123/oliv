@@ -35,6 +35,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Feature\AppAssets\AppAssetsSettingsTest;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\MovesAppToStore;
 use Tests\TestCase;
 
 /**
@@ -45,6 +46,7 @@ use Tests\TestCase;
 class MessagesTest extends TestCase
 {
     use MakesPortalUsers;
+    use MovesAppToStore;
     use RefreshDatabase;
 
     private const PDF = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
@@ -413,7 +415,7 @@ class MessagesTest extends TestCase
         $changer->change($this->tenant, AppStatus::Building);
 
         $request = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Confirm your app name.');
-        $changer->change($this->tenant->fresh(), AppStatus::Live, platforms: [AppPlatform::Ios]);
+        $this->moveToStore($this->tenant->fresh(), AppStatus::Live, [AppPlatform::Ios]);
 
         $this->staffPage()
             ->callAction(TestAction::make('cancelRequest')->arguments(['request' => $request->id]))

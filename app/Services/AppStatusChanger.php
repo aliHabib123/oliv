@@ -27,6 +27,9 @@ use InvalidArgumentException;
  */
 class AppStatusChanger
 {
+    /** In the store or on its way there: reached only after the client approved the test version. */
+    public const IN_STORE = [AppStatus::StoreSubmitted, AppStatus::InReview, AppStatus::Live];
+
     /**
      * @param  string|null  $reason  required for Needs your action (what the client must do) and Rejected (the store's reason); dropped otherwise
      * @param  list<AppPlatform>|null  $platforms  the platforms to move; null: both
@@ -62,20 +65,21 @@ class AppStatusChanger
         }
 
         $changed = DB::transaction(function () use ($tenant, $status, $reason, $platforms, $note, $testLink, $by): array {
-            // Ali, card 10.4: a platform goes to the store only with the client's approval of its latest test version.
-            if ($status === AppStatus::StoreSubmitted) {
-                foreach ($platforms as $platform) {
-                    if (! self::latestTestVersionApproved($tenant, $platform)) {
-                        throw new InvalidArgumentException("{$platform->label('en')} can't be submitted to the store before the client approves its test version. Set Test version ready with the link, or ask them in Messages.");
-                    }
-                }
-            }
-
             // One change at a time per client: the overall status is worked out from what is saved
             // now, never from the caller's copy, which may be older.
             $locked = $this->lock($tenant);
             $current = $locked->platforms();
             $changed = [];
+
+            // Ali, card 10.4: a platform goes to the store (or further) only with the client's
+            // approval of its latest test version, unless it is already in the store.
+            if (in_array($status, self::IN_STORE, true)) {
+                foreach ($platforms as $platform) {
+                    if (! in_array($current[$platform->value]->status, self::IN_STORE, true) && ! self::latestTestVersionApproved($locked, $platform)) {
+                        throw new InvalidArgumentException("{$platform->label('en')} can't go to the store before the client approves its test version. Set Test version ready with the link, or ask them in Messages.");
+                    }
+                }
+            }
 
             foreach ($platforms as $platform) {
                 $row = $current[$platform->value];
@@ -202,13 +206,16 @@ class AppStatusChanger
         DB::afterCommit(fn () => Cache::forget(StaffOverview::ATTENTION_KEY));
     }
 
-    /** The platform's latest test version (Test version ready) was approved by the client (Approved by you). */
+    /**
+     * The platform's latest test version (Test version ready) was approved by the client (Approved
+     * by you), and the platform hasn't been back to Setting up since (sent back, or a store reset).
+     */
     public static function latestTestVersionApproved(Tenant $tenant, AppPlatform $platform): bool
     {
         $latest = AppStatusEvent::where('tenant_id', $tenant->id)
             ->where('platform', $platform->value)
             ->where('kind', AppStatusEvent::KIND_STATUS)
-            ->whereIn('status', [AppStatus::TestReady->value, AppStatus::Approved->value])
+            ->whereIn('status', [AppStatus::TestReady->value, AppStatus::Approved->value, AppStatus::SettingUp->value])
             ->latest('id')
             ->first();
 

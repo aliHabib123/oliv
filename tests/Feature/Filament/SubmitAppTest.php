@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\CompletesSetup;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\MovesAppToStore;
 use Tests\TestCase;
 
 /**
@@ -40,6 +41,7 @@ class SubmitAppTest extends TestCase
 {
     use CompletesSetup;
     use MakesPortalUsers;
+    use MovesAppToStore;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -267,7 +269,7 @@ class SubmitAppTest extends TestCase
         $this->submit();
         $this->assertSame(2, AppSubmission::count());
 
-        app(AppStatusChanger::class)->change($this->tenant->fresh(), AppStatus::Live);
+        $this->moveToStore($this->tenant->fresh(), AppStatus::Live);
         $this->assertNull(AppSubmission::openFor($this->tenant->id));
     }
 

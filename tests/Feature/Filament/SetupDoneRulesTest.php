@@ -12,7 +12,6 @@ use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\AppStatusChanger;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +22,7 @@ use Livewire\Livewire;
 use Tests\Feature\AppAssets\AppAssetsSettingsTest;
 use Tests\Feature\Filament\Concerns\CompletesSetup;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\MovesAppToStore;
 use Tests\TestCase;
 
 /**
@@ -34,6 +34,7 @@ class SetupDoneRulesTest extends TestCase
 {
     use CompletesSetup;
     use MakesPortalUsers;
+    use MovesAppToStore;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -319,7 +320,7 @@ class SetupDoneRulesTest extends TestCase
 
     public function test_the_checklist_is_hidden_once_the_app_is_live(): void
     {
-        app(AppStatusChanger::class)->change($this->tenant, AppStatus::Live);
+        $this->moveToStore($this->tenant, AppStatus::Live);
         $this->actingAs($this->owner);
 
         $this->get('/admin')->assertOk()->assertSee('Your app')->assertDontSee('steps done');

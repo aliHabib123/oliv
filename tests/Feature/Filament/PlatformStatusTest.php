@@ -9,6 +9,7 @@ use App\Filament\Resources\TenantResource;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Filament\Schemas\StoreReset;
 use App\Filament\Widgets\ClientAppStatus;
+use App\Filament\Widgets\ClientSetupAttention;
 use App\Models\AppPlatformStatus;
 use App\Models\AppStatusEvent;
 use App\Models\AppSubmission;
@@ -19,6 +20,9 @@ use App\Notifications\StaffEmail;
 use App\Services\AppStatusChanger;
 use App\Services\AppSubmitter;
 use App\Services\ClientStoreReset;
+use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupLock;
+use App\Services\Setup\SetupStatus;
 use App\Services\TestFeedbackRefused;
 use App\Services\TestVersionFeedback;
 use Filament\Actions\Testing\TestAction;
@@ -33,6 +37,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\CompletesSetup;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\MovesAppToStore;
 use Tests\TestCase;
 
 /**
@@ -45,6 +50,7 @@ class PlatformStatusTest extends TestCase
 {
     use CompletesSetup;
     use MakesPortalUsers;
+    use MovesAppToStore;
     use RefreshDatabase;
 
     private const TEST_LINK = 'https://testflight.apple.com/join/abc123';
@@ -406,10 +412,10 @@ class PlatformStatusTest extends TestCase
         $this->completeSetup($this->tenant);
         app(AppSubmitter::class)->submit($this->tenant->fresh(), $this->owner);
 
-        $this->changer()->change($this->tenant->fresh(), AppStatus::Live, platforms: [AppPlatform::Ios]);
+        $this->moveToStore($this->tenant->fresh(), AppStatus::Live, [AppPlatform::Ios]);
         $this->assertNotNull(AppSubmission::openFor($this->tenant->id), 'Android is still on its way');
 
-        $this->changer()->change($this->tenant->fresh(), AppStatus::Live, platforms: [AppPlatform::Android]);
+        $this->moveToStore($this->tenant->fresh(), AppStatus::Live, [AppPlatform::Android]);
         $this->assertNull(AppSubmission::openFor($this->tenant->id));
         $this->assertSame(AppStatus::Live, $this->tenant->fresh()->appStatus());
     }
@@ -430,8 +436,8 @@ class PlatformStatusTest extends TestCase
 
     public function test_the_owner_cannot_reset_the_store_once_one_platform_is_live(): void
     {
-        $this->changer()->change($this->tenant, AppStatus::Live, platforms: [AppPlatform::Ios]);
-        $this->changer()->change($this->tenant->fresh(), AppStatus::InReview, platforms: [AppPlatform::Android]);
+        $this->moveToStore($this->tenant, AppStatus::Live, [AppPlatform::Ios]);
+        $this->moveToStore($this->tenant->fresh(), AppStatus::InReview, [AppPlatform::Android]);
         $tenant = $this->tenant->fresh();
 
         $this->assertSame(AppStatus::InReview, $tenant->appStatus(), 'overall is not Live');
@@ -541,5 +547,73 @@ class PlatformStatusTest extends TestCase
         Livewire::test(ClientAppStatus::class)
             ->assertSeeHtml('aria-label="Approve the iOS test version"')
             ->assertSeeHtml('aria-label="Report a problem with the iOS test version"');
+    }
+
+    // ---- Re-review follow-ups ----
+
+    public function test_no_platform_skips_the_clients_approval_on_its_way_to_the_store(): void
+    {
+        $this->changer()->change($this->tenant, AppStatus::Building, platforms: [AppPlatform::Ios]);
+        $this->markTestReady(AppPlatform::Android);
+
+        foreach ([[AppPlatform::Ios, AppStatus::Live], [AppPlatform::Ios, AppStatus::InReview], [AppPlatform::Android, AppStatus::InReview], [AppPlatform::Android, AppStatus::Live]] as [$platform, $status]) {
+            try {
+                $this->changer()->change($this->tenant->fresh(), $status, platforms: [$platform]);
+                $this->fail("{$platform->value} jumped to {$status->value} without approval.");
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('before the client approves its test version', $e->getMessage());
+            }
+        }
+
+        app(TestVersionFeedback::class)->approve($this->tenant->fresh(), AppPlatform::Android, $this->owner);
+        $this->assertTrue($this->changer()->change($this->tenant->fresh(), AppStatus::InReview, platforms: [AppPlatform::Android]));
+        // Already in the store: moving on needs nothing more.
+        $this->assertTrue($this->changer()->change($this->tenant->fresh(), AppStatus::Live, platforms: [AppPlatform::Android]));
+    }
+
+    public function test_back_to_setting_up_or_a_store_reset_needs_a_new_approval(): void
+    {
+        $this->markTestReady();
+        app(TestVersionFeedback::class)->approve($this->tenant->fresh(), AppPlatform::Ios, $this->owner);
+        $this->assertTrue(AppStatusChanger::latestTestVersionApproved($this->tenant, AppPlatform::Ios));
+
+        $this->changer()->restart($this->tenant->fresh());
+        $this->assertFalse(AppStatusChanger::latestTestVersionApproved($this->tenant, AppPlatform::Ios));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->changer()->change($this->tenant->fresh(), AppStatus::StoreSubmitted, platforms: [AppPlatform::Ios]);
+    }
+
+    public function test_a_platform_sent_back_to_setting_up_never_locks_the_portal_again(): void
+    {
+        $this->completeSetup($this->tenant);
+        $this->actingAs($this->owner);
+        $this->assertTrue($this->tenant->fresh()->inFirstSetup());
+
+        app(AppSubmitter::class)->submit($this->tenant->fresh(), $this->owner);
+        $this->moveToStore($this->tenant->fresh(), AppStatus::Live, [AppPlatform::Ios]);
+        $this->changer()->change($this->tenant->fresh(), AppStatus::SettingUp, platforms: [AppPlatform::Android]);
+        // A critical step breaks: the store is disconnected.
+        $this->tenant->update(['shopify_admin_token' => null]);
+
+        $tenant = $this->tenant->fresh();
+        $this->assertSame(AppStatus::SettingUp, $tenant->appStatus());
+        $this->assertFalse($tenant->inFirstSetup());
+        $this->assertFalse(SetupLock::isLocked());
+
+        $shopify = collect(app(SetupChecklist::class)->steps($tenant))->firstWhere('key', 'shopify');
+        $this->assertSame(SetupStatus::NeedsAttention, $shopify['status']);
+        $this->assertFalse(collect(app(SetupChecklist::class)->steps($tenant))->contains('locked', true), 'steps no longer wait for each other');
+        $this->assertSame(['shopify'], array_column(ClientSetupAttention::broken(), 'key'));
+    }
+
+    public function test_staff_are_told_both_client_only_statuses_come_from_the_client(): void
+    {
+        $this->changer()->change($this->tenant, AppStatus::Submitted);
+
+        // Both at Submitted: keeping it is allowed; Approved by you is not.
+        $this->asStaff()
+            ->callAction(self::staffAction('changeAppStatus'), ['platform' => 'both', 'status' => 'approved'])
+            ->assertHasFormErrors(['status']);
     }
 }

@@ -124,7 +124,7 @@ class AppStatusSettings
 
                 // Submitted to YottoCode comes only from the client's submit; keeping it is fine.
                 if (! array_key_exists($status->value, AppStatus::staffOptions(self::sharedStatus($record, $data['platform'] ?? 'both')))) {
-                    Notification::make()->danger()->title('Not saved')->body('Submitted to YottoCode is set by the client\'s "Submit my app".')->send();
+                    Notification::make()->danger()->title('Not saved')->body('Submitted to YottoCode and Approved by you are set by the client: "Submit my app" and their approval of a test version.')->send();
                     $action->halt();
                 }
 

@@ -68,6 +68,13 @@ class AppsDashboardTest extends TestCase
 
         foreach ($platforms as $platform => [$state, $daysAgo]) {
             Carbon::setTestNow($now->copy()->subDays($daysAgo));
+
+            // Card 10.4: the store only after the client approved the test version.
+            if (in_array($state, AppStatusChanger::IN_STORE, true)) {
+                app(AppStatusChanger::class)->change($tenant->fresh(), AppStatus::TestReady, platforms: [AppPlatform::from($platform)], testLink: 'https://testflight.apple.com/join/abc', notifyOwners: false);
+                app(AppStatusChanger::class)->change($tenant->fresh(), AppStatus::Approved, platforms: [AppPlatform::from($platform)], notifyOwners: false);
+            }
+
             app(AppStatusChanger::class)->change($tenant->fresh(), $state, reason: 'Because', platforms: [AppPlatform::from($platform)],
                 testLink: 'https://testflight.apple.com/join/abc', by: $this->staff, notifyOwners: false);
         }

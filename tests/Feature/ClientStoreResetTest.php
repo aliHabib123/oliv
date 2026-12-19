@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
 use Mockery;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\MovesAppToStore;
 use Tests\TestCase;
 
 /**
@@ -31,6 +32,7 @@ use Tests\TestCase;
  */
 class ClientStoreResetTest extends TestCase
 {
+    use MovesAppToStore;
     use RefreshDatabase;
 
     /**
@@ -303,7 +305,7 @@ class ClientStoreResetTest extends TestCase
     public function test_owner_may_not_reset_a_live_app_but_staff_may(): void
     {
         Bus::fake();
-        app(AppStatusChanger::class)->change($this->client, AppStatus::Live);
+        $this->moveToStore($this->client, AppStatus::Live);
 
         $this->assertFalse(ClientStoreReset::mayRequest($this->owner, $this->client->refresh()));
         $this->assertFalse(app(ClientStoreReset::class)->request($this->client, $this->owner));

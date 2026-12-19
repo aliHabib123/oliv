@@ -2,7 +2,6 @@
 
 namespace App\Filament\Widgets;
 
-use App\Enums\AppStatus;
 use App\Filament\Pages\Setup;
 use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
@@ -41,7 +40,8 @@ class ClientSetupAttention extends Widget
     {
         $tenant = OverviewAccess::tenant();
 
-        if ($tenant->appStatus() === AppStatus::SettingUp) {
+        // Card 10.4: on the first setup the steps are simply to do (SetupLock); after it, a broken one needs attention.
+        if ($tenant->inFirstSetup()) {
             return [];
         }
 

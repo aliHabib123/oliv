@@ -2,7 +2,6 @@
 
 namespace App\Services\Setup;
 
-use App\Enums\AppStatus;
 use App\Enums\HomeLayoutMode;
 use App\Enums\StoreAccount;
 use App\Models\AppConfiguration;
@@ -52,9 +51,9 @@ class SetupChecklist
     {
         $statuses = $this->statuses($tenant);
         $criticalComplete = $this->allDone($statuses, self::CRITICAL);
-        // Steps wait for the ones before them only while the app is Setting up; once it has moved
-        // on, a step that breaks later (a disconnected store) just needs attention.
-        $inOrder = $tenant->appStatus() === AppStatus::SettingUp;
+        // Steps wait for the ones before them only on the first setup (card 10.4: every platform
+        // Setting up, never submitted); after that a step that breaks later just needs attention.
+        $inOrder = $tenant->inFirstSetup();
 
         $steps = [];
         $earlierCriticalOpen = false;
