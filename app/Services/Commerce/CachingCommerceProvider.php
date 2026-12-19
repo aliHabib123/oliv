@@ -239,6 +239,11 @@ class CachingCommerceProvider implements CommerceProvider
         return $this->inner->refreshedCustomerToken($customerToken);
     }
 
+    public function customerTokenRefreshDue(string $customerToken): bool
+    {
+        return $this->inner->customerTokenRefreshDue($customerToken);
+    }
+
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess
     {
         return $this->inner->renewCustomerAccess($customerToken);

@@ -219,12 +219,15 @@ class ShopifyHostedSignInTest extends TestCase
         $this->assertTrue($access->expiresAt->isAfter(now()->addDays(29)));
 
         // Fresh: nothing to do and no call.
+        $this->assertFalse($this->provider()->customerTokenRefreshDue($access->token));
         $this->assertNull($this->provider()->refreshedCustomerToken($access->token));
         $this->assertCount(1, $this->sent('/oauth/token'));
         $this->assertNull($this->provider()->refreshedCustomerToken('classic-storefront-token'));
         $this->assertNull($this->provider()->refreshedCustomerToken(AccountSession::linked(self::CUSTOMER, 'sara@example.com')->encode()));
 
         $this->travel(59)->minutes();
+        $this->assertTrue($this->provider()->customerTokenRefreshDue($access->token));
+        $this->assertFalse($this->provider()->customerTokenRefreshDue('classic-storefront-token'));
         $fresh = AccountSession::decode($this->provider()->refreshedCustomerToken($access->token));
         $this->assertSame(['grant_type' => 'refresh_token', 'client_id' => 'shp_client_1', 'refresh_token' => 'refresh-1'], $this->sent('/oauth/token')[1]->data());
         $this->assertSame(['access-2', self::CUSTOMER, 'refresh-1'], [$fresh->accessToken, $fresh->customerId, $fresh->refreshToken]);

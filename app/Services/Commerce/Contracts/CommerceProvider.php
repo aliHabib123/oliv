@@ -249,6 +249,11 @@ interface CommerceProvider
     public function refreshedCustomerToken(string $customerToken): ?string;
 
     /**
+     * Card 8.12: whether refreshedCustomerToken() has something to do, without calling the platform.
+     */
+    public function customerTokenRefreshDue(string $customerToken): bool;
+
+    /**
      * End the platform session; an already invalid token is not an error.
      */
     public function logOut(string $customerToken): void;

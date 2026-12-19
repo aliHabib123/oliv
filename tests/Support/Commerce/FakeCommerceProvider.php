@@ -137,6 +137,9 @@ class FakeCommerceProvider implements CommerceProvider
     /** @var array<string, CarbonImmutable> platform sessions from logInWithHostedCode() => when their access token expires */
     public array $hostedSessions = [];
 
+    /** Calls to refreshedCustomerToken(). */
+    public int $refreshCalls = 0;
+
     /** @var list<VerifiedEmail> identities passed to logInWithVerifiedEmail() */
     public array $verifiedLogins = [];
 
@@ -783,9 +786,16 @@ class FakeCommerceProvider implements CommerceProvider
         return new CustomerAccess($token, CarbonImmutable::now()->addDays(30)->startOfSecond());
     }
 
+    public function customerTokenRefreshDue(string $customerToken): bool
+    {
+        return isset($this->hostedSessions[$customerToken]) && ! $this->hostedSessions[$customerToken]->isFuture();
+    }
+
     public function refreshedCustomerToken(string $customerToken): ?string
     {
-        if (! isset($this->hostedSessions[$customerToken]) || $this->hostedSessions[$customerToken]->isFuture()) {
+        $this->refreshCalls++;
+
+        if (! $this->customerTokenRefreshDue($customerToken)) {
             return null;
         }
 

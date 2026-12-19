@@ -668,11 +668,11 @@ class ShopifyProvider implements CommerceProvider
      */
     public function refreshedCustomerToken(string $customerToken): ?string
     {
-        $session = AccountSession::decode($customerToken);
-
-        if ($session->kind !== AccountSession::HOSTED || ($session->expiresAt?->isAfter(now()->addSeconds(self::ACCESS_TOKEN_MARGIN_SECONDS)) ?? false)) {
+        if (! $this->customerTokenRefreshDue($customerToken)) {
             return null;
         }
+
+        $session = AccountSession::decode($customerToken);
 
         $tokens = $session->refreshToken && $session->customerId
             ? $this->accountApi->refresh($this->tenant, (string) $session->clientId, $session->refreshToken)
@@ -686,6 +686,14 @@ class ShopifyProvider implements CommerceProvider
         $tokens['id_token'] ??= $session->idToken;
 
         return $this->hostedSession($session->customerId, $tokens, (string) $session->clientId)->encode();
+    }
+
+    public function customerTokenRefreshDue(string $customerToken): bool
+    {
+        $session = AccountSession::decode($customerToken);
+
+        return $session->kind === AccountSession::HOSTED
+            && ! ($session->expiresAt?->isAfter(now()->addSeconds(self::ACCESS_TOKEN_MARGIN_SECONDS)) ?? false);
     }
 
     public function logOut(string $customerToken): void

@@ -6,6 +6,8 @@ use App\Models\Cart;
 use App\Models\CustomerToken;
 use App\Models\SignInSettings;
 use App\Services\Commerce\Data\HostedSignIn;
+use App\Services\Customer\CustomerSessions;
+use Illuminate\Support\Facades\Cache;
 use Tests\Feature\Customer\CustomerApiTestCase;
 
 /**
@@ -134,6 +136,39 @@ class StoreSignInApiTest extends CustomerApiTestCase
         $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers)->assertOk();
         $this->assertSame(CustomerToken::sole()->platform_token, $this->store->cartBuyers[$cartId]);
         $this->assertNotSame($after, $this->store->cartBuyers[$cartId]);
+    }
+
+    public function test_the_refresh_lock_is_only_taken_when_due_and_a_busy_lock_keeps_the_session(): void
+    {
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+        $record = CustomerToken::sole();
+        $lock = Cache::lock("customer-token:{$this->tenant->id}:{$record->id}:refresh", 60);
+        $this->assertTrue($lock->get());
+        CustomerSessions::$refreshWaitSeconds = 0;
+
+        try {
+            // Not due: no refresh attempt, so a held lock doesn't matter.
+            $this->customerApi('GET', 'profile', token: $token)->assertOk();
+            $this->assertSame(0, $this->store->refreshCalls);
+
+            // Due while another request holds the lock: the session is kept unchanged, no 500.
+            $this->travel(2)->hours();
+            $lock->forceRelease();
+            $this->assertTrue($lock->get());
+            $this->customerApi('GET', 'profile', token: $token)->assertOk();
+            $this->assertSame($record->platform_token, CustomerToken::sole()->platform_token);
+            $this->assertNull(CustomerToken::sole()->revoked_at);
+            $this->assertSame(0, $this->store->refreshCalls);
+
+            // Once the lock is free, the next call refreshes.
+            $lock->release();
+            $this->customerApi('GET', 'profile', token: $token)->assertOk();
+            $this->assertSame(1, $this->store->refreshCalls);
+            $this->assertNotSame($record->platform_token, CustomerToken::sole()->platform_token);
+        } finally {
+            CustomerSessions::$refreshWaitSeconds = 10;
+            $lock->forceRelease();
+        }
     }
 
     public function test_a_store_session_the_store_ended_is_signed_out(): void

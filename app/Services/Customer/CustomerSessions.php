@@ -9,6 +9,7 @@ use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\CustomerAccess;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -31,6 +32,12 @@ class CustomerSessions
      * session the store ended also ends ours on routes that never call the store.
      */
     private const RECHECK_SECONDS = 300;
+
+    /** Card 8.12: longer than the slowest store refresh (its HTTP calls time out well before). */
+    private const REFRESH_LOCK_SECONDS = 60;
+
+    /** How long a request waits for another one refreshing the same session. */
+    public static int $refreshWaitSeconds = 10;
 
     public function __construct(private CommerceManager $commerce) {}
 
@@ -72,8 +79,13 @@ class CustomerSessions
             ->first();
 
         // Only the store's own sign-in leaves short-lived store credentials in the session.
-        if ($record?->sign_in === CustomerToken::SIGN_IN_STORE) {
-            $record = $this->refreshPlatformToken($tenant, $record);
+        if ($record?->sign_in === CustomerToken::SIGN_IN_STORE && $this->refreshDue($tenant, $record)) {
+            try {
+                $record = $this->refreshPlatformToken($tenant, $record);
+            } catch (LockTimeoutException) {
+                // Another request is still refreshing it: keep the session, as when the store can't be reached.
+                return $record;
+            }
         }
 
         if (! $record || ($record->last_used_at && $record->last_used_at->gte(now()->subSeconds(self::RECHECK_SECONDS)))) {
@@ -105,12 +117,16 @@ class CustomerSessions
      */
     private function refreshPlatformToken(Tenant $tenant, CustomerToken $record): ?CustomerToken
     {
-        return Cache::lock("customer-token:{$tenant->id}:{$record->id}:refresh", 15)->block(10, function () use ($tenant, $record): ?CustomerToken {
+        return Cache::lock("customer-token:{$tenant->id}:{$record->id}:refresh", self::REFRESH_LOCK_SECONDS)->block(self::$refreshWaitSeconds, function () use ($tenant, $record): ?CustomerToken {
             // Another request may have refreshed it while this one waited.
             $current = $record->fresh();
 
             if (! $current || $current->revoked_at !== null) {
                 return null;
+            }
+
+            if (! $this->refreshDue($tenant, $current)) {
+                return $current;
             }
 
             try {
@@ -130,6 +146,11 @@ class CustomerSessions
 
             return $current;
         });
+    }
+
+    private function refreshDue(Tenant $tenant, CustomerToken $record): bool
+    {
+        return $this->commerce->forTenant($tenant)->customerTokenRefreshDue($record->platform_token);
     }
 
     /**
