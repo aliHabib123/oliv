@@ -60,6 +60,7 @@
                                 <input type="file" name="logo" accept="image/jpeg,image/png,image/webp" class="sr-only" data-yc-brand-input="logo" onchange="previewLogo(this)">
                             </label>
                         </div>
+                        <p class="mt-2 text-xs text-gray-500">{{ \App\Filament\Pages\Settings\Branding::LOGO_HINT }}</p>
                         @if ($suggestedLogoUrl)
                             <p class="mt-2 text-xs text-gray-400">Suggested from your Shopify brand assets. Upload to replace.</p>
                         @endif

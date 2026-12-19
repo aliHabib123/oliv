@@ -55,6 +55,9 @@ class Branding extends AppConfigurationPage
         ];
     }
 
+    /** Card 8.6: the app draws the logo in one colour (its text colour), on the sign-in screen and the More tab. */
+    public const LOGO_HINT = 'Shown at the top of the sign-in screen and the account tab, in one colour (your text colour). Use a PNG with a transparent background.';
+
     /** Card 6.1: the icon and splash live on the client, not in the app config the app reads. */
     private const APP_ASSET_FIELDS = ['app_icon', 'app_splash', 'app_splash_color'];
 
@@ -107,6 +110,7 @@ class Branding extends AppConfigurationPage
 
                         self::linked(MissingUpload::apply(FileUpload::make('basic.logo')), BrandingPreview::PART_LOGO)
                             ->label('Logo')
+                            ->helperText(self::LOGO_HINT)
                             ->image()
                             ->disk('public')
                             ->directory('app-settings')

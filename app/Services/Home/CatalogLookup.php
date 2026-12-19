@@ -146,11 +146,42 @@ class CatalogLookup
                     ? self::money($product->compareAtPrice)
                     : null,
                 'image' => $product->featuredImage?->url ?? ($product->images[0]->url ?? null),
-                // Card 8.6: the price in minor units, so the Branding preview's bag can add up a total.
+                // Card 8.6: prices in minor units, so the Branding preview can add up the bag and show the discount.
                 'amount' => $product->minPrice?->amount,
+                'compare_amount' => $product->compareAtPrice && $product->minPrice && $product->compareAtPrice->amount > $product->minPrice->amount
+                    ? $product->compareAtPrice->amount
+                    : null,
+                // Card 8.6: the product page's "Available Options" line (Shopify's default "Title" option is no choice).
+                'option' => ($option = $product->options[0] ?? null) && $option->name !== 'Title' ? $option->name : null,
+                'values' => $option && $option->name !== 'Title' ? array_values(array_slice($option->values, 0, 5)) : [],
                 'currency' => $product->minPrice?->currency,
             ], array_slice($products, 0, $limit)));
         }, null);
+    }
+
+    /**
+     * Card 8.6: the store's top-level categories (the app's category tabs on Home), at most $limit, in the
+     * given language. Null when the store can't be read.
+     *
+     * @return list<string>|null
+     */
+    public function topCategories(int $limit, ?string $language = null): ?array
+    {
+        return $this->guard(function () use ($limit, $language): array {
+            $provider = $this->provider();
+
+            if ($language !== null && in_array($language, CommerceContext::languages(), true)) {
+                $provider = $provider->withContext(new CommerceContext($language));
+            }
+
+            return array_values(array_map(fn (Category $category): string => $category->title, array_slice($provider->categories(), 0, max(1, $limit))));
+        }, null);
+    }
+
+    /** Card 8.6: the store's currency (ISO code), or null when the store can't be read. */
+    public function currency(): ?string
+    {
+        return $this->guard(fn (): ?string => $this->provider()->storeSettings()->currency ?: null, null);
     }
 
     private static function money(?Money $money): ?string

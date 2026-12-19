@@ -1814,12 +1814,13 @@ html:not([data-yc-brand-view]) .yc-brand-home,
 html[data-yc-brand-view="home"] .yc-brand-home,
 html[data-yc-brand-view="product"] .yc-brand-product,
 html[data-yc-brand-view="cart"] .yc-brand-cart,
+html[data-yc-brand-view="sign-in"] .yc-brand-sign-in,
 html[data-yc-brand-view="icon"] .yc-brand-springboard {
     display: flex;
 }
 
 /* Linked editing: small parts get their outline outside, so the text stays readable. */
-.yc-brand-screen :is(.yc-app-button, .yc-app-price, .yc-app-badge, .yc-app-add, .yc-landing-chip, .yc-brand-tab, .yc-app-topbar-logo, .yc-app-topbar-name, .yc-ios-icon, .yc-ios-label)[data-yc-part] {
+.yc-brand-screen :is(.yc-app-button, .yc-app-price, .yc-app-badge, .yc-app-add, .yc-brand-tab, .yc-brand-category-tab, .yc-brand-logo, .yc-brand-auth-tab, .yc-brand-auth-forgot, .yc-ios-icon, .yc-ios-label)[data-yc-part] {
     outline-offset: 2px;
 }
 
@@ -1839,6 +1840,209 @@ html[data-yc-brand-view="icon"] .yc-brand-springboard {
     gap: var(--yc-app-space-sm, 8px);
     padding-block: 12px;
     border-block: 1px solid var(--yc-app-border);
+}
+
+/* Home header, Fashion (home_app_bar.dart): greeting and wishlist heart, search field, the store's top-level
+   categories as tabs with the selected one in the selected-tab colour. */
+.yc-brand-home-head {
+    display: flex;
+    flex-direction: column;
+}
+
+.yc-brand-greeting {
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: var(--yc-app-space-md, 16px);
+}
+
+.yc-brand-greeting .yc-app-headline {
+    font-weight: 500;
+}
+
+.yc-brand-greeting-prefix {
+    font-weight: 400;
+}
+
+.yc-brand-heart {
+    width: 24px;
+    height: 24px;
+    flex: none;
+    fill: currentColor;
+}
+
+.yc-brand-search {
+    display: flex;
+    height: 43px;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 8px;
+    margin-inline: var(--yc-app-space-md, 16px);
+    padding-inline: 12px;
+    border-radius: var(--yc-app-radius-md);
+    background-color: var(--yc-app-surface);
+    color: var(--yc-app-text-secondary);
+}
+
+.yc-brand-search svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    fill: var(--yc-app-text-primary);
+}
+
+.yc-brand-category-tabs {
+    display: flex;
+    height: 54px;
+    border-bottom: 1px solid color-mix(in srgb, var(--yc-app-text-primary) 20%, transparent);
+}
+
+.yc-brand-category-tab {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 4px;
+    overflow: hidden;
+    color: var(--yc-app-text-primary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.yc-brand-category-tab-on {
+    position: relative;
+    color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+}
+
+.yc-brand-category-tab-on::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    width: 64px;
+    height: 2px;
+    border-radius: 1px;
+    background-color: currentColor;
+    transform: translateX(-50%);
+}
+
+/* Home header, Grocery (grocery_home_header.dart): search and heart on the app-bar colour, then the delivery line. */
+.yc-brand-grocery-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--yc-app-space-sm, 8px);
+    padding: 12px var(--yc-app-space-md, 16px);
+    background-color: var(--yc-app-app-bar, var(--yc-app-primary));
+    color: var(--yc-app-on-app-bar, var(--yc-app-on-primary));
+}
+
+.yc-brand-grocery-bar .yc-brand-search {
+    flex: 1;
+    margin: 0;
+    background-color: var(--yc-app-background);
+}
+
+.yc-brand-eta {
+    margin: 0;
+    padding: 6px var(--yc-app-space-md, 16px);
+    background-color: var(--yc-app-surface);
+}
+
+/* Sign in (authentication_screen.dart): the logo at the top, tinted in the text colour like the app does. */
+.yc-brand-sign-in {
+    background-color: color-mix(in srgb, var(--yc-app-text-primary) 4%, var(--yc-app-background));
+}
+
+.yc-brand-auth-bar {
+    display: grid;
+    grid-template-columns: 24px 1fr 24px;
+    align-items: center;
+    padding-inline: var(--yc-app-space-md, 16px);
+    text-align: center;
+}
+
+.yc-brand-auth-bar svg {
+    width: 24px;
+    height: 24px;
+    fill: var(--yc-app-text-primary);
+}
+
+[dir="rtl"] .yc-brand-auth-bar svg,
+[dir="rtl"] .yc-brand-pdp-bar svg:first-child {
+    transform: scaleX(-1);
+}
+
+.yc-brand-auth {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 32px 0;
+    text-align: center;
+}
+
+.yc-brand-logo {
+    display: block;
+    width: 200px;
+    height: 48px;
+    margin-bottom: 12px;
+    background-color: var(--yc-app-text-primary);
+    -webkit-mask: var(--yc-brand-logo) center / contain no-repeat;
+    mask: var(--yc-brand-logo) center / contain no-repeat;
+}
+
+.yc-brand-logo[hidden] {
+    display: none;
+}
+
+.yc-brand-auth-welcome {
+    font-weight: 500;
+}
+
+.yc-brand-auth-tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-self: stretch;
+    margin-top: 20px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid color-mix(in srgb, var(--yc-app-text-primary) 50%, transparent);
+}
+
+.yc-brand-auth-tab {
+    font-size: var(--yc-app-body-size, 14px);
+}
+
+.yc-brand-auth-tab-on {
+    color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+}
+
+.yc-brand-auth-line {
+    position: absolute;
+    bottom: -2px;
+    inset-inline-start: 0;
+    width: 50%;
+    height: 2px;
+    background-color: var(--yc-app-primary);
+}
+
+.yc-brand-auth-input {
+    align-self: stretch;
+    margin-top: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--yc-app-border);
+    color: var(--yc-app-text-secondary);
+    text-align: start;
+}
+
+.yc-brand-auth .yc-brand-button-block {
+    margin-top: 20px;
+}
+
+.yc-brand-auth-forgot {
+    color: var(--yc-app-primary);
 }
 
 /* The app's bottom tab bar: stays at the bottom of the screen, over the home indicator area. */
@@ -1915,8 +2119,7 @@ html[data-yc-brand-view="icon"] .yc-brand-springboard {
     fill: var(--yc-app-text-primary);
 }
 
-.yc-brand-pdp-info,
-.yc-brand-options {
+.yc-brand-pdp-info {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1939,11 +2142,15 @@ html[data-yc-brand-view="icon"] .yc-brand-springboard {
     font-size: var(--yc-app-title-size, 18px);
 }
 
-.yc-brand-chips {
-    display: flex;
-    flex-wrap: wrap;
+.yc-brand-options {
+    flex-direction: column;
     justify-content: center;
-    gap: var(--yc-app-space-sm, 8px);
+    gap: var(--yc-app-space-xs, 4px);
+    text-align: center;
+
+    & p {
+        margin: 0;
+    }
 }
 
 /* Bag. */

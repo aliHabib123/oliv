@@ -206,7 +206,7 @@ class BrandingPreviewTest extends TestCase
             ->set('data.app_icon', [UploadedFile::fake()->createWithContent('icon.png', AppAssetsSettingsTest::png(1024, 1024))])
             ->html();
 
-        $this->assertMatchesRegularExpression('/data-yc-brand="logo" src="[^"]*preview-file[^"]*"/', $html, 'the new logo, from its upload');
+        $this->assertMatchesRegularExpression('/data-yc-brand="logo" data-yc-part="logo" style="--yc-brand-logo: url\(&#039;[^"]*preview-file[^"]*&#039;\)"/', $html, 'the new logo, from its upload');
         $this->assertMatchesRegularExpression('/data-yc-brand="icon" src="[^"]*preview-file[^"]*"/', $html, 'the new icon, from its upload');
     }
 
@@ -222,47 +222,78 @@ class BrandingPreviewTest extends TestCase
         $this->assertStringNotContainsString($other->appAssetsFolder(), $html);
     }
 
-    // ---------- The four views ----------
+    // ---------- The five views, drawn as the app draws them ----------
 
-    public function test_each_of_the_four_views_renders(): void
+    public function test_each_of_the_five_views_renders(): void
     {
         $this->signIn();
         $html = $this->get('/admin/branding')->getContent();
 
-        foreach (['home', 'product', 'cart', 'icon'] as $view) {
+        foreach (['home', 'product', 'cart', 'sign-in', 'icon'] as $view) {
             $this->assertSame(1, substr_count($html, 'data-yc-brand-view="'.$view.'"'), $view);
         }
 
         // The switch: a radio group, Home chosen, one stop on the tab order.
         $this->assertMatchesRegularExpression('/role="radiogroup" aria-label="Show in the preview"/', $html);
-        preg_match_all('/data-yc-brand-show="(\w+)" aria-checked="(true|false)" tabindex="(-?\d)">([^<]+)</', $html, $options, PREG_SET_ORDER);
-        $this->assertSame(['home', 'product', 'cart', 'icon'], array_column($options, 1));
-        $this->assertSame(['Home', 'Product', 'Cart', 'App icon'], array_column($options, 4));
-        $this->assertSame(['true', 'false', 'false', 'false'], array_column($options, 2));
-        $this->assertSame(['0', '-1', '-1', '-1'], array_column($options, 3));
+        preg_match_all('/data-yc-brand-show="([\w-]+)" aria-checked="(true|false)" tabindex="(-?\d)">([^<]+)</', $html, $options, PREG_SET_ORDER);
+        $this->assertSame(['home', 'product', 'cart', 'sign-in', 'icon'], array_column($options, 1));
+        $this->assertSame(['Home', 'Product', 'Cart', 'Sign in', 'App icon'], array_column($options, 4));
+        $this->assertSame(['true', 'false', 'false', 'false', 'false'], array_column($options, 2));
+        $this->assertSame(['0', '-1', '-1', '-1', '-1'], array_column($options, 3));
 
         $view = fn (string $name): string => $this->phoneView($html, $name);
 
-        // Home: the client's own Home (hidden sections left out), under their name.
+        // Home: the app's header (greeting, heart, search, the store's top-level categories as tabs), then the
+        // client's own Home (hidden sections left out). No invented app bar with the logo or name.
+        $this->assertMatchesRegularExpression('/yc-brand-greeting-prefix">Good <\/span>(morning|afternoon|evening)!/', $view('home'));
+        $this->assertMatchesRegularExpression('/class="yc-brand-search">.*?<span>Search<\/span>/s', $view('home'));
+        $this->assertMatchesRegularExpression('/yc-brand-category-tab yc-brand-category-tab-on"\s+data-yc-part="color-primary"\s*>Women</', $view('home'), 'the store\'s first top-level category, selected');
         $this->assertStringContainsString('The winter edit', $view('home'));
         $this->assertStringContainsString('New in', $view('home'));
         $this->assertStringNotContainsString('Hidden banner', $view('home'));
-        $this->assertStringContainsString('Acme Shop', $view('home'));
+        $this->assertStringNotContainsString('yc-app-topbar', $view('home'));
+        $this->assertStringNotContainsString('Acme Shop', $view('home'));
+        $this->assertStringNotContainsString('data-yc-part="logo"', $view('home'));
 
         // Product and Cart: the store's own products (connected), newest first.
         $this->assertStringContainsString('ADD TO BAG', $view('product'));
         $this->assertStringContainsString('Linen Shirt', $view('product'));
         $this->assertStringContainsString('AED 149.00', $view('product'));
+        $this->assertStringContainsString('Including VAT', $view('product'));
+        $this->assertStringContainsString('Available Options', $view('product'));
         $this->assertStringNotContainsString('Sample product', $view('product'));
         $this->assertStringContainsString('Your Bag', $view('cart'));
         $this->assertSame(2, substr_count($view('cart'), 'yc-brand-cart-line"'));
         $this->assertStringContainsString('AED 238.50', $view('cart'), 'total of the two products in the bag');
         $this->assertStringContainsString('PROCEED TO CHECKOUT', $view('cart'));
 
+        // Sign in: the app's Log In / Register screen; no logo saved yet, so none (the app shows none either).
+        $this->assertStringContainsString('Log In / Register', $view('sign-in'));
+        $this->assertStringContainsString('LOG IN', $view('sign-in'));
+        $this->assertMatchesRegularExpression('/class="yc-brand-logo" data-yc-brand="logo" data-yc-part="logo" style=""\s+hidden/', $view('sign-in'));
+
         // App icon: the home screen, the name under the icon, no splash without one.
         $this->assertMatchesRegularExpression('/yc-ios-label" data-yc-brand="name"[^>]*>Acme Shop</', $view('icon'));
         $this->assertGreaterThanOrEqual(5, substr_count($view('icon'), 'yc-ios-generic'));
         $this->assertMatchesRegularExpression('/data-yc-brand-splash-toggle aria-pressed="false"\s+hidden/', $html);
+    }
+
+    public function test_the_logo_shows_only_where_the_app_shows_it_tinted_like_the_app(): void
+    {
+        $this->seedConfig($this->tenant, ['basic' => ['logo' => 'https://cdn.example.com/logo.png']]);
+        $this->signIn();
+        $html = $this->get('/admin/branding')->getContent();
+        $phone = substr($html, strpos($html, 'data-yc-editor-preview'));
+
+        $this->assertSame(1, substr_count($phone, 'data-yc-part="logo"'), 'one place: the sign-in screen');
+        $this->assertMatchesRegularExpression('/class="yc-brand-logo" data-yc-brand="logo" data-yc-part="logo" style="--yc-brand-logo: url\(&#039;https:\/\/cdn\.example\.com\/logo\.png&#039;\)"\s*>/', $this->phoneView($html, 'sign-in'));
+
+        // The client is told how the app draws it, on both pages.
+        $this->assertStringContainsString('in one colour (your text colour). Use a PNG with a transparent background.', $html);
+        $this->assertStringContainsString('in one colour (your text colour)', $this->get(BrandingController::signedShowUrl($this->tenant))->getContent());
+
+        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+        $this->assertMatchesRegularExpression('/\.yc-brand-logo \{[^}]*background-color: var\(--yc-app-text-primary\);[^}]*mask: var\(--yc-brand-logo\)/s', $css, 'filled with the text colour, as the app tints it');
     }
 
     public function test_product_and_cart_use_samples_when_the_store_cannot_be_read(): void
@@ -274,7 +305,63 @@ class BrandingPreviewTest extends TestCase
 
         $this->assertStringContainsString('Linen wrap dress', $this->phoneView($html, 'product'));
         $this->assertStringContainsString('Sample product', $this->phoneView($html, 'product'));
+        $this->assertStringContainsString('20% OFF', $this->phoneView($html, 'product'));
         $this->assertStringContainsString('AED 505.00', $this->phoneView($html, 'cart'), 'two sample products: 320 + 185');
+        $this->assertMatchesRegularExpression('/yc-brand-category-tab-on"[^>]*>Women</', $this->phoneView($html, 'home'), 'sample tabs');
+    }
+
+    public function test_samples_are_priced_in_the_clients_currency(): void
+    {
+        $this->tenant->forceFill(['commerce_platform' => 'shopify', 'shopify_shop_domain' => null])->save();
+        $this->seedConfig($this->tenant, ['checkout' => ['currency' => 'KWD']]);
+        $this->signIn();
+
+        $html = $this->get('/admin/branding')->getContent();
+
+        $this->assertStringContainsString('KWD 320.000', $this->phoneView($html, 'product'), 'three decimals for KWD');
+        $this->assertStringContainsString('KWD 505.000', $this->phoneView($html, 'cart'));
+        $this->assertStringNotContainsString('AED', $this->phoneView($html, 'cart'));
+    }
+
+    public function test_an_arabic_first_client_sees_the_apps_arabic_words_right_to_left(): void
+    {
+        $this->tenant->forceFill([
+            'commerce_platform' => 'shopify', 'shopify_shop_domain' => null,
+            'languages' => [['code' => 'ar', 'name' => 'العربية'], ['code' => 'en', 'name' => 'English']],
+            'default_language' => 'ar',
+        ])->save();
+        $this->signIn();
+
+        $html = $this->get('/admin/branding')->getContent();
+
+        $this->assertMatchesRegularExpression('/class="yc-phone-screen yc-brand-screen"[^>]*dir="rtl"[^>]*lang="ar"|dir="rtl"[^>]*lang="ar"[^>]*class="yc-phone-screen yc-brand-screen"/', $html);
+        $this->assertStringContainsString('أضف إلى الحقيبة', $this->phoneView($html, 'product'));
+        $this->assertStringContainsString('حقيبتك', $this->phoneView($html, 'cart'));
+        $this->assertStringContainsString('المتابعة إلى الدفع', $this->phoneView($html, 'cart'));
+        $this->assertStringContainsString('البحث', $this->phoneView($html, 'home'));
+        $this->assertStringContainsString('الرئيسية', $this->phoneView($html, 'home'), 'tab bar');
+        $this->assertStringContainsString('تسجيل الدخول / إنشاء حساب', $this->phoneView($html, 'sign-in'));
+        $this->assertStringNotContainsString('ADD TO BAG', $html);
+    }
+
+    public function test_every_phone_word_has_an_arabic_translation(): void
+    {
+        $this->assertSame(array_keys(trans('storefront.screens', [], 'en')), array_keys(trans('storefront.screens', [], 'ar')));
+    }
+
+    public function test_a_grocery_client_sees_the_grocery_home_header(): void
+    {
+        $this->tenant->forceFill(['theme_id' => Theme::where('key', 'grocery')->value('id')])->save();
+        $this->seedConfig($this->tenant, ['store' => ['delivery_eta_text' => 'Delivery in 30 minutes']]);
+        $this->signIn();
+
+        $home = $this->phoneView($this->get('/admin/branding')->getContent(), 'home');
+
+        $this->assertStringContainsString('yc-brand-grocery-bar', $home);
+        $this->assertStringContainsString('Search groceries, bakery…', $home);
+        $this->assertStringContainsString('Delivery in 30 minutes', $home);
+        $this->assertStringNotContainsString('yc-brand-category-tab', $home, 'no category tabs on Grocery');
+        $this->assertStringNotContainsString('yc-brand-greeting', $home);
     }
 
     public function test_the_icon_view_uses_the_uploaded_icon_and_splash(): void

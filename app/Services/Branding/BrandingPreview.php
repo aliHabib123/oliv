@@ -3,23 +3,33 @@
 namespace App\Services\Branding;
 
 use App\Enums\ShopifyConnectionState;
+use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\ClientLanguages;
 use App\Services\Commerce\Data\Money;
 use App\Services\Home\CatalogLookup;
 use App\Services\Home\HomePreview;
 use App\Services\Home\HomeStoreHealth;
 use App\Services\Home\ThemeBranding;
+use Illuminate\Support\Carbon;
 
 /**
  * Card 8.6: what the Branding phone draws, on the sign-up Branding step and on the Branding page
- * (one drawing, resources/views/components/branding-preview.blade.php). Four views:
+ * (one drawing, resources/views/components/branding-preview.blade.php). Five views, each drawn as the app
+ * draws it (rule since card 6.14):
  *
- *  - Home: the client's own Home (from their template), with the app bar carrying their logo and name;
+ *  - Home: the app's Home header (Fashion: greeting, wishlist heart, search and the store's top-level
+ *    category tabs; Grocery: the app-bar coloured search bar and the delivery line) over the client's own Home;
  *  - Product and Cart: a product page and a bag, from the client's newest products when the store can
- *    be read, otherwise sample products (never more than PRODUCTS, however big the store);
+ *    be read, otherwise sample products in the client's currency (never more than PRODUCTS, however big the store);
+ *  - Sign in: the app's Log In / Register screen, the one screen that shows the logo at the top (the app
+ *    tints it in the text colour); the More tab's app bar and first-launch intro show it the same way;
  *  - App icon: the icon on a phone's home screen with the app name under it, and the splash screen.
+ *
+ * The app's own words are in the client's default language where the app has them (lang/<code>/storefront.php,
+ * screens.*), right to left for Arabic.
  *
  * Everything is drawn from the values the form holds (not what is saved), in the client's theme
  * with those brand colours over it. Each colour role (buttons, prices, selected tab) carries the
@@ -29,7 +39,16 @@ use App\Services\Home\ThemeBranding;
 class BrandingPreview
 {
     /** The views under the phone, in order. */
-    public const VIEWS = ['home' => 'Home', 'product' => 'Product', 'cart' => 'Cart', 'icon' => 'App icon'];
+    public const VIEWS = ['home' => 'Home', 'product' => 'Product', 'cart' => 'Cart', 'sign-in' => 'Sign in', 'icon' => 'App icon'];
+
+    /** Category tabs drawn in the Home header at most (the app fits them in one row). */
+    public const MAX_TABS = 4;
+
+    /** Category tabs while the store can't be read, per industry and language. */
+    private const SAMPLE_TABS = [
+        'en' => ['Women', 'Men', 'Kids'],
+        'ar' => ['نساء', 'رجال', 'أطفال'],
+    ];
 
     /** Products read for the Product and Cart views: the first is the product page, two go in the bag. */
     public const PRODUCTS = 3;
@@ -50,21 +69,31 @@ class BrandingPreview
 
     public const PART_SPLASH = 'splash';
 
-    /** Sample products per industry (theme key), when the store can't be read yet. Prices in minor units. */
+    /** Sample products per industry (theme key), when the store can't be read yet. Prices in the client's currency. */
     private const SAMPLES = [
         'fashion' => [
-            ['title' => 'Linen wrap dress', 'brand' => 'Sample product', 'amount' => 32000, 'compare' => 40000, 'option' => 'Size', 'values' => ['S', 'M', 'L']],
-            ['title' => 'Everyday tote', 'brand' => 'Sample product', 'amount' => 18500, 'compare' => null, 'option' => 'Colour', 'values' => ['Sand', 'Black']],
-            ['title' => 'Leather sandals', 'brand' => 'Sample product', 'amount' => 24000, 'compare' => null, 'option' => 'Size', 'values' => ['38', '39', '40']],
+            ['title' => 'Linen wrap dress', 'brand' => 'Sample product', 'price' => '320', 'compare' => '400', 'option' => 'Size', 'values' => ['S', 'M', 'L']],
+            ['title' => 'Everyday tote', 'brand' => 'Sample product', 'price' => '185', 'compare' => null, 'option' => 'Colour', 'values' => ['Sand', 'Black']],
+            ['title' => 'Leather sandals', 'brand' => 'Sample product', 'price' => '240', 'compare' => null, 'option' => 'Size', 'values' => ['38', '39', '40']],
         ],
         'grocery' => [
-            ['title' => 'Fresh strawberries 250 g', 'brand' => 'Sample product', 'amount' => 1450, 'compare' => 1800, 'option' => 'Pack', 'values' => ['250 g', '500 g']],
-            ['title' => 'Whole milk 1 L', 'brand' => 'Sample product', 'amount' => 675, 'compare' => null, 'option' => 'Size', 'values' => ['1 L', '2 L']],
-            ['title' => 'Sourdough loaf', 'brand' => 'Sample product', 'amount' => 1200, 'compare' => null, 'option' => 'Slices', 'values' => ['Whole', 'Sliced']],
+            ['title' => 'Fresh strawberries 250 g', 'brand' => 'Sample product', 'price' => '14.50', 'compare' => '18', 'option' => 'Pack', 'values' => ['250 g', '500 g']],
+            ['title' => 'Whole milk 1 L', 'brand' => 'Sample product', 'price' => '6.75', 'compare' => null, 'option' => 'Size', 'values' => ['1 L', '2 L']],
+            ['title' => 'Sourdough loaf', 'brand' => 'Sample product', 'price' => '12', 'compare' => null, 'option' => 'Slices', 'values' => ['Whole', 'Sliced']],
         ],
     ];
 
-    private const SAMPLE_CURRENCY = 'AED';
+    /** Only when neither the store nor the client's settings name a currency. */
+    private const FALLBACK_CURRENCY = 'AED';
+
+    /** The app's words drawn around the content (lang/<code>/storefront.php, screens.*). */
+    private const WORDS = [
+        'greeting_prefix', 'greeting_morning', 'greeting_afternoon', 'greeting_evening', 'search', 'grocery_search',
+        'tab_home', 'tab_categories', 'tab_favorites', 'tab_bag', 'tab_more', 'including_vat', 'off', 'available_options',
+        'add_to_bag', 'product_description', 'your_bag', 'qty', 'grand_total', 'vat_inclusive', 'proceed_to_checkout',
+        'log_in_register', 'welcome', 'log_in_to_continue', 'log_in', 'register', 'email_address', 'password',
+        'log_in_button', 'forgot_password',
+    ];
 
     public function __construct(private HomePreview $home) {}
 
@@ -83,13 +112,38 @@ class BrandingPreview
         $sections = array_values(array_filter($home['sections'], fn (array $section): bool => $section['state'] === null));
         unset($home['sections']);
 
-        [$products, $sample] = $this->products($tenant, $home['locale'], $theme?->key);
-        $currency = $products[0]['currency'] ?? self::SAMPLE_CURRENCY;
+        $locale = $home['locale'];
+        $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config') ?? [];
+        $readable = $this->canReadStore($tenant);
+        $lookup = $readable ? CatalogLookup::for($tenant) : null;
+
+        $real = $lookup?->railProducts(['type' => 'newest'], self::PRODUCTS, $locale);
+        $currency = $real[0]['currency'] ?? null;
+        $currency ??= is_string($config['checkout']['currency'] ?? null) && preg_match('/^[A-Z]{3}$/', $config['checkout']['currency']) ? $config['checkout']['currency'] : null;
+        $currency ??= $lookup?->currency() ?? self::FALLBACK_CURRENCY;
+
+        [$products, $sample] = is_array($real) && $real !== []
+            ? [array_slice($real, 0, self::PRODUCTS), false]
+            : [$this->samples($theme?->key, $currency), true];
+
         $bag = array_slice($products, 0, 2);
         $total = array_sum(array_map(fn (array $product): int => (int) ($product['amount'] ?? 0), $bag));
+        $grocery = $theme?->key === 'grocery';
+
+        if ($grocery) {
+            $tabs = [];
+        } else {
+            $tabs = $lookup?->topCategories(self::MAX_TABS, $locale);
+            $tabs = $tabs ?? (self::SAMPLE_TABS[$locale] ?? self::SAMPLE_TABS['en']);
+        }
 
         return [
             'screen' => $home,
+            'words' => self::words($locale),
+            'header' => $grocery ? 'grocery' : 'fashion',
+            'greeting' => self::greeting($tenant),
+            'tabs' => array_slice($tabs, 0, self::MAX_TABS),
+            'eta' => is_string($config['store']['delivery_eta_text'] ?? null) && trim($config['store']['delivery_eta_text']) !== '' ? trim($config['store']['delivery_eta_text']) : null,
             'live' => [
                 'primary' => self::followers($home['style'], $brand['primary_color'] ?? null, 'primary'),
                 'secondary' => self::followers($home['style'], $brand['secondary_color'] ?? null, 'secondary'),
@@ -105,6 +159,7 @@ class BrandingPreview
             'products' => $products,
             'sample' => $sample,
             'bag' => $bag,
+            'off' => self::percentOff($products[0] ?? null),
             'total' => $total > 0 ? $currency.' '.(new Money($total, $currency))->toDecimal() : null,
         ];
     }
@@ -115,7 +170,7 @@ class BrandingPreview
      * ThemeBranding::apply(): primary drives primary (and the app bar), secondary drives secondary and
      * the accent when the theme ties the accent to its secondary colour.
      *
-     * @return array{primary: string, button: ?string, price: ?string, selected_tab: ?string, accent: ?string}
+     * @return array{primary: string, app_bar: ?string, button: ?string, price: ?string, selected_tab: ?string, accent: ?string}
      */
     public static function colorParts(?Theme $theme): array
     {
@@ -135,6 +190,9 @@ class BrandingPreview
         return [
             // Drawn in the primary colour itself: the app bar, banners, the quick-add button.
             'primary' => self::PART_PRIMARY,
+            // The app bar (Grocery's Home header) follows primary only when the theme ties it to primary.
+            'app_bar' => ThemeBranding::normalize($colors['app_bar'] ?? null) === null
+                || ThemeBranding::normalize($colors['app_bar'] ?? null) === ThemeBranding::normalize($colors['primary'] ?? null) ? self::PART_PRIMARY : null,
             'button' => $follows($roles['button'] ?? 'primary'),
             'price' => $follows($roles['price'] ?? null),
             'selected_tab' => $follows($roles['selected_tab'] ?? 'primary'),
@@ -165,6 +223,7 @@ class BrandingPreview
 
             $follow[$variable] = match (true) {
                 $variable === "--yc-app-{$name}" => "--yc-app-on-{$name}",
+                $name === 'primary' && $variable === '--yc-app-app-bar' => '--yc-app-on-app-bar',
                 str_starts_with($variable, '--yc-app-role-') => '--yc-app-on-role-'.substr($variable, 14),
                 default => null,
             };
@@ -188,33 +247,64 @@ class BrandingPreview
     }
 
     /**
-     * The client's newest products (one cached store read, at most PRODUCTS), or samples for their industry.
+     * The industry's sample products, priced in the client's currency.
      *
-     * @return array{0: list<array<string, mixed>>, 1: bool} products, and whether they are samples
+     * @return list<array<string, mixed>>
      */
-    private function products(Tenant $tenant, string $locale, ?string $industry): array
+    private function samples(?string $industry, string $currency): array
     {
-        $real = $this->canReadStore($tenant)
-            ? CatalogLookup::for($tenant)->railProducts(['type' => 'newest'], self::PRODUCTS, $locale)
-            : null;
+        $money = fn (string $amount): Money => Money::fromDecimal($amount, $currency);
 
-        if (is_array($real) && $real !== []) {
-            return [array_map(fn (array $product): array => $product + ['option' => null, 'values' => []], array_slice($real, 0, self::PRODUCTS)), false];
-        }
-
-        $samples = self::SAMPLES[$industry] ?? self::SAMPLES['fashion'];
-
-        return [array_map(fn (array $sample): array => [
+        return array_map(fn (array $sample): array => [
             'title' => $sample['title'],
             'brand' => $sample['brand'],
-            'price' => self::SAMPLE_CURRENCY.' '.(new Money($sample['amount'], self::SAMPLE_CURRENCY))->toDecimal(),
-            'compare_at' => $sample['compare'] ? self::SAMPLE_CURRENCY.' '.(new Money($sample['compare'], self::SAMPLE_CURRENCY))->toDecimal() : null,
+            'price' => $currency.' '.$money($sample['price'])->toDecimal(),
+            'compare_at' => $sample['compare'] ? $currency.' '.$money($sample['compare'])->toDecimal() : null,
             'image' => null,
-            'amount' => $sample['amount'],
-            'currency' => self::SAMPLE_CURRENCY,
+            'amount' => $money($sample['price'])->amount,
+            'compare_amount' => $sample['compare'] ? $money($sample['compare'])->amount : null,
+            'currency' => $currency,
             'option' => $sample['option'],
             'values' => $sample['values'],
-        ], $samples), true];
+        ], self::SAMPLES[$industry] ?? self::SAMPLES['fashion']);
+    }
+
+    /**
+     * The app's words in the preview language; English where the app has no translation.
+     *
+     * @return array<string, string>
+     */
+    public static function words(string $locale): array
+    {
+        $words = [];
+
+        foreach (self::WORDS as $word) {
+            $key = "storefront.screens.{$word}";
+            $words[$word] = ClientLanguages::translation($key, $locale) ?? (string) __($key, [], 'en');
+        }
+
+        return $words;
+    }
+
+    /** The Home greeting's time of day, as the app picks it (5–12 morning, 12–18 afternoon), in the client's time zone. */
+    private static function greeting(Tenant $tenant): string
+    {
+        $hour = Carbon::now($tenant->timezoneName())->hour;
+
+        return match (true) {
+            $hour >= 5 && $hour < 12 => 'greeting_morning',
+            $hour >= 12 && $hour < 18 => 'greeting_afternoon',
+            default => 'greeting_evening',
+        };
+    }
+
+    /** The product page's "20% OFF", when the product is on sale. */
+    private static function percentOff(?array $product): ?int
+    {
+        $price = $product['amount'] ?? null;
+        $compare = $product['compare_amount'] ?? null;
+
+        return is_int($price) && is_int($compare) && $compare > $price ? (int) round(($compare - $price) * 100 / $compare) : null;
     }
 
     /** A Shopify store must be connected before it is read; other platforms are read as they are. */

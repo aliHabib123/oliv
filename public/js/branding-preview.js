@@ -2,11 +2,12 @@
  * The Branding phone (resources/views/components/branding-preview.blade.php), card 8.6. Shared by the
  * sign-up Branding step and the Branding page.
  *
- * 1. The switch under the phone (Home, Product, Cart, App icon) is a radio group: click, or arrow keys,
+ * 1. The switch under the phone (Home, Product, Cart, Sign in, App icon) is a radio group: click, or arrow keys,
  *    Home and End. The view on show is kept as data-yc-brand-view on <html> and the splash screen as
  *    data-yc-brand-splash, outside every Livewire component, so re-rendering the form never resets them;
  *    the CSS shows the matching view. After every re-render the buttons are synced back to it.
- * 2. Focusing the app icon or splash fields shows the App icon view (and the splash screen for the splash).
+ * 2. Focusing the logo field shows Sign in (the screen with the logo); the app icon or splash fields show
+ *    App icon (and the splash screen for the splash).
  * 3. Plain forms (the sign-up step): fields marked data-yc-brand-input move the phone as they change,
  *    before anything is saved. On the Branding page the form is a Livewire form and the phone is drawn
  *    again from its state on every change instead.
@@ -22,7 +23,10 @@
     }
 
     var root = document.documentElement;
-    var VIEWS = ['home', 'product', 'cart', 'icon'];
+    var VIEWS = ['home', 'product', 'cart', 'sign-in', 'icon'];
+
+    // Fields whose part only shows on one view: focusing them shows that view.
+    var FIELD_VIEWS = { logo: 'sign-in', 'app-icon': 'icon', splash: 'icon' };
 
     function currentView() {
         var view = root.getAttribute('data-yc-brand-view');
@@ -153,15 +157,17 @@
         var field = event.target instanceof Element ? event.target.closest('.yc-editor-form [data-yc-part]') : null;
         var key = field ? field.getAttribute('data-yc-part') : null;
 
-        if (!document.querySelector('[data-yc-brand-preview]') || (key !== 'app-icon' && key !== 'splash')) {
+        if (!document.querySelector('[data-yc-brand-preview]') || !FIELD_VIEWS[key]) {
             return;
         }
 
-        if (currentView() !== 'icon') {
-            show('icon', false);
+        if (currentView() !== FIELD_VIEWS[key]) {
+            show(FIELD_VIEWS[key], false);
         }
 
-        splash(key === 'splash');
+        if (FIELD_VIEWS[key] === 'icon') {
+            splash(key === 'splash');
+        }
     });
 
     // ---------- 3. Plain forms: move the phone as the fields change ----------
@@ -189,9 +195,14 @@
 
         var url = URL.createObjectURL(file);
 
-        parts(name).forEach(function (img) {
-            img.src = url;
-            img.hidden = false;
+        parts(name).forEach(function (el) {
+            // The logo is a mask filled with the text colour (as the app tints it); the others are images.
+            if (el.tagName === 'IMG') {
+                el.src = url;
+            } else {
+                el.style.setProperty('--yc-brand-logo', 'url("' + url + '")');
+            }
+            el.hidden = false;
         });
     }
 
@@ -255,6 +266,10 @@
                         parts('icon-empty').forEach(function (el) {
                             el.hidden = true;
                         });
+                    }
+
+                    if (file && kind === 'logo') {
+                        show('sign-in', false);
                     }
 
                     if (file && kind === 'splash') {

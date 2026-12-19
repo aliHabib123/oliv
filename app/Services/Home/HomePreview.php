@@ -343,7 +343,7 @@ class HomePreview
         $tokens = $theme['tokens'] ?? [];
         $vars = [];
 
-        foreach (['primary', 'on_primary', 'secondary', 'on_secondary', 'background', 'surface', 'on_surface', 'text_primary', 'text_secondary', 'border', 'accent', 'sale', 'sale_surface'] as $name) {
+        foreach (['primary', 'on_primary', 'secondary', 'on_secondary', 'background', 'surface', 'on_surface', 'text_primary', 'text_secondary', 'border', 'accent', 'sale', 'sale_surface', 'app_bar', 'on_app_bar'] as $name) {
             $color = $tokens['colors'][$name] ?? null;
 
             if (is_string($color) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $color)) {
