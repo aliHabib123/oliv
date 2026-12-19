@@ -687,7 +687,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 **10.4 Submission tracking per platform `[Portal]` `[API]`** — needs 10.3; Ali, 20 Dec: client approves the test build
 - [x] A status per platform (iOS, Android), replacing the single AppStatus: Setting up → Submitted to YottoCode → In review by YottoCode → Building → Test version ready (TestFlight / Play internal test link) → Approved by you → Submitted to App Store / Google Play → In store review → Live; side states Needs your action (reason) and Rejected by Apple/Google (store's reason in plain words + what we do next). Existing statuses migrated
 - [x] Staff move each platform from the Client page with a note (and the test link where it applies); a "Start build" action (manual now) and a "Run build workflow" button shown disabled until build automation exists (B27); every change is a timeline entry (date, note, who) and emails the owner (queued, client's language)
-- [ ] The client sees both platforms' timelines on the Overview; "Approve test version" / "Report a problem" buttons when a test version is ready; approving notifies staff; tests
+- [x] The client sees both platforms' timelines on the Overview; "Approve test version" / "Report a problem" buttons when a test version is ready; approving notifies staff; tests
 
 **10.5 Staff apps dashboard + notifications `[Portal]`** — needs 10.4
 - [x] Staff dashboard: count tiles per state (setting up, submitted, in review, building, testing, in store review, live, needs action, rejected) and a clients table: setup %, missing steps, each platform's state, days in the current state, last activity; "Stuck more than 7 days" filter; rows open the client
