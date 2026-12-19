@@ -54,7 +54,7 @@ class HomeSectionBlocks
 
     /**
      * Card 8.8: the "Add section" gallery, in groups, with a line on what each type is for. Only the types the
-     * client's theme allows are shown (HomeScreen::sectionGallery()); pictures: section-thumb.blade.php.
+     * client's theme allows are shown (BuildsSections::sectionGallery()); pictures: filament/section-builder/thumb.blade.php.
      */
     public const GALLERY = [
         'Banners' => [

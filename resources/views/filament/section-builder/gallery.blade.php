@@ -1,8 +1,8 @@
 {{--
-    Card 8.8: the "Add section" gallery. The client's theme's section types in groups (Banners, Products,
-    Categories, Text), each a card with a small picture; a click adds it (callMountedAction with the type).
-    A type the Home already has as many of as the theme allows is shown, but can't be picked.
-    $groups: HomeScreen::sectionGallery(). Styles: theme.css (.yc-gallery*).
+    Card 8.8: the "Add section" gallery, shared by the Home screen and landing pages (card 8.9, BuildsSections).
+    The client's theme's section types in groups (Banners, Products, Categories, Text), each a card with a small
+    picture; a click adds it (callMountedAction with the type). A type there's no room for is shown, but can't be
+    picked, with the reason. $groups: BuildsSections::sectionGallery(). Styles: theme.css (.yc-gallery*).
 --}}
 <div class="yc-gallery" data-section-gallery>
     @foreach ($groups as $group)
@@ -21,9 +21,9 @@
                             disabled aria-disabled="true"
                         @endif
                     >
-                        <span class="yc-gallery-picture">@include('filament.pages.home-screen.section-thumb', ['type' => $item['type']])</span>
+                        <span class="yc-gallery-picture">@include('filament.section-builder.thumb', ['type' => $item['type']])</span>
                         <span class="yc-gallery-name">{{ $item['name'] }}</span>
-                        <span class="yc-gallery-text">{{ $item['available'] ? $item['text'] : 'Your Home has as many as your app’s design allows.' }}</span>
+                        <span class="yc-gallery-text">{{ $item['text'] }}</span>
                     </button>
                 @endforeach
             </div>
