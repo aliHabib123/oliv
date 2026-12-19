@@ -276,7 +276,7 @@ class EditLandingPage extends Page
                         ->visible(fn (): bool => $this->sectionsLeftOut !== [])
                         ->viewData(fn (): array => ['leftOut' => $this->sectionsLeftOut]),
                     $this->sectionList(
-                        $theme ? (new HomeSectionBlocks($theme, $tenant))->blocks(LandingPageValidator::EXCLUDED_TYPES, 'this page') : [],
+                        $theme ? (new HomeSectionBlocks($theme, $tenant))->blocks(LandingPageValidator::EXCLUDED_TYPES) : [],
                         LandingPageValidator::MAX_WIDGETS,
                     ),
                     ViewComponent::make('filament.section-builder.adder')

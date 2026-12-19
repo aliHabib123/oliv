@@ -571,6 +571,169 @@
         }
     }
 
+    /*
+     * Card 8.17: a section's fields at the compact size (Home, landing pages, presets): 12px labels, 13px inputs
+     * 32px high, tighter gaps. Lists inside a section (messages, slides, banners, tiles) are compact rows like the
+     * section rows (HomeSectionBlocks::itemRows()).
+     */
+    .yc-editor-form .fi-fo-builder-item-content {
+        & .fi-sc.fi-sc-has-gap {
+            gap: 0.625rem 0.75rem;
+        }
+
+        & .fi-fo-field,
+        & .fi-fo-field-label-col,
+        & .fi-fo-field-content-col {
+            row-gap: 0.25rem;
+        }
+
+        & .fi-fo-field-label-content {
+            font-size: 0.75rem;
+            line-height: 1rem;
+            color: var(--color-gray-700);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-300);
+            }
+        }
+
+        & .fi-input-wrp {
+            border-radius: var(--radius-md);
+        }
+
+        & :is(input.fi-input, textarea.fi-input, .fi-fo-date-time-picker-display-text-input, .fi-select-input-btn) {
+            padding-block: 0.25rem;
+            font-size: 0.8125rem;
+            line-height: 1.5rem;
+        }
+
+        & :is(.fi-select-input-btn, .fi-select-input div[x-ref='select']) {
+            min-height: 2rem;
+        }
+
+        & .fi-input-wrp-label {
+            font-size: 0.75rem;
+        }
+
+        & .fi-fo-field-wrp-error-message {
+            font-size: 0.75rem;
+        }
+
+        & .fi-fo-repeater-add .fi-btn {
+            padding: 0.25rem 0.625rem;
+            font-size: 0.75rem;
+        }
+    }
+
+    /* A list inside a section: rows with the title, Move up / Move down, drag, delete and open. */
+    .yc-editor-form .yc-item-list {
+        row-gap: 0.375rem;
+
+        & .fi-fo-repeater-items {
+            gap: 0.375rem;
+        }
+
+        & .fi-fo-repeater-item {
+            border-radius: var(--radius-lg);
+            box-shadow: none;
+            border: 1px solid var(--color-gray-200);
+
+            &:where(.dark, .dark *) {
+                border-color: rgb(255 255 255 / 0.1);
+            }
+        }
+
+        /* Move up on the first row and Move down on the last do nothing: not shown (as in the section rows). */
+        & .fi-fo-repeater-item-header-start-actions .fi-icon-btn.fi-disabled {
+            visibility: hidden;
+        }
+
+        & .fi-fo-repeater-item-header {
+            min-height: 2.25rem;
+            padding: 0.25rem 0.5rem 0.25rem 0.625rem;
+            column-gap: 0.375rem;
+        }
+
+        & .fi-fo-repeater-item-header-start-actions,
+        & .fi-fo-repeater-item-header-end-actions {
+            column-gap: 0.125rem;
+        }
+
+        & .fi-fo-repeater-item-header-label {
+            min-width: 0;
+            overflow: hidden;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        & .fi-fo-repeater-item-content {
+            padding: 0.625rem 0.75rem 0.75rem;
+        }
+    }
+
+    /* Card 8.17: the schedule as one line; Change shows the two fields (a field with an error keeps them shown). */
+    .yc-schedule-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.25rem 0.375rem;
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-schedule-line-text {
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    .yc-schedule-line-action {
+        font-weight: 600;
+        color: #007ec1;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--yc-blue-strong);
+            outline-offset: 2px;
+            border-radius: 0.125rem;
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    .yc-schedule .yc-schedule-fields {
+        display: none;
+    }
+
+    .yc-schedule.yc-schedule-open .yc-schedule-fields,
+    .yc-schedule .yc-schedule-fields:has(.fi-fo-field-wrp-error-message) {
+        display: grid;
+        max-width: 26rem;
+        margin-top: 0.375rem;
+        gap: 0.375rem 0.75rem;
+    }
+
+    .yc-editor-form .fi-sc-text.yc-schedule-zone {
+        font-size: 0.6875rem;
+        color: var(--color-gray-500);
+    }
+
     /* Card 8.9: the three slides as panels; the drag handle and Move up / Move down sit in each panel's header. */
     .yc-editor-form .yc-slide-list .fi-fo-repeater-item-header {
         padding-block: 0.5rem;

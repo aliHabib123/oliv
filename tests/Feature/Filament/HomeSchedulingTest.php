@@ -195,7 +195,7 @@ class HomeSchedulingTest extends TestCase
         // Default time zone: Asia/Dubai (GMT+4).
         $page->assertSet("data.sections.{$key}.data.schedule.starts_at", '2026-12-01 22:00:00')
             ->assertSet("data.sections.{$key}.data.schedule.ends_at", '2027-01-01 00:00:00')
-            ->assertSee('Times are in Dubai (GMT+4), set in Store details.');
+            ->assertSee(['Shown: 1 Dec, 22:00 – 1 Jan 2027, 00:00', 'Times in Dubai (GMT+4).']);
 
         // Saving without touching them keeps exactly the stored UTC times.
         $page->call('save')->assertHasNoErrors();
@@ -427,7 +427,7 @@ class HomeSchedulingTest extends TestCase
         $this->publishedTab([self::promo('sec_promo', 'Sale', '2026-12-20T00:00:00Z')]);
 
         $this->actingAs($this->makeClient($this->tenant));
-        $this->get(HomeScreen::getUrl())->assertOk()->assertSee(['Show from', 'Show until', 'Preview at']);
+        $this->get(HomeScreen::getUrl())->assertOk()->assertSee(['Shown: from 20 Dec, 04:00', 'From', 'Until', 'Preview at']);
         $this->get(StoreDetails::getUrl())->assertOk();
 
         $this->actingAs($this->makeStaff());

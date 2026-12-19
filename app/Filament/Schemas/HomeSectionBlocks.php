@@ -13,6 +13,8 @@ use App\Services\Home\HomeStoreHealth;
 use App\Services\Home\SectionValidator;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
+use Closure;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
@@ -21,11 +23,11 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
@@ -89,16 +91,18 @@ class HomeSectionBlocks
     /** banner_grid: theme ratio name by the number of banners in a row. */
     public const BANNER_GRID_RATIOS = [1 => 'banner_strip', 2 => 'banner_half', 3 => 'banner_third'];
 
+    /** Card 8.17: pictures in section fields are shown small (pixels high). */
+    public const IMAGE_PREVIEW_HEIGHT = 120;
+
     private ?CatalogLookup $lookup = null;
 
     public function __construct(private Theme $theme, private Tenant $tenant) {}
 
     /**
      * @param  list<string>  $except  section types left out (landing pages have no hero or announcement bar)
-     * @param  string  $where  where the section shows, for the visibility toggle ("the home screen", "this page")
      * @return list<Block>
      */
-    public function blocks(array $except = [], string $where = 'the home screen'): array
+    public function blocks(array $except = []): array
     {
         $blocks = [];
 
@@ -122,11 +126,11 @@ class HomeSectionBlocks
                         ->default(fn (): string => self::newId())
                         // Card 8.5 linked editing: this section's fields and its part of the phone share the key.
                         ->extraAttributes(fn (?string $state): array => filled($state) ? ['data-yc-part' => 'section-'.$state] : []),
-                    Toggle::make('visible')
-                        ->label("Show on {$where}")
-                        ->helperText('Turn off to hide this section from shoppers without deleting it.')
+                    // Card 8.17: shown or hidden is set only by the eye in the section's row
+                    // (BuildsSections::toggleSectionVisibleAction()); the field just carries the value.
+                    Hidden::make('visible')
                         ->default(true)
-                        ->live(),
+                        ->dehydrateStateUsing(fn (mixed $state): bool => $state !== false),
                     $this->schedule(),
                     Group::make($fields)->statePath('props'),
                 ]);
@@ -136,27 +140,70 @@ class HomeSectionBlocks
     }
 
     /**
-     * When shoppers see the section: optional start and end, typed in the client's time zone and
-     * stored in UTC (contract `schedule`). Leaving both empty means always.
+     * Card 8.17: when shoppers see the section, as one line ("Shown: always · Change"). Change opens two small
+     * date-time fields in place, with the time zone on one line. Optional start and end, typed in the client's
+     * time zone and stored in UTC (contract `schedule`); both empty means always. A field with an error keeps
+     * the fields open (theme.css).
      */
-    private function schedule(): Fieldset
+    private function schedule(): Group
     {
-        return Fieldset::make('Schedule')
-            ->schema([
+        return Group::make([
+            Text::make(fn (Get $get, Text $component): Htmlable => $this->scheduleLine(
+                $get('starts_at'),
+                $get('ends_at'),
+                (string) $component->getContainer()->getStatePath(),
+            )),
+            Group::make([
                 $this->dateTime('starts_at')
-                    ->label('Show from')
+                    ->label('From')
                     ->placeholder('Right away')
                     ->live(),
                 $this->dateTime('ends_at')
-                    ->label('Show until')
-                    ->placeholder('No end date')
+                    ->label('Until')
+                    ->placeholder('No end')
                     ->live(),
-                Text::make('Optional. '.$this->timezoneHint().' Save and publish as usual; the app shows the section only between these times.')
-                    ->color('gray')
+                Text::make($this->timezoneHint())
+                    ->extraAttributes(['class' => 'yc-schedule-zone'])
                     ->columnSpanFull(),
             ])
+                ->columns(2)
+                ->extraAttributes(['class' => 'yc-schedule-fields', 'data-yc-schedule-fields' => '']),
+        ])
             ->statePath('schedule')
-            ->columns(['default' => 1, 'sm' => 2]);
+            ->extraAttributes([
+                'class' => 'yc-schedule',
+                'x-data' => '{ open: false }',
+                'x-bind:class' => "{ 'yc-schedule-open': open }",
+            ]);
+    }
+
+    /**
+     * "Shown: always", "Shown: from 12 Jan, 09:00", "Shown: 12 Jan, 09:00 – 20 Jan, 18:00", in the client's time
+     * zone, with Change (opens the fields) and, when there is a schedule, Show always (clears both times).
+     */
+    private function scheduleLine(mixed $startsAt, mixed $endsAt, string $statePath): Htmlable
+    {
+        $timezone = $this->tenant->timezoneName();
+        $show = function (mixed $value) use ($timezone): ?string {
+            $at = ClientTime::parse(ClientTime::toUtc($value, $timezone))?->timezone($timezone);
+
+            return $at?->format($at->year === Carbon::now($timezone)->year ? 'j M, H:i' : 'j M Y, H:i');
+        };
+        $from = $show($startsAt);
+        $until = $show($endsAt);
+
+        $when = match (true) {
+            $from !== null && $until !== null => $from.' – '.$until,
+            $from !== null => 'from '.$from,
+            $until !== null => 'until '.$until,
+            default => 'always',
+        };
+
+        return new HtmlString(view('filament.section-builder.schedule-line', [
+            'when' => $when,
+            'scheduled' => $from !== null || $until !== null,
+            'statePath' => $statePath,
+        ])->render());
     }
 
     /**
@@ -171,9 +218,10 @@ class HomeSectionBlocks
             ->format(ClientTime::UTC_FORMAT);
     }
 
+    /** "Times in Dubai (GMT+4)." */
     private function timezoneHint(): string
     {
-        return 'Times are in '.ClientTime::label($this->tenant->timezoneName()).', set in Store details.';
+        return 'Times in '.ClientTime::label($this->tenant->timezoneName()).'.';
     }
 
     /**
@@ -207,7 +255,7 @@ class HomeSectionBlocks
     {
         return match ($type) {
             'announcement_bar' => [
-                Repeater::make('messages')
+                $this->itemRows(Repeater::make('messages')
                     ->label('Messages')
                     ->schema([
                         $this->text('text')->label('Message')->required()->maxLength(120),
@@ -217,13 +265,14 @@ class HomeSectionBlocks
                     ->maxItems(5)
                     ->defaultItems(1)
                     ->addActionLabel('Add message')
-                    ->collapsible()
-                    ->itemLabel(fn (array $state): ?string => $this->pick($state['text'] ?? null))
                     ->required(),
+                    'Message',
+                    fn (array $state): ?string => $this->pick($state['text'] ?? null),
+                ),
                 $this->seconds('rotate_seconds', 'Seconds per message', 2, 30, 'Used when there is more than one message. Leave empty to use the default.'),
             ],
             'hero' => [
-                Repeater::make('slides')
+                $this->itemRows(Repeater::make('slides')
                     ->label('Slides')
                     ->schema([
                         $this->image('hero')->required(),
@@ -237,9 +286,10 @@ class HomeSectionBlocks
                     ->maxItems(10)
                     ->defaultItems(1)
                     ->addActionLabel('Add slide')
-                    ->collapsible()
-                    ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null) ?? $this->pick($state['badge'] ?? null))
                     ->required(),
+                    'Slide',
+                    fn (array $state): ?string => $this->pick($state['title'] ?? null) ?? $this->pick($state['badge'] ?? null),
+                ),
                 $this->seconds('autoplay_seconds', 'Seconds per slide', 0, 30, '0 turns off autoplay. Leave empty to use the default.'),
                 $this->choice('style', 'Slide style', ['full' => 'Full width', 'peek' => 'Inset, with the next slide peeking in'], 'Full width'),
             ],
@@ -271,7 +321,7 @@ class HomeSectionBlocks
                 $this->link(),
             ],
             'banner_pair' => [
-                Repeater::make('items')
+                $this->itemRows(Repeater::make('items')
                     ->label('Banners')
                     ->schema([
                         $this->image('banner_pair')->required(),
@@ -283,9 +333,11 @@ class HomeSectionBlocks
                     ->defaultItems(2)
                     ->addable(false)
                     ->deletable(false)
-                    ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
                     ->helperText('The first banner sits on the left in left-to-right languages and on the right in right-to-left ones.')
                     ->required(),
+                    'Banner',
+                    fn (array $state): ?string => $this->pick($state['title'] ?? null),
+                ),
             ],
             'shop_by_category' => [
                 ...$this->tiles('shop_by_category', ['category', 'collection'], 'Add category'),
@@ -307,7 +359,7 @@ class HomeSectionBlocks
                 $this->text('title')->label('Title'),
                 $this->link('see_all')->typeLabel('“See all” opens'),
                 $this->choice('label_style', 'Tile names', ['below' => 'Below the image', 'bar' => 'On a bar over the image', 'none' => 'Don’t show'], 'Below the image'),
-                Repeater::make('items')
+                $this->itemRows(Repeater::make('items')
                     ->label('Tiles')
                     ->schema([
                         $this->image('tile_rail')->required(),
@@ -318,24 +370,25 @@ class HomeSectionBlocks
                     ->maxItems(20)
                     ->defaultItems(1)
                     ->addActionLabel('Add tile')
-                    ->collapsible()
-                    ->reorderableWithDragAndDrop()
-                    ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
                     ->required(),
+                    'Tile',
+                    fn (array $state): ?string => $this->pick($state['title'] ?? null),
+                ),
             ],
             'banner_grid' => [
                 $this->text('title')->label('Title'),
                 $this->link('see_all')->typeLabel('“See all” opens'),
                 $this->choice('gap', 'Space between banners', ['none' => 'None', 'xs' => 'Very small', 'sm' => 'Small', 'md' => 'Medium'], 'Small'),
-                Repeater::make('rows')
+                $this->itemRows(Repeater::make('rows')
                     ->label('Rows')
                     ->schema([
-                        Repeater::make('items')
+                        $this->itemRows(Repeater::make('items')
                             ->label('Banners in this row')
                             ->schema([
                                 SectionImageUpload::make('image', fn (SectionImageUpload $component): string => self::BANNER_GRID_RATIOS[max(1, min(3, $component->siblingCount()))])
                                     ->themeRatios($this->theme->image_ratios)
                                     ->tenantId($this->tenant->id)
+                                    ->previewHeight(self::IMAGE_PREVIEW_HEIGHT)
                                     ->required(),
                                 $this->text('title')->label('Title'),
                                 $this->link(),
@@ -352,21 +405,75 @@ class HomeSectionBlocks
                             ->defaultItems(1)
                             ->addActionLabel('Add banner to this row')
                             ->helperText('1 banner: a wide strip. 2: half width each. 3: a third each. The crop follows the number of banners.')
-                            ->collapsible()
                             ->live()
-                            ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
                             ->required(),
+                            'Banner',
+                            fn (array $state): ?string => $this->pick($state['title'] ?? null),
+                        ),
                     ])
                     ->minItems(1)
                     ->maxItems(6)
                     ->defaultItems(1)
                     ->addActionLabel('Add row')
-                    ->collapsible()
-                    ->reorderableWithDragAndDrop()
                     ->required(),
+                    'Row',
+                    fn (array $state, int $position): string => 'Row '.$position.' · '.self::countOf('banner', $state['items'] ?? null),
+                ),
             ],
             default => null,
         };
+    }
+
+    /**
+     * Card 8.17: a list inside a section (messages, slides, banners, tiles, rows) as compact rows like the section
+     * rows: the item's title (from $title, given the item's state and its place from 1), else "Slide 2"; drag or Move up / Move down to reorder (keyboard); delete; open.
+     * Every row starts closed (a lone empty item, as in a section just added, starts open) and one is open at a
+     * time (public/js/editor-layout.js); an item just added opens. Styles: .yc-item-list in the admin theme.
+     *
+     * @param  Closure(array<string, mixed>, int): ?string  $title
+     */
+    private function itemRows(Repeater $repeater, string $noun, Closure $title): Repeater
+    {
+        return $repeater
+            ->collapsible()
+            ->collapsed(function (?Schema $item, Repeater $component): bool {
+                $items = (array) $component->getRawState();
+
+                return ! (count($items) === 1 && $item !== null && self::isEmptyItem((array) $item->getRawState()));
+            })
+            ->reorderableWithDragAndDrop()
+            ->reorderableWithButtons()
+            ->cloneable(false)
+            ->itemLabel(function (string $key, array $state, Repeater $component) use ($noun, $title): string {
+                $at = array_search($key, array_keys((array) $component->getRawState()), true);
+                $position = $at === false ? 1 : $at + 1;
+                $label = $title($state, $position);
+
+                return is_string($label) && trim($label) !== '' ? Str::limit(trim($label), 60) : $noun.' '.$position;
+            })
+            ->collapseAllAction(fn (Action $action): Action => $action->hidden())
+            ->expandAllAction(fn (Action $action): Action => $action->hidden())
+            ->extraAttributes(['class' => 'yc-item-list']);
+    }
+
+    /** "2 banners" */
+    private static function countOf(string $word, mixed $list): string
+    {
+        $n = is_array($list) ? count($list) : 0;
+
+        return $n.' '.Str::plural($word, $n);
+    }
+
+    /** Whether a list item holds nothing yet (every value empty, at any depth). */
+    private static function isEmptyItem(array $state): bool
+    {
+        foreach ($state as $value) {
+            if (is_array($value) ? ! self::isEmptyItem($value) : filled($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -428,7 +535,7 @@ class HomeSectionBlocks
                 ->color('gray')
                 ->visible(fn (Get $get): bool => $sourceType($get) !== 'manual'),
 
-            Repeater::make('items')
+            $this->itemRows(Repeater::make('items')
                 ->label(fn (Get $get): string => $sourceType($get) === 'mixed'
                     ? ($brands ? 'Brands shown first' : 'Categories shown first')
                     : ($brands ? 'Brands' : 'Categories'))
@@ -441,12 +548,12 @@ class HomeSectionBlocks
                 ->maxItems(GridSourceResolver::MAX_ITEMS)
                 ->defaultItems(1)
                 ->addActionLabel($addLabel)
-                ->collapsible()
-                ->reorderableWithDragAndDrop()
-                ->itemLabel(fn (array $state): ?string => $this->pick($state['title'] ?? null))
                 ->required(fn (Get $get): bool => $sourceType($get) === 'manual')
                 ->live()
                 ->visible(fn (Get $get): bool => $sourceType($get) !== $auto),
+                $brands ? 'Brand' : 'Category',
+                fn (array $state): ?string => $this->pick($state['title'] ?? null),
+            ),
         ];
     }
 
@@ -588,7 +695,8 @@ class HomeSectionBlocks
     {
         return SectionImageUpload::make('image', self::RATIOS[$type])
             ->themeRatios($this->theme->image_ratios)
-            ->tenantId($this->tenant->id);
+            ->tenantId($this->tenant->id)
+            ->previewHeight(self::IMAGE_PREVIEW_HEIGHT);
     }
 
     /**

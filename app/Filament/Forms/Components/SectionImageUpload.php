@@ -74,6 +74,9 @@ class SectionImageUpload extends Component
 
     protected bool $isRequired = false;
 
+    /** Height of the picture shown in the field, in pixels; null = Filament's default (card 8.17: small in sections). */
+    protected ?int $previewHeight = null;
+
     final public function __construct(string $name, string|\Closure $ratio)
     {
         $this->statePath($name);
@@ -105,6 +108,7 @@ class SectionImageUpload extends Component
                 // Some saved values are outside URLs; MissingUpload drops paths whose file is gone.
                 ->fetchFileInformation(false)
                 ->required($this->isRequired)
+                ->imagePreviewHeight(fn (FileUpload $component): ?string => ($height = self::owner($component)->previewHeight) !== null ? (string) $height : null)
                 // Everything that depends on the ratio is read from the owning SectionImageUpload
                 // when used: repeaters clone item schemas, and a banner grid's ratio follows its row.
                 ->helperText(fn (FileUpload $component): ?string => self::owner($component)->sizeHint())
@@ -167,6 +171,14 @@ class SectionImageUpload extends Component
     public function label(string $label): static
     {
         $this->label = $label;
+
+        return $this;
+    }
+
+    /** Shows the picture in the field at this height (pixels), e.g. small inside a section's rows. */
+    public function previewHeight(?int $pixels): static
+    {
+        $this->previewHeight = $pixels;
 
         return $this;
     }

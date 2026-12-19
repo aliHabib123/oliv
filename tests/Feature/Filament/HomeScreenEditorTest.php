@@ -151,7 +151,9 @@ class HomeScreenEditorTest extends TestCase
 
         $page->assertOk()
             ->assertSee(['Announcement bar', 'Hero banner', 'Shop by category', 'Shop by brand', 'Product row', 'Promo banner', 'Two banners'])
-            ->assertSee(['When tapped, open', 'Products shown', 'Show on the home screen', 'Title (English)', 'Title (العربية)']);
+            ->assertSee(['When tapped, open', 'Products shown', 'Shown: always', 'Title (English)', 'Title (العربية)'])
+            // Card 8.17: shown or hidden is the row's eye only.
+            ->assertDontSee('Show on the home screen');
     }
 
     // ---------- Allowed types and caps ----------
