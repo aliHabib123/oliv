@@ -18,6 +18,9 @@ Additive, customer stays v1. App side: M8.3 (analytics sign_up vs login).
   that created the customer; store-login whose Shopify account was created during this sign-in), false for a login of
   an existing account and always on renew. Fixtures: `session.login.json` false, `session.signup-minimal.json`,
   `session.store-login.json` and `session.social-apple.json` true.
+- Apple on Android: the app sends `state` as `<services_id>:<random>`; the return URL hands a cancel or error
+  (`error`, `state`, no ID token) back to the app too, to the client's Android package from Sign-in options (no longer
+  the Firebase file). A return no app can be found for gets a short HTML page, not JSON.
 
 ## 2026-12-19 — customer v1: Google and Apple sign-in on classic stores (card 8.12)
 

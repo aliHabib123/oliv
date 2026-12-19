@@ -65,6 +65,7 @@ class SocialSignInApiTest extends CustomerApiTestCase
             'apple_services_id' => self::SERVICES_ID,
             'apple_team_id' => 'A1B2C3D4E5',
             'apple_key_id' => 'F6G7H8J9K0',
+            'android_package' => 'com.acme.shop',
             'apple_private_key' => "-----BEGIN PRIVATE KEY-----\nkey\n-----END PRIVATE KEY-----\n",
             'saved_at' => now(),
         ])->save();
@@ -204,7 +205,7 @@ class SocialSignInApiTest extends CustomerApiTestCase
         }
 
         // Another client's app is another audience.
-        $other = SignInSettings::for($this->otherTenant)->forceFill(['store_hosted_sign_in' => false, 'google_enabled' => true, 'apple_enabled' => true, 'google_ios_client_id' => '5-a.apps.googleusercontent.com', 'google_android_client_id' => '5-b.apps.googleusercontent.com', 'google_web_client_id' => '5-c.apps.googleusercontent.com', 'apple_services_id' => 'com.other.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0', 'saved_at' => now()]);
+        $other = SignInSettings::for($this->otherTenant)->forceFill(['store_hosted_sign_in' => false, 'google_enabled' => true, 'apple_enabled' => true, 'google_ios_client_id' => '5-a.apps.googleusercontent.com', 'google_android_client_id' => '5-b.apps.googleusercontent.com', 'google_web_client_id' => '5-c.apps.googleusercontent.com', 'apple_services_id' => 'com.other.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0', 'android_package' => 'com.other.app', 'saved_at' => now()]);
         $other->apple_private_key = 'key';
         $other->save();
         $this->assertError($this->customerApi('POST', 'social-login', ['provider' => 'google', 'id_token' => $this->googleToken(), 'nonce' => 'google-nonce-1'], tenant: $this->otherTenant), 401, 'invalid_credentials');
@@ -254,12 +255,41 @@ class SocialSignInApiTest extends CustomerApiTestCase
     public function test_apple_on_android_returns_to_the_clients_app(): void
     {
         $token = $this->appleToken(['aud' => self::SERVICES_ID]);
+        $state = self::SERVICES_ID.':r4nd0m';
 
-        $this->post('/api/v1/customer/social-login/apple/callback', ['code' => 'c1', 'id_token' => $token, 'state' => 's1', 'user' => '{"name":{"firstName":"Sara"}}'])
+        // The package is the client's setting, not the one in its Firebase file (com.acme.app).
+        $this->post('/api/v1/customer/social-login/apple/callback', ['code' => 'c1', 'id_token' => $token, 'state' => $state, 'user' => '{"name":{"firstName":"Sara"}}'])
             ->assertStatus(307)
-            ->assertRedirect('intent://callback?'.http_build_query(['code' => 'c1', 'id_token' => $token, 'state' => 's1', 'user' => '{"name":{"firstName":"Sara"}}']).'#Intent;package=com.acme.app;scheme=signinwithapple;end');
+            ->assertRedirect('intent://callback?'.http_build_query(['code' => 'c1', 'id_token' => $token, 'state' => $state, 'user' => '{"name":{"firstName":"Sara"}}']).'#Intent;package=com.acme.shop;scheme=signinwithapple;end');
 
-        $this->post('/api/v1/customer/social-login/apple/callback', ['id_token' => $this->appleToken(['aud' => 'com.unknown'])])->assertNotFound();
+        // A client without Android Firebase files works the same.
+        $this->tenant->forceFill(['firebase_android_config' => null])->save();
+        $this->post('/api/v1/customer/social-login/apple/callback', ['code' => 'c1', 'id_token' => $token, 'state' => $state])->assertStatus(307);
+    }
+
+    public function test_a_cancelled_apple_sign_in_on_android_still_returns_to_the_app(): void
+    {
+        // Apple posts only the error and the app's state ("<services id>:<random>").
+        $this->post('/api/v1/customer/social-login/apple/callback', ['error' => 'user_cancelled_authorize', 'state' => self::SERVICES_ID.':r4nd0m'])
+            ->assertStatus(307)
+            ->assertRedirect('intent://callback?'.http_build_query(['state' => self::SERVICES_ID.':r4nd0m', 'error' => 'user_cancelled_authorize']).'#Intent;package=com.acme.shop;scheme=signinwithapple;end');
+    }
+
+    public function test_an_apple_return_for_no_known_app_is_a_short_page_not_json(): void
+    {
+        foreach ([
+            ['id_token' => $this->appleToken(['aud' => 'com.unknown'])],
+            ['error' => 'user_cancelled_authorize', 'state' => 'com.unknown:r4nd0m'],
+            ['error' => 'user_cancelled_authorize'],
+        ] as $body) {
+            $response = $this->post('/api/v1/customer/social-login/apple/callback', $body)->assertNotFound();
+            $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+            $response->assertSee('Go back to the app');
+        }
+
+        // Without its package (e.g. saved before the setting existed), the app can't be reached either.
+        SignInSettings::for($this->tenant)->forceFill(['android_package' => null])->save();
+        $this->post('/api/v1/customer/social-login/apple/callback', ['error' => 'user_cancelled_authorize', 'state' => self::SERVICES_ID.':x'])->assertNotFound();
     }
 
     public function test_a_google_session_cant_change_its_email_or_password_and_deletes_without_one(): void

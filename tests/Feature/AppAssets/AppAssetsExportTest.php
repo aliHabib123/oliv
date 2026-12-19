@@ -408,7 +408,7 @@ class AppAssetsExportTest extends TestCase
         $settings->forceFill([
             'store_hosted_sign_in' => false, 'google_enabled' => true, 'apple_enabled' => true,
             'google_ios_client_id' => '123456789012-ios1abc.apps.googleusercontent.com', 'google_android_client_id' => '123456789012-and1abc.apps.googleusercontent.com', 'google_web_client_id' => '123456789012-web1abc.apps.googleusercontent.com',
-            'apple_services_id' => 'com.acme.app.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0',
+            'apple_services_id' => 'com.acme.app.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0', 'android_package' => 'com.acme.app',
         ]);
         $settings->apple_private_key = 'key';
         $settings->save();

@@ -2229,7 +2229,7 @@
                     "Customer"
                 ],
                 "summary": "Apple's return URL for Sign in with Apple on Android",
-                "description": "Called by Apple (form post), not by the app. Redirects to the Android app with the result; 404 when no client uses that Services ID.",
+                "description": "Called by Apple (form post), not by the app. Redirects to the Android app with code, id_token, state, user or error; a short HTML page (404) when no client can be found.",
                 "operationId": "c6d5fbc9b08eebcbd4c340f4962c0149",
                 "responses": {
                     "307": {

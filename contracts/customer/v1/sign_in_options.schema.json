@@ -55,7 +55,7 @@
               "type": "object",
               "required": ["services_id", "redirect_uri"],
               "additionalProperties": false,
-              "description": "iOS: native Sign in with Apple (the app's bundle id is the audience). Android: Apple's web sign-in with services_id as client_id and this redirect_uri (response_mode form_post); the server hands the result back to the app. Send the ID token, the raw nonce (Apple gets its SHA-256) and, the first time only, the name Apple gives.",
+              "description": "iOS: native Sign in with Apple (the app's bundle id is the audience). Android: Apple's web sign-in with services_id as client_id, this redirect_uri (response_mode form_post) and state \"<services_id>:<random>\"; the server hands the result back to the app (signinwithapple intent), also a cancel or error (error, state), so the app can say the sign-in was cancelled. Send the ID token, the raw nonce (Apple gets its SHA-256) and, the first time only, the name Apple gives.",
               "properties": {
                 "services_id": { "type": "string", "minLength": 1, "maxLength": 255 },
                 "redirect_uri": { "type": "string", "format": "uri", "pattern": "^https://" }

@@ -109,7 +109,7 @@ class SignInSetupStepTest extends TestCase
         $this->assertSame(SetupStatus::NeedsAttention, $status);
         $this->assertStringContainsString('Sign in with Apple', $missing);
 
-        $settings->refresh()->forceFill(['apple_enabled' => true, 'apple_services_id' => 'com.acme.app.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0'])->save();
+        $settings->refresh()->forceFill(['apple_enabled' => true, 'apple_services_id' => 'com.acme.app.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0', 'android_package' => 'com.acme.app'])->save();
         [$status, $missing] = $this->step();
         $this->assertSame(SetupStatus::NeedsAttention, $status);
         $this->assertStringContainsString('Apple private key', $missing);

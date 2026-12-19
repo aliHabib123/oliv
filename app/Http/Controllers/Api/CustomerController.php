@@ -28,7 +28,6 @@ use App\Services\Commerce\IdCodec;
 use App\Services\Customer\CustomerSessions;
 use App\Services\Customer\LoginThrottle;
 use App\Services\Customer\Wishlist;
-use App\Services\Push\Firebase\FirebaseFiles;
 use App\Services\SignIn\InvalidSocialTokenException;
 use App\Services\SignIn\OwnSignIn;
 use App\Services\SignIn\SocialTokenVerifier;
@@ -37,10 +36,10 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
-use Throwable;
 
 /**
  * Shopper accounts (contracts/customer/v1, card 2.4). The app gets a YottoCode token;
@@ -302,40 +301,42 @@ class CustomerController extends Controller
     }
 
     /**
-     * Card 8.12: where Apple's web sign-in (Android) returns, as a form post. Hands it to the client's
-     * Android app (Sign in with Apple's `signinwithapple` intent); the app then calls social-login.
-     * The client is the one whose Services ID the ID token is for; the token is checked by
-     * social-login, not here.
+     * Card 8.12: where Apple's web sign-in (Android) returns, as a form post. Hands the result, or the
+     * error when the shopper cancelled, to the client's Android app (Sign in with Apple's
+     * `signinwithapple` intent, package from Sign-in options); the app then calls social-login.
+     * The client is the one whose Services ID the ID token is for, or, without a token, the one at
+     * the start of `state` ("<services id>:<random>", set by the app). The token is checked by
+     * social-login, not here. A browser that can't be sent back gets a short page, never JSON.
      */
-    #[OA\Post(path: '/v1/customer/social-login/apple/callback', tags: ['Customer'], summary: 'Apple\'s return URL for Sign in with Apple on Android', description: 'Called by Apple (form post), not by the app. Redirects to the Android app with the result; 404 when no client uses that Services ID.')]
+    #[OA\Post(path: '/v1/customer/social-login/apple/callback', tags: ['Customer'], summary: 'Apple\'s return URL for Sign in with Apple on Android', description: 'Called by Apple (form post), not by the app. Redirects to the Android app with code, id_token, state, user or error; a short HTML page (404) when no client can be found.')]
     #[OA\Response(response: 307, description: 'To the Android app')]
-    public function appleCallback(Request $request): RedirectResponse|JsonResponse
+    public function appleCallback(Request $request): RedirectResponse|Response
     {
-        $idToken = (string) $request->input('id_token', '');
-        $parts = explode('.', $idToken);
-        $claims = count($parts) === 3 ? json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true) : null;
-        $audience = is_array($claims) && is_string($claims['aud'] ?? null) ? $claims['aud'] : null;
+        $servicesId = self::idTokenAudience((string) $request->input('id_token', ''))
+            ?? (is_string($state = $request->input('state')) && str_contains($state, ':') ? strstr($state, ':', true) : null);
 
         // Services IDs are unique across clients (sign_in_settings index).
-        $settings = $audience === null ? null : SignInSettings::query()
+        $package = $servicesId === null ? null : SignInSettings::query()
             ->where('apple_enabled', true)
-            ->where('apple_services_id', $audience)
-            ->with('tenant')
-            ->first();
+            ->where('apple_services_id', $servicesId)
+            ->value('android_package');
 
-        try {
-            $package = $settings?->tenant?->firebase_android_config ? FirebaseFiles::android($settings->tenant->firebase_android_config)['packages'][0] ?? null : null;
-        } catch (Throwable) {
-            $package = null;
-        }
-
-        if ($package === null) {
-            return CustomerError::make($request, 'not_found', 404);
+        if (! is_string($package) || preg_match(OwnSignIn::ANDROID_PACKAGE, $package) !== 1) {
+            return response()->view('sign-in.apple-return', [], 404);
         }
 
         $query = http_build_query(array_filter($request->only(['code', 'id_token', 'state', 'user', 'error']), 'is_string'));
 
         return new RedirectResponse("intent://callback?{$query}#Intent;package={$package};scheme=signinwithapple;end", 307);
+    }
+
+    /** The `aud` of an ID token, unchecked: only to find whose app to return to. */
+    private static function idTokenAudience(string $idToken): ?string
+    {
+        $parts = explode('.', $idToken);
+        $claims = count($parts) === 3 ? json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true) : null;
+
+        return is_array($claims) && is_string($claims['aud'] ?? null) ? $claims['aud'] : null;
     }
 
     #[OA\Post(path: '/v1/customer/password/reset', tags: ['Customer'], summary: 'Email the shopper a password reset link', description: 'Same answer whether or not an account exists. 3 an hour per email and IP, 10 an hour per email.', security: [['XAppKey' => []]])]

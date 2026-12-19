@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\Support\Commerce\FakeCommerceProvider;
+use Tests\Support\FakesFirebase;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 class SignInOptionsPageTest extends TestCase
 {
+    use FakesFirebase;
     use MakesPortalUsers;
     use RefreshDatabase;
 
@@ -71,6 +73,7 @@ class SignInOptionsPageTest extends TestCase
             'apple_services_id' => 'com.acme.app.signin',
             'apple_team_id' => 'A1B2C3D4E5',
             'apple_key_id' => 'F6G7H8J9K0',
+            'android_package' => 'com.acme.app',
             'apple_private_key' => $key,
         ];
     }
@@ -225,6 +228,30 @@ class SignInOptionsPageTest extends TestCase
         openssl_pkey_export($rsa, $rsaPem);
         $this->assertNotNull(OwnSignIn::applePrivateKeyProblem($rsaPem));
         $this->assertNull(OwnSignIn::applePrivateKeyProblem(self::appleKey()));
+    }
+
+    public function test_the_android_package_is_needed_with_apple_and_suggested_from_firebase(): void
+    {
+        $this->tenant->forceFill(['firebase_android_config' => self::googleServicesJson(package: 'com.acme.fromfirebase')])->save();
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(SignInOptions::class)->assertSet('data.android_package', 'com.acme.fromfirebase');
+
+        Livewire::test(SignInOptions::class)
+            ->fillForm(['android_package' => ''] + $this->apple(self::appleKey()))
+            ->call('save')
+            ->assertHasFormErrors(['android_package' => 'required']);
+        Livewire::test(SignInOptions::class)
+            ->fillForm(['android_package' => 'not a package'] + $this->apple(self::appleKey()))
+            ->call('save')
+            ->assertHasFormErrors(['android_package']);
+        Livewire::test(SignInOptions::class)
+            ->fillForm(['android_package' => 'com.acme.shop'] + $this->apple(self::appleKey()))
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('com.acme.shop', SignInSettings::for($this->tenant)->android_package);
+        Livewire::test(SignInOptions::class)->assertSet('data.android_package', 'com.acme.shop');
     }
 
     public function test_a_services_id_belongs_to_one_app(): void

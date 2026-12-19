@@ -20,6 +20,9 @@ final class OwnSignIn
     /** Team ID and Key ID: 10 capital letters and digits. */
     public const APPLE_TEN_CHARACTERS = '/^[A-Z0-9]{10}$/';
 
+    /** An Android application id, e.g. com.yourstore.app. */
+    public const ANDROID_PACKAGE = '/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/';
+
     public const APPLE_REQUIRED = 'Apple requires Sign in with Apple in iPhone apps that offer Google sign-in. Turn on Apple too.';
 
     /** Where Apple sends shoppers back after signing in on Android (set on the Services ID). */
@@ -98,7 +101,7 @@ final class OwnSignIn
         }
 
         if ($settings->apple_enabled) {
-            foreach (['apple_services_id' => 'Apple Services ID', 'apple_team_id' => 'Apple Team ID', 'apple_key_id' => 'Apple Key ID'] as $column => $name) {
+            foreach (['apple_services_id' => 'Apple Services ID', 'apple_team_id' => 'Apple Team ID', 'apple_key_id' => 'Apple Key ID', 'android_package' => 'Android app package name'] as $column => $name) {
                 if (blank($settings->{$column})) {
                     $missing[] = $name;
                 }

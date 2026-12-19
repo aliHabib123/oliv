@@ -6,6 +6,7 @@ use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
 use App\Models\SignInSettings;
 use App\Models\Tenant;
+use App\Services\Push\Firebase\FirebaseFiles;
 use App\Services\SignIn\OwnSignIn;
 use App\Services\SignIn\StoreSignInCheck;
 use BackedEnum;
@@ -26,6 +27,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Throwable;
 use UnitEnum;
 
 /**
@@ -124,6 +126,8 @@ class SignInOptions extends Page implements HasForms
             'apple_services_id' => $settings->apple_services_id,
             'apple_team_id' => $settings->apple_team_id,
             'apple_key_id' => $settings->apple_key_id,
+            // Suggested from the Android Firebase file staff saved, until the client saves one.
+            'android_package' => $settings->android_package ?? $this->firebasePackage(),
             // Never sent to the page.
             'apple_private_key' => null,
         ]);
@@ -150,7 +154,7 @@ class SignInOptions extends Page implements HasForms
             $settings->apple_enabled = (bool) ($state['apple_enabled'] ?? false);
 
             // Fields hidden while a provider is off keep what was saved.
-            foreach (['google_ios_client_id', 'google_android_client_id', 'google_web_client_id', 'apple_services_id', 'apple_team_id', 'apple_key_id'] as $column) {
+            foreach (['google_ios_client_id', 'google_android_client_id', 'google_web_client_id', 'apple_services_id', 'apple_team_id', 'apple_key_id', 'android_package'] as $column) {
                 if (array_key_exists($column, $state)) {
                     $settings->{$column} = self::text($state[$column]);
                 }
@@ -356,6 +360,14 @@ class SignInOptions extends Page implements HasForms
                             ->visible($appleOn)
                             ->required($appleOn)
                             ->rules([fn (): Closure => $format(OwnSignIn::APPLE_TEN_CHARACTERS, 'A Key ID is 10 capital letters and digits.')]),
+                        TextInput::make('android_package')
+                            ->label('Android app package name')
+                            ->placeholder('com.yourstore.app')
+                            ->maxLength(255)
+                            ->helperText('Where Apple sends shoppers back after signing in on Android. Ask us if you don\'t have it.')
+                            ->visible($appleOn)
+                            ->required($appleOn)
+                            ->rules([fn (): Closure => $format(OwnSignIn::ANDROID_PACKAGE, 'A package name looks like com.yourstore.app.')]),
                         Textarea::make('apple_private_key')
                             ->label('Private key (.p8)')
                             ->rows(5)
@@ -385,6 +397,16 @@ class SignInOptions extends Page implements HasForms
                             ]),
                     ]),
             ]);
+    }
+
+    /** The package in the Android Firebase file, if staff saved one. */
+    private function firebasePackage(): ?string
+    {
+        try {
+            return filled($config = $this->tenant()->firebase_android_config) ? (FirebaseFiles::android($config)['packages'][0] ?? null) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function callbackUrl(): ?string
