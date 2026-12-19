@@ -116,7 +116,7 @@ class PaymentProviderChoiceTest extends TestCase
     public static function providerSwaps(): array
     {
         return [
-            'stripe posted as tabby' => ['stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_1'], 'tabby'],
+            'stripe posted as tabby' => ['stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_1', 'webhook_secret' => 'whsec_1'], 'tabby'],
             'tabby posted as stripe' => ['tabby', ['public_key' => 'pk_test_1', 'secret_key' => 'sk_test_1'], 'stripe'],
             'tap posted as tamara' => ['tap', ['public_key' => 'pk_test_1', 'secret_key' => 'sk_test_1'], 'tamara'],
         ];

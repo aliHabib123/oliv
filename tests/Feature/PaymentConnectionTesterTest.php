@@ -384,10 +384,10 @@ class PaymentConnectionTesterTest extends TestCase
     {
         Http::fake(['api.stripe.com/*' => Http::response(['object' => 'list', 'data' => []])]);
 
-        $gateway = $this->gateway('stripe', ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_live_stripe_1'], testMode: false);
+        $gateway = $this->gateway('stripe', ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_live_stripe_1', 'webhook_secret' => 'whsec_1'], testMode: false);
         $this->assertTrue($this->test($gateway)->ok);
 
-        $gateway->update(['is_test_mode' => true, 'config' => ['publishable_key' => 'pk_test_1', 'secret_key' => 'rk_test_stripe_1']]);
+        $gateway->update(['is_test_mode' => true, 'config' => ['publishable_key' => 'pk_test_1', 'secret_key' => 'rk_test_stripe_1', 'webhook_secret' => 'whsec_1']]);
         $this->assertTrue($this->test($gateway->fresh())->ok);
     }
 
@@ -395,7 +395,7 @@ class PaymentConnectionTesterTest extends TestCase
     {
         Http::fake(['api.stripe.com/*' => Http::response(['error' => ['type' => 'invalid_request_error', 'message' => 'Invalid API Key provided: sk_test_****0001']], 401)]);
 
-        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY]));
+        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY, 'webhook_secret' => 'whsec_1']));
 
         $this->assertFalse($result->ok);
         $this->assertSame('Stripe refused the secret key. Check it was copied in full and that it is for the sandbox account: Test Mode is on.', $result->message);
@@ -405,7 +405,7 @@ class PaymentConnectionTesterTest extends TestCase
     {
         Http::fake(['api.stripe.com/*' => Http::response(['error' => ['type' => 'invalid_request_error', 'code' => 'secret_key_required']], 403)]);
 
-        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'rk_test_stripe_1']));
+        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'rk_test_stripe_1', 'webhook_secret' => 'whsec_1']));
 
         $this->assertFalse($result->ok);
         $this->assertStringContainsString('write access to PaymentIntents', $result->message);
@@ -415,7 +415,7 @@ class PaymentConnectionTesterTest extends TestCase
     {
         Http::fake(['api.stripe.com/*' => Http::response(['error' => ['message' => 'Your account cannot currently make live charges.']], 400)]);
 
-        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY]));
+        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY, 'webhook_secret' => 'whsec_1']));
 
         $this->assertSame('Stripe answered with an error (HTTP 400): Your account cannot currently make live charges.', $result->message);
     }
@@ -424,12 +424,13 @@ class PaymentConnectionTesterTest extends TestCase
     public static function stripeKeysRefusedWithoutACall(): array
     {
         return [
-            'live secret, test mode on' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_live_stripe_1'], 'Test Mode is on, but the secret key is a live Stripe key'],
-            'test secret, test mode off' => [false, ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_test_stripe_1'], 'Test Mode is off, but the secret key is a sandbox Stripe key (sk_test_)'],
-            'test publishable, test mode off' => [false, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_live_stripe_1'], 'Test Mode is off, but the publishable key is a sandbox Stripe key (pk_test_)'],
-            'live publishable, test mode on' => [true, ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_test_stripe_1'], 'Test Mode is on, but the publishable key is a live Stripe key'],
-            'publishable key as the secret' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'pk_test_2'], 'The secret key is not a Stripe secret key'],
+            'live secret, test mode on' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_live_stripe_1', 'webhook_secret' => 'whsec_1'], 'Test Mode is on, but the secret key is a live Stripe key'],
+            'test secret, test mode off' => [false, ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_test_stripe_1', 'webhook_secret' => 'whsec_1'], 'Test Mode is off, but the secret key is a sandbox Stripe key (sk_test_)'],
+            'test publishable, test mode off' => [false, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_live_stripe_1', 'webhook_secret' => 'whsec_1'], 'Test Mode is off, but the publishable key is a sandbox Stripe key (pk_test_)'],
+            'live publishable, test mode on' => [true, ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_test_stripe_1', 'webhook_secret' => 'whsec_1'], 'Test Mode is on, but the publishable key is a live Stripe key'],
+            'publishable key as the secret' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'pk_test_2', 'webhook_secret' => 'whsec_1'], 'The secret key is not a Stripe secret key'],
             'webhook secret of another kind' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_stripe_1', 'webhook_secret' => 'sk_test_stripe_1'], 'The webhook signing secret is not a Stripe one'],
+            'no webhook secret' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_stripe_1'], 'Fill in and save Webhook Signing Secret first.'],
         ];
     }
 

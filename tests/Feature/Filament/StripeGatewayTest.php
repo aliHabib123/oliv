@@ -74,7 +74,7 @@ class StripeGatewayTest extends TestCase
         $this->assertFalse($stripe->isShownIn('AE'));
     }
 
-    public function test_apple_pay_through_stripe_needs_only_the_apple_merchant_id(): void
+    public function test_the_webhook_signing_secret_is_required(): void
     {
         $this->actingAs($this->makeClient($this->tenant));
 
@@ -83,6 +83,22 @@ class StripeGatewayTest extends TestCase
                 'gateway_type' => 'stripe',
                 'is_test_mode' => true,
                 'config' => ['publishable_key' => 'pk_test_maison', 'secret_key' => 'sk_test_maison_secret'],
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['config.webhook_secret']);
+
+        $this->assertSame(0, PaymentGateway::count());
+    }
+
+    public function test_apple_pay_through_stripe_needs_only_the_apple_merchant_id(): void
+    {
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(CreatePaymentGateway::class)
+            ->fillForm([
+                'gateway_type' => 'stripe',
+                'is_test_mode' => true,
+                'config' => ['publishable_key' => 'pk_test_maison', 'secret_key' => 'sk_test_maison_secret', 'webhook_secret' => 'whsec_maison'],
                 'apple_pay_enabled' => true,
                 'google_pay_enabled' => true,
             ])

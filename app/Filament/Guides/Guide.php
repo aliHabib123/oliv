@@ -22,6 +22,7 @@ enum Guide: string
     case Tamara = 'tamara';
     case Tap = 'tap';
     case AmazonPaymentServices = 'amazon-payment-services';
+    case Stripe = 'stripe';
     case HomeScreen = 'home-screen';
     case Shopify = 'shopify';
     case Firebase = 'firebase';
@@ -40,6 +41,7 @@ enum Guide: string
             self::Tamara => 'Set up Tamara',
             self::Tap => 'Set up Tap Payments',
             self::AmazonPaymentServices => 'Set up Amazon Payment Services',
+            self::Stripe => 'Set up Stripe',
             self::HomeScreen => 'Build your home screen',
             self::Shopify => 'Connecting your Shopify store',
             self::Firebase => 'Create a Firebase project for push notifications',
@@ -50,7 +52,7 @@ enum Guide: string
     public function summary(): string
     {
         return match ($this) {
-            self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices => 'Where your '.$this->gateway()->getLabel().' keys are and which Payments field each one goes in.',
+            self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices, self::Stripe => 'Where your '.$this->gateway()->getLabel().' keys are and which Payments field each one goes in.',
             self::HomeScreen => 'Tabs, sections, drafts and publishing.',
             self::Shopify => 'Connecting your store, what to do when Shopify shows an error (like two-step authentication), and why products might not show in your app.',
             self::Firebase => 'Create a Firebase project, or use one you have, and add YottoCode as Owner.',
@@ -62,7 +64,7 @@ enum Guide: string
     {
         return match ($this) {
             self::Shopify, self::HomeScreen => 'Your store',
-            self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices => 'Payments',
+            self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices, self::Stripe => 'Payments',
             self::Firebase, self::DeveloperAccounts => 'Your app in the stores',
         };
     }
@@ -80,6 +82,7 @@ enum Guide: string
             self::Tamara => PaymentGatewayType::TAMARA,
             self::Tap => PaymentGatewayType::TAP,
             self::AmazonPaymentServices => PaymentGatewayType::AMAZON_PAYMENT_SERVICES,
+            self::Stripe => PaymentGatewayType::STRIPE,
             default => null,
         };
     }
@@ -108,7 +111,7 @@ enum Guide: string
         }
 
         return match ($this) {
-            self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices => PaymentGatewayResource::canViewAny(),
+            self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices, self::Stripe => PaymentGatewayResource::canViewAny(),
             self::HomeScreen => HomeScreen::canAccess(),
             self::Shopify, self::Firebase, self::DeveloperAccounts => $user->hasAnyRole(self::ACCOUNT_ROLES),
         };

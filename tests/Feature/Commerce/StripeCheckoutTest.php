@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Commerce;
 
+use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
@@ -269,6 +270,27 @@ class StripeCheckoutTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertSame(0, PaymentTransaction::count());
+    }
+
+    public function test_an_open_payment_intent_of_an_expired_or_cancelled_session_is_not_payable(): void
+    {
+        $session = $this->initializedSession();
+        $this->fakeStripe([['status' => 'canceled']]);
+
+        $this->initialize($session)->assertStatus(409)->assertJson(['error' => 'session_not_payable', 'current_status' => 'expired']);
+
+        $this->travel(31)->minutes();
+        $sent = count(Http::recorded());
+        $answer = $this->initialize($session)->assertStatus(409)->assertJson(['error' => 'session_not_payable', 'current_status' => 'expired']);
+        $this->assertMatchesSchema('error', $answer->getContent());
+        $this->assertCount($sent, Http::recorded(), 'Stripe is not asked for an expired session');
+    }
+
+    public function test_an_amount_with_more_decimals_than_the_currency_is_a_psp_error(): void
+    {
+        $this->expectException(PspApiException::class);
+
+        StripeService::toStripeAmount('10.505', 'AED');
     }
 
     public function test_initialize_refusals(): void

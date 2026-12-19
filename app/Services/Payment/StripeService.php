@@ -157,7 +157,11 @@ class StripeService
      */
     public static function toStripeAmount(string $amount, string $currency): int
     {
-        $minor = CurrencyExponent::toMinor($amount, $currency);
+        try {
+            $minor = CurrencyExponent::toMinor($amount, $currency);
+        } catch (\InvalidArgumentException $e) {
+            throw new PspApiException('stripe', 'Amount not chargeable: '.$e->getMessage());
+        }
 
         if (CurrencyExponent::for($currency) === 3 && $minor % 10 !== 0) {
             throw new PspApiException('stripe', "Stripe takes {$currency} amounts in tens of the minor unit; got {$amount}");
@@ -206,7 +210,7 @@ class StripeService
      */
     private function send(PaymentGateway $gateway, string $method, string $path, array $data = [], ?string $idempotencyKey = null): array
     {
-        $secretKey = (string) ($gateway->getServerConfig()['secret_key'] ?? '');
+        $secretKey = trim((string) ($gateway->getServerConfig()['secret_key'] ?? ''));
 
         if ($secretKey === '') {
             throw new PspApiException('stripe', 'Missing secret_key in gateway config');
@@ -253,7 +257,7 @@ class StripeService
     public function testConnection(PaymentGateway $gateway): ConnectionTestResult
     {
         $config = $gateway->getServerConfig();
-        $secretKey = trim((string) $config['secret_key']);
+        $secretKey = trim((string) ($config['secret_key'] ?? ''));
 
         if (! preg_match('/^(sk|rk)_(test|live)_/', $secretKey)) {
             return ConnectionTestResult::failed('The secret key is not a Stripe secret key: it starts with sk_ (or rk_ for a restricted key). The publishable key (pk_) goes in its own field.');
@@ -267,7 +271,13 @@ class StripeService
             return ConnectionTestResult::wrongMode('Stripe', 'publishable key', $gateway->is_test_mode, 'pk_test_');
         }
 
-        if (filled($config['webhook_secret'] ?? null) && ! str_starts_with(trim((string) $config['webhook_secret']), 'whsec_')) {
+        $webhookSecret = trim((string) ($config['webhook_secret'] ?? ''));
+
+        if ($webhookSecret === '') {
+            return ConnectionTestResult::failed('Add the webhook signing secret (whsec_) first: create the webhook endpoint in the Stripe Dashboard, then paste its signing secret. Without it, payments the app could not confirm are not settled.');
+        }
+
+        if (! str_starts_with($webhookSecret, 'whsec_')) {
             return ConnectionTestResult::failed('The webhook signing secret is not a Stripe one: it starts with whsec_. Copy it from the webhook endpoint in the Stripe Dashboard.');
         }
 

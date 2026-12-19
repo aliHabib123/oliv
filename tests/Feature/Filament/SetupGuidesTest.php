@@ -112,7 +112,7 @@ class SetupGuidesTest extends TestCase
         }
 
         $this->assertSame(
-            ['tabby', 'tamara', 'tap', 'amazon_payment_services'],
+            ['tabby', 'tamara', 'tap', 'amazon_payment_services', 'stripe'],
             array_values(array_filter(array_map(fn (Guide $guide) => $guide->gateway()?->value, Guide::cases()))),
         );
     }
@@ -181,6 +181,8 @@ class SetupGuidesTest extends TestCase
             ->assertSee('How to set up Apple Pay')
             // A provider without a guide links none.
             ->fillForm(['gateway_type' => 'stripe'])
+            ->assertSee(e(Guide::Stripe->url()), false)
+            ->fillForm(['gateway_type' => 'telr'])
             ->assertDontSee('guides?guide=');
     }
 
@@ -290,7 +292,8 @@ class SetupGuidesTest extends TestCase
     {
         $this->assertSame(Guide::Tap, Guide::forGateway('tap'));
         $this->assertSame(Guide::AmazonPaymentServices, Guide::forGateway(PaymentGatewayType::AMAZON_PAYMENT_SERVICES));
-        $this->assertNull(Guide::forGateway('stripe'));
+        $this->assertSame(Guide::Stripe, Guide::forGateway('stripe'));
+        $this->assertNull(Guide::forGateway('telr'));
         $this->assertNull(Guide::forGateway(null));
     }
 }

@@ -105,9 +105,9 @@ enum PaymentGatewayType: string
                 'webhook_secret' => [
                     'label' => 'Webhook Signing Secret',
                     'type' => 'password',
-                    'required' => false,
+                    'required' => true,
                     'public' => false,
-                    'hint' => 'Signing secret (whsec_) of a Stripe webhook endpoint for '.rtrim((string) config('app.url'), '/').'/api/webhooks/stripe with the events payment_intent.succeeded, payment_intent.payment_failed and payment_intent.canceled. Settles payments the app could not confirm.',
+                    'hint' => 'Signing secret (whsec_) of a Stripe webhook endpoint for '.rtrim((string) config('app.url'), '/').'/api/webhooks/stripe with the events payment_intent.succeeded, payment_intent.payment_failed and payment_intent.canceled. Required: it settles payments the app could not confirm.',
                 ],
             ],
 

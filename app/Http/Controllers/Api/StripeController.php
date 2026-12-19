@@ -134,6 +134,10 @@ class StripeController extends Controller
             if (! $open) {
                 return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
             }
+
+            if ($session->expires_at?->isPast()) {
+                return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => CheckoutSession::STATUS_EXPIRED]);
+            }
         } else {
             $expired = $session->expires_at?->isPast();
 
@@ -161,6 +165,10 @@ class StripeController extends Controller
         try {
             if ($open) {
                 $intent = $this->stripeService->retrieve((string) $open->psp_transaction_id, $gateway);
+
+                if (($intent['status'] ?? null) === 'canceled') {
+                    return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => CheckoutSession::STATUS_EXPIRED]);
+                }
 
                 return $this->paymentIntentResponse($open, (string) ($intent['client_secret'] ?? ''), $gateway, $session, $tenant);
             }
