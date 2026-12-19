@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\CheckoutSessionController;
 use App\Http\Controllers\Api\ContentController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DeviceTokenController;
+use App\Http\Controllers\Api\InAppMessageController;
 use App\Http\Controllers\Api\LandingPageController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ShopifyComplianceController;
@@ -42,6 +43,10 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
         Route::get('v1/landing-pages/{handle}/products', [LandingPageController::class, 'products'])
             ->middleware(ResolveCommerceContext::class);
     });
+
+    // Card 8.10: in-app messages (contracts/in-app-messages/v1); a valid X-Customer-Token means signed in
+    Route::get('v1/in-app-messages', [InAppMessageController::class, 'index'])
+        ->middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::IGNORE_INVALID);
 
     // Device token endpoints
     // A valid X-Customer-Token links the device to that shopper; a missing or invalid one leaves its link

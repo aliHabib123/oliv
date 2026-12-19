@@ -2776,4 +2776,148 @@
             color: var(--color-danger-400);
         }
     }
+
+    /* ---------- In-app messages (card 8.10: Notifications page) ---------- */
+
+    .yc-inapp-types {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+
+    .yc-inapp-type {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.125rem;
+        padding: 0.625rem 0.75rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-white);
+        box-shadow: inset 0 0 0 1px var(--color-gray-200);
+        text-align: start;
+        cursor: pointer;
+
+        &:hover {
+            box-shadow: inset 0 0 0 1px var(--color-gray-300);
+        }
+
+        &:focus-visible {
+            outline: 2px solid #007ec1;
+            outline-offset: 2px;
+        }
+
+        &:where(.dark, .dark *) {
+            background-color: color-mix(in oklab, var(--color-white) 5%, transparent);
+            box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-white) 10%, transparent);
+        }
+    }
+
+    .yc-inapp-type.yc-inapp-type-on {
+        box-shadow: inset 0 0 0 2px #007ec1;
+        background-color: rgb(42 171 238 / 0.06);
+
+        &:where(.dark, .dark *) {
+            box-shadow: inset 0 0 0 2px var(--yc-blue, #5bc3f5);
+        }
+    }
+
+    /* A tiny phone showing where the message sits. */
+    .yc-inapp-type-drawing {
+        position: relative;
+        display: block;
+        width: 1.75rem;
+        height: 2.75rem;
+        margin-bottom: 0.25rem;
+        border-radius: 0.375rem;
+        box-shadow: inset 0 0 0 1.5px var(--color-gray-400);
+
+        & span {
+            position: absolute;
+            border-radius: 0.1875rem;
+            background-color: #007ec1;
+        }
+
+        &:where(.dark, .dark *) span {
+            background-color: var(--yc-blue, #5bc3f5);
+        }
+    }
+
+    .yc-inapp-type-drawing-top_banner span {
+        top: 0.3rem;
+        inset-inline: 0.2rem;
+        height: 0.45rem;
+    }
+
+    .yc-inapp-type-drawing-popup span {
+        top: 0.8rem;
+        inset-inline: 0.3rem;
+        height: 1.1rem;
+    }
+
+    .yc-inapp-type-drawing-bottom_sheet span {
+        bottom: 0.1rem;
+        inset-inline: 0.1rem;
+        height: 1.1rem;
+        border-radius: 0.25rem 0.25rem 0.3rem 0.3rem;
+    }
+
+    .yc-inapp-type-drawing-full_screen span {
+        inset: 0.1rem;
+        border-radius: 0.3rem;
+    }
+
+    .yc-inapp-type-name {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-inapp-type-text,
+    .yc-inapp-type-ratio {
+        font-size: 0.75rem;
+        line-height: 1.4;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-inapp-type-ratio {
+        margin-top: 0.125rem;
+        font-size: 0.6875rem;
+    }
+
+    .yc-inapp-item-editing {
+        box-shadow: inset 0 0 0 2px #007ec1;
+    }
+
+    .yc-inapp-item-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 0.25rem;
+    }
+
+    .yc-inapp-item-edit {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #007ec1;
+
+        &:hover {
+            text-decoration: underline;
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue, #5bc3f5);
+        }
+    }
+
+    .yc-push-status-off {
+        background-color: var(--color-gray-100);
+        color: var(--color-gray-600);
+    }
 }

@@ -2955,6 +2955,48 @@
                 ]
             }
         },
+        "/v1/in-app-messages": {
+            "get": {
+                "tags": [
+                    "Content"
+                ],
+                "summary": "In-app messages this shopper should see now (contracts/in-app-messages/v1)",
+                "description": "Turned on, inside their dates and for this shopper: X-Customer-Token decides signed in or not (an invalid token counts as not signed in), Accept-Language picks the language among the client's (else their default). Newest first.",
+                "operationId": "44824c56299fed7ec9f42b72f2f92610",
+                "parameters": [
+                    {
+                        "name": "X-Customer-Token",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Accept-Language",
+                        "in": "header",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "ar"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "{version: 1, messages: [...]}"
+                    },
+                    "404": {
+                        "description": "Unknown app key"
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/landing-pages/{handle}": {
             "get": {
                 "tags": [

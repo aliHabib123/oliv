@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "messages": [
+    {
+      "id": 3,
+      "type": "full_screen",
+      "title": { "en": "The winter edit", "ar": "تشكيلة الشتاء" },
+      "message": { "en": "Coats, knits and boots, new this week." },
+      "image": { "url": "https://portal.yottocode.com/storage/in-app-messages/1/winter.jpg", "ratio": "portrait" },
+      "button_label": { "en": "Shop the edit", "ar": "تسوقي الآن" },
+      "link": { "type": "collection", "value": "winter-edit" },
+      "frequency": "once",
+      "starts_at": "2026-12-20T05:00:00Z",
+      "ends_at": "2027-01-05T20:00:00Z"
+    },
+    {
+      "id": 2,
+      "type": "popup",
+      "title": { "en": "20% off everything" },
+      "message": null,
+      "image": null,
+      "button_label": { "en": "See your cart" },
+      "link": { "type": "screen", "value": "basket" },
+      "frequency": "every_open",
+      "starts_at": null,
+      "ends_at": null
+    },
+    {
+      "id": 1,
+      "type": "top_banner",
+      "title": { "en": "Free delivery this weekend" },
+      "message": { "en": "On every order, no minimum." },
+      "image": { "url": "https://portal.yottocode.com/storage/in-app-messages/1/truck.png", "ratio": "square" },
+      "button_label": null,
+      "link": { "type": "landing_page", "value": "back-to-school" },
+      "frequency": "once",
+      "starts_at": null,
+      "ends_at": null
+    }
+  ]
+}

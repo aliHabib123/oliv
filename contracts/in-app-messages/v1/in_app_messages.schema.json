@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/in-app-messages/v1/in_app_messages.schema.json",
+  "title": "GET /v1/in-app-messages (card 8.10)",
+  "description": "The client's in-app messages this shopper should see now: turned on, inside their dates, and for this shopper's audience (the server decides with X-Customer-Token: signed in or not, and Accept-Language matched to the client's languages, else their default language). Newest first. The app shows at most one at a time, the first it hasn't hidden yet: a `once` message is not shown again on this install after it was shown; an `every_open` one is shown each time the app comes to the foreground. Load it when the main screen is up (after welcome screens), and again when the shopper signs in or out or changes language. Every message can be closed (a close button, swipe for top_banner). Drawing, with the client's theme (colours, fonts, radius, spacing) as the portal preview shows it: top_banner = a surface card at the top under the status bar (radius lg, spacing sm around and md inside, elevation) with the image as a 40pt square (radius md) at the start, title (titleSmall, one line) and message (bodySmall, two lines), whole card tappable, closes by itself after 5 s or when swiped up (like the app's in-app push banner); popup = centred surface card (radius lg) over a dark scrim, image at the top edge to edge, title, message, primary button full width, close button top end; bottom_sheet = a surface sheet from the bottom with rounded top corners (radius lg) and a drag handle, image, title, message, primary button; full_screen = the image fills the screen (cover) with a dark gradient at the bottom carrying title, message (white) and the primary button, close button top end. Without a button, tapping the image opens the link when there is one.",
+  "type": "object",
+  "required": ["version", "messages"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "messages": { "type": "array", "items": { "$ref": "#/$defs/message" } }
+  },
+  "$defs": {
+    "message": {
+      "type": "object",
+      "required": ["id", "type", "title", "message", "image", "button_label", "link", "frequency", "starts_at", "ends_at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer", "minimum": 1, "description": "Stable while the message exists; the app remembers shown `once` messages by it." },
+        "type": { "enum": ["top_banner", "popup", "bottom_sheet", "full_screen"] },
+        "title": { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/localized_text" },
+        "message": { "anyOf": [{ "type": "null" }, { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/localized_text" }] },
+        "image": {
+          "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/image" }]
+        },
+        "button_label": {
+          "description": "The primary button's text. Always null for top_banner (the whole card is tapped). Present whenever a popup, bottom_sheet or full_screen message has a link.",
+          "anyOf": [{ "type": "null" }, { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/localized_text" }]
+        },
+        "link": {
+          "description": "Where the button (or the top banner) goes: a push link (push/v1/push_link.schema.json, the same as a push's data.link but as an object). Null: the button only closes the message.",
+          "anyOf": [{ "type": "null" }, { "$ref": "https://contracts.yottocode.com/push/v1/push_link.schema.json" }]
+        },
+        "frequency": { "enum": ["once", "every_open"] },
+        "starts_at": { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/utc_datetime_or_null" },
+        "ends_at": { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/utc_datetime_or_null" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "top_banner" } } },
+          "then": { "properties": { "button_label": { "type": "null" }, "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "square" } } }] } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "popup" } } },
+          "then": { "properties": { "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "landscape" } } }] } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "bottom_sheet" } } },
+          "then": { "properties": { "image": { "anyOf": [{ "type": "null" }, { "properties": { "ratio": { "const": "wide" } } }] } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "full_screen" } } },
+          "then": { "properties": { "image": { "$ref": "#/$defs/image", "properties": { "ratio": { "const": "portrait" } } } } }
+        }
+      ]
+    },
+    "image": {
+      "description": "An absolute image URL and its shape: square 1:1 (top_banner), landscape 4:3 (popup), wide 16:9 (bottom_sheet), portrait 9:16 (full_screen, required there). The portal crops uploads to it.",
+      "type": "object",
+      "required": ["url", "ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "ratio": { "enum": ["square", "landscape", "wide", "portrait"] }
+      }
+    }
+  }
+}

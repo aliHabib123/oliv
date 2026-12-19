@@ -2,7 +2,24 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php` and `PushV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-12-19 — in-app messages v1 (new, card 8.10)
+
+New endpoint `GET /v1/in-app-messages` and schema `in-app-messages/v1/in_app_messages.schema.json`. App side: card M8.6
+(sync first); no existing shape changes.
+
+- Response `{version: 1, messages: [...]}`, newest first, only the messages this shopper should see now: turned on,
+  inside `starts_at`/`ends_at`, and for their audience (the server decides: `X-Customer-Token` valid = signed in, an
+  invalid one counts as a guest; `Accept-Language` matched to the client's languages, else their default).
+- Message: `id` (integer), `type` (`top_banner` | `popup` | `bottom_sheet` | `full_screen`), `title` (localized_text),
+  `message`, `image` (`{url, ratio}`; ratio `square` 1:1, `landscape` 4:3, `wide` 16:9, `portrait` 9:16 by type,
+  required for `full_screen`), `button_label` (always null for `top_banner`), `link` (a push link from
+  `push/v1/push_link.schema.json`, as an object; null = the button only closes), `frequency` (`once` per install |
+  `every_open`), `starts_at`, `ends_at` (UTC or null).
+- How each type is drawn with the client's theme is written in the schema description (the portal preview draws the
+  same). Fixtures: `fixtures/in-app-messages-v1/messages.json` (one of three types) and `empty.json`, checked against
+  the API in `tests/Feature/Contract/InAppMessagesV1ContractTest.php`.
 
 ## 2026-12-19 — app-config v1: `analytics {enabled}` (card 8.11)
 

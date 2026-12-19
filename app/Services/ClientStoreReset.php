@@ -6,6 +6,7 @@ use App\Enums\AppStatus;
 use App\Jobs\ResetClientStore;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
+use App\Models\InAppMessage;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Commerce\CachingCommerceProvider;
@@ -66,12 +67,13 @@ class ClientStoreReset
         'sign_in_settings',
         'card_brands',
         'landing_pages',
+        'in_app_messages',
         'home_tabs',
         'app_configurations',
     ];
 
     /** Per-client folders on the public disk ("home-screen/5"), removed whole. */
-    public const CLIENT_FOLDERS = ['home-screen', 'welcome-screens', 'landing-pages', 'app-settings', Tenant::APP_ASSETS_DIRECTORY];
+    public const CLIENT_FOLDERS = ['home-screen', 'welcome-screens', 'landing-pages', InAppMessage::IMAGE_DIRECTORY, 'app-settings', Tenant::APP_ASSETS_DIRECTORY];
 
     /** Shared upload folders a client's own file may sit in directly (logo, payment image, card logos). */
     private const SHARED_FOLDERS = ['app-settings', 'card-brands'];

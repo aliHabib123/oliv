@@ -206,7 +206,7 @@ class EditorLayoutTest extends TestCase
         }
 
         sort($previewPages);
-        $this->assertSame(['EditLandingPage.php', 'HomeScreen.php', 'Notifications.php', 'WelcomeScreens.php'], $previewPages);
+        $this->assertSame(['EditLandingPage.php', 'HomeScreen.php', 'WelcomeScreens.php'], $previewPages);
 
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path())) as $file) {
             if ($file->isFile()) {

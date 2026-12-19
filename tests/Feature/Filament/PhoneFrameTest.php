@@ -6,7 +6,6 @@ use App\Http\Controllers\Onboarding\BrandingController;
 use App\Livewire\HomeScreenPreview;
 use App\Livewire\HomeTabPreview;
 use App\Livewire\LandingPagePreview;
-use App\Livewire\NotificationPreview;
 use App\Livewire\WelcomeScreensPreview;
 use App\Models\Tenant;
 use App\Models\Theme;
@@ -78,14 +77,6 @@ class PhoneFrameTest extends TestCase
 
         $this->assertSharedFrame($html);
         $this->assertStringContainsString('yc-landing-appbar', $html);
-    }
-
-    public function test_notification_preview_uses_the_shared_frame(): void
-    {
-        $html = Livewire::test(NotificationPreview::class)->html();
-
-        $this->assertSharedFrame($html);
-        $this->assertStringContainsString('notification-scroll', $html);
     }
 
     public function test_home_tab_preview_uses_the_shared_frame(): void

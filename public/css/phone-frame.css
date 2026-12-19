@@ -3555,3 +3555,316 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
 .yc-phone-screen.yc-push-screen [data-yc-part] {
     cursor: pointer;
 }
+
+/* ---------- Card 8.10: in-app message preview (resources/views/filament/pages/in-app-messages/preview.blade.php) ---------- */
+
+.yc-phone-screen.yc-inapp-screen {
+    position: relative;
+    overflow: hidden;
+}
+
+/* The app behind the message, in the theme's colours. */
+.yc-inapp-app {
+    display: flex;
+    flex-direction: column;
+    gap: var(--yc-app-space-md, 16px);
+    padding: 0 var(--yc-app-space-md, 16px);
+}
+
+.yc-inapp-app-bar {
+    display: flex;
+    height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 calc(-1 * var(--yc-app-space-md, 16px));
+    padding: 0 var(--yc-app-space-md, 16px);
+    background-color: var(--yc-app-app-bar, var(--yc-app-background));
+}
+
+.yc-inapp-app-bar span {
+    width: 96px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: var(--yc-app-on-app-bar, var(--yc-app-text-primary));
+    opacity: 0.2;
+}
+
+.yc-inapp-app-bar span + span {
+    width: 24px;
+}
+
+.yc-inapp-app-hero {
+    height: 200px;
+    border-radius: var(--yc-app-radius-md);
+    background-color: var(--yc-app-surface);
+}
+
+.yc-inapp-app-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--yc-app-space-md, 16px);
+}
+
+.yc-inapp-app-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.yc-inapp-app-card span {
+    height: 150px;
+    border-radius: var(--yc-app-radius-md);
+    background-color: var(--yc-app-surface);
+}
+
+.yc-inapp-app-card i {
+    width: 80%;
+    height: 9px;
+    border-radius: 4px;
+    background-color: var(--yc-app-border);
+}
+
+.yc-inapp-app-card i + i {
+    width: 45%;
+}
+
+.yc-inapp-title {
+    color: var(--yc-app-text-primary);
+    font-size: var(--yc-app-title-size, 18px);
+    font-weight: var(--yc-app-title-weight, 600);
+    line-height: 1.3;
+}
+
+.yc-inapp-message {
+    color: var(--yc-app-text-secondary);
+    font-size: var(--yc-app-body-size, 14px);
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+.yc-inapp-title[data-empty] {
+    opacity: 0.45;
+}
+
+/* Top banner: the app's in-app push banner card. */
+.yc-inapp-banner {
+    position: absolute;
+    top: 54px;
+    inset-inline: var(--yc-app-space-sm, 8px);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: var(--yc-app-space-md, 16px);
+    padding: var(--yc-app-space-md, 16px);
+    border-radius: var(--yc-app-radius-lg);
+    background-color: var(--yc-app-surface);
+    box-shadow: 0 3px 5px rgb(0 0 0 / 0.2), 0 6px 10px rgb(0 0 0 / 0.14), 0 1px 18px rgb(0 0 0 / 0.12);
+}
+
+.yc-inapp-banner-media {
+    display: flex;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--yc-app-radius-md);
+}
+
+.yc-inapp-banner-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yc-inapp-banner-media svg {
+    width: 24px;
+    height: 24px;
+    fill: var(--yc-app-primary);
+}
+
+.yc-inapp-banner-text {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+}
+
+/* titleSmall, one line; bodySmall, two lines. */
+.yc-inapp-banner .yc-inapp-title {
+    overflow: hidden;
+    font-size: var(--yc-app-body-size, 14px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.yc-inapp-banner .yc-inapp-message {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: calc(var(--yc-app-body-size, 14px) - 2px);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* Pop-up and bottom sheet: over a dark scrim. */
+.yc-inapp-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background-color: rgb(0 0 0 / 0.5);
+}
+
+.yc-inapp-scrim-sheet {
+    align-items: flex-end;
+    padding: 0;
+}
+
+.yc-inapp-card {
+    position: relative;
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--yc-app-surface);
+}
+
+.yc-inapp-popup {
+    border-radius: var(--yc-app-radius-lg);
+}
+
+.yc-inapp-sheet {
+    gap: var(--yc-app-space-md, 16px);
+    padding: 8px var(--yc-app-space-md, 16px) 34px;
+    border-radius: var(--yc-app-radius-lg) var(--yc-app-radius-lg) 0 0;
+}
+
+.yc-inapp-handle {
+    align-self: center;
+    width: 32px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--yc-app-text-secondary);
+    opacity: 0.4;
+}
+
+.yc-inapp-media {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--yc-app-border);
+}
+
+.yc-inapp-media img,
+.yc-inapp-full-media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yc-inapp-media-landscape {
+    aspect-ratio: 4 / 3;
+}
+
+.yc-inapp-media-wide {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--yc-app-radius-md);
+}
+
+/* No picture: the card starts with its text. */
+.yc-inapp-media-none {
+    display: none;
+}
+
+.yc-inapp-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--yc-app-space-sm, 8px);
+}
+
+.yc-inapp-popup .yc-inapp-body {
+    padding: var(--yc-app-space-md, 16px);
+}
+
+.yc-inapp-button {
+    margin-top: var(--yc-app-space-sm, 8px);
+}
+
+.yc-inapp-close {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+    z-index: 1;
+    display: flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background-color: rgb(0 0 0 / 0.45);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1;
+}
+
+.yc-inapp-sheet .yc-inapp-close {
+    top: 14px;
+}
+
+/* Full screen: the picture behind a dark gradient carrying the text and button. */
+.yc-inapp-full {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background-color: var(--yc-app-text-primary);
+}
+
+.yc-inapp-full-media {
+    position: absolute;
+    inset: 0;
+}
+
+.yc-inapp-close-on-image {
+    top: 58px;
+}
+
+.yc-inapp-full-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--yc-app-space-sm, 8px);
+    padding: 120px var(--yc-app-space-md, 16px) 50px;
+    background: linear-gradient(180deg, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.7) 55%);
+}
+
+.yc-inapp-full .yc-inapp-title {
+    color: #fff;
+    font-size: var(--yc-app-headline-size, 24px);
+}
+
+.yc-inapp-full .yc-inapp-message {
+    color: rgb(255 255 255 / 0.85);
+}
+
+.yc-inapp-media-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgb(255 255 255 / 0.6);
+    font-size: 14px;
+}
+
+.yc-phone-screen.yc-inapp-screen [data-yc-part] {
+    cursor: pointer;
+}
