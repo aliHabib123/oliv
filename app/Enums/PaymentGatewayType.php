@@ -280,7 +280,7 @@ enum PaymentGatewayType: string
 
     /**
      * Card 6.2: providers a client can add now. Telr has no "Test connection", so it can't count
-     * towards Ready to publish; gateways already saved with it keep working. Stripe (card 10.7) and
+     * towards Setup's Payments step; gateways already saved with it keep working. Stripe (card 10.7) and
      * PayPal (card 10.8) are addable again.
      */
     public function canBeAdded(): bool
