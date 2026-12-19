@@ -634,10 +634,10 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] `/v1/catalog/languages` serves only allowed languages; tests for allow/disallow, default, content kept when a language is turned off
 
 **9.3 Country targeting for content `[Portal]` `[API]`** — app side M9.3
-- [ ] Home sections, landing pages, welcome screens, in-app messages and push can be limited to some countries ("All countries" by default) with a compact country picker from 9.1's list; stored per item, validated against the client's offered countries
-- [ ] Served content follows `X-Country`: `/v1/home` drops sections not for the shopper's country, landing pages and in-app messages likewise; push "By country" audience uses the device's country (device registration gains optional `country`, contract)
-- [ ] Phone previews get a country switch next to the language switch so the client sees each country's Home
-- [ ] Tests: targeting stored, served per country, push audience counts per country, default all countries; contract fixtures
+- [x] Home sections, landing pages, welcome screens, in-app messages and push can be limited to some countries ("All countries" by default) with a compact country picker from 9.1's list; stored per item, validated against the client's offered countries
+- [x] Served content follows `X-Country`: `/v1/home` drops sections not for the shopper's country, landing pages and in-app messages likewise; push "By country" audience uses the device's country (device registration gains optional `country`, contract)
+- [x] Phone previews get a country switch next to the language switch so the client sees each country's Home
+- [x] Tests: targeting stored, served per country, push audience counts per country, default all countries; contract fixtures
 
 **9.4 Editing in several languages `[Portal]` `[API]`** — Ali, 19 Dec; needs 9.2; app side M9.4
 - [x] An "Editing: English | العربية | Français | …" switch at the top of every editor (Home, landing pages, welcome screens, in-app messages, push, category names): the form shows only that language's text inputs (LocalizedTextInput follows the switch instead of showing every language side by side); the phone preview follows the same language; the default language is marked and stays required
