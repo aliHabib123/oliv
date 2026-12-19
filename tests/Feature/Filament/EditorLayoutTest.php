@@ -298,7 +298,11 @@ class EditorLayoutTest extends TestCase
 
                 $view = (string) file_get_contents($file->getPathname());
 
-                $this->assertDoesNotMatchRegularExpression('/position:\s*sticky|\bsticky\b/', $view, $file->getPathname());
+                // Only views that show a preview are barred from their own sticky column; a sticky table
+                // header elsewhere is fine.
+                if (preg_match('/<livewire:[\w.-]*-preview\b|@livewire\([^)]*Preview|<x-phone-frame\b/', $view)) {
+                    $this->assertDoesNotMatchRegularExpression('/position:\s*sticky|\bsticky\b/', $view, $file->getPathname());
+                }
 
                 $outsideSlots = preg_replace('/<x-slot:preview>.*?<\/x-slot:preview>/s', '', $view);
                 $this->assertDoesNotMatchRegularExpression('/<livewire:[\w.-]*-preview\b/', $outsideSlots, $file->getPathname().' has a preview outside the editor layout');
