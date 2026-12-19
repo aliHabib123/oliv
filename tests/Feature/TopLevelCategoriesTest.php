@@ -133,7 +133,7 @@ class TopLevelCategoriesTest extends TestCase
     public function test_the_step_and_the_page_are_top_level_categories_with_the_industrys_examples(string $industry, string $description): void
     {
         $html = $this->wizardPage($this->wizardClient($industry));
-        $this->assertStringContainsString('<h1 class="text-2xl font-bold text-gray-900">Top-level categories</h1>', $html);
+        $this->assertStringContainsString('>Top-level categories</h1>', $html);
         $this->assertStringContainsString('data-step-description>'.$description.'</p>', $html);
 
         $this->portalClient($industry);

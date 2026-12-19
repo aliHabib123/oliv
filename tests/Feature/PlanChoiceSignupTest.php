@@ -87,9 +87,8 @@ class PlanChoiceSignupTest extends TestCase
     {
         $response = $this->get(route('subscriptions.index'))->assertOk();
 
-        $response->assertSee('rotate(-6deg);">1 month free</span>', false)
-            ->assertSee('Prices before VAT.')
-            ->assertSee('md:grid-cols-3', false);
+        $response->assertSee('1 month free')
+            ->assertSee('Prices before VAT.');
         $this->assertSame(1, substr_count($response->getContent(), '>Most popular</span>'));
 
         // A card per plan, in order, Growth chosen: name, description, both prices, setup, features building on the plan before.

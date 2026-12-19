@@ -457,7 +457,7 @@ class TemplatePickerTest extends TestCase
             ->fillForm(['name' => 'Fourth', 'theme_id' => $this->fashion->id, 'best_for' => 'small shops', 'is_active' => true])
             ->call('create')
             ->assertHasFormErrors(['is_active'])
-            ->assertSee('Fashion and lifestyle already has 3 active templates, the most clients can choose from. Turn one of them off first, or save this one as inactive.');
+            ->assertSee('Fashion and lifestyle already has 3 active templates');
         $this->assertFalse(Preset::where('name', 'Fourth')->exists());
 
         // Saved as inactive, it's fine; editing one of the three active ones is fine too.

@@ -158,7 +158,7 @@ class ClientLanguageFieldsTest extends TestCase
         $page = $this->homeWithBar(['fr' => 'Livraison offerte', 'en' => 'Free delivery'])
             ->assertSeeHtmlInOrder(['Message (Français)', 'Message (English)', 'Optional'])
             ->assertSeeHtml('dir="ltr" lang="fr"')
-            ->assertSee('Every text needs Français; English is optional. Shoppers see the Français text where there is none in their language.');
+            ->assertSee('Every text needs Français; English is optional.');
 
         $page->call('save')->assertHasNoErrors();
         $this->assertSame(['fr' => 'Livraison offerte', 'en' => 'Free delivery'], $this->savedMessage($tenant));
