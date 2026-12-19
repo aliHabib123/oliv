@@ -125,7 +125,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 9.3 | Portal | in-progress | main | oliv + yottocode-app | Needs 9.1. Country targeting for sections, landing pages, welcome, in-app, push. |
 | M9.3 | Mobile | in-progress | main | yottocode-app | Needs 9.3. |
 | 9.4 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 250e5da, fcdb4de, a1a5a76). QA PASS + follow-up. Editing-language switch on every editor, missing counts + dots, copy from default, pictures per language (contracts additive), push title/message per language. Deploy: migrate (2027_01_11). 🔑 Confirm push written per language. Details: card-notes/9.4.md |
-| M9.4 | Mobile | in-progress | main | yottocode-app | Needs 9.4. Picture per language. |
+| M9.4 | Mobile | merged | main | yottocode-app | On main (19 Dec; ff969db, 3611710, faa9569, 5f7d8b6). QA PASS (1845 + 198 goldens). Pictures per language with fallback, live switch, ratio always from the default image. 🔑 Device check with an Arabic picture set. |
 | 9.5 | Portal | in-progress | main | oliv + yottocode-app | After 9.3. Ali, 19 Dec: per-provider Show in (all / only / except countries); currency lists become warnings only. |
 | M9.5 | Mobile | in-progress | main | yottocode-app | Needs 9.5. |
 
@@ -446,3 +446,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 20:30 · 9.4 · editing one language at a time, missing translations, copy from default, pictures per language, push per language; QA PASS + follow-up (regional double push, welcome picture rule, landing banner message, default-language key) → merged · 250e5da, a1a5a76
 2026-12-19 20:40 · M9.1 · countries from the store in the app; QA PASS + follow-up (Tabby address, no invented city, cart country, decimals) → merged · 0154732, a22cf0a
 2026-12-19 20:40 · M9.2 · French, Spanish, Italian in the app; QA PASS → merged · 961e290, 1560744
+2026-12-19 20:50 · M9.4 · pictures per language in the app; QA PASS + ratio fix → merged · faa9569, 5f7d8b6

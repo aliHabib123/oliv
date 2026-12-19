@@ -660,7 +660,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] App strings translated to French, Spanish and Italian (all of app_localizations), locale formatting (dates, numbers, currency) per language; the language picker shows only the client's allowed languages from `/v1/catalog/languages`; device registration sends the language (as M8.6); goldens for key screens in fr/es/it
 
 **M9.4 Pictures per language** — needs 9.4
-- [ ] The app picks a section's, landing page's, welcome slide's and in-app message's picture for the shopper's language, falling back to the default picture (contract synced); goldens in two languages
+- [x] The app picks a section's, landing page's, welcome slide's and in-app message's picture for the shopper's language, falling back to the default picture (contract synced); goldens in two languages
 
 **M9.5 Payment providers per country** — needs 9.5
 - [ ] The app shows payment methods exactly as `/v1/payment-settings` lists them for the shopper's country, refreshes them on country change, and shows the new "not available in this country" refusal as a friendly message (contract synced)
