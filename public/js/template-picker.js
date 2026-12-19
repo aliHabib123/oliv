@@ -66,6 +66,7 @@
         phone.querySelectorAll('.yc-phone-inert').forEach(function (el) {
             el.classList.remove('yc-phone-inert');
             el.setAttribute('tabindex', '0');
+            el.setAttribute('role', 'region');
             el.setAttribute('aria-label', 'Home screen preview, scrollable');
         });
         phone.querySelectorAll('[data-template-preview]').forEach(function (el) {

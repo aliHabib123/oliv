@@ -16,9 +16,11 @@ use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Home\HomeTabCache;
 use App\Services\Home\StarterHome;
+use App\Services\Home\StarterTemplates;
 use App\Services\Home\TemplateCatalog;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
@@ -228,6 +230,8 @@ class TemplatePickerTest extends TestCase
         $this->assertStringContainsString('[data-industry-choice]', $js);
         $this->assertStringContainsString('showModal', $js);
         $this->assertStringContainsString('yc-phone-inert', $js);
+        // The larger phone's screen is a named, scrollable region.
+        $this->assertStringContainsString("setAttribute('role', 'region')", $js);
 
         // Loaded on the sign-up step and in the portal.
         $this->assertStringContainsString('js/template-picker.js', $this->onboardingPage());
@@ -268,6 +272,8 @@ class TemplatePickerTest extends TestCase
                 'name="template" value="'.$chosen->id.'" class="yc-picker-input"',
                 'data-template-preview-dialog',
                 'yc-phone-sm',
+                // The client's picks live in the browser: a Livewire round trip (confirm, then Cancel) leaves them alone.
+                'wire:ignore',
             ]);
     }
 
@@ -406,9 +412,39 @@ class TemplatePickerTest extends TestCase
         $this->fashion->update(['industry_examples' => 'Clothing and shoes', 'sort_order' => 3]);
         $this->assertSame($key, HomeTabCache::key($this->tenant->id, 'home'));
 
-        // A change the app reads still clears it.
-        $this->fashion->update(['version' => 2]);
-        $this->assertNotSame($key, HomeTabCache::key($this->tenant->id, 'home'));
+        // Changes the app reads still clear it: tokens, allowed sections, version.
+        foreach ([
+            'tokens' => [...$this->fashion->tokens, 'section_gap' => 'lg'],
+            'allowed_sections' => array_slice($this->fashion->allowed_sections, 0, 3),
+            'version' => 2,
+        ] as $attribute => $value) {
+            $this->fashion->update([$attribute => $value]);
+            $this->assertNotSame($key, $now = HomeTabCache::key($this->tenant->id, 'home'), "A {$attribute} change kept the cached Home.");
+            $key = $now;
+        }
+    }
+
+    public function test_shipping_starter_templates_never_goes_over_three_active_per_industry(): void
+    {
+        // Fashion already has 3 active templates; its starter "Showcase" is missing.
+        $this->template($this->fashion, 2)->delete();
+        foreach (['Own 1', 'Own 2'] as $name) {
+            Preset::create(['name' => $name, 'theme_id' => $this->fashion->id, 'sections' => $this->template($this->fashion)->sections, 'is_active' => true]);
+        }
+        Log::spy();
+
+        StarterTemplates::addMissing();
+
+        $showcase = Preset::where('theme_id', $this->fashion->id)->where('name', 'Showcase')->sole();
+        $this->assertFalse($showcase->is_active);
+        $this->assertSame('brands that lead with new arrivals', $showcase->best_for);
+        $this->assertSame(3, Preset::activeCountForTheme($this->fashion->id));
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => str_contains($message, 'switched off') && $context === ['theme' => 'fashion', 'template' => 'Showcase']);
+
+        // With room, a missing starter is added active.
+        $this->template($this->grocery, 2)->delete();
+        StarterTemplates::addMissing();
+        $this->assertTrue(Preset::where('theme_id', $this->grocery->id)->where('name', 'Weekly deals')->sole()->is_active);
     }
 
     public function test_staff_cannot_have_more_than_three_active_templates_in_an_industry(): void

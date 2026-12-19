@@ -4,6 +4,7 @@ namespace App\Services\Home;
 
 use App\Models\Preset;
 use App\Models\Theme;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -36,15 +37,33 @@ class StarterTemplates
             }
 
             foreach ($templates as $template) {
-                Preset::firstOrCreate(
-                    ['theme_id' => $themes[$themeKey], 'name' => $template['name']],
-                    array_intersect_key([
+                $themeId = $themes[$themeKey];
+
+                if (Preset::where('theme_id', $themeId)->where('name', $template['name'])->exists()) {
+                    continue;
+                }
+
+                // Card 8.4: an industry has at most Preset::MAX_ACTIVE_PER_THEME active templates; a
+                // starter that would go over it is added switched off, for staff to turn on instead of another.
+                $active = Preset::activeCountForTheme($themeId) < Preset::MAX_ACTIVE_PER_THEME;
+
+                if (! $active) {
+                    Log::warning('Starter template added switched off: its industry already has the most active templates', [
+                        'theme' => $themeKey,
+                        'template' => $template['name'],
+                    ]);
+                }
+
+                Preset::create([
+                    'theme_id' => $themeId,
+                    'name' => $template['name'],
+                    ...array_intersect_key([
                         'description' => $template['description'],
                         'best_for' => $template['best_for'],
                         'sections' => $template['sections'],
-                        'is_active' => true,
+                        'is_active' => $active,
                     ], $columns),
-                );
+                ]);
             }
         }
     }
