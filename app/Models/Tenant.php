@@ -294,14 +294,22 @@ class Tenant extends Model
     }
 
     /**
-     * Card 10.4: the client is still on its first setup: every platform at Setting up and never
-     * submitted. Only then do Setup's steps wait for each other and the portal lock (SetupLock); a
+     * Card 10.4: the client is on its first setup: every platform at Setting up and not submitted
+     * since the store was last reset (a reset starts the client again; its earlier submissions stay
+     * as history). Only then do Setup's steps wait for each other and the portal lock (SetupLock); a
      * platform sent back to Setting up later doesn't lock it again.
      */
     public function inFirstSetup(): bool
     {
-        return $this->platformsSettingUp() === array_values(AppPlatform::cases())
-            && ! AppSubmission::where('tenant_id', $this->id)->exists();
+        if ($this->platformsSettingUp() !== array_values(AppPlatform::cases())) {
+            return false;
+        }
+
+        $resetAt = AppStatusEvent::where('tenant_id', $this->id)->where('kind', AppStatusEvent::KIND_RESET)->max('created_at');
+
+        return ! AppSubmission::where('tenant_id', $this->id)
+            ->when($resetAt !== null, fn ($query) => $query->where('submitted_at', '>', $resetAt))
+            ->exists();
     }
 
     /**

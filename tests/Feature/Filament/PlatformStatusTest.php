@@ -616,4 +616,34 @@ class PlatformStatusTest extends TestCase
             ->callAction(self::staffAction('changeAppStatus'), ['platform' => 'both', 'status' => 'approved'])
             ->assertHasFormErrors(['status']);
     }
+
+    public function test_a_store_reset_puts_a_submitted_client_back_on_its_first_setup(): void
+    {
+        $this->completeSetup($this->tenant);
+        app(AppSubmitter::class)->submit($this->tenant->fresh(), $this->owner);
+        $this->changer()->change($this->tenant->fresh(), AppStatus::Building);
+        $this->assertFalse($this->tenant->fresh()->inFirstSetup());
+
+        $this->travel(1)->minutes();
+        $this->changer()->restart($this->tenant->fresh());
+        // The reset empties the store connection and settings.
+        $this->tenant->update(['shopify_admin_token' => null]);
+
+        $tenant = $this->tenant->fresh();
+        $this->assertTrue($tenant->inFirstSetup());
+        $this->assertSame(1, AppSubmission::count(), 'the submission is kept as history');
+        $this->assertNull(AppSubmission::openFor($tenant->id));
+
+        $this->actingAs($this->owner);
+        $this->assertTrue(SetupLock::isLocked());
+        $this->assertSame([], ClientSetupAttention::broken());
+        $this->assertSame('shopify', collect(app(SetupChecklist::class)->steps($tenant))->firstWhere('current', true)['key']);
+        $this->assertSame(AppStatusEvent::KIND_RESET, AppStatusEvent::latest('id')->first()->kind);
+
+        // Submitting again after the new setup ends the first setup again.
+        $this->connectShopify($tenant);
+        $this->travel(1)->minutes();
+        app(AppSubmitter::class)->submit($this->tenant->fresh(), $this->owner);
+        $this->assertFalse($this->tenant->fresh()->inFirstSetup());
+    }
 }

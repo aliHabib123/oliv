@@ -134,16 +134,15 @@ class AppStatusChanger
             $current = $locked->platforms();
 
             foreach ($current as $row) {
-                if ($row->status === AppStatus::DEFAULT && $row->reason === null) {
-                    continue;
+                if ($row->status !== AppStatus::DEFAULT || $row->reason !== null) {
+                    $row->forceFill(['status' => AppStatus::DEFAULT, 'reason' => null, 'test_link' => null, 'changed_at' => now()])->save();
                 }
 
-                $row->forceFill(['status' => AppStatus::DEFAULT, 'reason' => null, 'test_link' => null, 'changed_at' => now()])->save();
-
+                // Always recorded: the client is back on its first setup from here (Tenant::inFirstSetup()).
                 AppStatusEvent::create([
                     'tenant_id' => $tenant->id,
                     'platform' => $row->platform,
-                    'kind' => AppStatusEvent::KIND_STATUS,
+                    'kind' => AppStatusEvent::KIND_RESET,
                     'status' => AppStatus::DEFAULT,
                     'note' => 'Store reset',
                     'user_id' => $by?->id,
@@ -214,7 +213,7 @@ class AppStatusChanger
     {
         $latest = AppStatusEvent::where('tenant_id', $tenant->id)
             ->where('platform', $platform->value)
-            ->where('kind', AppStatusEvent::KIND_STATUS)
+            ->whereIn('kind', [AppStatusEvent::KIND_STATUS, AppStatusEvent::KIND_RESET])
             ->whereIn('status', [AppStatus::TestReady->value, AppStatus::Approved->value, AppStatus::SettingUp->value])
             ->latest('id')
             ->first();

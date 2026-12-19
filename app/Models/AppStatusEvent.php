@@ -17,6 +17,9 @@ class AppStatusEvent extends Model
 
     public const KIND_PROBLEM = 'problem';
 
+    /** Card 6.6 / 10.4: a store reset put the platform back to Setting up; the client starts again from here. */
+    public const KIND_RESET = 'reset';
+
     protected $fillable = ['tenant_id', 'platform', 'kind', 'status', 'note', 'reason', 'test_link', 'user_id'];
 
     protected $casts = [
