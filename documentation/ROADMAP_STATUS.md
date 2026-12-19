@@ -135,7 +135,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 10.5 | Portal | in-progress | main | oliv | Needs 10.4. Staff apps dashboard + bell notifications. |
 | 10.6 | Portal | in-progress | main | oliv | Needs 10.4. Messages and information requests. |
 | 10.7 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ade8c3e, 98757ae, ea3ee36; app b978b2c). QA PASS + follow-ups (expired session, amount errors, webhook secret required, Stripe guide). PaymentIntent initialize, verify, webhook, reconciler. 🔑 Real Stripe test-mode payment; register the webhook per client. |
-| 10.8 | API | in-progress | main | oliv + yottocode-app | ea78e84; QA FAIL (webhook body re-encoded; cancel blocks other methods; return-page trampoline; token 401) → fixing. |
+| 10.8 | API | in-progress | main | oliv + yottocode-app | ea78e84, 2910d3b; re-QA FAIL on the new switch-method logic → second fix round. |
 | M10.1 | Mobile | merged | main | yottocode-app | On main (20 Dec; 3cbb717, c4bd463). QA PASS + follow-ups. Stripe Payment Sheet with Apple/Google Pay, confirm, all error codes; Android FlutterFragmentActivity + AppCompat themes. 🔑 Android build + splash + other payment flows on a device; Apple Pay entitlement per client; 3DS return. |
 | M10.2 | Mobile | in-progress | main | yottocode-app | 155aace; QA PASS; follow-up: already-paid answer on every method. 🔑 Device checks in card-notes/M10.2.md; shared deep-link scheme decision. |
 
