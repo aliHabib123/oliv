@@ -6,12 +6,9 @@ use App\Enums\PaymentGatewayType;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
-use App\Services\Commerce\CachingCommerceProvider;
 use App\Services\Commerce\CommerceManager;
-use App\Services\Commerce\Data\StoreSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -41,15 +38,13 @@ class PaymentSettingsSecretsTest extends TestCase
 
     private Tenant $tenant;
 
-    private FakeCommerceProvider $store;
-
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'commerce_platform' => 'fake']);
-        $this->store = FakeCommerceProvider::withSampleCatalog();
-        app(CommerceManager::class)->extend('fake', fn () => $this->store);
+        $store = FakeCommerceProvider::withSampleCatalog();
+        app(CommerceManager::class)->extend('fake', fn () => $store);
 
         foreach (PaymentGatewayType::cases() as $i => $type) {
             PaymentGateway::create([
@@ -80,12 +75,8 @@ class PaymentSettingsSecretsTest extends TestCase
 
     public function test_no_server_side_credential_reaches_the_app(): void
     {
-        // Card 9.1: providers follow the currency, so a dirham store and a dollar store between them serve every one.
+        // Card 9.5: currencies no longer hide a provider, so one answer serves every one.
         $body = $this->paymentSettings();
-        $this->store->settings = new StoreSettings('USD', 'US');
-        Cache::forget("payment_settings:{$this->tenant->id}");
-        CachingCommerceProvider::forget($this->tenant);
-        $body .= $this->paymentSettings();
 
         foreach (PaymentGatewayType::cases() as $type) {
             $this->assertStringContainsString("\"type\":\"{$type->value}\"", $body);

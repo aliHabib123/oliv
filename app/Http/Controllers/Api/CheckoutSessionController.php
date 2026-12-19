@@ -7,8 +7,10 @@ use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
 use App\Exceptions\PaymentAmountMismatchException;
+use App\Exceptions\ProviderNotAvailableInCountryException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\ResolveCommerceContext;
 use App\Jobs\CreateShopifyOrderJob;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
@@ -66,7 +68,7 @@ class CheckoutSessionController extends Controller
     #[OA\Response(response: 409, description: 'Duplicate idempotency key')]
     #[OA\Response(
         response: 422,
-        description: 'Validation error (including an amount with more decimals than the currency has), or (contracts/checkout/v1/session_error) error "minimum_order_not_met" with minimum_order_amount, subtotal_amount (minor units) and currency, or error "currency_not_supported" with currency (card 9.1: none of the client\'s countries pays in it, or none of its payment providers takes it)',
+        description: 'Validation error (including an amount with more decimals than the currency has), or (contracts/checkout/v1/session_error) error "minimum_order_not_met" with minimum_order_amount, subtotal_amount (minor units) and currency, or error "currency_not_supported" with currency (card 9.1: none of the client\'s countries pays in it), or error "provider_not_available_in_country" with country and currency (card 9.5: none of the client\'s payment providers is shown in the shopper\'s country). The session keeps the shopper\'s country (X-Country or country, resolved as everywhere; else shipping_address.country_code) for wallet-pay and the PSP initializations.',
     )]
     public function create(Request $request): JsonResponse
     {
@@ -140,8 +142,9 @@ class CheckoutSessionController extends Controller
                 shopifyCartId: $cartId,
                 subtotal: isset($validated['subtotal']) ? (string) $validated['subtotal'] : null,
                 customerId: $this->cartService->customerInfoFromRequest($request)['customer_id'],
+                country: $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)?->country ?? $validated['shipping_address']['country_code'],
             );
-        } catch (MinimumOrderNotMetException|CurrencyNotSupportedException $e) {
+        } catch (MinimumOrderNotMetException|CurrencyNotSupportedException|ProviderNotAvailableInCountryException $e) {
             return response()->json($e->toResponse(), 422);
         }
 

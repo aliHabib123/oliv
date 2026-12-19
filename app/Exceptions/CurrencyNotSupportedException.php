@@ -5,8 +5,8 @@ namespace App\Exceptions;
 use RuntimeException;
 
 /**
- * Card 9.1: a checkout session in a currency the client can't take: none of the client's countries
- * pays in it, or none of its payment providers takes it (PaymentGatewayType::supportedCurrencies()).
+ * Card 9.1: a checkout session in a currency none of the client's countries pays in. Since card 9.5 a
+ * provider's currencies (PaymentGatewayType::supportedCurrencies()) are advice only and never refuse.
  */
 class CurrencyNotSupportedException extends RuntimeException
 {

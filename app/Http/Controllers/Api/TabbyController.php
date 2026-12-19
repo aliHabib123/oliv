@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PaymentGatewayType;
+use App\Exceptions\ProviderNotAvailableInCountryException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
@@ -42,6 +44,7 @@ class TabbyController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Tabby session created')]
     #[OA\Response(response: 409, description: 'Session not in pending state')]
+    #[OA\Response(response: 422, description: 'Error "provider_not_available_in_country" with country (card 9.5): the client does not show Tabby in the session\'s country; hide Tabby.')]
     #[OA\Response(response: 502, description: 'Tabby API error')]
     public function initialize(Request $request): JsonResponse
     {
@@ -78,6 +81,11 @@ class TabbyController extends Controller
                 'error' => 'Tabby payment not configured for this tenant',
                 'fallback_checkout_url' => $session->fallback_url,
             ], 400);
+        }
+
+        // Card 9.5: the client must show Tabby in the session's country.
+        if (! $gateway->isShownIn($session->country)) {
+            return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::TABBY->getLabel()))->toResponse(), 422);
         }
 
         try {

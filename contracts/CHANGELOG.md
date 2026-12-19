@@ -4,6 +4,32 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — payment providers per country: provider_not_available_in_country (card 9.5)
+
+Additive, checkout and payments stay v1. App side: M9.5 (sync first).
+
+- Each provider has "Show in" (portal): all countries, only some, or all except some, picked from the client's
+  countries. `GET /v1/payment-settings` lists in `payment_methods` and `supported_digital_wallets` only the providers
+  shown in the shopper's country (X-Country or `country`, resolved as before). Shape unchanged; the app re-reads it
+  when the shopper changes country.
+- A provider's currencies (card 9.1) no longer hide it or refuse a payment; they only warn in the portal. PayPal now
+  shows for AED and SAR when the client shows it there.
+- New 422 `provider_not_available_in_country` with `country` (ISO 3166-1 alpha-2):
+  - `POST /v1/checkout/session` (`checkout/v1/session_error`, with `currency` as before): the client has providers but
+    shows none in the shopper's country. The session keeps that country (X-Country, else
+    `shipping_address.country_code`).
+  - `POST /v1/checkout/wallet-pay` (`checkout/v1/error`) and `POST /v1/payments/tamara/initialize` (`payments/v1/error`):
+    the chosen provider isn't shown in the session's country; nothing is sent to the provider. (Tabby initialize, which
+    has no contract, answers the same.)
+  - The three schemas list the code and allow `country` with it only.
+- `currency_not_supported`: still answered by `POST /v1/checkout/session`, now only when none of the client's countries
+  pays in the currency. On wallet-pay and Tamara initialize it is deprecated and no longer answered, but stays in both
+  enums (additive rule) so an older answer is still valid.
+- Fixtures: `checkout-v1/session_error.provider-not-available-in-country.json`,
+  `checkout-v1/error.provider-not-available-in-country.json`, `payments-v1/error.provider-not-available-in-country.json`;
+  `checkout-v1/session_error.currency-not-supported.json` now shows EUR (a currency none of the client's countries pays
+  in), same shape.
+
 ## 2026-12-19 — pictures per language: image_by_language (card 9.4)
 
 Additive, every version unchanged (sections v1, home v2, landing-pages v1, welcome v1, in-app-messages v1). App side: M9.4

@@ -9,13 +9,17 @@ use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Models\PaymentGateway;
+use App\Models\Tenant;
+use App\Services\Countries\ClientCountries;
 use App\Services\Payment\PaymentConnectionTester;
 use App\Services\Payment\PaymentTestRunner;
+use Closure;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -141,6 +145,58 @@ class PaymentGatewayResource extends Resource
             });
     }
 
+    /** Card 9.5: the client the form is for: the gateway's, or the signed-in user's for a new one. */
+    public static function clientOf(?PaymentGateway $record): ?Tenant
+    {
+        return $record?->tenant ?? Tenant::find(ScopesToClient::tenantId());
+    }
+
+    /**
+     * Card 9.5: the client's offered countries (ClientCountries), for "Show in".
+     *
+     * @return array<string, string>
+     */
+    public static function countryOptions(?Tenant $tenant): array
+    {
+        if ($tenant === null) {
+            return [];
+        }
+
+        return collect(ClientCountries::of($tenant))
+            ->mapWithKeys(fn (array $country) => [$country['code'] => ClientCountries::flag($country['code']).' '.ClientCountries::name($country, null, $tenant).' ('.$country['currency'].')'])
+            ->all();
+    }
+
+    /**
+     * Card 9.5: advice only, never a refusal. The currencies of the offered countries this provider is
+     * shown in that it usually doesn't take (PaymentGatewayType::supportedCurrencies()).
+     *
+     * @param  list<string>|null  $countries
+     */
+    public static function currencyWarning(?string $gatewayType, ?string $showIn, ?array $countries, ?Tenant $tenant): ?string
+    {
+        $type = PaymentGatewayType::tryFrom((string) $gatewayType);
+
+        if ($type === null || $tenant === null) {
+            return null;
+        }
+
+        $currencies = collect(ClientCountries::of($tenant))
+            ->filter(fn (array $country) => PaymentGateway::showsIn($showIn, $countries, $country['code']))
+            ->pluck('currency')
+            ->unique()
+            ->reject(fn (string $currency) => $type->supportsCurrency($currency))
+            ->values();
+
+        if ($currencies->isEmpty()) {
+            return null;
+        }
+
+        $label = $type->getLabel();
+
+        return "{$label} usually doesn't support {$currencies->join(', ', ' or ')} — check your {$label} account.";
+    }
+
     public static function form(Schema $schema): Schema
     {
         $fields = [
@@ -186,6 +242,60 @@ class PaymentGatewayResource extends Resource
                 ->collapsible()
                 ->columnSpanFull(),
         ];
+
+        // Card 9.5: where shoppers see this provider. Each client checks their own provider accounts, so
+        // the currencies a provider usually takes only warn.
+        $fields[] = Section::make('Show in')
+            ->description('The countries where shoppers see this payment method.')
+            ->icon('heroicon-o-globe-alt')
+            ->schema([
+                Forms\Components\Radio::make('show_in')
+                    ->label('Show this payment method in')
+                    ->options([
+                        PaymentGateway::SHOW_IN_ALL => 'All countries',
+                        PaymentGateway::SHOW_IN_ONLY => 'Only these countries',
+                        PaymentGateway::SHOW_IN_EXCEPT => 'All countries except',
+                    ])
+                    ->default(PaymentGateway::SHOW_IN_ALL)
+                    ->required()
+                    ->in(fn (?PaymentGateway $record) => static::countryOptions(static::clientOf($record)) === []
+                        ? [PaymentGateway::SHOW_IN_ALL]
+                        : [PaymentGateway::SHOW_IN_ALL, PaymentGateway::SHOW_IN_ONLY, PaymentGateway::SHOW_IN_EXCEPT])
+                    ->inline()
+                    ->live()
+                    // The same list means the opposite in the other mode: start it again.
+                    ->afterStateUpdated(fn ($set) => $set('show_in_countries', []))
+                    ->disableOptionWhen(fn (string $value, ?PaymentGateway $record) => $value !== PaymentGateway::SHOW_IN_ALL && static::countryOptions(static::clientOf($record)) === [])
+                    ->helperText(fn (?PaymentGateway $record) => static::countryOptions(static::clientOf($record)) === []
+                        ? 'Your store\'s countries haven\'t been read yet. Open Store details > Countries first.'
+                        : 'Countries come from Store details > Countries.'),
+
+                Forms\Components\CheckboxList::make('show_in_countries')
+                    ->label(fn ($get) => $get('show_in') === PaymentGateway::SHOW_IN_EXCEPT ? 'Countries where it\'s hidden' : 'Countries where it\'s shown')
+                    ->options(fn (?PaymentGateway $record) => static::countryOptions(static::clientOf($record)))
+                    ->columns(3)
+                    ->live()
+                    ->required(fn ($get) => $get('show_in') !== PaymentGateway::SHOW_IN_ALL)
+                    ->rule(fn (?PaymentGateway $record) => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                        if (array_diff(is_array($value) ? $value : [], array_keys(static::countryOptions(static::clientOf($record)))) !== []) {
+                            $fail('Pick from your countries on Store details > Countries.');
+                        }
+                    })
+                    ->visible(fn ($get) => in_array($get('show_in'), [PaymentGateway::SHOW_IN_ONLY, PaymentGateway::SHOW_IN_EXCEPT], true))
+                    // A country the client no longer offers is ignored, and dropped on the next save.
+                    ->afterStateHydrated(fn (Forms\Components\CheckboxList $component, $state, ?PaymentGateway $record) => $component->state(
+                        array_values(array_intersect(is_array($state) ? $state : [], array_keys(static::countryOptions(static::clientOf($record))))),
+                    ))
+                    ->dehydratedWhenHidden()
+                    ->dehydrateStateUsing(fn ($state, $get) => $get('show_in') === PaymentGateway::SHOW_IN_ALL ? null : array_values($state ?? [])),
+
+                Text::make(fn ($get, ?PaymentGateway $record) => (string) static::currencyWarning(static::chosenType($get, $record), $get('show_in'), $get('show_in_countries'), static::clientOf($record)))
+                    ->color('warning')
+                    ->visible(fn ($get, ?PaymentGateway $record) => static::currencyWarning(static::chosenType($get, $record), $get('show_in'), $get('show_in_countries'), static::clientOf($record)) !== null),
+            ])
+            ->collapsible()
+            ->columnSpanFull()
+            ->visible(fn ($get, ?PaymentGateway $record) => static::chosenType($get, $record) !== null);
 
         // Build API credentials fields for the section, under the chosen provider's setup guide (card 5.5).
         $credentialFields = [
@@ -315,6 +425,14 @@ class PaymentGatewayResource extends Resource
                     ->label('Display Name')
                     ->default(fn (PaymentGateway $record) => PaymentGatewayType::tryFrom($record->gateway_type)?->getLabel() ?? '-')
                     ->searchable(),
+
+                Tables\Columns\TextColumn::make('show_in')
+                    ->label('Shown in')
+                    ->formatStateUsing(fn (?string $state, PaymentGateway $record) => match ($state) {
+                        PaymentGateway::SHOW_IN_ONLY => 'Only '.implode(', ', $record->show_in_countries ?? []),
+                        PaymentGateway::SHOW_IN_EXCEPT => 'All except '.implode(', ', $record->show_in_countries ?? []),
+                        default => 'All countries',
+                    }),
 
                 Tables\Columns\IconColumn::make('is_enabled')
                     ->label('Enabled')

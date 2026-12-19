@@ -22,9 +22,10 @@ use Tests\Support\JsonSchemaValidator;
 use Tests\TestCase;
 
 /**
- * Card 9.1: payment providers follow the shopper's currency. Each provider's currencies live in
- * PaymentGatewayType; /v1/payment-settings only offers the ones that take the country's currency, and
- * a checkout session in a currency the client can't take is refused (contracts/checkout/v1/session_error).
+ * Card 9.1: each provider's usual currencies live in PaymentGatewayType, and a checkout session in a
+ * currency none of the client's countries pays in is refused (contracts/checkout/v1/session_error).
+ * Card 9.5: those currencies are advice for the portal only: they no longer hide a provider from
+ * /v1/payment-settings or refuse a session, wallet-pay or Tamara initialize.
  */
 class PaymentCurrencyTest extends TestCase
 {
@@ -93,37 +94,37 @@ class PaymentCurrencyTest extends TestCase
         $this->assertTrue(PaymentGatewayType::STRIPE->supportsCurrency('USD'));
     }
 
-    public function test_payment_settings_hide_a_provider_that_doesnt_take_the_countrys_currency(): void
+    public function test_payment_settings_follow_the_countrys_currency_but_hide_nothing_by_it(): void
     {
         app(StoreMarketsCheck::class)->check($this->tenant);
+        PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => 'paypal', 'is_enabled' => true, 'is_test_mode' => true, 'sort_order' => 5, 'config' => ['client_id' => 'paypal-client', 'client_secret' => 'paypal-secret']]);
 
-        $this->assertSame(['AED', ['tabby', 'tap']], $this->paymentTypes(['X-Country' => 'AE']));
-        $this->assertSame(['SAR', ['tabby', 'tap']], $this->paymentTypes(['X-Country' => 'SA']));
-        // Tabby doesn't take US dollars.
-        $this->assertSame(['USD', ['tap']], $this->paymentTypes(['X-Country' => 'US']));
-        $this->assertSame(['USD', ['tap']], $this->paymentTypes([], '?country=US'));
+        // PayPal usually doesn't take dirhams or riyals and Tabby usually doesn't take dollars: all still shown.
+        $this->assertSame(['AED', ['tabby', 'tap', 'paypal']], $this->paymentTypes(['X-Country' => 'AE']));
+        $this->assertSame(['SAR', ['tabby', 'tap', 'paypal']], $this->paymentTypes(['X-Country' => 'SA']));
+        $this->assertSame(['USD', ['tabby', 'tap', 'paypal']], $this->paymentTypes(['X-Country' => 'US']));
+        $this->assertSame(['USD', ['tabby', 'tap', 'paypal']], $this->paymentTypes([], '?country=US'));
         // A country the app doesn't offer is the default one.
-        $this->assertSame(['AED', ['tabby', 'tap']], $this->paymentTypes(['X-Country' => 'FR']));
-        $this->assertSame(['AED', ['tabby', 'tap']], $this->paymentTypes());
+        $this->assertSame(['AED', ['tabby', 'tap', 'paypal']], $this->paymentTypes(['X-Country' => 'FR']));
+        $this->assertSame(['AED', ['tabby', 'tap', 'paypal']], $this->paymentTypes());
     }
 
-    public function test_without_countries_read_the_stores_currency_decides(): void
+    public function test_without_countries_read_the_stores_currency_is_used(): void
     {
         $this->assertSame(['AED', ['tabby', 'tap']], $this->paymentTypes(['X-Country' => 'US']));
 
         $this->store->settings = new StoreSettings('USD', 'US');
         Cache::forget("payment_settings:{$this->tenant->id}");
         CachingCommerceProvider::forget($this->tenant);
-        $this->assertSame(['USD', ['tap']], $this->paymentTypes());
+        $this->assertSame(['USD', ['tabby', 'tap']], $this->paymentTypes());
 
-        // The store can't be reached: no currency to go by, so nothing is hidden.
         $this->store->settings = null;
         Cache::forget("payment_settings:{$this->tenant->id}");
         CachingCommerceProvider::forget($this->tenant);
         $this->assertSame(['USD', ['tabby', 'tap']], $this->paymentTypes());
     }
 
-    public function test_a_session_in_a_currency_the_client_cant_take_is_refused(): void
+    public function test_a_session_in_a_currency_none_of_the_clients_countries_pays_in_is_refused(): void
     {
         app(StoreMarketsCheck::class)->check($this->tenant);
         $validator = new JsonSchemaValidator('https://contracts.yottocode.com/', dirname(__DIR__, 3).'/contracts');
@@ -134,14 +135,13 @@ class PaymentCurrencyTest extends TestCase
         // None of the client's countries pays in euros.
         $refused = $this->createSession('EUR')->assertUnprocessable();
         $this->assertSame([], $validator->validate(json_decode($refused->getContent()), 'https://contracts.yottocode.com/checkout/v1/session_error.schema.json'));
-        $refused->assertExactJson(['ok' => false, 'error' => 'currency_not_supported', 'message' => 'Checkout is not available in EUR.', 'currency' => 'EUR']);
+        $this->assertSame(json_decode(file_get_contents(dirname(__DIR__, 3).'/contracts/fixtures/checkout-v1/session_error.currency-not-supported.json'), true), $refused->json());
 
-        // Only Tabby left: it doesn't take US dollars.
+        // Only Tabby left: it usually doesn't take US dollars, but that's the client's call.
         PaymentGateway::where('gateway_type', 'tap')->update(['is_enabled' => false]);
-        $response = $this->createSession('USD')->assertUnprocessable()->assertJsonPath('error', 'currency_not_supported');
-        $this->assertSame(json_decode(file_get_contents(dirname(__DIR__, 3).'/contracts/fixtures/checkout-v1/session_error.currency-not-supported.json'), true), $response->json());
+        $this->createSession('USD')->assertCreated();
 
-        $this->assertSame(2, CheckoutSession::where('tenant_id', $this->tenant->id)->count());
+        $this->assertSame(3, CheckoutSession::where('tenant_id', $this->tenant->id)->count());
     }
 
     private function checkoutSession(string $currency): CheckoutSession
@@ -161,55 +161,30 @@ class PaymentCurrencyTest extends TestCase
         ]);
     }
 
-    private function assertRefusal(TestResponse $response, string $schema, string $fixture): void
+    public function test_wallet_pay_no_longer_refuses_by_currency(): void
     {
-        $contracts = dirname(__DIR__, 3).'/contracts';
-        $validator = new JsonSchemaValidator('https://contracts.yottocode.com/', $contracts);
-
-        $response->assertUnprocessable();
-        $this->assertSame([], $validator->validate(json_decode($response->getContent()), "https://contracts.yottocode.com/{$schema}"));
-        $this->assertSame(json_decode(file_get_contents("{$contracts}/fixtures/{$fixture}"), true), $response->json());
-    }
-
-    public function test_wallet_pay_refuses_a_provider_that_doesnt_take_the_session_currency(): void
-    {
+        Http::fake(['*' => Http::response(['errors' => [['code' => '1111', 'description' => 'Declined']]], 400)]);
         PaymentGateway::where('gateway_type', 'tap')->update(['apple_pay_enabled' => true]);
         PaymentGateway::where('gateway_type', 'tap')->first()->update(['wallet_config' => ['apple_pay_merchant_id' => 'merchant.com.acme']]);
         $token = json_decode(file_get_contents(dirname(__DIR__, 3).'/contracts/fixtures/checkout-v1/requests/wallet_pay.apple-pay.json'), true)['token'];
-        $pay = fn (CheckoutSession $session) => $this->postJson('/api/v1/checkout/wallet-pay', [
-            'session_id' => $session->session_uuid, 'psp_type' => 'tap', 'wallet' => 'apple_pay', 'token' => $token,
+
+        // Tap usually doesn't take Indian rupees: the charge still goes to Tap.
+        $response = $this->postJson('/api/v1/checkout/wallet-pay', [
+            'session_id' => $this->checkoutSession('INR')->session_uuid, 'psp_type' => 'tap', 'wallet' => 'apple_pay', 'token' => $token,
         ], ['X-App-Key' => $this->tenant->app_key]);
 
-        // Tap doesn't take Indian rupees: nothing goes to Tap.
-        $this->assertRefusal($pay($this->checkoutSession('INR')), 'checkout/v1/error.schema.json', 'checkout-v1/error.currency-not-supported.json');
-        Http::assertNothingSent();
+        $this->assertNotSame('currency_not_supported', $response->json('error'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'tap.company'));
     }
 
-    public function test_tamara_initialize_refuses_a_session_currency_tamara_doesnt_take(): void
+    public function test_tamara_initialize_no_longer_refuses_by_currency(): void
     {
+        Http::fake(['*' => Http::response(['message' => 'Bad request'], 400)]);
         PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => 'tamara', 'is_enabled' => true, 'is_test_mode' => true, 'config' => ['api_token' => 'tamara-token', 'notification_token' => 'n', 'merchant_url' => 'https://acme.test']]);
-        $session = $this->checkoutSession('USD');
 
-        $this->assertRefusal(
-            $this->postJson('/api/v1/payments/tamara/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key]),
-            'payments/v1/error.schema.json',
-            'payments-v1/error.currency-not-supported.json',
-        );
-        Http::assertNothingSent();
-        $this->assertSame(CheckoutSession::STATUS_PENDING, $session->fresh()->status);
-    }
+        $response = $this->postJson('/api/v1/payments/tamara/initialize', ['session_id' => $this->checkoutSession('USD')->session_uuid], ['X-App-Key' => $this->tenant->app_key]);
 
-    public function test_a_wallet_goes_to_a_provider_that_takes_the_currency(): void
-    {
-        app(StoreMarketsCheck::class)->check($this->tenant);
-        PaymentGateway::where('gateway_type', 'tap')->delete();
-        PaymentGateway::where('gateway_type', 'tabby')->update(['sort_order' => 2, 'apple_pay_enabled' => true]);
-        PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => 'stripe', 'is_enabled' => true, 'is_test_mode' => true, 'sort_order' => 1, 'apple_pay_enabled' => true, 'config' => ['publishable_key' => 'pk_stripe', 'secret_key' => 'sk_stripe']]);
-        $wallets = fn (string $country) => $this->getJson('/api/v1/payment-settings', ['X-App-Key' => $this->tenant->app_key, 'X-Country' => $country])
-            ->assertOk()->json('payment_settings.supported_digital_wallets');
-
-        // Tabby is last, but it doesn't take US dollars: Stripe serves Apple Pay there.
-        $this->assertSame(['apple_pay' => 'stripe'], $wallets('US'));
-        $this->assertSame(['apple_pay' => 'tabby'], $wallets('AE'));
+        $this->assertNotSame('currency_not_supported', $response->json('error'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'tamara'));
     }
 }

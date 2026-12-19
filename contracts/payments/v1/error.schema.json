@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/payments/v1/error.schema.json",
   "title": "POST /v1/payments/tamara/initialize error",
-  "description": "Every non-2xx answer of tamara/initialize. The app branches on `error`, never on `message`. 404 session_not_found; 404 client_not_found (bad X-App-Key). 409 session_not_payable (`current_status`): expired or failed, start a new checkout; awaiting_confirmation, authorized, captured or order_created, the session is already paid, call POST /v1/checkout/confirm. 409 payment_in_progress: with `retry_after`, another call for this session is creating the checkout right now (retry, it then answers that checkout); without, another method's payment is already on the session. 422 validation_failed (`errors` per field). 422 psp_not_configured: the client has no Tamara set up; hide Tamara. 502 psp_error: Tamara refused the checkout (the client's Tamara setup, or the shopper or order is not eligible); nothing was charged, offer another method. 503 psp_unavailable: Tamara could not be reached; retry after `retry_after` seconds (also in the Retry-After header). psp_not_configured, psp_error and psp_unavailable carry `fallback_checkout_url`, the store's web checkout for the session (null when there is none). 422 currency_not_supported (card 9.1, `currency`): this PSP does not take the session currency (contracts/checkout/v1/session_error shape); nothing was charged, hide this method for the session. New codes may be added; treat an unknown one by its HTTP status.",
+  "description": "Every non-2xx answer of tamara/initialize. The app branches on `error`, never on `message`. 404 session_not_found; 404 client_not_found (bad X-App-Key). 409 session_not_payable (`current_status`): expired or failed, start a new checkout; awaiting_confirmation, authorized, captured or order_created, the session is already paid, call POST /v1/checkout/confirm. 409 payment_in_progress: with `retry_after`, another call for this session is creating the checkout right now (retry, it then answers that checkout); without, another method's payment is already on the session. 422 validation_failed (`errors` per field). 422 psp_not_configured: the client has no Tamara set up; hide Tamara. 502 psp_error: Tamara refused the checkout (the client's Tamara setup, or the shopper or order is not eligible); nothing was charged, offer another method. 503 psp_unavailable: Tamara could not be reached; retry after `retry_after` seconds (also in the Retry-After header). psp_not_configured, psp_error and psp_unavailable carry `fallback_checkout_url`, the store's web checkout for the session (null when there is none). 422 currency_not_supported (card 9.1, `currency`): deprecated, no longer answered since card 9.5 (a provider's currencies are advice for the portal only); kept in the enum so older answers stay valid. 422 provider_not_available_in_country (card 9.5, `country`): the client doesn't show this PSP in the session's country (the shopper's country when the session was created); nothing was sent to the PSP, hide this method for the session; GET /v1/payment-settings for that country no longer lists it. New codes may be added; treat an unknown one by its HTTP status.",
   "type": "object",
   "required": ["ok", "error", "message"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "ok": { "const": false },
     "error": {
       "type": "string",
-      "enum": ["session_not_found", "client_not_found", "session_not_payable", "payment_in_progress", "validation_failed", "psp_not_configured", "psp_error", "psp_unavailable", "currency_not_supported"]
+      "enum": ["session_not_found", "client_not_found", "session_not_payable", "payment_in_progress", "validation_failed", "psp_not_configured", "psp_error", "psp_unavailable", "currency_not_supported", "provider_not_available_in_country"]
     },
     "message": { "type": "string", "minLength": 1 },
     "errors": {
@@ -20,10 +20,16 @@
     },
     "retry_after": { "type": "integer", "minimum": 1 },
     "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "currency_not_supported only: the session currency." },
+    "country": { "type": "string", "pattern": "^[A-Z]{2}$", "description": "provider_not_available_in_country only: the session's country (ISO 3166-1 alpha-2)." },
     "current_status": { "type": "string", "enum": ["expired", "failed", "authorized", "captured", "order_created", "awaiting_confirmation"] },
     "fallback_checkout_url": { "type": ["string", "null"], "pattern": "^https://" }
   },
   "allOf": [
+    {
+      "if": { "properties": { "error": { "const": "provider_not_available_in_country" } } },
+      "then": { "required": ["country"] },
+      "else": { "not": { "required": ["country"] } }
+    },
     {
       "if": { "properties": { "error": { "const": "currency_not_supported" } } },
       "then": { "required": ["currency"] },

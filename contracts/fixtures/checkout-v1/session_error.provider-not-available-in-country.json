@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "error": "provider_not_available_in_country",
+  "message": "No payment method is available in DE.",
+  "country": "DE",
+  "currency": "EUR"
+}

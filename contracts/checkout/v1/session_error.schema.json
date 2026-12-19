@@ -2,19 +2,25 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/checkout/v1/session_error.schema.json",
   "title": "POST /v1/checkout/session refusal",
-  "description": "The 422 answers of POST /v1/checkout/session that are about the order rather than a field (field errors stay Laravel's {message, errors}). The app branches on `error`, never on `message`. minimum_order_not_met: the basket subtotal is below the client's minimum order; minimum_order_amount and subtotal_amount are minor units of currency. currency_not_supported (card 9.1): the session's currency is not one the client takes: none of the client's countries (GET /v1/catalog/countries) pays in it, or none of the client's payment providers takes it. Nothing was created; send the currency of the shopper's country from /v1/catalog/countries, or show a contact-the-store message. New codes may be added; treat an unknown one as a refusal.",
+  "description": "The 422 answers of POST /v1/checkout/session that are about the order rather than a field (field errors stay Laravel's {message, errors}). The app branches on `error`, never on `message`. minimum_order_not_met: the basket subtotal is below the client's minimum order; minimum_order_amount and subtotal_amount are minor units of currency. currency_not_supported (card 9.1): none of the client's countries (GET /v1/catalog/countries) pays in the session's currency; since card 9.5 the payment providers' currencies no longer refuse a session. Nothing was created; send the currency of the shopper's country from /v1/catalog/countries, or show a contact-the-store message. provider_not_available_in_country (card 9.5, `country`): the client has payment providers but shows none of them in the shopper's country (X-Country, else shipping_address.country_code); nothing was created, show a not-available-in-this-country message. New codes may be added; treat an unknown one as a refusal.",
   "type": "object",
   "required": ["ok", "error", "message", "currency"],
   "additionalProperties": false,
   "properties": {
     "ok": { "const": false },
-    "error": { "type": "string", "enum": ["minimum_order_not_met", "currency_not_supported"] },
+    "error": { "type": "string", "enum": ["minimum_order_not_met", "currency_not_supported", "provider_not_available_in_country"] },
     "message": { "type": "string", "minLength": 1 },
     "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "country": { "type": "string", "pattern": "^[A-Z]{2}$", "description": "provider_not_available_in_country only: the shopper's country (ISO 3166-1 alpha-2)." },
     "minimum_order_amount": { "type": "integer", "minimum": 1 },
     "subtotal_amount": { "type": "integer", "minimum": 0 }
   },
   "allOf": [
+    {
+      "if": { "properties": { "error": { "const": "provider_not_available_in_country" } } },
+      "then": { "required": ["country"] },
+      "else": { "not": { "required": ["country"] } }
+    },
     {
       "if": { "properties": { "error": { "const": "minimum_order_not_met" } } },
       "then": { "required": ["minimum_order_amount", "subtotal_amount"] },

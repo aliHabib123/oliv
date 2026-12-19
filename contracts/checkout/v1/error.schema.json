@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/checkout/v1/error.schema.json",
   "title": "POST /v1/checkout/wallet-pay error",
-  "description": "Every non-2xx answer of wallet-pay. The app branches on `error`, never on `message`. 402 payment_declined: the PSP declined the card or refused the token; the session stays open, so the shopper can try again or pick another method. 404 session_not_found; 404 client_not_found (bad X-App-Key). 409 session_not_payable: the session failed or expired (`current_status`); start a new checkout. 409 session_expiring: the session expires in under 2 minutes, too close to charge safely; nothing was charged, start a new checkout (a payment already on the session is still answered). 409 payment_in_progress: with `retry_after`, another call for this session is charging right now (retry, it then answers that payment); without, another method's payment is already on the session (call confirm, or start a new checkout). 422 validation_failed (`errors` per field, e.g. errors.token for a malformed token). 422 wallet_not_supported: this PSP can't take this wallet or the client hasn't switched it on; hide the wallet. 502 psp_error: the client's payment setup is broken; show a contact-the-store message, nothing was charged as far as the server knows. 503 psp_unavailable: the PSP could not be reached or its answer to the charge was unclear, so the shopper may have been charged; call wallet-pay again for the same session after `retry_after` seconds (also in the Retry-After header; can be up to 90 right after an unclear charge) with a fresh token from the wallet sheet. The server first settles the earlier attempt with the PSP: if it went through, that payment is the answer and the new token is not used; it charges again only once the PSP shows the earlier attempt did not go through. 422 currency_not_supported (card 9.1, `currency`): this PSP does not take the session currency (contracts/checkout/v1/session_error shape); nothing was charged, hide this method for the session. New codes may be added; treat an unknown one by its HTTP status.",
+  "description": "Every non-2xx answer of wallet-pay. The app branches on `error`, never on `message`. 402 payment_declined: the PSP declined the card or refused the token; the session stays open, so the shopper can try again or pick another method. 404 session_not_found; 404 client_not_found (bad X-App-Key). 409 session_not_payable: the session failed or expired (`current_status`); start a new checkout. 409 session_expiring: the session expires in under 2 minutes, too close to charge safely; nothing was charged, start a new checkout (a payment already on the session is still answered). 409 payment_in_progress: with `retry_after`, another call for this session is charging right now (retry, it then answers that payment); without, another method's payment is already on the session (call confirm, or start a new checkout). 422 validation_failed (`errors` per field, e.g. errors.token for a malformed token). 422 wallet_not_supported: this PSP can't take this wallet or the client hasn't switched it on; hide the wallet. 502 psp_error: the client's payment setup is broken; show a contact-the-store message, nothing was charged as far as the server knows. 503 psp_unavailable: the PSP could not be reached or its answer to the charge was unclear, so the shopper may have been charged; call wallet-pay again for the same session after `retry_after` seconds (also in the Retry-After header; can be up to 90 right after an unclear charge) with a fresh token from the wallet sheet. The server first settles the earlier attempt with the PSP: if it went through, that payment is the answer and the new token is not used; it charges again only once the PSP shows the earlier attempt did not go through. 422 currency_not_supported (card 9.1, `currency`): deprecated, no longer answered since card 9.5 (a provider's currencies are advice for the portal only); kept in the enum so older answers stay valid. 422 provider_not_available_in_country (card 9.5, `country`): the client doesn't show this PSP in the session's country (the shopper's country when the session was created); nothing was sent to the PSP, hide this method for the session; GET /v1/payment-settings for that country no longer lists it. New codes may be added; treat an unknown one by its HTTP status.",
   "type": "object",
   "required": ["ok", "error", "message"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "ok": { "const": false },
     "error": {
       "type": "string",
-      "enum": ["payment_declined", "session_not_found", "client_not_found", "session_not_payable", "session_expiring", "payment_in_progress", "validation_failed", "wallet_not_supported", "psp_error", "psp_unavailable", "currency_not_supported"]
+      "enum": ["payment_declined", "session_not_found", "client_not_found", "session_not_payable", "session_expiring", "payment_in_progress", "validation_failed", "wallet_not_supported", "psp_error", "psp_unavailable", "currency_not_supported", "provider_not_available_in_country"]
     },
     "message": { "type": "string", "minLength": 1 },
     "errors": {
@@ -20,9 +20,15 @@
     },
     "retry_after": { "type": "integer", "minimum": 1 },
     "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "currency_not_supported only: the session currency." },
+    "country": { "type": "string", "pattern": "^[A-Z]{2}$", "description": "provider_not_available_in_country only: the session's country (ISO 3166-1 alpha-2)." },
     "current_status": { "type": "string", "description": "session_not_payable only." }
   },
   "allOf": [
+    {
+      "if": { "properties": { "error": { "const": "provider_not_available_in_country" } } },
+      "then": { "required": ["country"] },
+      "else": { "not": { "required": ["country"] } }
+    },
     {
       "if": { "properties": { "error": { "const": "currency_not_supported" } } },
       "then": { "required": ["currency"] },

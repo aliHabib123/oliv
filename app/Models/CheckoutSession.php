@@ -97,6 +97,7 @@ class CheckoutSession extends Model
         'psp_type',
         'amount',
         'currency',
+        'country',
         'customer_email',
         'customer_email_is_guest_fallback',
         'customer_phone',

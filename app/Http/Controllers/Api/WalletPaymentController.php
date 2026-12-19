@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentGatewayType;
-use App\Exceptions\CurrencyNotSupportedException;
+use App\Exceptions\ProviderNotAvailableInCountryException;
 use App\Exceptions\WalletPaymentException;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentTransaction;
@@ -49,7 +49,7 @@ class WalletPaymentController extends Controller
     #[OA\Response(response: 402, description: 'Error "payment_declined": the PSP declined the card or refused the token. The session stays open: the shopper can try again or pick another method.')]
     #[OA\Response(response: 404, description: 'Error "session_not_found"')]
     #[OA\Response(response: 409, description: 'Error "session_not_payable" (failed or expired session; current_status), "session_expiring" (under 2 minutes left, no new charge; start a new checkout), or "payment_in_progress": another call for this session is charging (retry_after), or another method\'s payment is already on the session.')]
-    #[OA\Response(response: 422, description: 'Error "validation_failed" (errors per field), or "wallet_not_supported": this PSP cannot take this wallet or the client has not switched it on, or "currency_not_supported" with currency (card 9.1): this PSP does not take the session currency; offer another method.')]
+    #[OA\Response(response: 422, description: 'Error "validation_failed" (errors per field), or "wallet_not_supported": this PSP cannot take this wallet or the client has not switched it on, or "provider_not_available_in_country" with country (card 9.5): the client does not show this PSP in the session\'s country; offer another method. "currency_not_supported" is no longer answered (card 9.5).')]
     #[OA\Response(response: 502, description: 'Error "psp_error": the client\'s payment setup is broken or the PSP refused our request. Not a shopper decline.')]
     #[OA\Response(response: 503, description: 'Error "psp_unavailable": the PSP could not be reached or its answer to the charge was unclear. The shopper may have been charged: call wallet-pay again after retry_after seconds (also in Retry-After) with the same session and a fresh token; the server first settles the earlier attempt with the PSP and answers it if it went through, and only charges again once the PSP shows it did not.')]
     public function pay(Request $request): JsonResponse
@@ -107,9 +107,9 @@ class WalletPaymentController extends Controller
             return $this->error('wallet_not_supported', 'This payment method cannot be used with this wallet.', 422);
         }
 
-        // Card 9.1: the provider must take the session's currency.
-        if (! $gatewayType->supportsCurrency((string) $session->currency)) {
-            return response()->json((new CurrencyNotSupportedException((string) $session->currency))->toResponse(), 422);
+        // Card 9.5: the client must show the provider in the session's country.
+        if (! $gateway->isShownIn($session->country)) {
+            return response()->json((new ProviderNotAvailableInCountryException($session->country, $gatewayType->getLabel()))->toResponse(), 422);
         }
 
         try {

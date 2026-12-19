@@ -300,7 +300,7 @@ class ContentController extends Controller
         path: '/v1/payment-settings',
         tags: ['Payment'],
         summary: 'Get payment settings for tenant',
-        description: 'Card 9.1: currency_code is the shopper\'s currency (their country\'s, from X-Country or country; a country the app doesn\'t offer, or none, is the client\'s default country) and payment_methods only lists providers that take it. Without countries read from the store yet, the store\'s currency is used.',
+        description: 'Card 9.1: currency_code is the shopper\'s currency (their country\'s, from X-Country or country; a country the app doesn\'t offer, or none, is the client\'s default country). Without countries read from the store yet, the store\'s currency is used. Card 9.5: payment_methods and supported_digital_wallets only list providers the client shows in the shopper\'s country ("Show in" on each provider); currencies no longer hide a provider.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
@@ -360,7 +360,7 @@ class ContentController extends Controller
                 ->values()
                 ->toArray();
 
-            // Every enabled gateway per digital wallet, in order; one is picked per shopper currency (card 9.1)
+            // Every enabled gateway per digital wallet, in order; one is picked per shopper country (card 9.5)
             $walletProviders = [];
             foreach ($gateways as $gateway) {
                 if ($gateway->apple_pay_enabled) {
@@ -407,6 +407,9 @@ class ContentController extends Controller
             })->values();
 
             return [
+                'shown_in' => $gateways->mapWithKeys(fn (PaymentGateway $gateway) => [
+                    $gateway->gateway_type => ['mode' => $gateway->show_in, 'countries' => $gateway->show_in_countries ?? []],
+                ])->all(),
                 'store_currency' => $store?->currency,
                 'currency_code' => $store?->currency ?? 'USD',
                 'country_code' => $store?->country ?? 'US',
@@ -419,23 +422,23 @@ class ContentController extends Controller
 
         return response()->json([
             'ok' => true,
-            'payment_settings' => $this->forShopperCurrency($paymentSettings, $tenant, $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)?->country),
+            'payment_settings' => $this->forShopper($paymentSettings, $tenant, $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)?->country),
         ]);
     }
 
     /**
-     * Card 9.1: only the providers that take the shopper's currency: their country's, once the client
-     * has countries, else the store's. All of them when neither is known (the store is unreachable).
-     * Each digital wallet goes to the last enabled gateway offering it that takes the currency; the
-     * store's own wallets when no gateway offers any.
+     * Card 9.1: currency_code is the shopper's country's currency once the client has countries, else
+     * the store's. Card 9.5: only the providers the client shows in the shopper's country; each digital
+     * wallet goes to the last enabled gateway offering it that is shown there, or the store's own
+     * wallets when no gateway offers any.
      */
-    private function forShopperCurrency(array $cached, Tenant $tenant, ?string $country): array
+    private function forShopper(array $cached, Tenant $tenant, ?string $country): array
     {
         $currency = ClientCountries::currencyOf($tenant, $country) ?? $cached['store_currency'] ?? null;
-        $takes = fn (string $type): bool => $currency === null || (PaymentGatewayType::tryFrom($type)?->supportsCurrency($currency) ?? false);
+        $shown = fn (string $type): bool => PaymentGateway::showsIn($cached['shown_in'][$type]['mode'] ?? null, $cached['shown_in'][$type]['countries'] ?? null, $country);
 
         $wallets = collect($cached['wallet_providers'] ?? [])
-            ->map(fn (array $types) => collect($types)->filter($takes)->last())
+            ->map(fn (array $types) => collect($types)->filter($shown)->last())
             ->filter()
             ->all();
 
@@ -444,7 +447,7 @@ class ContentController extends Controller
             'country_code' => $cached['country_code'],
             'accepted_card_brands' => $cached['accepted_card_brands'],
             'supported_digital_wallets' => ($cached['wallet_providers'] ?? []) !== [] ? $wallets : ($cached['store_digital_wallets'] ?? $cached['supported_digital_wallets'] ?? []),
-            'payment_methods' => collect($cached['payment_methods'])->filter(fn (array $method) => $takes($method['type']))->values()->all(),
+            'payment_methods' => collect($cached['payment_methods'])->filter(fn (array $method) => $shown($method['type']))->values()->all(),
         ];
     }
 

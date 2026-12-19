@@ -2,14 +2,15 @@
 
 namespace App\Services\Checkout;
 
-use App\Enums\PaymentGatewayType;
 use App\Exceptions\CurrencyNotSupportedException;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\MinimumOrderNotMetException;
 use App\Exceptions\OrderPlacementInProgressException;
 use App\Exceptions\PaymentAmountMismatchException;
+use App\Exceptions\ProviderNotAvailableInCountryException;
 use App\Models\AppConfiguration;
 use App\Models\CheckoutSession;
+use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
@@ -676,9 +677,11 @@ class CheckoutSessionService
      *
      * @param  string|null  $subtotal  Basket subtotal after discounts, before delivery (session currency).
      *                                 Falls back to $amount when the app does not send it.
+     * @param  string|null  $country  The shopper's country (card 9.5), which payment providers are checked against.
      *
      * @throws CurrencyNotSupportedException
      * @throws MinimumOrderNotMetException
+     * @throws ProviderNotAvailableInCountryException
      */
     public function createSession(
         Tenant $tenant,
@@ -692,6 +695,7 @@ class CheckoutSessionService
         ?string $fallbackUrl = null,
         ?string $subtotal = null,
         ?string $customerId = null,
+        ?string $country = null,
     ): CheckoutSession {
         // Check for existing session with same idempotency key
         $existing = CheckoutSession::where('tenant_id', $tenant->id)
@@ -702,12 +706,14 @@ class CheckoutSessionService
             return $existing;
         }
 
+        $country = $country !== null ? strtoupper($country) : null;
         $this->ensureCurrencySupported($tenant, strtoupper($currency));
+        $this->ensureProviderInCountry($tenant, $country, strtoupper($currency));
         $this->ensureMinimumOrder($tenant, $subtotal ?? $amount, strtoupper($currency));
 
         return DB::transaction(function () use (
             $tenant, $lineItems, $customer, $shippingAddress,
-            $idempotencyKey, $currency, $amount, $shopifyCartId, $fallbackUrl, $customerId
+            $idempotencyKey, $currency, $amount, $shopifyCartId, $fallbackUrl, $customerId, $country
         ) {
             // Double-check inside transaction to prevent race conditions
             $existing = CheckoutSession::where('tenant_id', $tenant->id)
@@ -726,6 +732,7 @@ class CheckoutSessionService
                 'status' => CheckoutSession::STATUS_PENDING,
                 'amount' => $amount,
                 'currency' => strtoupper($currency),
+                'country' => $country,
                 'customer_email' => filled($customer['email'] ?? null) ? $customer['email'] : GuestEmail::forTenant($tenant),
                 'customer_email_is_guest_fallback' => ! filled($customer['email'] ?? null),
                 'customer_phone' => $customer['phone'],
@@ -740,9 +747,8 @@ class CheckoutSessionService
     }
 
     /**
-     * Card 9.1: the currency must be one the client's countries pay in (once read from the store) and
-     * one at least one of the client's switched-on payment providers takes. A client without providers
-     * is not checked here.
+     * Card 9.1: the currency must be one the client's countries pay in (once read from the store).
+     * Card 9.5: which providers take it is advice for the portal only, never a refusal.
      *
      * @throws CurrencyNotSupportedException
      */
@@ -751,11 +757,20 @@ class CheckoutSessionService
         if (ClientCountries::hasStored($tenant) && ! in_array($currency, ClientCountries::currencies($tenant), true)) {
             throw new CurrencyNotSupportedException($currency);
         }
+    }
 
-        $types = $tenant->paymentGateways()->where('is_enabled', true)->pluck('gateway_type');
+    /**
+     * Card 9.5: at least one of the client's switched-on providers is shown in the shopper's country.
+     * A client without providers, or a session without a country, is not checked.
+     *
+     * @throws ProviderNotAvailableInCountryException
+     */
+    private function ensureProviderInCountry(Tenant $tenant, ?string $country, string $currency): void
+    {
+        $gateways = $tenant->paymentGateways()->where('is_enabled', true)->get();
 
-        if ($types->isNotEmpty() && ! $types->contains(fn (string $type) => PaymentGatewayType::tryFrom($type)?->supportsCurrency($currency))) {
-            throw new CurrencyNotSupportedException($currency);
+        if ($country !== null && $gateways->isNotEmpty() && ! $gateways->contains(fn (PaymentGateway $gateway) => $gateway->isShownIn($country))) {
+            throw new ProviderNotAvailableInCountryException($country, currency: $currency);
         }
     }
 

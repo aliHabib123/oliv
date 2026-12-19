@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "error": "provider_not_available_in_country",
+  "message": "Tap Payments is not available in DE.",
+  "country": "DE"
+}

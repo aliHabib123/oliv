@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentGatewayType;
-use App\Exceptions\CurrencyNotSupportedException;
+use App\Exceptions\ProviderNotAvailableInCountryException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
@@ -69,7 +69,7 @@ class TamaraController extends Controller
     )]
     #[OA\Response(response: 404, description: 'Error "session_not_found", or "client_not_found" (bad X-App-Key)')]
     #[OA\Response(response: 409, description: 'Error "session_not_payable" (current_status: expired, failed, or already paid: authorized, captured, order_created, then call confirm), or "payment_in_progress": another call for this session is creating the checkout (retry_after), or another method\'s payment is on the session.')]
-    #[OA\Response(response: 422, description: 'Error "validation_failed" (errors per field), or "psp_not_configured": the client has no Tamara set up; hide Tamara, or "currency_not_supported" with currency (card 9.1): Tamara does not take the session currency; hide Tamara.')]
+    #[OA\Response(response: 422, description: 'Error "validation_failed" (errors per field), or "psp_not_configured": the client has no Tamara set up; hide Tamara, or "provider_not_available_in_country" with country (card 9.5): the client does not show Tamara in the session\'s country; hide Tamara. "currency_not_supported" is no longer answered (card 9.5).')]
     #[OA\Response(response: 502, description: 'Error "psp_error": Tamara refused the checkout (e.g. the client\'s Tamara setup is broken or the shopper is not eligible). Nothing was charged.')]
     #[OA\Response(response: 503, description: 'Error "psp_unavailable": Tamara could not be reached. Retry after retry_after seconds (also in Retry-After).')]
     public function initialize(Request $request): JsonResponse
@@ -144,9 +144,9 @@ class TamaraController extends Controller
             return $this->error('psp_not_configured', 'Tamara is not set up for this store.', 422, ['fallback_checkout_url' => $session->fallback_url]);
         }
 
-        // Card 9.1: Tamara must take the session's currency.
-        if (! PaymentGatewayType::TAMARA->supportsCurrency((string) $session->currency)) {
-            return response()->json((new CurrencyNotSupportedException((string) $session->currency))->toResponse(), 422);
+        // Card 9.5: the client must show Tamara in the session's country.
+        if (! $gateway->isShownIn($session->country)) {
+            return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::TAMARA->getLabel()))->toResponse(), 422);
         }
 
         try {
