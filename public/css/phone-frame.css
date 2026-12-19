@@ -2853,6 +2853,12 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
     transform: scaleX(-1);
 }
 
+/* Arrows and back icons mirror in Arabic, as Flutter's arrow icons do (card 8.16 QA). */
+[dir="rtl"] .yc-grocery-category-arrow svg,
+[dir="rtl"] .yc-landing-back {
+    transform: scaleX(-1);
+}
+
 .yc-grocery-round {
     display: flex;
     width: 40px;

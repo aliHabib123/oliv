@@ -483,4 +483,12 @@ class PreviewsFollowAppTest extends TestCase
         $this->assertMatchesRegularExpression('/\.yc-landing-card-price \{\s*font-size: var\(--yc-app-label-size, 12px\);\s*font-weight: var\(--yc-app-weight-price/', $css);
         $this->assertMatchesRegularExpression('/\.yc-landing-off \{[^}]*bottom: 0;[^}]*transform: translate\(-50%, 50%\);/s', $css);
     }
+
+    public function test_arrows_and_back_icons_mirror_in_arabic_as_the_app_does(): void
+    {
+        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+
+        // Flutter's arrow icons mirror in RTL; the View All tile arrow and the landing back icon do too.
+        $this->assertMatchesRegularExpression('/\[dir="rtl"\] \.yc-grocery-category-arrow svg,\s*\[dir="rtl"\] \.yc-landing-back \{\s*transform: scaleX\(-1\);/', $css);
+    }
 }
