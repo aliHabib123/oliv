@@ -5,7 +5,6 @@ namespace App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Filament\Concerns\ScopesToClient;
 use App\Filament\Resources\PaymentGatewayResource;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Facades\Cache;
 
 class CreatePaymentGateway extends CreateRecord
 {
@@ -17,11 +16,6 @@ class CreatePaymentGateway extends CreateRecord
         $data['tenant_id'] = ScopesToClient::ownTenantIdOrAbort();
 
         return $data;
-    }
-
-    protected function afterCreate(): void
-    {
-        Cache::forget("payment_settings:{$this->record->tenant_id}");
     }
 
     protected function getRedirectUrl(): string

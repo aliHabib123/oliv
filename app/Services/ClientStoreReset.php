@@ -7,6 +7,7 @@ use App\Jobs\ResetClientStore;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
 use App\Models\InAppMessage;
+use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Commerce\CachingCommerceProvider;
@@ -337,7 +338,7 @@ class ClientStoreReset
         // events), so the Setup statuses worked out earlier in this request are dropped here.
         SetupChecklist::forget($tenant->id);
         CachingCommerceProvider::forget($tenant);
-        Cache::forget("payment_settings:{$tenant->id}");
+        Cache::forget(PaymentGateway::settingsCacheKey($tenant->id));
         ClientCountries::forget($tenant->id);
 
         if ($firebaseAccount !== null) {

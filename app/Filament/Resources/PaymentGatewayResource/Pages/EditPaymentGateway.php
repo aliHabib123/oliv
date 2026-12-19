@@ -5,7 +5,6 @@ namespace App\Filament\Resources\PaymentGatewayResource\Pages;
 use App\Filament\Resources\PaymentGatewayResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
-use Illuminate\Support\Facades\Cache;
 
 class EditPaymentGateway extends EditRecord
 {
@@ -36,12 +35,5 @@ class EditPaymentGateway extends EditRecord
     protected function mutateFormDataBeforeSave(array $data): array
     {
         return PaymentGatewayResource::keepStoredSecrets($this->getRecord(), $data);
-    }
-
-    protected function afterSave(): void
-    {
-        // Clear payment settings cache when gateway config changes
-        $tenantId = $this->record->tenant_id;
-        Cache::forget("payment_settings:{$tenantId}");
     }
 }

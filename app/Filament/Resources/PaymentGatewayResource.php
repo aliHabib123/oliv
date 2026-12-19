@@ -145,6 +145,12 @@ class PaymentGatewayResource extends Resource
             });
     }
 
+    /** Card 9.5: "Show in" leaves none of the client's countries. */
+    public static function isShownNowhere(PaymentGateway $gateway): bool
+    {
+        return $gateway->tenant !== null && $gateway->isShownInNoneOf(ClientCountries::codesOf($gateway->tenant));
+    }
+
     /** Card 9.5: the client the form is for: the gateway's, or the signed-in user's for a new one. */
     public static function clientOf(?PaymentGateway $record): ?Tenant
     {
@@ -195,6 +201,24 @@ class PaymentGatewayResource extends Resource
         $label = $type->getLabel();
 
         return "{$label} usually doesn't support {$currencies->join(', ', ' or ')} — check your {$label} account.";
+    }
+
+    public const SHOWN_NOWHERE = 'Shown in no country you sell to';
+
+    /**
+     * Card 9.5: the client's switched-on providers shown in none of their countries, for Setup and the
+     * Overview's attention box, with a link to the provider for users who may change it.
+     *
+     * @return list<array{key: string, title: string, message: string, url: ?string}>
+     */
+    public static function countryNotices(Tenant $tenant): array
+    {
+        return PaymentGateway::shownNowhere($tenant)->map(fn (PaymentGateway $gateway) => [
+            'key' => 'payment-'.$gateway->id,
+            'title' => 'Payments',
+            'message' => "{$gateway->label()} isn't shown in any of your countries.",
+            'url' => auth()->user()?->can('update', $gateway) ? static::getUrl('edit', ['record' => $gateway]) : null,
+        ])->all();
     }
 
     public static function form(Schema $schema): Schema
@@ -288,6 +312,14 @@ class PaymentGatewayResource extends Resource
                     ))
                     ->dehydratedWhenHidden()
                     ->dehydrateStateUsing(fn ($state, $get) => $get('show_in') === PaymentGateway::SHOW_IN_ALL ? null : array_values($state ?? [])),
+
+                Text::make(self::SHOWN_NOWHERE.': shoppers won\'t see this payment method. Pick at least one of your countries.')
+                    ->color('warning')
+                    ->visible(function ($get, ?PaymentGateway $record): bool {
+                        $countries = array_keys(static::countryOptions(static::clientOf($record)));
+
+                        return $countries !== [] && ! collect($countries)->contains(fn (string $country) => PaymentGateway::showsIn($get('show_in'), $get('show_in_countries'), $country));
+                    }),
 
                 Text::make(fn ($get, ?PaymentGateway $record) => (string) static::currencyWarning(static::chosenType($get, $record), $get('show_in'), $get('show_in_countries'), static::clientOf($record)))
                     ->color('warning')
@@ -414,6 +446,7 @@ class PaymentGatewayResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('tenant'))
             ->columns([
                 Tables\Columns\TextColumn::make('gateway_type')
                     ->label('Gateway')
@@ -428,11 +461,15 @@ class PaymentGatewayResource extends Resource
 
                 Tables\Columns\TextColumn::make('show_in')
                     ->label('Shown in')
-                    ->formatStateUsing(fn (?string $state, PaymentGateway $record) => match ($state) {
-                        PaymentGateway::SHOW_IN_ONLY => 'Only '.implode(', ', $record->show_in_countries ?? []),
-                        PaymentGateway::SHOW_IN_EXCEPT => 'All except '.implode(', ', $record->show_in_countries ?? []),
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state, PaymentGateway $record) => match (true) {
+                        static::isShownNowhere($record) => self::SHOWN_NOWHERE,
+                        $state === PaymentGateway::SHOW_IN_ONLY => 'Only '.implode(', ', $record->show_in_countries ?? []),
+                        $state === PaymentGateway::SHOW_IN_EXCEPT => 'All except '.implode(', ', $record->show_in_countries ?? []),
                         default => 'All countries',
-                    }),
+                    })
+                    ->color(fn (PaymentGateway $record) => static::isShownNowhere($record) ? 'warning' : 'gray')
+                    ->icon(fn (PaymentGateway $record) => static::isShownNowhere($record) ? 'heroicon-m-exclamation-triangle' : null),
 
                 Tables\Columns\IconColumn::make('is_enabled')
                     ->label('Enabled')

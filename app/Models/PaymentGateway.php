@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use App\Enums\PaymentGatewayType;
+use App\Services\Countries\ClientCountries;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 
 class PaymentGateway extends Model
 {
@@ -57,8 +60,18 @@ class PaymentGateway extends Model
         'google_pay_enabled' => false,
     ];
 
+    /** The client's cached /v1/payment-settings answer (ContentController::paymentSettings). */
+    public static function settingsCacheKey(int $tenantId): string
+    {
+        return "payment_settings:{$tenantId}";
+    }
+
     protected static function booted(): void
     {
+        // Card 9.5: any change to a provider, from any page or action, reaches the app on its next read.
+        static::saved(fn (PaymentGateway $gateway) => Cache::forget(self::settingsCacheKey($gateway->tenant_id)));
+        static::deleted(fn (PaymentGateway $gateway) => Cache::forget(self::settingsCacheKey($gateway->tenant_id)));
+
         // Card 5.4: a passed "Test connection" only vouches for the keys and Test Mode it was run
         // with. Not mass assignable: PaymentConnectionTester sets it.
         static::saving(function (PaymentGateway $gateway): void {
@@ -112,6 +125,42 @@ class PaymentGateway extends Model
             self::SHOW_IN_EXCEPT => ! $listed,
             default => true,
         };
+    }
+
+    /**
+     * Card 9.5: "Show in" leaves none of these countries (the client's offered ones), e.g. an "Only"
+     * list whose countries the client stopped offering. The provider stays hidden (the client's
+     * setting) and the portal flags it.
+     *
+     * @param  list<string>  $countries
+     */
+    public function isShownInNoneOf(array $countries): bool
+    {
+        return $countries !== [] && ! collect($countries)->contains(fn (string $country) => $this->isShownIn($country));
+    }
+
+    /**
+     * Card 9.5: the client's switched-on providers shown in none of the countries it offers.
+     *
+     * @return Collection<int, PaymentGateway>
+     */
+    public static function shownNowhere(Tenant $tenant): Collection
+    {
+        $countries = ClientCountries::codesOf($tenant);
+
+        if ($countries === []) {
+            return new Collection;
+        }
+
+        return self::where('tenant_id', $tenant->id)->where('is_enabled', true)->orderBy('sort_order')->get()
+            ->filter(fn (PaymentGateway $gateway) => $gateway->isShownInNoneOf($countries))
+            ->values();
+    }
+
+    /** The name shoppers see: the client's display name, else the provider's. */
+    public function label(): string
+    {
+        return $this->display_name ?: (PaymentGatewayType::tryFrom($this->gateway_type)?->getLabel() ?? $this->gateway_type);
     }
 
     public function tenant(): BelongsTo

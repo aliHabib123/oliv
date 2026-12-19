@@ -220,7 +220,7 @@ class Setup extends Page
     protected function getViewData(): array
     {
         if (NavigationGroups::isStaff()) {
-            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0];
+            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0, 'notices' => []];
         }
 
         $steps = self::stepsFor(OverviewAccess::tenant());
@@ -231,6 +231,7 @@ class Setup extends Page
             'done' => $done,
             'total' => count($steps),
             'criticalLeft' => count(array_filter($steps, fn (array $step): bool => $step['critical'] && $step['status'] !== SetupStatus::Done)),
+            'notices' => PaymentGatewayResource::countryNotices(OverviewAccess::tenant()),
         ];
     }
 }

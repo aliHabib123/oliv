@@ -17,6 +17,17 @@
             <progress class="yc-setup-progress-bar" value="{{ $done }}" max="{{ $total }}" aria-label="Setup progress">{{ $done }} of {{ $total }} steps done</progress>
         </div>
 
+        @if ($notices !== [])
+            <div class="yc-setup-attention" role="alert">
+                <x-filament::icon icon="heroicon-o-exclamation-triangle" class="yc-setup-attention-icon" />
+                <div class="yc-setup-attention-body">
+                    <ul class="yc-setup-attention-list" role="list">
+                        @include('filament.partials.attention-notices', ['notices' => $notices])
+                    </ul>
+                </div>
+            </div>
+        @endif
+
         @include('filament.partials.setup-checklist', ['steps' => $steps, 'interactive' => true])
     </x-filament::section>
 </x-filament-panels::page>

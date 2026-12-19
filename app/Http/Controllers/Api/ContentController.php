@@ -331,7 +331,7 @@ class ContentController extends Controller
             ], 404);
         }
 
-        $cacheKey = "payment_settings:{$tenant->id}";
+        $cacheKey = PaymentGateway::settingsCacheKey($tenant->id);
 
         $paymentSettings = Cache::remember($cacheKey, 300, function () use ($tenant) {
             // Get enabled payment gateways for this tenant

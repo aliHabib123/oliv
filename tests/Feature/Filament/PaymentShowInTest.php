@@ -4,10 +4,12 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\PaymentGatewayResource\Pages\CreatePaymentGateway;
 use App\Filament\Resources\PaymentGatewayResource\Pages\EditPaymentGateway;
+use App\Filament\Resources\PaymentGatewayResource\Pages\ListPaymentGateways;
 use App\Models\CountrySettings;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Models\User;
+use Filament\Actions\DeleteBulkAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -239,5 +241,68 @@ class PaymentShowInTest extends TestCase
         $this->actingAs($this->member('admin'));
 
         $this->get('/admin/payment-gateways')->assertOk()->assertSee('Shown in')->assertSee('Only AE, SA');
+    }
+
+    public function test_saving_or_deleting_a_provider_clears_the_apps_payment_settings(): void
+    {
+        $key = PaymentGateway::settingsCacheKey($this->tenant->id);
+        $tamara = PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => 'tamara', 'config' => ['api_token' => 't']]);
+
+        Cache::put($key, ['stale' => true], 300);
+        $this->tabby->update(['display_name' => 'Pay later']);
+        $this->assertNull(Cache::get($key));
+
+        Cache::put($key, ['stale' => true], 300);
+        $tamara->delete();
+        $this->assertNull(Cache::get($key));
+
+        // Bulk delete on the list.
+        $this->actingAs($this->member('owner'));
+        Cache::put($key, ['stale' => true], 300);
+        Livewire::test(ListPaymentGateways::class)->callTableBulkAction(DeleteBulkAction::class, [$this->tabby]);
+        $this->assertFalse(PaymentGateway::whereKey($this->tabby->id)->exists());
+        $this->assertNull(Cache::get($key));
+    }
+
+    public function test_a_provider_shown_in_none_of_the_clients_countries_is_flagged(): void
+    {
+        // France was picked, then the client stopped offering it: Tabby stays hidden, and is flagged.
+        $this->tabby->update(['show_in' => PaymentGateway::SHOW_IN_ONLY, 'show_in_countries' => ['FR']]);
+        $owner = $this->member('owner');
+        $this->actingAs($owner);
+
+        $this->assertSame([$this->tabby->id], PaymentGateway::shownNowhere($this->tenant)->modelKeys());
+        $this->get('/admin/payment-gateways')->assertOk()->assertSee('Shown in no country you sell to');
+        $this->edit()->assertSee('Shown in no country you sell to: shoppers won&#039;t see this payment method.', false);
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('A payment method needs your attention')
+            ->assertSee('Tabby isn&#039;t shown in any of your countries.', false)
+            ->assertSee("/admin/payment-gateways/{$this->tabby->id}/edit", false);
+        $this->get('/admin/setup')->assertOk()->assertSee('Tabby isn&#039;t shown in any of your countries.', false);
+
+        // "All except" every country is flagged too; a switched-off provider isn't an attention item.
+        $this->tabby->update(['show_in' => PaymentGateway::SHOW_IN_EXCEPT, 'show_in_countries' => ['AE', 'SA', 'LB', 'DE']]);
+        $this->assertCount(1, PaymentGateway::shownNowhere($this->tenant));
+        $this->tabby->update(['is_enabled' => false]);
+        $this->assertCount(0, PaymentGateway::shownNowhere($this->tenant));
+        $this->get('/admin/payment-gateways')->assertSee('Shown in no country you sell to');
+        $this->get('/admin')->assertDontSee('isn&#039;t shown in any of your countries', false);
+
+        // Shown somewhere: no flag.
+        $this->tabby->update(['is_enabled' => true, 'show_in' => PaymentGateway::SHOW_IN_ONLY, 'show_in_countries' => ['AE']]);
+        $this->get('/admin/payment-gateways')->assertDontSee('Shown in no country you sell to');
+        $this->edit()->assertDontSee('Shown in no country you sell to');
+        $this->get('/admin')->assertDontSee('isn&#039;t shown in any of your countries', false);
+    }
+
+    public function test_an_editor_sees_the_flag_without_a_link_to_payments(): void
+    {
+        $this->tabby->update(['show_in' => PaymentGateway::SHOW_IN_ONLY, 'show_in_countries' => ['FR']]);
+        $this->actingAs($this->member('editor'));
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('Tabby isn&#039;t shown in any of your countries.', false)
+            ->assertDontSee("/admin/payment-gateways/{$this->tabby->id}/edit", false);
     }
 }

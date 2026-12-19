@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Enums\AppStatus;
 use App\Filament\Pages\Setup;
+use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Services\Setup\SetupChecklist;
@@ -14,6 +15,9 @@ use Filament\Widgets\Widget;
  * Card 8.2: once the app has moved past Setting up the portal never locks again, so a critical
  * step that breaks later (a disconnected store, a missing icon file) is shown here, first on the
  * Overview, with what is wrong and the button that fixes it.
+ *
+ * Card 9.5: also a switched-on payment provider shown in none of the client's countries, at any
+ * app status (PaymentGatewayResource::countryNotices()).
  */
 class ClientSetupAttention extends Widget
 {
@@ -29,7 +33,7 @@ class ClientSetupAttention extends Widget
 
     public static function canView(): bool
     {
-        return OverviewAccess::canSeeLiveContent() && self::broken() !== [];
+        return OverviewAccess::canSeeLiveContent() && (self::broken() !== [] || PaymentGatewayResource::countryNotices(OverviewAccess::tenant()) !== []);
     }
 
     /** @return list<array<string, mixed>> critical steps not done, once the app is past Setting up */
@@ -56,6 +60,7 @@ class ClientSetupAttention extends Widget
                 ...$step,
                 'action' => Setup::action($step['key'], $tenant, $step['status']),
             ], self::broken()),
+            'notices' => PaymentGatewayResource::countryNotices($tenant),
             'setupUrl' => Setup::shownToClient() ? Setup::getUrl() : null,
         ];
     }
