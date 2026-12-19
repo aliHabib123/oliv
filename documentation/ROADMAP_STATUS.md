@@ -117,7 +117,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.7 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.14 (Ali, 19 Dec). |
 | M8.8 | Mobile | merged | main | yottocode-app | On main (19 Dec; b4d7f85, 38d8b18). QA PASS (1449 tests + 144 goldens, analyze 373). App shows everything 8.9 produces; Skip matches its button; product card heart mirrors in Arabic; 12 welcome goldens. Portal differences → 8.16. 🔑 Confirm Skip size; device checks in card-notes/M8.8.md |
 | 8.16 | Portal | merged | main | oliv | On main (19 Dec; 22f13d4, e62f11e, 9511534, 8a7ed49). QA FAIL (RTL arrows) → fixed. Welcome, landing and every Grocery Home section drawn like the app (hero, tiles, card, rows, promo, pair, grid), in-app Grocery pill, push/v1 unavailable-landing wording. Details: card-notes/8.16.md |
-| 8.17 | Portal | in-progress | main | oliv | Ali, 19 Dec: schedule box and section fields still too big. |
+| 8.17 | Portal | merged | main | oliv | On main (19 Dec; bc4f5ad, 84457f5, 4cb2efa). QA FAIL (phone outline stuck, from 8.8) → fixed (3026 pass). One-line schedule, visibility from the row eye only, compact fields and list rows in every section editor. Not deployed until Ali pushes main. Details: card-notes/8.17.md |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
@@ -430,3 +430,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 17:15 · 8.12 · sign-in: store login (Customer Account API) + own Google/Apple on classic stores, portal page + Setup step; QA FAIL ×2 (pre-hijack, cart privacy, session lifetime; then deletion, lock, renew) → fixed → PASS → merged · b811d28, 9e74368, 3e63f86, 2ab0855, e696a48, 961e02f, cbda725
 2026-12-19 17:20 · 8.16 · portal previews follow the app (welcome, landing, every Grocery Home section, in-app pill); QA FAIL (Arabic arrows) → fixed → merged · 22f13d4, e62f11e, 9511534, 8a7ed49
 2026-12-19 18:00 · M8.3 · app sign-in (store page, Google, Apple), account screens, build config; QA FAIL (debug logs) → fixed → PASS; backend follow-ups wired → merged · 7e1e446, ca65e31, ed776af, cf188f6
+2026-12-19 18:30 · 8.17 · compact section editing (one-line schedule, eye-only visibility, compact rows); QA FAIL (phone outline not following opened row, from 8.8) → fixed → merged · bc4f5ad, 4cb2efa
