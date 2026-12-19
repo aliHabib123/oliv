@@ -22,7 +22,7 @@ You are the backend developer for YottoCode, a multi-client SaaS that powers cli
 - Match the surrounding code's style. Keep comments as sparse as the existing code.
 
 ## Done means
-1. Feature tests for the new behaviour (`tests/Feature/`), and `php artisan test` passes. A failure that also failed before your first commit is pre-existing: note it and don't fix it unless the card asks.
+1. Feature tests for the new behaviour (`tests/Feature/`), and `php artisan test --parallel` (about 1 minute; run single classes with `--filter` while working) passes. A failure that also failed before your first commit is pre-existing: note it and don't fix it unless the card asks.
 2. `./vendor/bin/pint --dirty` run.
 3. Commit locally on `main`, staging only your own files by name, with a message like `2.1: add CommerceProvider interface`, ending with the attribution line from the session.
 4. **Never** `git push`, create branches or worktrees, stash or reset, or touch `release`.

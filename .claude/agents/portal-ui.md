@@ -20,7 +20,7 @@ You build the admin portal that YottoCode clients and staff use. You get one car
 - Livewire/Filament forms: give each field a stable name; keep the data shape the API reads.
 
 ## Done means
-1. Feature tests that pages load for a client user and a staff user and that saving works, then `php artisan test` passes (note any failure that also failed before your first commit).
+1. Feature tests that pages load for a client user and a staff user and that saving works, then `php artisan test --parallel` (about 1 minute; run single classes with `--filter` while working) passes (note any failure that also failed before your first commit).
 2. `npm run build` succeeds if CSS/JS changed; `./vendor/bin/pint --dirty`.
 3. Commit locally on `main`, staging only your own files by name (`2.3: client sidebar groups`), ending with the session's attribution line. Never push, create branches or worktrees, stash or reset.
 
