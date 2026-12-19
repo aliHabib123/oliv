@@ -690,8 +690,8 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] The client sees both platforms' timelines on the Overview; "Approve test version" / "Report a problem" buttons when a test version is ready; approving notifies staff; tests
 
 **10.5 Staff apps dashboard + notifications `[Portal]`** — needs 10.4
-- [ ] Staff dashboard: count tiles per state (setting up, submitted, in review, building, testing, in store review, live, needs action, rejected) and a clients table: setup %, missing steps, each platform's state, days in the current state, last activity; "Stuck more than 7 days" filter; rows open the client
-- [ ] Admin bell (database notifications) for new submissions, store invites sent, test approvals/problems, client replies (10.6) and apps stuck more than 7 days (daily scheduled check, once per app per state); tests
+- [x] Staff dashboard: count tiles per state (setting up, submitted, in review, building, testing, in store review, live, needs action, rejected) and a clients table: setup %, missing steps, each platform's state, days in the current state, last activity; "Stuck more than 7 days" filter; rows open the client
+- [x] Admin bell (database notifications) for new submissions, store invites sent, test approvals/problems, client replies (10.6) and apps stuck more than 7 days (daily scheduled check, once per app per state); tests
 
 **10.6 Messages and information requests `[Portal]` `[API]`** — needs 10.4
 - [ ] A Messages page per client (client portal, and a tab on the client for staff): a thread of messages with attachments (images/PDF, size-limited, private storage); unread counts on both sides; email to the other side on a new message (batched, not one per message)
