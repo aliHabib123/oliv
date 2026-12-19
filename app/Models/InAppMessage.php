@@ -82,7 +82,7 @@ class InAppMessage extends Model
 
     protected $fillable = [
         'tenant_id', 'type', 'title', 'message', 'image', 'button_label', 'link',
-        'audience', 'audience_language', 'frequency', 'active', 'starts_at', 'ends_at',
+        'audience', 'audience_language', 'countries', 'frequency', 'active', 'starts_at', 'ends_at',
     ];
 
     protected $casts = [
@@ -91,6 +91,8 @@ class InAppMessage extends Model
         'image' => 'array',
         'button_label' => 'array',
         'link' => 'array',
+        // Card 9.3: the countries it shows in (CountryTargeting); null is all countries.
+        'countries' => 'array',
         'active' => 'boolean',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',

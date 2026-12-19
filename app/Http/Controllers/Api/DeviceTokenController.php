@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\ResolveCustomerToken;
 use App\Models\DeviceToken;
+use App\Services\Commerce\Data\CommerceContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -31,6 +32,7 @@ class DeviceTokenController extends Controller
                 new OA\Property(property: 'platform', type: 'string', enum: ['ios', 'android'], nullable: true),
                 new OA\Property(property: 'app_version', type: 'string', nullable: true),
                 new OA\Property(property: 'language', type: 'string', nullable: true, example: 'en', description: 'The language the app shows the shopper (a code from GET /v1/catalog/languages, e.g. en, ar, pt-BR); used for pushes sent by language. Leaving it out keeps the last one sent.'),
+                new OA\Property(property: 'country', type: 'string', nullable: true, example: 'AE', description: 'Card 9.3: the shopper\'s country in the app (ISO 3166-1 alpha-2, a code from GET /v1/catalog/countries; the X-Country the app sends); used for pushes sent by country. Leaving it out keeps the last one sent; a device that never sent one counts as the client\'s default country.'),
                 new OA\Property(property: 'metadata', type: 'object', nullable: true),
             ]
         )
@@ -47,6 +49,7 @@ class DeviceTokenController extends Controller
             'platform' => 'nullable|string|in:ios,android',
             'app_version' => 'nullable|string',
             'language' => ['nullable', 'string', 'max:16', 'regex:/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/'],
+            'country' => ['nullable', 'string', fn (string $attribute, mixed $value, \Closure $fail) => is_string($value) && CommerceContext::isCountry(strtoupper($value)) ? null : $fail('The country must be an ISO 3166-1 alpha-2 code, e.g. AE.')],
             'metadata' => 'nullable|array',
         ]);
 
@@ -80,6 +83,7 @@ class DeviceTokenController extends Controller
                 metadata: $request->metadata,
                 customerToken: $customerToken,
                 language: $request->input('language'),
+                country: is_string($request->input('country')) ? strtoupper($request->input('country')) : null,
             );
 
             return response()->json([

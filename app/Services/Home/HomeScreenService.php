@@ -7,6 +7,7 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Commerce\Data\CommerceContext;
+use App\Services\Countries\CountryTargeting;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -26,6 +27,8 @@ class HomeScreenService
     /**
      * Grids with an automatic source are resolved per request (shopper language and country)
      * into concrete items; the store reads behind them are cached per client like /v1/catalog.
+     * Sections limited to other countries (card 9.3) are dropped per request too, so the cached
+     * entry is the same for every country and never carries one country's Home to another.
      *
      * @return array{home_layout: string, theme: array<string, mixed>, sections: list<array<string, mixed>>}|null
      */
@@ -47,7 +50,7 @@ class HomeScreenService
             'home_layout' => $cached['home_layout'],
             'theme' => $cached['theme'],
             'sections' => $this->grids->resolve($this->served->visible(
-                $cached['sections'],
+                CountryTargeting::filter($tenant, $cached['sections'], $context?->country),
                 $cached['theme'],
                 Carbon::now(),
                 ['tenant_id' => $tenant->id, 'home_tab_id' => $cached['layout_id'] ?? null],

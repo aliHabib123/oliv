@@ -23,6 +23,7 @@ class DeviceToken extends Model
         'platform',
         'app_version',
         'language',
+        'country',
         'metadata',
         'last_active_at',
     ];
@@ -74,6 +75,7 @@ class DeviceToken extends Model
         ?array $metadata = null,
         ?CustomerToken $customerToken = null,
         ?string $language = null,
+        ?string $country = null,
     ): self {
         $attributes = [
             'user_id' => $userId,
@@ -88,6 +90,11 @@ class DeviceToken extends Model
         // Card 8.10: the app's language, for pushes "By language". A registration without it keeps the last one.
         if ($language !== null) {
             $attributes['language'] = $language;
+        }
+
+        // Card 9.3: the shopper's country, for pushes "By country". Likewise kept when left out.
+        if ($country !== null) {
+            $attributes['country'] = $country;
         }
 
         if ($customerToken) {
@@ -129,6 +136,28 @@ class DeviceToken extends Model
                             $query->orWhere(fn (Builder $query) => $matches($query, $code));
                         }
                     });
+            }
+        });
+    }
+
+    /**
+     * Devices in these countries (card 9.3). For the client's default country, also devices that never
+     * reported a country or report one the client doesn't offer (any more): the app shows those shoppers
+     * the default country. Countries the client doesn't offer match no device.
+     *
+     * @param  list<string>  $countries  the picked countries
+     * @param  list<string>  $clientCountries  the countries the client offers
+     */
+    public function scopeInCountries(Builder $query, array $countries, array $clientCountries, ?string $defaultCountry): Builder
+    {
+        $countries = array_values(array_intersect($countries, $clientCountries));
+
+        return $query->where(function (Builder $query) use ($countries, $clientCountries, $defaultCountry): void {
+            $query->whereIn('device_tokens.country', $countries);
+
+            if ($defaultCountry !== null && in_array($defaultCountry, $countries, true)) {
+                $query->orWhereNull('device_tokens.country')
+                    ->orWhereNotIn('device_tokens.country', $clientCountries);
             }
         });
     }

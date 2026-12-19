@@ -5,21 +5,23 @@ namespace App\Services\InAppMessages;
 use App\Models\InAppMessage;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
+use App\Services\Countries\CountryTargeting;
 use App\Support\ClientTime;
 use Carbon\CarbonInterface;
 
 /**
  * Card 8.10: the in-app messages a shopper sees now (contracts/in-app-messages/v1): turned on,
- * inside their dates and for this shopper's audience.
+ * inside their dates, for this shopper's audience and (card 9.3) for their country.
  */
 class InAppMessageFeed
 {
     /**
      * @param  bool  $signedIn  the request carries a valid customer token
      * @param  string|null  $acceptLanguage  the Accept-Language header
+     * @param  string|null  $country  the shopper's country (ResolveCommerceContext); null: any
      * @return array{version: int, messages: list<array<string, mixed>>}
      */
-    public function for(Tenant $tenant, bool $signedIn, ?string $acceptLanguage, CarbonInterface $at): array
+    public function for(Tenant $tenant, bool $signedIn, ?string $acceptLanguage, CarbonInterface $at, ?string $country = null): array
     {
         $language = self::shopperLanguage($tenant, $acceptLanguage);
 
@@ -27,7 +29,7 @@ class InAppMessageFeed
             ->showingAt($at)
             ->latest('id')
             ->get()
-            ->filter(fn (InAppMessage $message): bool => match ($message->audience) {
+            ->filter(fn (InAppMessage $message): bool => CountryTargeting::allows($tenant, $message->countries, $country) && match ($message->audience) {
                 InAppMessage::AUDIENCE_SIGNED_IN => $signedIn,
                 InAppMessage::AUDIENCE_GUESTS => ! $signedIn,
                 InAppMessage::AUDIENCE_LANGUAGE => $message->audience_language === $language,

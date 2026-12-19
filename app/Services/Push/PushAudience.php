@@ -7,6 +7,7 @@ use App\Models\CheckoutSession;
 use App\Models\DeviceToken;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
+use App\Services\Countries\ClientCountries;
 use App\Services\Overview\ClientOverview;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\LazyCollection;
@@ -30,6 +31,9 @@ class PushAudience
 
     /** Card 8.10: devices whose app is in one of the client's languages. */
     public const LANGUAGE = 'language';
+
+    /** Card 9.3: devices in some of the client's countries. */
+    public const COUNTRY = 'country';
 
     /** Labels as the portal shows them, in screen order (card 8.10). */
     public const TARGETS = [
@@ -57,15 +61,29 @@ class PushAudience
     public const ABANDONED_WITHIN_DAYS = 30;
 
     /**
-     * @param  array{customer_id?: string|null, days?: int|string|null, language?: string|null}  $options
+     * Card 9.3: `countries` narrows any target to devices in those of the client's countries (a device that
+     * never sent its country counts as the default country); "By country" is everyone in them.
+     *
+     * @param  array{customer_id?: string|null, days?: int|string|null, language?: string|null, countries?: list<string>|null}  $options
      */
     public function devices(Tenant $tenant, string $target, array $options = []): Builder
+    {
+        $devices = $this->target($tenant, $target, $options);
+        $countries = is_array($options['countries'] ?? null) ? array_values(array_filter($options['countries'], 'is_string')) : [];
+
+        // A country the client stopped offering after a push was scheduled matches no device.
+        return $countries === [] && $target !== self::COUNTRY
+            ? $devices
+            : $devices->inCountries($countries, ClientCountries::codesOf($tenant), ClientCountries::defaultOf($tenant));
+    }
+
+    private function target(Tenant $tenant, string $target, array $options): Builder
     {
         $devices = DeviceToken::query()
             ->where('device_tokens.tenant_id', $tenant->id)
             ->where('provider', DeviceToken::PROVIDER_FIREBASE);
 
-        if ($target === self::ALL_DEVICES) {
+        if ($target === self::ALL_DEVICES || $target === self::COUNTRY) {
             return $devices;
         }
 
@@ -156,6 +174,29 @@ class PushAudience
         }
 
         return $language;
+    }
+
+    /**
+     * The picked countries checked when a push is sent or scheduled (card 9.3): each one the client
+     * offers; none is every country, except for "By country", which needs one.
+     *
+     * @return list<string>
+     */
+    public static function countries(Tenant $tenant, array $options, bool $required = false): array
+    {
+        $countries = $options['countries'] ?? [];
+
+        if (! is_array($countries) || array_filter($countries, fn ($code) => ! is_string($code)) !== []) {
+            throw new InvalidArgumentException('Pick one or more of your app\'s countries.');
+        }
+
+        $countries = array_values(array_unique($countries));
+
+        if (($required && $countries === []) || array_diff($countries, ClientCountries::codesOf($tenant)) !== []) {
+            throw new InvalidArgumentException('Pick one or more of your app\'s countries.');
+        }
+
+        return $countries;
     }
 
     /**

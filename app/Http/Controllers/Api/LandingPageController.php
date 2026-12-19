@@ -32,7 +32,7 @@ class LandingPageController extends Controller
         path: '/v1/landing-pages/{handle}',
         tags: ['Content'],
         summary: 'An event landing page: banner, widget sections and the product filter chips (contracts/landing-pages/v1/landing_page.schema.json)',
-        description: 'Opened from a link {type: landing_page, value: handle}. Served only while published and inside starts_at/ends_at (UTC); otherwise 404 not_found, the same as an unknown handle. Widgets follow the home\'s rules (any home section type except announcement_bar and hero, at most 6, of the types the client\'s theme allows, visible and in schedule; store-filled grids arrive as plain items). The theme is the home\'s (GET /v1/home). Filter chip titles are read from the store in each of the client\'s languages; a category whose name the store can\'t give right now is left out of the chips. An unknown country is ignored, as on /v1/home.',
+        description: 'Opened from a link {type: landing_page, value: handle}. Served only while published, inside starts_at/ends_at (UTC) and for the shopper\'s country (card 9.3: X-Country or country, resolved as on /v1/home; a page the client limited to other countries is 404); otherwise 404 not_found, the same as an unknown handle. Sections the client limited to other countries are left out. Widgets follow the home\'s rules (any home section type except announcement_bar and hero, at most 6, of the types the client\'s theme allows, visible and in schedule; store-filled grids arrive as plain items). The theme is the home\'s (GET /v1/home). Filter chip titles are read from the store in each of the client\'s languages; a category whose name the store can\'t give right now is left out of the chips. An unknown country is ignored, as on /v1/home.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(name: 'handle', in: 'path', required: true, description: 'Lowercase letters, numbers and single dashes, up to 64', schema: new OA\Schema(type: 'string', example: 'back-to-school'))]
@@ -98,7 +98,7 @@ class LandingPageController extends Controller
     public function products(Request $request, string $handle): JsonResponse
     {
         $tenant = $request->attributes->get('tenant');
-        $page = $tenant ? $this->pages->live($tenant, $handle) : null;
+        $page = $tenant ? $this->pages->live($tenant, $handle, country: $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)?->country) : null;
 
         if ($page === null) {
             return $this->notFound($request);

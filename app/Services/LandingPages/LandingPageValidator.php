@@ -6,6 +6,7 @@ use App\Models\LandingPage;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\ClientLanguages;
+use App\Services\Countries\CountryTargeting;
 use App\Services\Home\SectionValidator;
 use App\Support\ClientTime;
 use App\Support\JsonSchema\JsonSchemaValidator;
@@ -16,7 +17,8 @@ use App\Support\StoredImage;
  * Checks a landing page before it is saved (LandingPagePublisher): the handle, the page against
  * contracts/landing-pages/v1/landing_page.schema.json, the widgets with SectionValidator (the
  * client's theme rules) plus the landing page rules (no hero or announcement bar, at most
- * MAX_WIDGETS), every text in the client's default language, the product scope and the dates.
+ * MAX_WIDGETS), every text in the client's default language, the product scope, the dates and the
+ * countries (card 9.3: ones the client offers).
  *
  * Errors are a path into the content document (['banner', 'cta', 'link', 'value'],
  * ['sections', 2, 'props', 'title', 'en'], ['handle']) and a message written for the client.
@@ -97,6 +99,10 @@ class LandingPageValidator
 
         if ($startsAt !== null && $endsAt !== null && $endsAt->lte($startsAt)) {
             $errors[] = $this->error(['ends_at'], 'The end must be after the start.');
+        }
+
+        if (($countryError = CountryTargeting::error($tenant, $content['countries'] ?? null)) !== null) {
+            $errors[] = $this->error(['countries'], $countryError);
         }
 
         array_push($errors, ...$this->scopeErrors($content['product_scope'] ?? null));

@@ -14,6 +14,7 @@ use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\IdCodec;
+use App\Services\Countries\CountryTargeting;
 use App\Services\Home\GridSourceResolver;
 use App\Services\Home\ResolverStores;
 use App\Services\Home\ServedSections;
@@ -29,7 +30,8 @@ use Illuminate\Support\Facades\Log;
  *
  * A client's published page is cached per client (LandingPageCache, bumped on publish): images
  * with their full address, widgets of the types the client's theme allows. Per request: the
- * dates (UTC; outside them the page is not served), section schedules, grids filled from the
+ * dates (UTC; outside them the page is not served), the shopper's country (card 9.3: a page or
+ * section for other countries is not served), section schedules, grids filled from the
  * store and the filter chips, whose titles are read from the store in each of the client's
  * languages like home grids (cached per client by CachingCommerceProvider).
  */
@@ -51,14 +53,14 @@ class LandingPageService
     public function build(Tenant $tenant, string $handle, ?CommerceContext $context = null): ?array
     {
         $now = Carbon::now();
-        $page = $this->live($tenant, $handle, $now);
+        $page = $this->live($tenant, $handle, $now, $context?->country);
 
         if ($page === null) {
             return null;
         }
 
         $sections = $this->served->visible(
-            $page['sections'],
+            CountryTargeting::filter($tenant, $page['sections'], $context?->country),
             $page['theme'],
             $now,
             ['tenant_id' => $tenant->id, 'landing_page_id' => $page['id']],
@@ -81,18 +83,19 @@ class LandingPageService
     }
 
     /**
-     * The stored part of a published page inside its dates, or null.
+     * The stored part of a published page inside its dates and for the shopper's country, or null.
      *
-     * @return array{id: int, handle: string, title: array, banner: ?array, sections: list<array>, theme: array, product_scope: array{categories: list<string>, brands: list<string>}, starts_at: ?string, ends_at: ?string}|null
+     * @return array{id: int, handle: string, title: array, banner: ?array, sections: list<array>, theme: array, product_scope: array{categories: list<string>, brands: list<string>}, starts_at: ?string, ends_at: ?string, countries: list<string>}|null
      */
-    public function live(Tenant $tenant, string $handle, ?Carbon $now = null): ?array
+    public function live(Tenant $tenant, string $handle, ?Carbon $now = null, ?string $country = null): ?array
     {
         $page = $this->stored($tenant, $handle);
         $now ??= Carbon::now();
 
         if ($page === null
             || ($page['starts_at'] !== null && Carbon::parse($page['starts_at'])->gt($now))
-            || ($page['ends_at'] !== null && Carbon::parse($page['ends_at'])->lte($now))) {
+            || ($page['ends_at'] !== null && Carbon::parse($page['ends_at'])->lte($now))
+            || ! CountryTargeting::allows($tenant, $page['countries'] ?? [], $country)) {
             return null;
         }
 
@@ -178,6 +181,7 @@ class LandingPageService
             'product_scope' => $content['product_scope'],
             'starts_at' => $content['starts_at'],
             'ends_at' => $content['ends_at'],
+            'countries' => $content['countries'],
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services\Welcome;
 
 use App\Models\Tenant;
+use App\Services\Countries\CountryTargeting;
 use App\Support\JsonSchema\JsonSchemaValidator;
 use App\Support\StoredImage;
 use Illuminate\Support\Facades\Cache;
@@ -15,6 +16,11 @@ use Illuminate\Support\Facades\Log;
  *
  * Cached per client under one key; Tenant forgets it when welcome_screens changes
  * (after commit), so no other client's entry is touched.
+ *
+ * Card 9.3: the document may hold `countries` (CountryTargeting), the countries the welcome
+ * screens are for; empty or missing is all countries. It stays on the server: shoppers in other
+ * countries get the not-set-up answer (the app skips the welcome screens), and the key is never
+ * served or checked against the contract.
  */
 class WelcomeScreens
 {
@@ -55,11 +61,28 @@ class WelcomeScreens
     }
 
     /**
-     * The client's welcome screens for the app (without `ok`).
+     * The client's welcome screens for the app (without `ok`), for a shopper in $country (null: any
+     * country). The cached entry is the same for every country; the country is checked after it.
      *
      * @return array<string, mixed>
      */
-    public function forTenant(Tenant $tenant): array
+    public function forTenant(Tenant $tenant, ?string $country = null): array
+    {
+        $welcome = $this->stored($tenant);
+
+        if (! CountryTargeting::allows($tenant, $welcome[CountryTargeting::KEY] ?? null, $country)) {
+            return self::notSetUp();
+        }
+
+        unset($welcome[CountryTargeting::KEY]);
+
+        return $welcome;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function stored(Tenant $tenant): array
     {
         return Cache::remember(self::cacheKey($tenant->id), self::TTL, function () use ($tenant): array {
             $stored = Tenant::whereKey($tenant->id)->value('welcome_screens');
@@ -95,6 +118,8 @@ class WelcomeScreens
     public function validate(array $welcome): array
     {
         $validator = new JsonSchemaValidator(self::BASE_URI, base_path('contracts'));
+
+        unset($welcome[CountryTargeting::KEY]);
 
         // Stored images are disk paths; the contract checks the address they are served at.
         return $validator->validate(json_decode((string) json_encode(StoredImage::toUrls($welcome))), self::SCHEMA);

@@ -5,6 +5,7 @@ namespace App\Services\Home;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\ClientLanguages;
+use App\Services\Countries\CountryTargeting;
 use App\Support\ClientTime;
 use App\Support\JsonSchema\JsonSchemaValidator;
 use App\Support\LocalizedText;
@@ -14,7 +15,8 @@ use App\Support\StoredImage;
  * Checks home sections before they are saved: each one against its contract schema
  * (contracts/sections/v1/<type>.schema.json), plus the client's theme rules (allowed
  * section types, how many of each) and unique ids. With the client given, every text must
- * have the client's default language (card 3.18).
+ * have the client's default language (card 3.18) and a section's `countries` must be ones the
+ * client offers (card 9.3; the list stays on the server, so it isn't part of the contract).
  *
  * Errors come back as a section index, a path inside that section (e.g.
  * ['props', 'slides', 0, 'image', 'url']) and a message written for the client.
@@ -109,6 +111,12 @@ class SectionValidator
 
                 continue;
             }
+
+            if ($tenant !== null && ($countryError = CountryTargeting::error($tenant, $section[CountryTargeting::KEY] ?? null)) !== null) {
+                $errors[] = $this->error($index, [CountryTargeting::KEY], $countryError);
+            }
+
+            unset($section[CountryTargeting::KEY]);
 
             // Stored images are disk paths; the contract checks the address they are served at.
             foreach ($this->schemas->validate(json_decode(json_encode(StoredImage::toUrls($section))), $schema) as $message) {

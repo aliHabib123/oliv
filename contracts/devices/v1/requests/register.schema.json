@@ -16,6 +16,11 @@
       "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/language_code",
       "description": "Added in card 8.10 (optional). The language the app shows the shopper (one of the codes in GET /v1/catalog/languages, e.g. en, ar, pt-BR). Send it on every registration and register again when the shopper changes language: the portal can send a push to the phones using one language. Leaving it out keeps the last language sent; a device that never sent one counts as the client's default language."
     },
+    "country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "Added in card 9.3 (optional). The shopper's country in the app (ISO 3166-1 alpha-2, one of the codes in GET /v1/catalog/countries: the X-Country the app sends). Send it on every registration and register again when the shopper changes country: the portal can send a push to the phones in some countries. Leaving it out keeps the last country sent; a device that never sent one, or sent one the client doesn't offer, counts as the client's default country. Lower case is accepted; a value that isn't a country code is 422."
+    },
     "metadata": { "type": "object" }
   }
 }

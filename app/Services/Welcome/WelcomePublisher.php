@@ -4,6 +4,7 @@ namespace App\Services\Welcome;
 
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
+use App\Services\Countries\CountryTargeting;
 use App\Support\LocalizedText;
 
 /**
@@ -54,6 +55,8 @@ class WelcomePublisher
      */
     public function saveDraft(Tenant $tenant, array $document): void
     {
+        $document = self::withCountries($document, CountryTargeting::normalize($document[CountryTargeting::KEY] ?? null));
+
         $this->validate($document, $tenant);
 
         $unchanged = $document === $tenant->welcome_screens;
@@ -76,6 +79,9 @@ class WelcomePublisher
         if (! is_array($draft)) {
             return false;
         }
+
+        // Card 9.3: countries the client stopped offering since the draft was saved are dropped.
+        $draft = self::withCountries($draft, CountryTargeting::prune($tenant, $draft[CountryTargeting::KEY] ?? null));
 
         $this->validate($draft, $tenant);
 
@@ -104,7 +110,8 @@ class WelcomePublisher
     }
 
     /**
-     * Against the schema and, with the client given, every text in the client's default language.
+     * Against the schema and, with the client given, every text in the client's default language and
+     * the countries (card 9.3: ones the client offers).
      *
      * @param  array<string, mixed>  $document
      *
@@ -120,11 +127,28 @@ class WelcomePublisher
             foreach (LocalizedText::missing($document, $default) as $path) {
                 $errors[] = ['path' => $path, 'message' => 'Add this text in '.ClientLanguages::nameOf($tenant, $default).'.'];
             }
+
+            if (($countryError = CountryTargeting::error($tenant, $document[CountryTargeting::KEY] ?? null)) !== null) {
+                $errors[] = ['path' => [CountryTargeting::KEY], 'message' => $countryError];
+            }
         }
 
         if ($errors !== []) {
             throw new InvalidWelcomeScreensException($errors);
         }
+    }
+
+    /**
+     * The document with its countries; none (all countries) leaves the key out.
+     *
+     * @param  array<string, mixed>  $document
+     * @return array<string, mixed>
+     */
+    private static function withCountries(array $document, mixed $countries): array
+    {
+        unset($document[CountryTargeting::KEY]);
+
+        return $countries === [] ? $document : $document + [CountryTargeting::KEY => $countries];
     }
 
     /**

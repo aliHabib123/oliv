@@ -32,7 +32,7 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     // Grids filled from the store use the shopper's language and country, like /v1/catalog
     Route::get('v1/home', [ContentController::class, 'home'])->middleware(ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT);
     Route::get('v1/introduction', [ContentController::class, 'introduction']);
-    Route::get('v1/welcome', [ContentController::class, 'welcome']);
+    Route::get('v1/welcome', [ContentController::class, 'welcome'])->middleware(ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT);
     Route::get('v1/app-config', [ContentController::class, 'appConfig']);
     // Card 9.1: payment methods follow the shopper's country's currency; an unknown country is the default one
     Route::get('v1/payment-settings', [ContentController::class, 'paymentSettings'])->middleware(ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT);
@@ -45,9 +45,10 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
             ->middleware(ResolveCommerceContext::class);
     });
 
-    // Card 8.10: in-app messages (contracts/in-app-messages/v1); a valid X-Customer-Token means signed in
+    // Card 8.10: in-app messages (contracts/in-app-messages/v1); a valid X-Customer-Token means signed in.
+    // Card 9.3: welcome screens and in-app messages follow the shopper's country, read leniently as on /v1/home
     Route::get('v1/in-app-messages', [InAppMessageController::class, 'index'])
-        ->middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::IGNORE_INVALID);
+        ->middleware([ResolveCustomerToken::class.':'.ResolveCustomerToken::IGNORE_INVALID, ResolveCommerceContext::class.':'.ResolveCommerceContext::LENIENT]);
 
     // Device token endpoints
     // A valid X-Customer-Token links the device to that shopper; a missing or invalid one leaves its link

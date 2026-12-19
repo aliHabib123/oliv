@@ -4,6 +4,7 @@ namespace App\Services\Home;
 
 use App\Models\HomeTab;
 use App\Models\Theme;
+use App\Services\Countries\CountryTargeting;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +30,8 @@ class HomeTabPublisher
      */
     public function saveDraft(HomeTab $tab, array $sections, Theme $theme): void
     {
+        $sections = CountryTargeting::normalizeAll(array_values($sections));
+
         $this->validate($sections, $theme, $tab);
 
         $unchanged = $tab->isPublished() && $tab->editedInV2() && $sections === array_values($tab->sections ?? []);
@@ -60,7 +63,8 @@ class HomeTabPublisher
             return false;
         }
 
-        $sections = array_values($tab->draft_sections);
+        // Card 9.3: countries the client stopped offering since the draft was saved are dropped.
+        $sections = CountryTargeting::pruneAll($tab->tenant, array_values($tab->draft_sections));
 
         $this->validate($sections, $theme, $tab);
 

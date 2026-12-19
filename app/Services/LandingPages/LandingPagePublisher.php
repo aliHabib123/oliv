@@ -5,6 +5,7 @@ namespace App\Services\LandingPages;
 use App\Models\LandingPage;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
+use App\Services\Countries\CountryTargeting;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
 use App\Support\StoredImage;
@@ -131,6 +132,9 @@ class LandingPagePublisher
         }
 
         $content = $page->editorContent();
+        // Card 9.3: countries the client stopped offering since the draft was saved are dropped.
+        $content['countries'] = CountryTargeting::prune($page->tenant, $content['countries']);
+        $content['sections'] = CountryTargeting::pruneAll($page->tenant, $content['sections']);
 
         $this->check($content, $page->tenant);
 
@@ -141,6 +145,7 @@ class LandingPagePublisher
             'product_scope' => $content['product_scope'],
             'starts_at' => ClientTime::parse($content['starts_at']),
             'ends_at' => ClientTime::parse($content['ends_at']),
+            'countries' => $content['countries'] === [] ? null : $content['countries'],
             'status' => LandingPage::STATUS_PUBLISHED,
             'published_at' => now(),
             'draft' => null,
@@ -179,11 +184,12 @@ class LandingPagePublisher
 
     /**
      * The content document as stored: texts cleaned, images as disk paths, the banner image at the
-     * theme's banner ratio, the scope as id lists and dates as UTC strings. Dates without a zone
+     * theme's banner ratio, the scope as id lists, dates as UTC strings and the countries as upper-case
+     * codes (card 9.3; empty is all countries). Dates without a zone
      * ("2026-08-01 00:00", as the editor holds them) are read in the client's time zone.
      *
      * @param  array<string, mixed>  $content
-     * @return array{title: ?array, banner: ?array, sections: list<mixed>, product_scope: array{categories: list<string>, brands: list<string>}, starts_at: ?string, ends_at: ?string}
+     * @return array{title: ?array, banner: ?array, sections: list<mixed>, product_scope: array{categories: list<string>, brands: list<string>}, starts_at: ?string, ends_at: ?string, countries: mixed}
      */
     public function normalize(array $content, Tenant $tenant): array
     {
@@ -192,13 +198,14 @@ class LandingPagePublisher
         return [
             'title' => LocalizedText::clean($content['title'] ?? null),
             'banner' => $this->banner($content['banner'] ?? null),
-            'sections' => array_map(
+            'sections' => CountryTargeting::normalizeAll(array_map(
                 fn ($section) => is_array($section) ? StoredImage::toPaths(LocalizedText::cleanAll($section)) : $section,
                 array_values(is_array($content['sections'] ?? null) ? $content['sections'] : []),
-            ),
+            )),
             'product_scope' => LandingPage::productScope($content['product_scope'] ?? null),
             'starts_at' => ClientTime::toUtc($content['starts_at'] ?? null, $timezone),
             'ends_at' => ClientTime::toUtc($content['ends_at'] ?? null, $timezone),
+            'countries' => CountryTargeting::normalize($content['countries'] ?? null),
         ];
     }
 

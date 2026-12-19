@@ -1573,7 +1573,7 @@
                     "Content"
                 ],
                 "summary": "Get the home screen (v2): Home layout, theme and sections",
-                "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper's country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. Images are absolute URLs built from the server's current address when served (stored as file paths); an uploaded image whose file is missing is left out, and a section that then lacks a required image is not returned. Theme colours carry the client's brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme's accent is its secondary), each with a black or white on-colour by contrast.",
+                "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper's country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. Sections the client limited to other countries (card 9.3) are left out for the shopper's country. Images are absolute URLs built from the server's current address when served (stored as file paths); an uploaded image whose file is missing is left out, and a section that then lacks a required image is not returned. Theme colours carry the client's brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme's accent is its secondary), each with a black or white on-colour by contrast.",
                 "operationId": "58adabe76239357afa2da23376af03c9",
                 "parameters": [
                     {
@@ -1712,8 +1712,16 @@
                     "Content"
                 ],
                 "summary": "Get the welcome screens (first-launch intro)",
-                "description": "Response follows contracts/welcome/v1/welcome.schema.json. preset is single_hero (1 screen: image, title, text, button_label), carousel (3 slides: image, title, text) or benefits (1 screen: title, text, optional image, 3-6 items of icon key, title, optional text). When enabled is false the app skips the welcome screens; preset is null and screens empty when the client never set them up. Text is {en, ar|null}; images are absolute URLs with the theme ratio name `welcome` (built when served; when an uploaded image the screens need is missing, the response is the not-set-up one: enabled false, preset null); icons are keys from a fixed set (truck, return, secure, wallet, gift, star, support, clock, tag, leaf, heart, check). Replaces /v1/introduction, which stays until the app has moved.",
+                "description": "Response follows contracts/welcome/v1/welcome.schema.json. preset is single_hero (1 screen: image, title, text, button_label), carousel (3 slides: image, title, text) or benefits (1 screen: title, text, optional image, 3-6 items of icon key, title, optional text). When enabled is false the app skips the welcome screens; preset is null and screens empty when the client never set them up. Text is {en, ar|null}; images are absolute URLs with the theme ratio name `welcome` (built when served; when an uploaded image the screens need is missing, the response is the not-set-up one: enabled false, preset null); icons are keys from a fixed set (truck, return, secure, wallet, gift, star, support, clock, tag, leaf, heart, check). Replaces /v1/introduction, which stays until the app has moved. Card 9.3: the client can limit the welcome screens to some countries; a shopper in another country (X-Country or country, resolved as on /v1/home) gets the not-set-up answer.",
                 "operationId": "21138773788ace3434a552110790df66",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Welcome screens",
@@ -3183,6 +3191,12 @@
                                         "example": "en",
                                         "nullable": true
                                     },
+                                    "country": {
+                                        "description": "Card 9.3: the shopper's country in the app (ISO 3166-1 alpha-2, a code from GET /v1/catalog/countries; the X-Country the app sends); used for pushes sent by country. Leaving it out keeps the last one sent; a device that never sent one counts as the client's default country.",
+                                        "type": "string",
+                                        "example": "AE",
+                                        "nullable": true
+                                    },
                                     "metadata": {
                                         "type": "object",
                                         "nullable": true
@@ -3275,9 +3289,15 @@
                     "Content"
                 ],
                 "summary": "In-app messages this shopper should see now (contracts/in-app-messages/v1)",
-                "description": "Turned on, inside their dates and for this shopper: X-Customer-Token decides signed in or not (an invalid token counts as not signed in), Accept-Language picks the language among the client's (else their default). Newest first.",
+                "description": "Turned on, inside their dates and for this shopper: X-Customer-Token decides signed in or not (an invalid token counts as not signed in), Accept-Language picks the language among the client's (else their default). Card 9.3: messages the client limited to other countries are left out (X-Country or country, resolved as on /v1/home). Newest first.",
                 "operationId": "44824c56299fed7ec9f42b72f2f92610",
                 "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryHeader"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CommerceCountryQuery"
+                    },
                     {
                         "name": "X-Customer-Token",
                         "in": "header",
@@ -3317,7 +3337,7 @@
                     "Content"
                 ],
                 "summary": "An event landing page: banner, widget sections and the product filter chips (contracts/landing-pages/v1/landing_page.schema.json)",
-                "description": "Opened from a link {type: landing_page, value: handle}. Served only while published and inside starts_at/ends_at (UTC); otherwise 404 not_found, the same as an unknown handle. Widgets follow the home's rules (any home section type except announcement_bar and hero, at most 6, of the types the client's theme allows, visible and in schedule; store-filled grids arrive as plain items). The theme is the home's (GET /v1/home). Filter chip titles are read from the store in each of the client's languages; a category whose name the store can't give right now is left out of the chips. An unknown country is ignored, as on /v1/home.",
+                "description": "Opened from a link {type: landing_page, value: handle}. Served only while published, inside starts_at/ends_at (UTC) and for the shopper's country (card 9.3: X-Country or country, resolved as on /v1/home; a page the client limited to other countries is 404); otherwise 404 not_found, the same as an unknown handle. Sections the client limited to other countries are left out. Widgets follow the home's rules (any home section type except announcement_bar and hero, at most 6, of the types the client's theme allows, visible and in schedule; store-filled grids arrive as plain items). The theme is the home's (GET /v1/home). Filter chip titles are read from the store in each of the client's languages; a category whose name the store can't give right now is left out of the chips. An unknown country is ignored, as on /v1/home.",
                 "operationId": "289fd4a3ead5f2a272e666e8f58f10aa",
                 "parameters": [
                     {

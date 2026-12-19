@@ -12,13 +12,16 @@ use Illuminate\Support\Facades\DB;
  * An event landing page (card 3.21), served at GET /v1/landing-pages/{handle} and opened from
  * links {type: landing_page, value: handle}.
  *
- * Content (title, banner, sections, product_scope, starts_at, ends_at) has two copies: the
+ * Content (title, banner, sections, product_scope, starts_at, ends_at, countries) has two copies: the
  * published columns shoppers see, and `draft`, the editor's unpublished copy with the same keys
  * (LandingPagePublisher). Text is a language map (LocalizedText), images are disk paths
  * (StoredImage), dates are UTC.
  *
  * product_scope is {categories: [category collection ids], brands: [brand ids]}, as stored in
  * category and brand links; it stays on the server (the API serves only the chips).
+ *
+ * countries (card 9.3, CountryTargeting) limits the page to some of the client's countries; empty
+ * is all countries. It stays on the server too: other countries get the page's 404.
  */
 class LandingPage extends Model
 {
@@ -33,7 +36,7 @@ class LandingPage extends Model
     public const HANDLE_MAX = 64;
 
     /** Keys of the content document (draft and published). */
-    public const CONTENT_KEYS = ['title', 'banner', 'sections', 'product_scope', 'starts_at', 'ends_at'];
+    public const CONTENT_KEYS = ['title', 'banner', 'sections', 'product_scope', 'starts_at', 'ends_at', 'countries'];
 
     protected $fillable = [
         'tenant_id',
@@ -44,6 +47,7 @@ class LandingPage extends Model
         'product_scope',
         'starts_at',
         'ends_at',
+        'countries',
         'status',
         'published_at',
         'draft',
@@ -55,6 +59,7 @@ class LandingPage extends Model
         'banner' => 'array',
         'sections' => 'array',
         'product_scope' => 'array',
+        'countries' => 'array',
         'draft' => 'array',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
@@ -117,7 +122,7 @@ class LandingPage extends Model
     /**
      * The published content as a document: dates as the contract's UTC strings.
      *
-     * @return array{title: ?array, banner: ?array, sections: list<array>, product_scope: array{categories: list<string>, brands: list<string>}, starts_at: ?string, ends_at: ?string}
+     * @return array{title: ?array, banner: ?array, sections: list<array>, product_scope: array{categories: list<string>, brands: list<string>}, starts_at: ?string, ends_at: ?string, countries: list<string>}
      */
     public function publishedContent(): array
     {
@@ -128,6 +133,7 @@ class LandingPage extends Model
             'product_scope' => self::productScope($this->product_scope),
             'starts_at' => $this->starts_at?->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
             'ends_at' => $this->ends_at?->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
+            'countries' => array_values($this->countries ?? []),
         ];
     }
 
@@ -145,6 +151,7 @@ class LandingPage extends Model
         $draft = array_intersect_key($this->draft, array_flip(self::CONTENT_KEYS)) + array_fill_keys(self::CONTENT_KEYS, null);
         $draft['sections'] = array_values($draft['sections'] ?? []);
         $draft['product_scope'] = self::productScope($draft['product_scope']);
+        $draft['countries'] = is_array($draft['countries']) ? $draft['countries'] : [];
 
         return $draft;
     }

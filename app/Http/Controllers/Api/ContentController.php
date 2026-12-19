@@ -63,7 +63,7 @@ class ContentController extends Controller
         path: '/v1/home',
         tags: ['Content'],
         summary: 'Get the home screen (v2): Home layout, theme and sections',
-        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. Images are absolute URLs built from the server\'s current address when served (stored as file paths); an uploaded image whose file is missing is left out, and a section that then lacks a required image is not returned. Theme colours carry the client\'s brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme\'s accent is its secondary), each with a black or white on-colour by contrast.',
+        description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. Sections the client limited to other countries (card 9.3) are left out for the shopper\'s country. Images are absolute URLs built from the server\'s current address when served (stored as file paths); an uploaded image whose file is missing is left out, and a section that then lacks a required image is not returned. Theme colours carry the client\'s brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme\'s accent is its secondary), each with a black or white on-colour by contrast.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Parameter(
@@ -176,9 +176,11 @@ class ContentController extends Controller
         path: '/v1/welcome',
         tags: ['Content'],
         summary: 'Get the welcome screens (first-launch intro)',
-        description: 'Response follows contracts/welcome/v1/welcome.schema.json. preset is single_hero (1 screen: image, title, text, button_label), carousel (3 slides: image, title, text) or benefits (1 screen: title, text, optional image, 3-6 items of icon key, title, optional text). When enabled is false the app skips the welcome screens; preset is null and screens empty when the client never set them up. Text is {en, ar|null}; images are absolute URLs with the theme ratio name `welcome` (built when served; when an uploaded image the screens need is missing, the response is the not-set-up one: enabled false, preset null); icons are keys from a fixed set (truck, return, secure, wallet, gift, star, support, clock, tag, leaf, heart, check). Replaces /v1/introduction, which stays until the app has moved.',
+        description: 'Response follows contracts/welcome/v1/welcome.schema.json. preset is single_hero (1 screen: image, title, text, button_label), carousel (3 slides: image, title, text) or benefits (1 screen: title, text, optional image, 3-6 items of icon key, title, optional text). When enabled is false the app skips the welcome screens; preset is null and screens empty when the client never set them up. Text is {en, ar|null}; images are absolute URLs with the theme ratio name `welcome` (built when served; when an uploaded image the screens need is missing, the response is the not-set-up one: enabled false, preset null); icons are keys from a fixed set (truck, return, secure, wallet, gift, star, support, clock, tag, leaf, heart, check). Replaces /v1/introduction, which stays until the app has moved. Card 9.3: the client can limit the welcome screens to some countries; a shopper in another country (X-Country or country, resolved as on /v1/home) gets the not-set-up answer.',
         security: [['XAppKey' => []]]
     )]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryHeader')]
+    #[OA\Parameter(ref: '#/components/parameters/CommerceCountryQuery')]
     #[OA\Response(
         response: 200,
         description: 'Welcome screens',
@@ -231,7 +233,7 @@ class ContentController extends Controller
 
         return response()->json([
             'ok' => true,
-            ...$welcomeScreens->forTenant($tenant),
+            ...$welcomeScreens->forTenant($tenant, $request->attributes->get(ResolveCommerceContext::ATTRIBUTE)?->country),
         ]);
     }
 

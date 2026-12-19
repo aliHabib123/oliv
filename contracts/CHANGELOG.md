@@ -4,6 +4,21 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — devices v1: the device's country; content follows X-Country (card 9.3)
+
+Additive, devices stays v1. App side: M9.3.
+
+- `POST /v1/device-tokens/register` takes an optional `country` (ISO 3166-1 alpha-2, the app's X-Country), for pushes
+  "By country". Leaving it out keeps the last one; a device without one, or with a country the client doesn't offer,
+  counts as the client's default country. Fixture `devices-v1/requests/register.json` sends it.
+- Clients can limit Home and landing page sections, landing pages, welcome screens and in-app messages to some of
+  their countries. The server filters: `/v1/home`, `/v1/landing-pages/{handle}` (and its products), `/v1/welcome` and
+  `/v1/in-app-messages` read X-Country (or `country`) as `/v1/home` does and serve only what is for that country. A
+  landing page for other countries is the usual 404 `not_found`; welcome screens for other countries are the
+  not-set-up answer (`enabled: false`). No field is added to those responses (the targeting stays on the server), so
+  their schemas and fixtures are unchanged. The app sends X-Country on these four calls and reloads them when the
+  shopper changes country.
+
 ## 2026-12-19 — catalog v1 countries: a store selling to no country (card 9.1 QA)
 
 `GET /v1/catalog/countries` no longer answers 503 when the store answered but its markets name no country (and none
