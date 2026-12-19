@@ -3815,7 +3815,7 @@
                         "description": "Error \"session_not_payable\" (current_status: expired, failed, or already paid: authorized, captured, order_created, then call confirm), or \"payment_in_progress\": another call for this session is creating the checkout (retry_after), or another method's payment is on the session."
                     },
                     "422": {
-                        "description": "Error \"validation_failed\" (errors per field), or \"psp_not_configured\": the client has no Tamara set up; hide Tamara."
+                        "description": "Error \"validation_failed\" (errors per field), or \"psp_not_configured\": the client has no Tamara set up; hide Tamara, or \"currency_not_supported\" with currency (card 9.1): Tamara does not take the session currency; hide Tamara."
                     },
                     "502": {
                         "description": "Error \"psp_error\": Tamara refused the checkout (e.g. the client's Tamara setup is broken or the shopper is not eligible). Nothing was charged."
@@ -4105,7 +4105,7 @@
                         "description": "Error \"session_not_payable\" (failed or expired session; current_status), \"session_expiring\" (under 2 minutes left, no new charge; start a new checkout), or \"payment_in_progress\": another call for this session is charging (retry_after), or another method's payment is already on the session."
                     },
                     "422": {
-                        "description": "Error \"validation_failed\" (errors per field), or \"wallet_not_supported\": this PSP cannot take this wallet or the client has not switched it on."
+                        "description": "Error \"validation_failed\" (errors per field), or \"wallet_not_supported\": this PSP cannot take this wallet or the client has not switched it on, or \"currency_not_supported\" with currency (card 9.1): this PSP does not take the session currency; offer another method."
                     },
                     "502": {
                         "description": "Error \"psp_error\": the client's payment setup is broken or the PSP refused our request. Not a shopper decline."

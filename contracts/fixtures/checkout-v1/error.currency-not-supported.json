@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "error": "currency_not_supported",
+  "message": "Checkout is not available in INR.",
+  "currency": "INR"
+}

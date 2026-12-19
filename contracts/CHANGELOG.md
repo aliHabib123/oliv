@@ -4,6 +4,13 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — checkout v1 / payments v1: currency_not_supported before a charge (card 9.1 QA)
+
+Additive. `POST /v1/checkout/wallet-pay` and `POST /v1/payments/tamara/initialize` answer 422 `currency_not_supported`
+with `currency` (the session_error shape) when the chosen provider doesn't take the session currency; nothing is sent
+to the provider. Both `error.schema.json` files list the code and allow `currency` with it only. Fixtures
+`checkout-v1/error.currency-not-supported.json`, `payments-v1/error.currency-not-supported.json`.
+
 ## 2026-12-19 — catalog v1 countries, checkout v1 session_error, payment-settings follow the currency (card 9.1)
 
 Additive, catalog and checkout stay v1. App side: M9.1 (sync first). The app's hard-coded countries go.

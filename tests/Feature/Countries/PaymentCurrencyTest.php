@@ -143,4 +143,59 @@ class PaymentCurrencyTest extends TestCase
 
         $this->assertSame(2, CheckoutSession::where('tenant_id', $this->tenant->id)->count());
     }
+
+    private function checkoutSession(string $currency): CheckoutSession
+    {
+        return CheckoutSession::create([
+            'tenant_id' => $this->tenant->id,
+            'session_uuid' => (string) Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(),
+            'status' => CheckoutSession::STATUS_PENDING,
+            'amount' => '60.00',
+            'currency' => $currency,
+            'customer_email' => 'sara@example.com',
+            'customer_phone' => '+971500000000',
+            'shipping_address' => ['first_name' => 'Sara', 'city' => 'Dubai', 'country_code' => 'AE'],
+            'line_items' => [['variant_id' => 'fake-product-1-v1', 'quantity' => 1]],
+            'expires_at' => now()->addMinutes(30),
+        ]);
+    }
+
+    private function assertRefusal(TestResponse $response, string $schema, string $fixture): void
+    {
+        $contracts = dirname(__DIR__, 3).'/contracts';
+        $validator = new JsonSchemaValidator('https://contracts.yottocode.com/', $contracts);
+
+        $response->assertUnprocessable();
+        $this->assertSame([], $validator->validate(json_decode($response->getContent()), "https://contracts.yottocode.com/{$schema}"));
+        $this->assertSame(json_decode(file_get_contents("{$contracts}/fixtures/{$fixture}"), true), $response->json());
+    }
+
+    public function test_wallet_pay_refuses_a_provider_that_doesnt_take_the_session_currency(): void
+    {
+        PaymentGateway::where('gateway_type', 'tap')->update(['apple_pay_enabled' => true]);
+        PaymentGateway::where('gateway_type', 'tap')->first()->update(['wallet_config' => ['apple_pay_merchant_id' => 'merchant.com.acme']]);
+        $token = json_decode(file_get_contents(dirname(__DIR__, 3).'/contracts/fixtures/checkout-v1/requests/wallet_pay.apple-pay.json'), true)['token'];
+        $pay = fn (CheckoutSession $session) => $this->postJson('/api/v1/checkout/wallet-pay', [
+            'session_id' => $session->session_uuid, 'psp_type' => 'tap', 'wallet' => 'apple_pay', 'token' => $token,
+        ], ['X-App-Key' => $this->tenant->app_key]);
+
+        // Tap doesn't take Indian rupees: nothing goes to Tap.
+        $this->assertRefusal($pay($this->checkoutSession('INR')), 'checkout/v1/error.schema.json', 'checkout-v1/error.currency-not-supported.json');
+        Http::assertNothingSent();
+    }
+
+    public function test_tamara_initialize_refuses_a_session_currency_tamara_doesnt_take(): void
+    {
+        PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => 'tamara', 'is_enabled' => true, 'is_test_mode' => true, 'config' => ['api_token' => 'tamara-token', 'notification_token' => 'n', 'merchant_url' => 'https://acme.test']]);
+        $session = $this->checkoutSession('USD');
+
+        $this->assertRefusal(
+            $this->postJson('/api/v1/payments/tamara/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key]),
+            'payments/v1/error.schema.json',
+            'payments-v1/error.currency-not-supported.json',
+        );
+        Http::assertNothingSent();
+        $this->assertSame(CheckoutSession::STATUS_PENDING, $session->fresh()->status);
+    }
 }
