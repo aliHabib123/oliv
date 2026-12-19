@@ -196,7 +196,7 @@ class PayPalService
         }
 
         if (in_array($status, self::UNAPPROVED, true)) {
-            return new PspPaymentStatus($session->expires_at?->isPast() ? 'failed' : 'pending');
+            return $session->expires_at?->isPast() ? new PspPaymentStatus('failed') : (new PspPaymentStatus('pending'))->forShopper();
         }
 
         return self::orderStatus($order)->verified('paypal');

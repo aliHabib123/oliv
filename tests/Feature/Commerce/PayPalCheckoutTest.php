@@ -371,8 +371,29 @@ class PayPalCheckoutTest extends TestCase
     {
         $session = $this->initializedSession();
 
-        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending']);
+        $answer = $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending', 'waiting_for' => 'shopper']);
+        $this->assertSame([], (new JsonSchemaValidator('https://contracts.yottocode.com/', base_path('contracts')))
+            ->validate(json_decode($answer->getContent()), 'https://contracts.yottocode.com/checkout/v1/payment_pending.schema.json'));
         Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/capture'));
+    }
+
+    public function test_a_pending_capture_waits_for_paypal_not_the_shopper(): void
+    {
+        $session = $this->initializedSession();
+        $this->reads = [$this->order('APPROVED')];
+        $this->captured = $this->completed(captureStatus: 'PENDING');
+
+        $answer = $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending', 'waiting_for' => 'provider']);
+        $this->assertSame([], (new JsonSchemaValidator('https://contracts.yottocode.com/', base_path('contracts')))
+            ->validate(json_decode($answer->getContent()), 'https://contracts.yottocode.com/checkout/v1/payment_pending.schema.json'));
+    }
+
+    public function test_paid_without_a_checkable_amount_waits_for_paypal(): void
+    {
+        $session = $this->initializedSession();
+        $this->reads = [$this->completed(value: '0.00')];
+
+        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending', 'waiting_for' => 'provider']);
     }
 
     /** @return array<string, array{string, string}> */

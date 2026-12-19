@@ -17,10 +17,18 @@ final readonly class PspPaymentStatus
 
     /**
      * @param  string  $status  authorized|captured|failed|pending
+     * @param  bool  $waitingForShopper  pending only: the PSP says the shopper has not approved or completed
+     *                                   the payment, so nothing can have been taken yet (card 10.8)
      */
-    public function __construct(public string $status, public ?string $amount = null, ?string $currency = null)
+    public function __construct(public string $status, public ?string $amount = null, ?string $currency = null, public bool $waitingForShopper = false)
     {
         $this->currency = $currency === null ? null : strtoupper($currency);
+    }
+
+    /** The same pending answer, known to wait for the shopper (nothing taken). Other statuses unchanged. */
+    public function forShopper(): self
+    {
+        return $this->status === 'pending' ? new self($this->status, $this->amount, $this->currency, true) : $this;
     }
 
     /**

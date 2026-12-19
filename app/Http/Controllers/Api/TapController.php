@@ -443,7 +443,7 @@ class TapController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Payment status verified')]
     #[OA\Response(response: 404, description: 'Transaction not found')]
-    #[OA\Response(response: 409, description: 'Error "payment_pending" (retry_after): Tap reports the charge paid without an amount to check; try again later. Error "payment_review": Tap reports a paid amount or currency other than the session total; the session is flagged for staff and gets no order. Final: do not retry or charge again.')]
+    #[OA\Response(response: 409, description: 'Error "payment_pending" (retry_after, waiting_for "provider"; contracts/checkout/v1/payment_pending): Tap reports the charge paid without an amount to check; try again later. Error "payment_review": Tap reports a paid amount or currency other than the session total; the session is flagged for staff and gets no order. Final: do not retry or charge again.')]
     public function verify(Request $request, string $chargeId): JsonResponse
     {
         $tenant = $request->attributes->get('tenant');
@@ -521,6 +521,7 @@ class TapController extends Controller
                 'error' => 'payment_pending',
                 'message' => 'The payment is still being confirmed. Try again shortly.',
                 'retry_after' => 5,
+                'waiting_for' => CheckoutSessionController::WAITING_FOR_PROVIDER,
             ], 409, ['Retry-After' => 5]);
         } catch (PspApiException $e) {
             Log::error('Tap verification failed', [

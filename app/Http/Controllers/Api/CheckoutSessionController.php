@@ -33,6 +33,12 @@ class CheckoutSessionController extends Controller
 {
     private const PSP_RETRY_AFTER_SECONDS = 5;
 
+    /** Card 10.8, payment_pending: the shopper has not approved or completed the payment; nothing can have been taken. */
+    public const WAITING_FOR_SHOPPER = 'shopper';
+
+    /** Card 10.8, payment_pending: anything else (processing, capture pending, unclear, unknown); money may be taken. */
+    public const WAITING_FOR_PROVIDER = 'provider';
+
     public function __construct(
         private CheckoutSessionService $sessionService,
         private CommerceManager $commerce,
@@ -408,7 +414,7 @@ class CheckoutSessionController extends Controller
     #[OA\Response(response: 200, description: 'Order created')]
     #[OA\Response(response: 202, description: 'Payment verified; order creation in progress or queued for retry, or another confirm for the same session is finishing it (status "processing"). Call confirm again to get the order.')]
     #[OA\Response(response: 402, description: 'Payment not authorized: the payment provider declined, rejected, cancelled or expired the payment (psp_status "failed"), does not know the transaction, or the session has no payment to verify. Error "payment_expired": the payment provider still reported the payment as pending after the session expired (30 minutes after creation). Final for the app: stop retrying. If the payment completes later, the server still places the order (checkout:expire-sessions keeps asking the provider and flags the session for staff if it stays pending), except Tamara: a Tamara order approved after the session closed or was paid another way is not taken, so the shopper is not charged and no order is placed (psp_status "failed"; staff are alerted).')]
-    #[OA\Response(response: 409, description: 'Error "payment_pending": the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. After the session expires_at, a payment the provider still reports as pending is answered 402 "payment_expired" instead; one reported paid without a checkable amount stays 409 "payment_pending". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error "order_with_store": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error "payment_review" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again.')]
+    #[OA\Response(response: 409, description: 'Error "payment_pending" (contracts/checkout/v1/payment_pending): the payment provider still reports the payment as pending, or reports it paid without an amount the server can check (asked again; staff are alerted if it stays so). waiting_for (card 10.8): "shopper" when the provider says the shopper has not approved or completed the payment, so nothing can have been taken (the app may offer paying again or another method); "provider" in every other case (processing, capture pending, unclear), so money may have been taken. The session stays open; call confirm again after Retry-After seconds (also in "retry_after"), at most 10 times. After the session expires_at, a payment the provider still reports as pending is answered 402 "payment_expired" instead; one reported paid without a checkable amount stays 409 "payment_pending". Also returned with current_status when the session is in a state that cannot be confirmed (failed, expired). Error "order_with_store": the shopper paid but the store order could not be created; the store completes it by hand. Final: show the message, do not retry or charge again. Error "payment_review" (with current_status): the payment provider reports a paid amount or currency other than the session total, so no order is placed and staff check the payment. Final: show the message, do not retry or charge again.')]
     #[OA\Response(response: 502, description: 'Error "psp_error": the client\'s payment setup is broken (gateway disabled or incomplete, credentials or signature refused by the provider) or the provider returned a status staff must check (unknown, refund or void failed, partially refunded). Not a shopper decline. Show a contact-the-store message; staff see the details in the logs.')]
     #[OA\Response(response: 503, description: 'Error "psp_unavailable": the payment provider could not be reached (timeout, connection error or provider 5xx). Not a refusal: the session stays open; call confirm again after Retry-After seconds (also in "retry_after").')]
     public function confirm(Request $request): JsonResponse
@@ -495,7 +501,7 @@ class CheckoutSessionController extends Controller
 
                     if ($outcome === PaymentVerifier::UNCLEAR) {
                         // Reported paid without proof it is this payment (no amount): never an order on status alone.
-                        return $this->retryLater('payment_pending', 'The payment is still being confirmed. Try again shortly.', 409);
+                        return $this->retryLater('payment_pending', 'The payment is still being confirmed. Try again shortly.', 409, ['waiting_for' => self::WAITING_FOR_PROVIDER]);
                     }
 
                     if ($outcome === PaymentVerifier::DECLINED) {
@@ -549,7 +555,9 @@ class CheckoutSessionController extends Controller
                     }
 
                     if ($pspStatus === 'pending') {
-                        return $this->retryLater('payment_pending', 'The payment is still being processed. Try again shortly.', 409);
+                        return $this->retryLater('payment_pending', 'The payment is still being processed. Try again shortly.', 409, [
+                            'waiting_for' => $paid->waitingForShopper ? self::WAITING_FOR_SHOPPER : self::WAITING_FOR_PROVIDER,
+                        ]);
                     }
 
                     return response()->json(['ok' => false, 'error' => 'Payment not authorized', 'psp_status' => $pspStatus], 402);
@@ -716,13 +724,14 @@ class CheckoutSessionController extends Controller
         return $session->isInState(CheckoutSession::STATUS_FAILED) && $session->review_reason === CheckoutSession::REVIEW_ORDER_FAILED;
     }
 
-    private function retryLater(string $error, string $message, int $status): JsonResponse
+    private function retryLater(string $error, string $message, int $status, array $extra = []): JsonResponse
     {
         return response()->json([
             'ok' => false,
             'error' => $error,
             'message' => $message,
             'retry_after' => self::PSP_RETRY_AFTER_SECONDS,
+            ...$extra,
         ], $status, ['Retry-After' => self::PSP_RETRY_AFTER_SECONDS]);
     }
 }

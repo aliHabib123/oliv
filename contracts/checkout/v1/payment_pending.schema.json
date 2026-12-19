@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/checkout/v1/payment_pending.schema.json",
+  "title": "409 payment_pending (POST /v1/checkout/confirm, POST /v1/payments/tap/verify/{charge_id})",
+  "description": "The payment is not settled yet; the session stays open. Call again after `retry_after` seconds (also in the Retry-After header). `waiting_for` (card 10.8) says who it waits for. \"shopper\": the payment provider reports that the shopper has not approved or completed the payment (e.g. a PayPal order never approved, a Stripe payment sheet not finished, a Tamara or Tabby checkout not completed), so nothing can have been taken: the app may let the shopper pay again or choose another method. \"provider\": anything else (the provider is processing, a capture is pending, or its answer is unclear or unknown), so money may have been taken: do not offer another payment; keep asking. Missing in older answers: treat as \"provider\". New values may be added; treat an unknown one as \"provider\".",
+  "type": "object",
+  "required": ["ok", "error", "message", "retry_after", "waiting_for"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": false },
+    "error": { "const": "payment_pending" },
+    "message": { "type": "string", "minLength": 1 },
+    "retry_after": { "type": "integer", "minimum": 1 },
+    "waiting_for": { "enum": ["shopper", "provider"] }
+  }
+}

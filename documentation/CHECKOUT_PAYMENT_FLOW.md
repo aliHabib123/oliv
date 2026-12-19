@@ -214,6 +214,16 @@ notification URLs), calls Tamara with the client's server-side token, records a 
 and on a `checkout.return_urls.tamara` page calls confirm (step 4). `record-payment` refuses a Tamara order the server did
 not create. Contract: `contracts/payments/v1`.
 
+### payment_pending: who it waits for (card 10.8)
+
+Confirm's (and Tap verify's) 409 `payment_pending` carries `waiting_for` (`contracts/checkout/v1/payment_pending`).
+`shopper`: the provider says the shopper has not approved or completed the payment, so nothing can have been taken
+(`PspPaymentStatus::$waitingForShopper`, set by `forShopper()`): PayPal `CREATED`/`SAVED`/`PAYER_ACTION_REQUIRED`,
+Stripe `requires_payment_method`/`requires_confirmation`/`requires_action`, Tamara `new`, Tabby `created`/`new`. The
+app may let the shopper pay again or choose another method. `provider` in every other case: processing, a PayPal
+capture `PENDING`, a paid answer without a checkable amount (`PaymentVerifier::UNCLEAR`), Tap, anything unknown; money
+may have been taken, so the app keeps asking and offers no other payment.
+
 ### Stripe (card 10.7)
 
 The client's own Stripe account (not the platform's billing account). After step 1 the app calls

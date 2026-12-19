@@ -112,6 +112,7 @@ class TabbyService
             'normalized_status' => $status,
         ]);
 
+        $raw = $status;
         $status = match ($status) {
             'authorized', 'approved' => 'authorized',
             'closed', 'captured' => 'captured',
@@ -120,7 +121,10 @@ class TabbyService
             default => throw $this->unknownStatus($paymentId, $data['status'] ?? null),
         };
 
-        return PspPaymentStatus::fromDecimal($status, $data['amount'] ?? null, $data['currency'] ?? null)->verified('tabby');
+        $paid = PspPaymentStatus::fromDecimal($status, $data['amount'] ?? null, $data['currency'] ?? null)->verified('tabby');
+
+        // Card 10.8: created/new is a payment the shopper has not completed at Tabby yet.
+        return in_array($raw, ['created', 'new'], true) ? $paid->forShopper() : $paid;
     }
 
     /**

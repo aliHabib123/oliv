@@ -356,8 +356,11 @@ class StripeCheckoutTest extends TestCase
         $session = $this->initializedSession();
         $this->fakeStripe([['status' => 'requires_payment_method', 'last_payment_error' => ['code' => 'card_declined', 'decline_code' => 'insufficient_funds']]]);
 
-        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending']);
+        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending', 'waiting_for' => 'shopper']);
         $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
+
+        $this->fakeStripe([['status' => 'processing']]);
+        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending', 'waiting_for' => 'provider']);
         Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/cancel'));
     }
 

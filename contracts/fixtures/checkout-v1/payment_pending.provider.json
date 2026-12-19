@@ -1,0 +1,7 @@
+{
+    "ok": false,
+    "error": "payment_pending",
+    "message": "The payment is still being confirmed. Try again shortly.",
+    "retry_after": 5,
+    "waiting_for": "provider"
+}

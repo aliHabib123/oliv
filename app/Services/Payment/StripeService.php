@@ -146,7 +146,10 @@ class StripeService
         };
         $currency = is_string($intent['currency'] ?? null) ? strtoupper($intent['currency']) : null;
 
-        return PspPaymentStatus::fromMinor($status, self::fromStripeAmount($amount, $currency), $currency);
+        $paid = PspPaymentStatus::fromMinor($status, self::fromStripeAmount($amount, $currency), $currency);
+
+        // Card 10.8: waiting for a payment method, its confirmation or 3-D Secure from the shopper: nothing taken.
+        return in_array($intent['status'] ?? null, self::CANCELLABLE, true) ? $paid->forShopper() : $paid;
     }
 
     /**

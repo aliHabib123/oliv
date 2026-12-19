@@ -4,6 +4,19 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-20 — payment_pending says who it waits for: waiting_for (card 10.8)
+
+Additive, checkout stays v1. App side: M10.2 (sync first).
+
+- New `checkout/v1/payment_pending.schema.json` for the 409 `payment_pending` answer of `POST /v1/checkout/confirm` and
+  `POST /v1/payments/tap/verify/{charge_id}`: `{ok: false, error: "payment_pending", message, retry_after, waiting_for}`.
+- `waiting_for` "shopper": the provider reports the shopper has not approved or completed the payment, so nothing can
+  have been taken (PayPal order CREATED/SAVED/PAYER_ACTION_REQUIRED; Stripe requires_payment_method,
+  requires_confirmation or requires_action; Tamara new; Tabby created/new). The app may let the shopper pay again or
+  choose another method. "provider" in every other case (processing, PayPal capture PENDING, an unclear or unknown
+  answer, Tap): money may have been taken, do not offer another payment. Missing or unknown: treat as "provider".
+- Fixtures: `checkout-v1/payment_pending.shopper.json`, `checkout-v1/payment_pending.provider.json`.
+
 ## 2026-12-20 — PayPal QA: changing method after a PayPal cancel (card 10.8)
 
 Wording only, payments stays v1. `payments/v1/paypal_order`: after a PayPal cancel the shopper can choose PayPal again

@@ -155,9 +155,10 @@ class TamaraService
             return $authorised;
         }
 
-        $status = $this->normalizeStatus($orderId, $data['status'] ?? null);
+        $paid = PspPaymentStatus::fromDecimal($this->normalizeStatus($orderId, $data['status'] ?? null), $data['total_amount']['amount'] ?? null, $data['total_amount']['currency'] ?? null)->verified('tamara');
 
-        return PspPaymentStatus::fromDecimal($status, $data['total_amount']['amount'] ?? null, $data['total_amount']['currency'] ?? null)->verified('tamara');
+        // Card 10.8: new is a checkout the shopper has not approved at Tamara yet.
+        return strtolower((string) ($data['status'] ?? '')) === 'new' ? $paid->forShopper() : $paid;
     }
 
     /**
