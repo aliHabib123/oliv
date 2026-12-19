@@ -586,7 +586,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] A missing or unknown `home_layout` value falls back to one Home (log a warning) instead of a FormatException that blanks Home (from 8.7 QA); contract test updated. Decide and draw the Grocery + tabs design (tabs under Grocery's search bar) and match the portal preview
 
 **M8.2 Analytics events** — needs 8.11
-- [ ] Firebase Analytics added; the GA4 e-commerce events from 8.11 logged with the right parameters; off when the client turns analytics off; debug view check documented
+- [x] Firebase Analytics added; the GA4 e-commerce events from 8.11 logged with the right parameters; off when the client turns analytics off; debug view check documented
 
 **M8.3 Google and Apple sign-in** — needs 8.12
 - [ ] Store with Shopify social sign-in: "Sign in" opens the store's Customer Account API login in a secure browser sheet and returns signed in. Store without: Sign in with Apple and Google buttons on the sign-in and sign-up screens (Apple's button rules followed), token sent to `/v1/customer/social-login`; build config gets the client ids and the iOS "Sign in with Apple" capability
