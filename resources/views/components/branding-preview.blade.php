@@ -42,16 +42,7 @@
         {{-- Home: the app's Home header (home_app_bar.dart / grocery_home_header.dart), then the client's own Home. --}}
         <div class="yc-brand-view yc-brand-home" data-yc-brand-view="home">
             @if ($preview['header'] === 'grocery')
-                <div class="yc-brand-grocery-bar"{!! $part($parts['app_bar'] ?? null) !!}>
-                    <span class="yc-brand-search yc-brand-search-grocery">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
-                        <span>{{ $w['grocery_search'] }}</span>
-                    </span>
-                    <svg class="yc-brand-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3c-1.7 0-3.4.8-4.5 2.1C10.9 3.8 9.2 3 7.5 3 4.4 3 2 5.4 2 8.5c0 3.8 3.4 6.9 8.6 11.5l1.4 1.3 1.4-1.3c5.2-4.7 8.6-7.8 8.6-11.5C22 5.4 19.6 3 16.5 3zm-4.4 15.6-.1.1-.1-.1C7.1 14.2 4 11.4 4 8.5 4 6.5 5.5 5 7.5 5c1.5 0 3 1 3.6 2.4h1.9C13.5 6 15 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.9-3.1 5.7-7.9 10.1z"/></svg>
-                </div>
-                @if ($preview['eta'])
-                    <p class="yc-brand-eta yc-app-label">{{ $preview['eta'] }}</p>
-                @endif
+                @include('components.branding-preview.grocery-header', ['heart' => true])
             @else
                 <div class="yc-brand-home-head">
                     <div class="yc-brand-greeting">
@@ -163,11 +154,13 @@
                 <span class="yc-app-button yc-brand-button-block"{!! $part($parts['button']) !!}>{{ $w['proceed_to_checkout'] }}</span>
             </div>
             @endif
-            @if ($preview['sample'])
-                <p class="yc-app-note yc-app-note-quiet" dir="ltr" lang="en">Sample products: your own products show here once your store can be read.</p>
-            @endif
+            @unless ($preview['grocery'])
+                @if ($preview['sample'])
+                    <p class="yc-app-note yc-app-note-quiet" dir="ltr" lang="en">Sample products: your own products show here once your store can be read.</p>
+                @endif
 
-            @include('components.branding-preview.tab-bar', ['selected' => 'bag'])
+                @include('components.branding-preview.tab-bar', ['selected' => 'bag'])
+            @endunless
         </div>
 
         {{-- Sign in: the app's Log In / Register screen (authentication_screen.dart), with the logo at the top. --}}

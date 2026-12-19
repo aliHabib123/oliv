@@ -2717,11 +2717,37 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
     }
 }
 
-/* The basket: its Place Order bar sits just above the tab bar. */
-.yc-grocery-cart .yc-grocery-bottom-bar {
-    position: static;
+/* The basket: the Place Order bar and the tab bar stay together at the bottom of the screen. */
+.yc-grocery-dock {
+    position: sticky;
+    bottom: -34px;
+    z-index: 1;
+    margin-top: auto;
+    margin-bottom: -34px;
 }
 
-.yc-grocery-cart .yc-brand-tabbar {
-    margin-top: 0;
+.yc-grocery-dock .yc-grocery-bottom-bar {
+    position: static;
+    box-shadow: none;
+}
+
+.yc-grocery-dock .yc-brand-tabbar {
+    position: static;
+    margin: 0;
+}
+
+.yc-grocery-bin {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+}
+
+/* Three lines at most, like the app's maxLines: 3. */
+.yc-grocery-description {
+    display: -webkit-box;
+    margin: var(--yc-app-space-sm, 8px) 0 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
 }

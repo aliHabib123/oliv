@@ -111,11 +111,11 @@ class CatalogLookup
      * Products a product row shows, for the editor's phone preview: the row's source
      * (contracts product_source) read from the store like the app would, in the given
      * language. Null when the store can't be read, so the preview can draw placeholders.
-     * Card 8.6 adds the prices in minor units (amount, compare_amount, currency) and the first option
-     * (option name and up to 5 values; none for Shopify's default "Title").
+     * Card 8.6 adds the prices in minor units (amount, compare_amount, currency), the first option
+     * (option name and up to 5 values; none for Shopify's default "Title") and the plain description.
      *
      * @param  array<string, mixed>  $source
-     * @return list<array{title: string, brand: ?string, price: ?string, compare_at: ?string, image: ?string, amount: ?int, compare_amount: ?int, currency: ?string, option: ?string, values: list<string>}>|null
+     * @return list<array{title: string, brand: ?string, price: ?string, compare_at: ?string, image: ?string, amount: ?int, compare_amount: ?int, currency: ?string, option: ?string, values: list<string>, description: string}>|null
      */
     public function railProducts(array $source, int $limit, ?string $language = null): ?array
     {
@@ -156,6 +156,8 @@ class CatalogLookup
                 // Card 8.6: the product page's "Available Options" line (Shopify's default "Title" option is no choice).
                 'option' => ($option = $product->options[0] ?? null) && $option->name !== 'Title' ? $option->name : null,
                 'values' => $option && $option->name !== 'Title' ? array_values(array_slice($option->values, 0, 5)) : [],
+                // Card 8.6: the product page's description (plain text, the app shows 3 lines).
+                'description' => mb_substr(trim($product->description), 0, 600),
                 'currency' => $product->minPrice?->currency,
             ], array_slice($products, 0, $limit)));
         }, null);

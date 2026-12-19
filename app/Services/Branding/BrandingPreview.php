@@ -70,14 +70,14 @@ class BrandingPreview
     /** Sample products per industry (theme key), when the store can't be read yet. Prices in the client's currency. */
     private const SAMPLES = [
         'fashion' => [
-            ['title' => 'Linen wrap dress', 'brand' => 'Sample product', 'price' => '320', 'compare' => '400', 'option' => 'Size', 'values' => ['S', 'M', 'L']],
-            ['title' => 'Everyday tote', 'brand' => 'Sample product', 'price' => '185', 'compare' => null, 'option' => 'Colour', 'values' => ['Sand', 'Black']],
-            ['title' => 'Leather sandals', 'brand' => 'Sample product', 'price' => '240', 'compare' => null, 'option' => 'Size', 'values' => ['38', '39', '40']],
+            ['title' => 'Linen wrap dress', 'description' => 'A relaxed wrap dress in washed linen, with a tie waist and short sleeves.', 'brand' => 'Sample product', 'price' => '320', 'compare' => '400', 'option' => 'Size', 'values' => ['S', 'M', 'L']],
+            ['title' => 'Everyday tote', 'description' => 'A roomy canvas tote with leather handles and an inside pocket.', 'brand' => 'Sample product', 'price' => '185', 'compare' => null, 'option' => 'Colour', 'values' => ['Sand', 'Black']],
+            ['title' => 'Leather sandals', 'description' => 'Flat leather sandals with a cushioned footbed.', 'brand' => 'Sample product', 'price' => '240', 'compare' => null, 'option' => 'Size', 'values' => ['38', '39', '40']],
         ],
         'grocery' => [
-            ['title' => 'Fresh strawberries 250 g', 'brand' => 'Sample product', 'price' => '14.50', 'compare' => '18', 'option' => 'Pack', 'values' => ['250 g', '500 g']],
-            ['title' => 'Whole milk 1 L', 'brand' => 'Sample product', 'price' => '6.75', 'compare' => null, 'option' => 'Size', 'values' => ['1 L', '2 L']],
-            ['title' => 'Sourdough loaf', 'brand' => 'Sample product', 'price' => '12', 'compare' => null, 'option' => 'Slices', 'values' => ['Whole', 'Sliced']],
+            ['title' => 'Fresh strawberries 250 g', 'description' => 'Sweet, juicy strawberries picked at their best and packed the same day. Rinse just before eating and keep them in the fridge for up to three days.', 'brand' => 'Sample product', 'price' => '14.50', 'compare' => '18', 'option' => 'Pack', 'values' => ['250 g', '500 g']],
+            ['title' => 'Whole milk 1 L', 'description' => 'Fresh whole milk from local farms.', 'brand' => 'Sample product', 'price' => '6.75', 'compare' => null, 'option' => 'Size', 'values' => ['1 L', '2 L']],
+            ['title' => 'Sourdough loaf', 'description' => 'Slow-fermented sourdough with a crisp crust, baked every morning.', 'brand' => 'Sample product', 'price' => '12', 'compare' => null, 'option' => 'Slices', 'values' => ['Whole', 'Sliced']],
         ],
     ];
 
@@ -271,6 +271,7 @@ class BrandingPreview
             'currency' => $currency,
             'option' => $sample['option'],
             'values' => $sample['values'],
+            'description' => $sample['description'],
         ], self::SAMPLES[$industry] ?? self::SAMPLES['fashion']);
     }
 

@@ -1,7 +1,7 @@
 {{--
     Grocery product page (yottocode-app lib/Themes/grocery/screens/grocery_pdp_view.dart): picture with back,
     share and heart buttons, brand, name, the price with its currency small ("AED 12.75" reads the same in both
-    languages), old price and "% Off", the description, options as chips, and the sticky "Add to Basket" bar.
+    languages), old price and "% Off", the description (3 lines, Read More past 120 characters), options as chips, and the sticky "Add to Basket" bar.
     Needs $product, $preview, $parts, $part and $w.
 --}}
 @php
@@ -34,7 +34,13 @@
     @if ($preview['off'])
         <span class="yc-grocery-off">{{ $preview['off'] }}{{ $w['grocery_percent_off'] }}</span>
     @endif
-    <span class="yc-app-label yc-grocery-link">{{ $w['read_more'] }}</span>
+    {{-- The description, three lines at most; Read More only past 120 characters (grocery_pdp_view.dart). --}}
+    @if (filled($product['description'] ?? null))
+        <p class="yc-app-body yc-grocery-description">{{ $product['description'] }}</p>
+        @if (mb_strlen($product['description']) > 120)
+            <span class="yc-app-label yc-grocery-link">{{ $w['read_more'] }}</span>
+        @endif
+    @endif
 </div>
 @if ($product['option'] && count($product['values']) > 1)
     <div class="yc-grocery-options yc-app-pad">

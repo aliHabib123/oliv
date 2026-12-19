@@ -373,6 +373,7 @@ class BrandingPreviewTest extends TestCase
     public function test_a_grocery_client_sees_the_grocery_product_basket_and_tab_bar(): void
     {
         $this->tenant->forceFill(['theme_id' => Theme::where('key', 'grocery')->value('id'), 'commerce_platform' => 'shopify', 'shopify_shop_domain' => null])->save();
+        $this->seedConfig($this->tenant, ['store' => ['delivery_eta_text' => 'Delivery in 30 minutes']]);
         $this->signIn();
         $html = $this->get('/admin/branding')->getContent();
 
@@ -380,11 +381,20 @@ class BrandingPreviewTest extends TestCase
         $this->assertStringContainsString('Fresh strawberries 250 g', $product);
         $this->assertMatchesRegularExpression('/class="yc-grocery-price-currency">AED <\/span>14\.50/', $product, 'currency small before the amount');
         $this->assertStringContainsString('19% Off', $product);
+        // Its description, three lines, with Read More because it is over 120 characters (grocery_pdp_view.dart).
+        $this->assertMatchesRegularExpression('/class="yc-app-body yc-grocery-description">Sweet, juicy strawberries/', $product);
         $this->assertStringContainsString('Read More', $product);
         $this->assertMatchesRegularExpression('/class="yc-grocery-button"\s+data-yc-part="color-primary">Add to Basket</', $product);
         $this->assertStringNotContainsString('ADD TO BAG', $product);
 
         $cart = $this->phoneView($html, 'cart');
+        // The Grocery header bar on the app-bar colour above the basket (GroceryHeader), search and no heart.
+        $this->assertLessThan(strpos($cart, 'Basket (2)'), strpos($cart, 'yc-brand-grocery-bar'));
+        $this->assertMatchesRegularExpression('/class="yc-brand-grocery-bar"\s+data-yc-part="color-primary">\s*<span class="yc-brand-search yc-brand-search-grocery">.*?Search groceries, bakery….*?<\/div>/s', $cart);
+        $this->assertDoesNotMatchRegularExpression('/yc-brand-grocery-bar.*?yc-brand-heart.*?Basket \(2\)/s', $cart);
+        // The stepper shows a bin at quantity 1, as QuantityStepper does.
+        $this->assertSame(2, substr_count($cart, 'class="yc-grocery-bin"'));
+        $this->assertStringNotContainsString('<span>−</span>', $cart);
         $this->assertStringContainsString('Basket (2)', $cart);
         $this->assertStringContainsString('Coupon Code', $cart);
         $this->assertStringContainsString('Order Summary', $cart);
@@ -397,6 +407,7 @@ class BrandingPreviewTest extends TestCase
         preg_match_all('/data-tab="(\w+)"[^>]*>.*?<span>([^<]+)<\/span>/s', $cart, $tabs);
         $this->assertSame(['Home', 'Categories', 'Basket', 'Wishlist', 'More'], $tabs[2]);
         $this->assertStringContainsString('yc-brand-tabbar yc-brand-tabbar-grocery', $cart);
+        $this->assertStringContainsString('Delivery in 30 minutes', $cart, 'the delivery line under the basket header');
         $this->assertMatchesRegularExpression('/yc-brand-tab yc-brand-tab-on" data-tab="bag"/', $cart);
         $this->assertMatchesRegularExpression('/yc-brand-tab yc-brand-tab-on" data-tab="home"/', $this->phoneView($html, 'home'));
     }
@@ -414,6 +425,19 @@ class BrandingPreviewTest extends TestCase
         $this->assertStringContainsString('السلة (2)', $this->phoneView($html, 'cart'));
         $this->assertStringContainsString('إتمام الطلب', $this->phoneView($html, 'cart'));
         $this->assertStringContainsString('قائمة الأمنيات', $this->phoneView($html, 'cart'), 'Wishlist tab');
+    }
+
+    public function test_a_short_description_has_no_read_more(): void
+    {
+        $this->tenant->forceFill(['theme_id' => Theme::where('key', 'grocery')->value('id')])->save();
+        $this->store->products['fake-product-1'] = new Product(id: 'fake-product-1', title: 'Linen Shirt', slug: 'linen-shirt', description: 'Soft linen.', minPrice: new Money(14900, 'AED'), maxPrice: new Money(14900, 'AED'));
+        $this->store->products['fake-product-2'] = new Product(id: 'fake-product-2', title: 'Silk Scarf', slug: 'silk-scarf', minPrice: new Money(8950, 'AED'), maxPrice: new Money(8950, 'AED'));
+        $this->signIn();
+
+        $product = $this->phoneView($this->get('/admin/branding')->getContent(), 'product');
+
+        $this->assertStringContainsString('Soft linen.', $product, 'the store\'s own description');
+        $this->assertStringNotContainsString('Read More', $product);
     }
 
     public function test_every_top_level_category_is_a_tab(): void
