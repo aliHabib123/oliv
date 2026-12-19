@@ -83,6 +83,7 @@ class PublishChecklistTest extends TestCase
         $this->storeDetails($tenant);
         $this->gatewayThatPassed($tenant);
         $this->connectFirebase($tenant);
+        $this->acceptStoreInvites($tenant);
         $this->chooseAnalytics($tenant);
         $this->chooseSignIn($tenant);
         $this->publishHome($tenant);
@@ -387,6 +388,7 @@ class PublishChecklistTest extends TestCase
         $this->chooseCategories($this->tenant);
         $this->storeDetails($this->tenant);
         $this->gatewayThatPassed($this->tenant);
+        $this->acceptStoreInvites($this->tenant);
         $this->chooseAnalytics($this->tenant);
         $this->chooseSignIn($this->tenant);
         $this->publishHome($this->tenant);
@@ -409,6 +411,7 @@ class PublishChecklistTest extends TestCase
         $this->chooseCategories($this->tenant);
         $this->gatewayThatPassed($this->tenant);
         $this->connectFirebase($this->tenant);
+        $this->acceptStoreInvites($this->tenant);
         $this->chooseAnalytics($this->tenant);
         $this->chooseSignIn($this->tenant);
         $this->publishHome($this->tenant);
@@ -518,9 +521,9 @@ class PublishChecklistTest extends TestCase
 
         // Each client's Overview shows its own progress only.
         $this->actingAs($this->owner);
-        Livewire::test(ClientSetupProgress::class)->assertSee('0 of 10 steps done')->assertSee('Continue setup');
+        Livewire::test(ClientSetupProgress::class)->assertSee('0 of 11 steps done')->assertSee('Continue setup');
 
         $this->actingAs($otherOwner);
-        Livewire::test(ClientSetupProgress::class)->assertSee('10 of 10 steps done')->assertSee('Everything is in place');
+        Livewire::test(ClientSetupProgress::class)->assertSee('11 of 11 steps done')->assertSee('Everything is in place');
     }
 }

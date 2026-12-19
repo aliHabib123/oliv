@@ -161,8 +161,8 @@ class SetupLockTest extends TestCase
         $response = $this->get('/admin')->assertOk()->assertDontSee('data-setup-locked', false);
         $this->assertContains('Setup', $this->sidebar($response));
         $response->assertSee('class="yc-setup-ring"', false)
-            ->assertSee('data-done="5" data-total="10"', false)
-            ->assertSee('5/10');
+            ->assertSee('data-done="5" data-total="11"', false)
+            ->assertSee('5/11');
 
         // On Setup itself (the active item) too.
         $this->get(Setup::getUrl())->assertOk()->assertSee('class="yc-setup-ring"', false);

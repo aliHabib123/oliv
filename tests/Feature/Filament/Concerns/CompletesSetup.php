@@ -79,6 +79,15 @@ trait CompletesSetup
         ])->save();
     }
 
+    /** Card 10.2: the client invited YottoCode to both store accounts and staff accepted both invites. */
+    protected function acceptStoreInvites(Tenant $tenant): void
+    {
+        $tenant->forceFill([
+            'apple_invited_at' => now(), 'apple_invite_accepted_at' => now(),
+            'google_invited_at' => now(), 'google_invite_accepted_at' => now(),
+        ])->save();
+    }
+
     /** Card 8.11: the client saved the Analytics page (on, with their GA4 property id). */
     protected function chooseAnalytics(Tenant $tenant, bool $enabled = true): void
     {
@@ -125,6 +134,7 @@ trait CompletesSetup
         $this->completeCriticalSetup($tenant);
         $this->gatewayThatPassed($tenant);
         $this->connectFirebase($tenant);
+        $this->acceptStoreInvites($tenant);
         $this->chooseAnalytics($tenant);
         $this->chooseSignIn($tenant);
         $this->publishHome($tenant);

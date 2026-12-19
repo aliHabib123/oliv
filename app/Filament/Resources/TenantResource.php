@@ -8,6 +8,7 @@ use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\AppStatusSettings;
 use App\Filament\Schemas\FirebaseSettings;
 use App\Filament\Schemas\ShopifyConnection;
+use App\Filament\Schemas\StoreInviteSettings;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
 use App\Services\Billing\ClientStatus;
@@ -146,6 +147,9 @@ class TenantResource extends Resource
 
             // Card 3.20, staff-only: the client's Firebase project for push.
             FirebaseSettings::make(),
+
+            // Card 10.2, staff-only: the client's Apple and Google invites, accepted or sent back.
+            StoreInviteSettings::make(),
 
             // Card 5.1, staff-only: the client's app icon and splash for its app build.
             AppAssetsSettings::make(),

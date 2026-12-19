@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\AppStatus;
+use App\Enums\StoreAccount;
 use App\Filament\Guides\Guide;
 use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
@@ -128,6 +129,10 @@ class Setup extends Page
                 $status === SetupStatus::ToDo => ['url' => null, 'label' => 'I\'ve invited YottoCode', 'external' => false, 'wire' => 'markFirebaseInvited'],
                 default => $link(Guide::Firebase->url(), 'Open the guide', true),
             },
+            // Card 10.2: each store has its own "I've invited YottoCode" button (stores()); this is the guide.
+            'app_stores' => Guide::DeveloperAccounts->canRead()
+                ? $link(Guide::DeveloperAccounts->url(), 'Open the guide', true)
+                : null,
             'analytics' => Analytics::canAccess()
                 ? $link(Analytics::getUrl(), $done ? 'Edit analytics' : 'Set up analytics')
                 : null,
@@ -156,7 +161,72 @@ class Setup extends Page
             'guide' => $step['key'] === 'firebase'
                 ? ($step['status'] === SetupStatus::ToDo && Guide::Firebase->canRead() ? ['url' => Guide::Firebase->url(), 'label' => 'Guide'] : null)
                 : GuideLink::forChecklistLine($step['key']),
+            ...($step['key'] === 'app_stores' ? ['stores' => self::stores($tenant, ! $step['locked'])] : []),
         ], app(SetupChecklist::class)->steps($tenant));
+    }
+
+    /**
+     * Card 10.2: the App store accounts step's two stores, each with its own status, staff's note when
+     * they sent the invite back, and (when $buttons) an "I've invited YottoCode" button while it is
+     * the client's turn. The staff Client form shows the same list without buttons.
+     *
+     * @return list<array{key: string, name: string, status: SetupStatus, label: string, note: ?string, wire: ?string, guide: ?string}>
+     */
+    public static function stores(Tenant $tenant, bool $buttons): array
+    {
+        $guide = Guide::DeveloperAccounts->canRead();
+
+        return array_map(function (StoreAccount $store) use ($tenant, $buttons, $guide): array {
+            $invite = SetupChecklist::storeInvite($tenant, $store);
+            $yourTurn = in_array($invite['status'], [SetupStatus::ToDo, SetupStatus::NeedsAttention], true);
+
+            return [
+                'key' => $store->value,
+                'name' => $store->label(),
+                ...$invite,
+                'wire' => $buttons && $guide && $yourTurn ? "markStoreInvited('{$store->value}')" : null,
+                'guide' => $guide ? Guide::DeveloperAccounts->url($store->guideSection()) : null,
+            ];
+        }, StoreAccount::cases());
+    }
+
+    /**
+     * "I've invited YottoCode" for one store account (card 10.2): recorded with the date, and any note
+     * staff left when they sent it back is cleared. Staff get a bell notification and accept it on
+     * the client.
+     */
+    public function markStoreInvited(string $store): void
+    {
+        abort_unless(self::shownToClient() && Guide::DeveloperAccounts->canRead(), 403);
+        $store = StoreAccount::tryFrom($store) ?? abort(404);
+
+        $tenant = OverviewAccess::tenant();
+        $step = collect(app(SetupChecklist::class)->steps($tenant))->firstWhere('key', 'app_stores');
+
+        // The button only shows on an open step while it is the client's turn; anything else is a stale page.
+        if ($step['locked'] || ! in_array(SetupChecklist::storeInvite($tenant, $store)['status'], [SetupStatus::ToDo, SetupStatus::NeedsAttention], true)) {
+            return;
+        }
+
+        // One write wins when the button is pressed twice at once; only that one tells staff.
+        $changed = Tenant::whereKey($tenant->id)
+            ->whereNull($store->invitedColumn())
+            ->whereNull($store->acceptedColumn())
+            ->update([$store->invitedColumn() => now(), $store->problemColumn() => null]);
+
+        if ($changed === 0) {
+            return;
+        }
+
+        SetupChecklist::forget($tenant->id);
+        StaffOverview::forget();
+        app(StaffAlerts::class)->clientInvitedToStoreAccount($tenant, $store);
+
+        Notification::make()
+            ->title('Thanks, we\'ll take it from here')
+            ->body('We accept your '.$store->label().' invite and tick it off here when it\'s done.')
+            ->success()
+            ->send();
     }
 
     /**

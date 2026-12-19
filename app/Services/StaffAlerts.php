@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\StoreAccount;
 use App\Filament\Resources\TenantResource;
 use App\Models\Tenant;
 use App\Models\User;
@@ -72,6 +73,27 @@ class StaffAlerts
         $this->notifyStaff("firebase-invited:{$tenant->id}", Notification::make()
             ->title('Firebase invite from a client')
             ->body(sprintf('Client "%s" added YottoCode to their Firebase project. Save the server key and both app files in the Firebase section of the client.', $tenant->name))
+            ->info()
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
+    /**
+     * Card 10.2: the client invited YottoCode to their Apple Developer or Google Play Console account
+     * ("I've invited YottoCode" on Setup). Staff accept the invite, then mark it accepted on the client,
+     * or send it back with a reason if it never arrived.
+     */
+    public function clientInvitedToStoreAccount(Tenant $tenant, StoreAccount $store): void
+    {
+        Log::info('Client invited YottoCode to a store account', ['tenant_id' => $tenant->id, 'store' => $store->value]);
+
+        $this->notifyStaff("store-invited:{$store->value}:{$tenant->id}", Notification::make()
+            ->title($store->label().' invite from a client')
+            ->body(sprintf('Client "%s" invited YottoCode to their %s account (%s). Accept it, then press "Invite accepted" in the App store accounts section of the client, or "Not received" with a reason.', $tenant->name, $store->label(), $store->inviteHow()))
             ->info()
             ->actions([
                 Action::make('openClient')

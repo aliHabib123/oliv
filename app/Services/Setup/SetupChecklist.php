@@ -4,6 +4,7 @@ namespace App\Services\Setup;
 
 use App\Enums\AppStatus;
 use App\Enums\HomeLayoutMode;
+use App\Enums\StoreAccount;
 use App\Models\AppConfiguration;
 use App\Models\PaymentGateway;
 use App\Models\SignInSettings;
@@ -36,7 +37,7 @@ class SetupChecklist
     /**
      * Needed before we publish, in any order, once the critical steps are done.
      */
-    public const BEFORE_PUBLISH = ['payments', 'firebase', 'analytics', 'sign_in', 'home_screen'];
+    public const BEFORE_PUBLISH = ['payments', 'firebase', 'app_stores', 'analytics', 'sign_in', 'home_screen'];
 
     public const STEPS = [...self::CRITICAL, ...self::BEFORE_PUBLISH];
 
@@ -172,6 +173,7 @@ class SetupChecklist
             'store_details' => $this->storeDetails($tenant, $config),
             'payments' => $this->payments($tenant),
             'firebase' => $this->firebase($tenant),
+            'app_stores' => $this->appStores($tenant),
             'analytics' => $this->analytics($tenant),
             'sign_in' => $this->signIn($tenant),
             'home_screen' => $this->homeScreen($tenant),
@@ -307,6 +309,43 @@ class SetupChecklist
     }
 
     /**
+     * Card 10.2: the client's Apple Developer and Google Play Console accounts, with YottoCode invited
+     * to each. Done when staff accepted both invites; needs attention when staff sent one back (its
+     * reason shows under the store); waiting for YottoCode once both are sent; to do otherwise.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function appStores(Tenant $tenant): array
+    {
+        $statuses = array_map(fn (StoreAccount $store): SetupStatus => self::storeInvite($tenant, $store)['status'], StoreAccount::cases());
+
+        return match (true) {
+            $statuses === array_fill(0, count($statuses), SetupStatus::Done) => [SetupStatus::Done, ''],
+            in_array(SetupStatus::NeedsAttention, $statuses, true) => [SetupStatus::NeedsAttention, 'We didn\'t receive an invite. Read our note under the store, send the invite again and press "I\'ve invited YottoCode".'],
+            in_array(SetupStatus::ToDo, $statuses, true) => [SetupStatus::ToDo, 'Invite YottoCode to your Apple Developer and Google Play Console accounts as the guide shows, then press "I\'ve invited YottoCode" for each.'],
+            default => [SetupStatus::Waiting, 'Thanks. We\'re accepting your invites; this step ticks when we\'re done. Nothing to do unless we email you.'],
+        };
+    }
+
+    /**
+     * Where the client's invite to one store account stands: accepted by staff (done), sent back by
+     * staff with a reason (needs attention), sent and waiting for us to accept it, or not sent yet.
+     *
+     * @return array{status: SetupStatus, label: string, note: ?string}
+     */
+    public static function storeInvite(Tenant $tenant, StoreAccount $store): array
+    {
+        $problem = trim((string) $tenant->getAttribute($store->problemColumn()));
+
+        return match (true) {
+            $tenant->getAttribute($store->acceptedColumn()) !== null => ['status' => SetupStatus::Done, 'label' => 'Invite accepted', 'note' => null],
+            $problem !== '' => ['status' => SetupStatus::NeedsAttention, 'label' => 'Invite not received', 'note' => $problem],
+            $tenant->getAttribute($store->invitedColumn()) !== null => ['status' => SetupStatus::Waiting, 'label' => 'Waiting for YottoCode to accept', 'note' => null],
+            default => ['status' => SetupStatus::ToDo, 'label' => 'To do', 'note' => null],
+        };
+    }
+
+    /**
      * Card 8.11: analytics runs in the client's Firebase project, so it waits for the Firebase step.
      * Then it is done: on by default, and switching it off is a choice too.
      *
@@ -435,6 +474,12 @@ class SetupChecklist
             'what' => 'Create a Firebase project, or use one you have, add YottoCode to it as the guide shows, and tell us. We connect it to your app.',
             'why' => 'Firebase delivers your push notifications. We need it before we build your app.',
             'minutes' => 15,
+        ],
+        'app_stores' => [
+            'title' => 'App store accounts',
+            'what' => 'Open your Apple Developer and Google Play Console accounts in your business\'s name, invite YottoCode to each as the guide shows, and tell us.',
+            'why' => 'Your app is published from your own accounts, under your business\'s name. We need access to build and publish it.',
+            'minutes' => 20,
         ],
         'analytics' => [
             'title' => 'Analytics',

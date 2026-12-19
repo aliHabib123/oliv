@@ -5,6 +5,7 @@ namespace App\Filament\Schemas;
 use App\Enums\AppStatus;
 use App\Filament\Guides\Guide;
 use App\Filament\Guides\GuideLink;
+use App\Filament\Pages\Setup;
 use App\Filament\Resources\TenantResource;
 use App\Models\Tenant;
 use App\Services\Setup\SetupChecklist;
@@ -34,7 +35,12 @@ class AppStatusSettings
                 View::make('filament.partials.setup-checklist')
                     ->key('setup-checklist')
                     ->viewData(fn (Tenant $record): array => ['interactive' => false, 'steps' => array_map(
-                        fn (array $step): array => [...$step, 'guide' => GuideLink::forChecklistLine($step['key'])],
+                        fn (array $step): array => [
+                            ...$step,
+                            'guide' => GuideLink::forChecklistLine($step['key']),
+                            // Card 10.2: each store account's own status (accepted on App store accounts above).
+                            ...($step['key'] === 'app_stores' ? ['stores' => Setup::stores($record, buttons: false)] : []),
+                        ],
                         app(SetupChecklist::class)->steps($record),
                     )]),
 

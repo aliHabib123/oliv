@@ -43,4 +43,4 @@
 </ol>
 <x-guide.screenshot label="Play Console: Users and permissions, inviting a user as Admin" />
 
-<p>When both invites are sent, let us know. We take it from there.</p>
+<p>When you’ve sent an invite, open <strong>Setup</strong> and press <strong>I’ve invited YottoCode</strong> for that store. We accept it and tick it off; the App store accounts step is done when both are accepted.</p>

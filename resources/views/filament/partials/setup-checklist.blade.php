@@ -64,6 +64,41 @@
                                 {{-- A step to do is explained above; one that needs attention says what is left, one waiting for us says so. --}}
                                 <p class="yc-setup-step-missing">{{ $step['missing'] }}</p>
                             @endif
+
+                            @if ($step['stores'] ?? null)
+                                {{-- Card 10.2: each store account has its own status, our note when we sent it back, and its button. --}}
+                                <ul class="yc-setup-stores" role="list">
+                                    @foreach ($step['stores'] as $store)
+                                        <li class="yc-setup-store" data-store="{{ $store['key'] }}" data-state="{{ $store['status']->value }}">
+                                            <div class="yc-setup-store-head">
+                                                <span class="yc-setup-store-name">{{ $store['name'] }}</span>
+                                                <x-filament::badge :color="$store['status']->color()" size="sm">{{ $store['label'] }}</x-filament::badge>
+                                            </div>
+                                            @if ($store['note'])
+                                                <p class="yc-setup-store-note"><span class="yc-setup-store-note-label">From YottoCode:</span> {{ $store['note'] }}</p>
+                                            @endif
+                                            @if ($interactive && ($store['wire'] || $store['guide']))
+                                                <div class="yc-setup-store-actions">
+                                                    @if ($store['wire'])
+                                                        <x-filament::button
+                                                            :wire:click="$store['wire']"
+                                                            size="sm"
+                                                            color="gray"
+                                                            outlined
+                                                            icon="heroicon-m-check"
+                                                        >
+                                                            I've invited YottoCode
+                                                        </x-filament::button>
+                                                    @endif
+                                                    @if ($store['guide'])
+                                                        <x-filament::link :href="$store['guide']" target="_blank" size="sm" color="gray" icon="heroicon-o-question-mark-circle">How to invite us</x-filament::link>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
                         </div>
 
                         @if (($interactive && ! $step['locked']) || ($step['guide'] ?? null))

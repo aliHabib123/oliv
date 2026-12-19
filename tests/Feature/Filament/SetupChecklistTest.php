@@ -108,11 +108,11 @@ class SetupChecklistTest extends TestCase
         $steps = app(SetupChecklist::class)->steps($this->tenant);
 
         $this->assertSame(
-            ['shopify', 'template', 'branding', 'categories', 'store_details', 'payments', 'firebase', 'analytics', 'sign_in', 'home_screen'],
+            ['shopify', 'template', 'branding', 'categories', 'store_details', 'payments', 'firebase', 'app_stores', 'analytics', 'sign_in', 'home_screen'],
             array_column($steps, 'key'),
         );
-        $this->assertSame(range(1, 10), array_column($steps, 'number'));
-        $this->assertSame([true, true, true, true, true, false, false, false, false, false], array_column($steps, 'critical'));
+        $this->assertSame(range(1, 11), array_column($steps, 'number'));
+        $this->assertSame([true, true, true, true, true, false, false, false, false, false, false], array_column($steps, 'critical'));
 
         foreach ($steps as $step) {
             $this->assertNotSame('', $step['title']);
@@ -125,15 +125,15 @@ class SetupChecklistTest extends TestCase
     public function test_a_new_client_starts_at_connect_your_store_with_everything_after_it_locked(): void
     {
         $this->assertSame('shopify', $this->current());
-        $this->assertSame(['template', 'branding', 'categories', 'store_details', 'payments', 'firebase', 'analytics', 'sign_in', 'home_screen'], $this->locked());
-        $this->assertSame(['done' => 0, 'total' => 10], app(SetupChecklist::class)->progress($this->tenant));
+        $this->assertSame(['template', 'branding', 'categories', 'store_details', 'payments', 'firebase', 'app_stores', 'analytics', 'sign_in', 'home_screen'], $this->locked());
+        $this->assertSame(['done' => 0, 'total' => 11], app(SetupChecklist::class)->progress($this->tenant));
     }
 
     public function test_each_critical_step_opens_the_next_one(): void
     {
         $this->connectShopify($this->tenant);
         $this->assertSame('template', $this->current());
-        $this->assertSame(['branding', 'categories', 'store_details', 'payments', 'firebase', 'analytics', 'sign_in', 'home_screen'], $this->locked());
+        $this->assertSame(['branding', 'categories', 'store_details', 'payments', 'firebase', 'app_stores', 'analytics', 'sign_in', 'home_screen'], $this->locked());
 
         $this->chooseTemplate($this->tenant);
         $this->assertSame('branding', $this->current());
@@ -157,6 +157,7 @@ class SetupChecklistTest extends TestCase
         $this->completeCriticalSetup($this->tenant);
         $this->publishHome($this->tenant);
         $this->connectFirebase($this->tenant);
+        $this->acceptStoreInvites($this->tenant);
         $this->chooseAnalytics($this->tenant);
         $this->chooseSignIn($this->tenant);
 
@@ -167,7 +168,7 @@ class SetupChecklistTest extends TestCase
 
         $this->assertNull($this->current());
         $this->assertTrue(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
-        $this->assertSame(['done' => 10, 'total' => 10], app(SetupChecklist::class)->progress($this->tenant->fresh()));
+        $this->assertSame(['done' => 11, 'total' => 11], app(SetupChecklist::class)->progress($this->tenant->fresh()));
     }
 
     public function test_a_step_done_out_of_order_shows_done_not_locked(): void
@@ -298,7 +299,7 @@ class SetupChecklistTest extends TestCase
     {
         $this->completeCriticalSetup($this->tenant);
         $this->gatewayThatPassed($this->tenant);
-        $this->tenant->forceFill(['firebase_invited_at' => now()])->save();
+        $this->tenant->forceFill(['firebase_invited_at' => now(), 'apple_invited_at' => now(), 'google_invited_at' => now()])->save();
 
         $this->assertSame('sign_in', $this->current());
         $this->chooseSignIn($this->tenant);
@@ -538,7 +539,7 @@ class SetupChecklistTest extends TestCase
 
         $response = $this->get(Setup::getUrl())->assertOk()
             ->assertSee('Set up your app')
-            ->assertSee('0 of 10 steps done')
+            ->assertSee('0 of 11 steps done')
             ->assertSee('5 steps left before you can edit the rest of your app.')
             ->assertSeeInOrder(['Connect your store', 'Industry and template', 'Branding', 'Top-level categories', 'Store details', 'Payments', 'Add YottoCode to your Firebase project', 'Analytics', 'Google and Apple sign-in', 'Publish your Home screen'])
             ->assertSee('data-step="shopify" data-state="to_do" data-current="true" aria-current="step"', false)
@@ -550,7 +551,7 @@ class SetupChecklistTest extends TestCase
         $html = $response->getContent();
         $this->assertSame(1, substr_count($html, '/onboarding/'.$this->tenant->id.'/'));
         $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify?expires=', $html);
-        $this->assertSame(9, substr_count($html, 'Opens when'));
+        $this->assertSame(10, substr_count($html, 'Opens when'));
     }
 
     public function test_critical_step_buttons_open_the_wizard_steps_while_onboarding_is_open(): void
@@ -628,7 +629,7 @@ class SetupChecklistTest extends TestCase
         $this->actingAs($this->owner);
 
         $this->get(Setup::getUrl())->assertOk()
-            ->assertSee('10 of 10 steps done')
+            ->assertSee('11 of 11 steps done')
             ->assertSee('Everything is in place.')
             ->assertDontSee('data-current="true"', false);
     }
@@ -659,7 +660,7 @@ class SetupChecklistTest extends TestCase
         $this->actingAs($this->owner);
 
         $this->get('/admin')->assertOk()
-            ->assertSee('5 of 10 steps done')
+            ->assertSee('5 of 11 steps done')
             ->assertSee('Next: Payments.')
             ->assertSee('Continue setup')
             ->assertSee(Setup::getUrl());

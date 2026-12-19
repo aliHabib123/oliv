@@ -2436,6 +2436,70 @@
         }
     }
 
+    /* Card 10.2: App store accounts, one row per store with its own status and button. */
+    .yc-setup-stores {
+        display: grid;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .yc-setup-store {
+        display: grid;
+        gap: 0.375rem;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: 0.5rem;
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+
+        &[data-state='needs_attention'] {
+            border-color: var(--color-warning-300);
+
+            &:where(.dark, .dark *) {
+                border-color: rgb(245 158 11 / 0.4);
+            }
+        }
+    }
+
+    .yc-setup-store-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.625rem;
+    }
+
+    .yc-setup-store-name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-setup-store-note {
+        font-size: 0.8125rem;
+        color: var(--color-warning-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-warning-400);
+        }
+    }
+
+    .yc-setup-store-note-label {
+        font-weight: 600;
+    }
+
+    .yc-setup-store-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+    }
+
     /* Sidebar while setup is locked: other items are shown disabled; "Finish setup first" on hover. */
     .fi-sidebar-item[data-setup-locked] {
         cursor: not-allowed;

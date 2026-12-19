@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AppStatus;
 use App\Enums\HomeLayoutMode;
 use App\Enums\ShopifyConnectionState;
+use App\Enums\StoreAccount;
 use App\Jobs\SyncClientLanguages;
 use App\Services\ClientLanguages;
 use App\Services\ClientStoreReset;
@@ -77,6 +78,11 @@ class Tenant extends Model
         'app_status' => AppStatus::class,
         'app_status_changed_at' => 'datetime',
         'firebase_invited_at' => 'datetime',
+        // Card 10.2: store account invites (StoreAccount); not mass assignable, set by Setup and the Client form.
+        'apple_invited_at' => 'datetime',
+        'apple_invite_accepted_at' => 'datetime',
+        'google_invited_at' => 'datetime',
+        'google_invite_accepted_at' => 'datetime',
         'store_reset_requested_at' => 'datetime',
         'past_due_since' => 'datetime',
         'home_layout' => 'array',
@@ -152,8 +158,8 @@ class Tenant extends Model
 
         static::updated(function (Tenant $tenant): void {
             // Card 6.9: counts and "needing attention" (past due, days left) follow the status;
-            // card 8.2: and the Firebase invite waiting on staff.
-            if ($tenant->wasChanged(['status', 'firebase_invited_at', 'firebase_service_account', 'firebase_android_config', 'firebase_ios_config'])) {
+            // card 8.2: and the Firebase invite waiting on staff; card 10.2: and the store account invites.
+            if ($tenant->wasChanged(['status', 'firebase_invited_at', 'firebase_service_account', 'firebase_android_config', 'firebase_ios_config', ...StoreAccount::columns()])) {
                 DB::afterCommit(fn () => StaffOverview::forget());
             }
 

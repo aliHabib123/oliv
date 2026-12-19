@@ -33,6 +33,13 @@ class PublishChecklist
         'firebase_android_config',
         'firebase_ios_config',
         'firebase_invited_at',
+        // Card 10.2: the store account invites (StoreAccount::columns()).
+        'apple_invited_at',
+        'apple_invite_accepted_at',
+        'apple_invite_problem',
+        'google_invited_at',
+        'google_invite_accepted_at',
+        'google_invite_problem',
     ];
 
     public function __construct(

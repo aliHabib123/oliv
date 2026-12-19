@@ -3,6 +3,7 @@
 namespace App\Services\Overview;
 
 use App\Enums\AppStatus;
+use App\Enums\StoreAccount;
 use App\Models\CheckoutSession;
 use App\Models\Tenant;
 use App\Support\Onboarding\OnboardingLink;
@@ -201,6 +202,11 @@ class StaffOverview
                     $reasons[] = ['key' => 'firebase', 'text' => 'Waiting on us: Firebase invite since '.$client['firebase_invited_at']->format('j M Y').'. Save the server key and both app files'];
                 }
 
+                // Card 10.2: the client invited us to a store account; staff accept it and mark it on the client.
+                foreach ($client['store_invites'] as $label => $invitedAt) {
+                    $reasons[] = ['key' => 'store_invite', 'text' => "Waiting on us: {$label} invite since ".$invitedAt->format('j M Y').'. Accept it and mark it on the client'];
+                }
+
                 // Card 6.2: staff asked the client for something; follow up until it is done.
                 if ($client['app_status'] === AppStatus::NeedsAction->value) {
                     $waitingSince = $client['app_status_changed_at'] ? ' since '.$client['app_status_changed_at']->format('j M Y') : '';
@@ -228,7 +234,7 @@ class StaffOverview
      *
      * `done` = number of funnel steps finished, 0..complete() (complete() = onboarding complete).
      *
-     * @return Collection<int, array{id: int, name: string, status: string, past_due_since: Carbon|null, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int, app_status: string, app_status_reason: string|null, app_status_changed_at: Carbon|null, firebase_invited_at: Carbon|null, firebase_saved: bool}>
+     * @return Collection<int, array{id: int, name: string, status: string, past_due_since: Carbon|null, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int, app_status: string, app_status_reason: string|null, app_status_changed_at: Carbon|null, firebase_invited_at: Carbon|null, firebase_saved: bool, store_invites: array<string, Carbon>}>
      */
     private function clients(): Collection
     {
@@ -246,6 +252,7 @@ class StaffOverview
             ->select([
                 't.id', 't.name', 't.status', 't.past_due_since', 't.created_at',
                 't.shopify_shop_domain', 't.shopify_admin_token_expires_at', 't.app_status', 't.app_status_reason', 't.app_status_changed_at', 't.firebase_invited_at', 'c.config',
+                't.apple_invited_at', 't.apple_invite_accepted_at', 't.google_invited_at', 't.google_invite_accepted_at',
             ])
             // Card 8.2: staff saved the Firebase server key and both app files (the Setup step's done rule).
             ->selectRaw('(t.firebase_service_account IS NOT NULL AND t.firebase_android_config IS NOT NULL AND t.firebase_ios_config IS NOT NULL) as firebase_saved')
@@ -274,6 +281,11 @@ class StaffOverview
                     'app_status_changed_at' => $row->app_status_changed_at ? Carbon::parse($row->app_status_changed_at) : null,
                     'firebase_invited_at' => $row->firebase_invited_at ? Carbon::parse($row->firebase_invited_at) : null,
                     'firebase_saved' => (bool) $row->firebase_saved,
+                    // Card 10.2: store label => when the client said they invited us, for invites not accepted yet.
+                    'store_invites' => collect(StoreAccount::cases())
+                        ->filter(fn (StoreAccount $store): bool => $row->{$store->invitedColumn()} !== null && $row->{$store->acceptedColumn()} === null)
+                        ->mapWithKeys(fn (StoreAccount $store): array => [$store->label() => Carbon::parse($row->{$store->invitedColumn()})])
+                        ->all(),
                 ];
             })
             ->values();
