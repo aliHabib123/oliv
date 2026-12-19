@@ -639,6 +639,12 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] Phone previews get a country switch next to the language switch so the client sees each country's Home
 - [ ] Tests: targeting stored, served per country, push audience counts per country, default all countries; contract fixtures
 
+**9.4 Editing in several languages `[Portal]` `[API]`** — Ali, 19 Dec; needs 9.2; app side M9.4
+- [ ] An "Editing: English | العربية | Français | …" switch at the top of every editor (Home, landing pages, welcome screens, in-app messages, push, category names): the form shows only that language's text inputs (LocalizedTextInput follows the switch instead of showing every language side by side); the phone preview follows the same language; the default language is marked and stays required
+- [ ] Missing translations are visible: each language tab shows "N missing", section and list rows show a dot when text is missing in the language being edited; "Copy from <default>" fills that language's empty fields from the default language as a starting point
+- [ ] Pictures per language (optional) on banner and promo pictures: "Use a different picture for <language>"; without one the default picture is used; stored additively in the section/landing/welcome/in-app contracts (contract-keeper, backward compatible)
+- [ ] Tests: switch shows one language's inputs and saves all languages unchanged, missing counts, copy from default, per-language picture saved and served with the default as fallback
+
 ### Phase M9 · App follows `[Mobile]`
 
 **M9.1 Countries from the store** — needs 9.1
@@ -646,6 +652,9 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 
 **M9.2 French, Spanish and Italian** — needs 9.2
 - [ ] App strings translated to French, Spanish and Italian (all of app_localizations), locale formatting (dates, numbers, currency) per language; the language picker shows only the client's allowed languages from `/v1/catalog/languages`; device registration sends the language (as M8.6); goldens for key screens in fr/es/it
+
+**M9.4 Pictures per language** — needs 9.4
+- [ ] The app picks a section's, landing page's, welcome slide's and in-app message's picture for the shopper's language, falling back to the default picture (contract synced); goldens in two languages
 
 **M9.3 Country targeting** — needs 9.3
 - [ ] Device registration sends the shopper's country and re-registers on country change; content refreshes on country change (Home, landing pages, in-app messages); tests

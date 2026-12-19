@@ -124,6 +124,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M9.2 | Mobile | todo | main | yottocode-app | Needs 9.2. French, Spanish, Italian. |
 | 9.3 | Portal | todo | main | oliv + yottocode-app | Needs 9.1. Country targeting for sections, landing pages, welcome, in-app, push. |
 | M9.3 | Mobile | todo | main | yottocode-app | Needs 9.3. |
+| 9.4 | Portal | todo | main | oliv + yottocode-app | Needs 9.2. Editing language switch, missing-translation counts, copy from default, pictures per language. |
+| M9.4 | Mobile | todo | main | yottocode-app | Needs 9.4. Picture per language. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
