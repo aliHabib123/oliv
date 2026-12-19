@@ -191,8 +191,93 @@ class CheckoutSessionService
         }
 
         $this->releaseReviewFlag($session, $source);
+        $this->alertPaidAfterExpiry($session, $transaction, $source);
 
         return $session;
+    }
+
+    /**
+     * Card 10.8: a payment reported paid only after its session expired (confirm answered pending or
+     * unclear, the reconciler kept asking): the app may already have let the shopper pay again on a new
+     * checkout. The order is placed as usual; staff are told to look for a second one, with the
+     * shopper's other paid checkouts since this one began.
+     */
+    public function alertPaidAfterExpiry(CheckoutSession $session, PaymentTransaction $transaction, string $source): void
+    {
+        // A flagged session gets this in its "Flagged checkout is now paid" alert (releaseReviewFlag()).
+        $flag = CheckoutSession::whereKey($session->id)->first(['needs_review_at', 'review_reason']);
+        $flagged = $flag?->review_reason === CheckoutSession::REVIEW_PAID_AFTER_FLAG
+            || ($flag?->needs_review_at !== null && in_array($flag?->review_reason, CheckoutSession::PAYMENT_REVIEW_REASONS, true));
+
+        if (! $session->expires_at?->isPast() || $flagged) {
+            return;
+        }
+
+        $others = $this->otherPaidCheckouts($session);
+
+        Log::warning('Paid after the checkout expired', ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'source' => $source, 'psp_type' => $transaction->psp_type, 'other_paid_checkouts' => count($others)]);
+
+        $this->alerts->send(
+            "paid-after-expiry:{$session->tenant_id}:{$session->id}",
+            'Paid after expiry — check for a second order from the same shopper',
+            "{$source} reports checkout {$session->session_uuid} ({$session->amount} {$session->currency}, {$transaction->psp_type}) as paid after it expired at {$session->expires_at->toDateTimeString()} UTC. "
+                .'YottoCode places its order as usual, but the app may already have let the shopper pay again on a new checkout. '
+                .$this->otherPaidCheckoutsText($others),
+            ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'other_session_uuids' => array_column($others, 'session_uuid')],
+        );
+    }
+
+    /**
+     * The shopper's other paid checkouts (same cart, customer, phone or own email) started since an
+     * hour before this one.
+     *
+     * @return list<array{session_uuid: string, amount: string, currency: string, status: string, order: ?string}>
+     */
+    public function otherPaidCheckouts(CheckoutSession $session): array
+    {
+        $matches = array_filter([
+            'shopify_cart_id' => $session->shopify_cart_id,
+            'customer_id' => $session->customer_id,
+            'customer_phone' => $session->customer_phone,
+            'customer_email' => $session->customer_email_is_guest_fallback ? null : $session->customer_email,
+        ], fn ($value) => filled($value));
+
+        if ($matches === []) {
+            return [];
+        }
+
+        return CheckoutSession::where('tenant_id', $session->tenant_id)
+            ->whereKeyNot($session->id)
+            ->whereIn('status', [CheckoutSession::STATUS_AUTHORIZED, CheckoutSession::STATUS_CAPTURED, CheckoutSession::STATUS_ORDER_CREATED])
+            ->where('created_at', '>=', $session->created_at->copy()->subHour())
+            ->where(function ($query) use ($matches) {
+                foreach ($matches as $column => $value) {
+                    $query->orWhere($column, $value);
+                }
+            })
+            ->with('shopifyOrderMapping')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (CheckoutSession $other) => [
+                'session_uuid' => $other->session_uuid,
+                'amount' => (string) $other->amount,
+                'currency' => (string) $other->currency,
+                'status' => $other->status,
+                'order' => $other->shopifyOrderMapping?->shopify_order_name,
+            ])
+            ->all();
+    }
+
+    /** @param  list<array{session_uuid: string, amount: string, currency: string, status: string, order: ?string}>  $others */
+    private function otherPaidCheckoutsText(array $others): string
+    {
+        if ($others === []) {
+            return 'No other paid checkout from the same shopper was found since; check the store for one anyway.';
+        }
+
+        return 'Other paid checkouts from the same shopper: '.collect($others)
+            ->map(fn (array $other) => "{$other['session_uuid']} ({$other['amount']} {$other['currency']}, ".($other['order'] !== null ? "order {$other['order']}" : $other['status']).')')
+            ->implode('; ').'. If the shopper paid twice, refund one.';
     }
 
     /**
@@ -306,7 +391,9 @@ class CheckoutSessionService
             "paid-after-flag:{$session->tenant_id}:{$session->id}",
             'Flagged checkout is now paid',
             "{$source} reports checkout {$session->session_uuid} ({$session->amount} {$session->currency}) as paid after it was flagged for review ({$reason}). "
-                .'YottoCode places the order automatically (retried every 5 minutes if the store is down): do not create it by hand.',
+                .'YottoCode places the order automatically (retried every 5 minutes if the store is down): do not create it by hand. '
+                // Card 10.8: flagged sessions are past expiry, so the app may have let the shopper pay again.
+                .'Paid after expiry: the shopper may also have paid on a new checkout. '.$this->otherPaidCheckoutsText($this->otherPaidCheckouts($session)),
             ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'was_flagged_for' => $reason],
         );
 
@@ -504,6 +591,7 @@ class CheckoutSessionService
             return;
         }
 
+        $this->alertPaidAfterExpiry($session, $transaction, $source);
         $this->finishFlaggedOrder($session, $transaction, $source);
     }
 
@@ -524,6 +612,7 @@ class CheckoutSessionService
             return;
         }
 
+        $this->alertPaidAfterExpiry($session, $transaction, $source);
         $this->finishFlaggedOrder($session, $transaction, $source);
     }
 
@@ -615,8 +704,9 @@ class CheckoutSessionService
             'Payment completed on a closed checkout',
             "{$source} reports checkout {$session->session_uuid} ({$session->amount} {$session->currency}) as paid after it was {$closedAs}. "
                 .($mapping
-                    ? "Order {$mapping->shopify_order_name} was placed. Check the shopper did not also pay in another checkout."
-                    : 'The order could not be placed yet; it is retried every 5 minutes.'),
+                    ? "Order {$mapping->shopify_order_name} was placed. Check the shopper did not also pay in another checkout. "
+                    : 'The order could not be placed yet; it is retried every 5 minutes. ')
+                .$this->otherPaidCheckoutsText($this->otherPaidCheckouts($session)),
             ['tenant_id' => $session->tenant_id, 'session_uuid' => $session->session_uuid, 'was' => $closedAs],
         );
 

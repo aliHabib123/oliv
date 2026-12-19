@@ -224,6 +224,16 @@ app may let the shopper pay again or choose another method. `provider` in every 
 capture `PENDING`, a paid answer without a checkable amount (`PaymentVerifier::UNCLEAR`), Tap, anything unknown; money
 may have been taken, so the app keeps asking and offers no other payment.
 
+### Paid after expiry (card 10.8)
+
+A payment recorded paid only after its session's `expires_at` (confirm had answered `payment_pending` or
+`payment_expired`, the reconciler kept asking, or a webhook came late) still gets its order, but the app may already
+have let the shopper pay again on a new checkout. Staff get "Paid after expiry — check for a second order from the same
+shopper", listing the shopper's other paid checkouts (same cart, customer, phone or own email; authorized, captured or
+order_created; started from an hour before this one). A session that was flagged gets this in its "Flagged checkout is
+now paid" alert instead (one alert); a session already expired or failed gets it in its "Payment completed on a closed
+checkout" alert.
+
 ### Stripe (card 10.7)
 
 The client's own Stripe account (not the platform's billing account). After step 1 the app calls
