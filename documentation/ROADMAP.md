@@ -622,10 +622,10 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 ### Phase 9 · Countries, currencies and languages `[Portal & API]`
 
 **9.1 Countries and currencies from the store `[API]` `[Portal]`** — app side M9.1
-- [ ] Read the store's Shopify Markets through the commerce layer (Storefront `localization { availableCountries { isoCode name currency { isoCode symbol } } }`), cached and refreshed on connect and nightly like the sign-in check; stored per client with the store's default country
-- [ ] `GET /v1/catalog/countries` (contract): code, name in the shopper's language, currency code + symbol, flag, default; the client picks which of the store's countries the app offers and the default on a portal page (Store details > Countries); a country outside the store's markets is refused by `X-Country` resolution (falls back to the default, as unknown countries do today)
-- [ ] Payment methods follow the currency: each PSP's supported currencies live in `PaymentGatewayType` (single source); `/v1/checkout` payment options and the app config only offer a provider for the chosen country's currency; a session created in an unsupported currency is refused with a clear error
-- [ ] Tests: markets read and stored, country list and default served, unknown/unoffered country falls back, provider hidden per currency, contract fixtures
+- [x] Read the store's Shopify Markets through the commerce layer (Storefront `localization { availableCountries { isoCode name currency { isoCode symbol } } }`), cached and refreshed on connect and nightly like the sign-in check; stored per client with the store's default country
+- [x] `GET /v1/catalog/countries` (contract): code, name in the shopper's language, currency code + symbol, flag, default; the client picks which of the store's countries the app offers and the default on a portal page (Store details > Countries); a country outside the store's markets is refused by `X-Country` resolution (falls back to the default, as unknown countries do today)
+- [x] Payment methods follow the currency: each PSP's supported currencies live in `PaymentGatewayType` (single source); `/v1/checkout` payment options and the app config only offer a provider for the chosen country's currency; a session created in an unsupported currency is refused with a clear error
+- [x] Tests: markets read and stored, country list and default served, unknown/unoffered country falls back, provider hidden per currency, contract fixtures
 
 **9.2 Languages the client allows `[Portal]` `[API]`** — app side M9.2
 - [x] Supported app languages become English, Arabic, French, Spanish and Italian (config `yottocode.supported_languages`, staff-only list of what the app can show)
