@@ -528,8 +528,8 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [x] Tests: switch both ways keeps drafts, copy vs template, publish per tab, section add/reorder/hide
 
 **8.9 Welcome screens and landing pages on the new layout `[Portal]`** — Ali, 19 Dec; needs 8.5
-- [ ] Welcome screens: layout cards compact (smaller, one row), fields grouped per slide in collapsible panels, slides sortable by drag, the fixed phone (8.5) shows the slide being edited (6.15) and is never cut off
-- [ ] Landing pages: same layout; page settings (title, link, dates) in one compact panel at the top; sections editable and sortable as in 8.8; the phone shows the real page with the client's products, not grey placeholders when products exist
+- [x] Welcome screens: layout cards compact (smaller, one row), fields grouped per slide in collapsible panels, slides sortable by drag, the fixed phone (8.5) shows the slide being edited (6.15) and is never cut off
+- [x] Landing pages: same layout; page settings (title, link, dates) in one compact panel at the top; sections editable and sortable as in 8.8; the phone shows the real page with the client's products, not grey placeholders when products exist
 
 **8.10 Push notifications and in-app messages made friendly `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5; pulls in B6
 - [ ] Push: audience as clear choices (Everyone, Shoppers signed in, One customer, by language) with an estimated device count; title and message with character counters; "When tapped, open" as a picker (product, collection, category, landing page, screen, web link) that writes `data.link` — the Custom Data JSON field is removed for clients (staff keep an advanced field); Send now or Schedule; Send a test to my device
