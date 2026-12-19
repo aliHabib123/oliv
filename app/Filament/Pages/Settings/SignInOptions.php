@@ -31,7 +31,8 @@ use UnitEnum;
 /**
  * Card 8.12: how shoppers sign in to the client's app (SignInSettings). A store with its own sign-in
  * page (checked on connect and nightly, StoreSignInCheck) shows "Your store's sign-in", read-only,
- * with the client id the app needs from it; any other store gets our Google and Apple sign-in form.
+ * with the client id the app needs from it and how to switch Google and Apple on in Shopify (Ali,
+ * 19 Dec: no buttons of ours there); any other store gets our Google and Apple sign-in form.
  * Each with a step-by-step guide. Owners and admins only, like every settings page.
  *
  * The Apple private key is stored encrypted and never sent back to the page: its field is always
@@ -273,6 +274,13 @@ class SignInOptions extends Page implements HasForms
                             ->maxLength(255)
                             ->helperText('From the Headless channel in your Shopify admin, as the guide below shows. Your app needs it to open your store\'s sign-in page.')
                             ->rules([fn (): Closure => $format('/^[A-Za-z0-9_-]+$/', 'Copy the client ID exactly as Shopify shows it.')]),
+                    ]),
+
+                Section::make('Offer Google and Apple sign-in')
+                    ->description('Your app shows the same sign-in options as your store. Switch them on in Shopify; your app has them straight away, without an update.')
+                    ->visible($store)
+                    ->schema([
+                        View::make('filament.pages.settings.sign-in-store-social-guide'),
                     ]),
 
                 Section::make('Set up your store\'s sign-in for your app')

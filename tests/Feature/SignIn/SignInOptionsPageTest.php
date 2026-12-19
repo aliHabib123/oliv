@@ -7,6 +7,8 @@ use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\StoreSignIn;
+use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupStatus;
 use App\Services\SignIn\OwnSignIn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
@@ -128,6 +130,36 @@ class SignInOptionsPageTest extends TestCase
         $this->assertSame('shp_6f1c2a7e-1234-4cde-9abc-0123456789ab', $settings->store_client_id);
         $this->assertFalse($settings->google_enabled);
         $this->assertNotNull($settings->saved_at);
+    }
+
+    public function test_a_store_with_its_own_sign_in_is_guided_to_switch_google_and_apple_on_in_shopify(): void
+    {
+        $this->store->signIn = new StoreSignIn(true, null, 'shop.548380009.yottocode');
+
+        $this->actingAs($this->makeClient($this->tenant))->get('/admin/sign-in-options')
+            ->assertOk()
+            ->assertSee('Offer Google and Apple sign-in')
+            ->assertSee('data-sign-in-guide="store-social"', false)
+            ->assertSeeInOrder(['Settings', 'Customer accounts', 'Authentication'])
+            ->assertDontSee('Offer Google sign-in')
+            ->assertDontSee('Offer Sign in with Apple');
+    }
+
+    public function test_saving_the_client_id_finishes_the_setup_step(): void
+    {
+        $this->store->signIn = new StoreSignIn(true, null, 'shop.548380009.yottocode');
+        $this->actingAs($this->makeClient($this->tenant));
+        $step = function (): SetupStatus {
+            SetupChecklist::forget($this->tenant->id);
+
+            return collect(app(SetupChecklist::class)->steps($this->tenant->fresh()))->firstWhere('key', 'sign_in')['status'];
+        };
+
+        Livewire::test(SignInOptions::class);
+        $this->assertSame(SetupStatus::ToDo, $step());
+
+        Livewire::test(SignInOptions::class)->fillForm(['store_client_id' => 'shp_6f1c2a7e'])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(SetupStatus::Done, $step());
     }
 
     public function test_a_store_without_its_own_sign_in_shows_our_google_and_apple_form(): void
