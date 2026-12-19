@@ -118,9 +118,9 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.8 | Mobile | merged | main | yottocode-app | On main (19 Dec; b4d7f85, 38d8b18). QA PASS (1449 tests + 144 goldens, analyze 373). App shows everything 8.9 produces; Skip matches its button; product card heart mirrors in Arabic; 12 welcome goldens. Portal differences → 8.16. 🔑 Confirm Skip size; device checks in card-notes/M8.8.md |
 | 8.16 | Portal | merged | main | oliv | On main (19 Dec; 22f13d4, e62f11e, 9511534, 8a7ed49). QA FAIL (RTL arrows) → fixed. Welcome, landing and every Grocery Home section drawn like the app (hero, tiles, card, rows, promo, pair, grid), in-app Grocery pill, push/v1 unavailable-landing wording. Details: card-notes/8.16.md |
 | 8.17 | Portal | merged | main | oliv | On main (19 Dec; bc4f5ad, 84457f5, 4cb2efa). QA FAIL (phone outline stuck, from 8.8) → fixed (3026 pass). One-line schedule, visibility from the row eye only, compact fields and list rows in every section editor. Not deployed until Ali pushes main. Details: card-notes/8.17.md |
-| 9.1 | API | todo | main | oliv + yottocode-app | Countries + currencies from the store's Shopify Markets; payment providers follow currency. |
+| 9.1 | API | in-progress | main | oliv + yottocode-app | Countries + currencies from the store's Shopify Markets; payment providers follow currency. |
 | M9.1 | Mobile | todo | main | yottocode-app | Needs 9.1. |
-| 9.2 | Portal | todo | main | oliv + yottocode-app | Languages page: allow per client; app supports en, ar, fr, es, it. |
+| 9.2 | Portal | in-progress | main | oliv + yottocode-app | Languages page: allow per client; app supports en, ar, fr, es, it. |
 | M9.2 | Mobile | todo | main | yottocode-app | Needs 9.2. French, Spanish, Italian. |
 | 9.3 | Portal | todo | main | oliv + yottocode-app | Needs 9.1. Country targeting for sections, landing pages, welcome, in-app, push. |
 | M9.3 | Mobile | todo | main | yottocode-app | Needs 9.3. |
