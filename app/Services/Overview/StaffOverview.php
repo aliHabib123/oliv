@@ -196,6 +196,11 @@ class StaffOverview
                     $reasons[] = ['key' => 'ready', 'text' => 'App ready to publish'.($client['app_status_changed_at'] ? ' since '.$client['app_status_changed_at']->format('j M Y') : '')];
                 }
 
+                // Card 8.2: the client invited us to their Firebase project; staff save the key and files.
+                if ($client['firebase_invited_at'] !== null && ! $client['firebase_saved']) {
+                    $reasons[] = ['key' => 'firebase', 'text' => 'Waiting on us: Firebase invite since '.$client['firebase_invited_at']->format('j M Y').'. Save the server key and both app files'];
+                }
+
                 // Card 6.2: staff asked the client for something; follow up until it is done.
                 if ($client['app_status'] === AppStatus::NeedsAction->value) {
                     $waitingSince = $client['app_status_changed_at'] ? ' since '.$client['app_status_changed_at']->format('j M Y') : '';
@@ -223,7 +228,7 @@ class StaffOverview
      *
      * `done` = number of funnel steps finished, 0..complete() (complete() = onboarding complete).
      *
-     * @return Collection<int, array{id: int, name: string, status: string, past_due_since: Carbon|null, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int, app_status: string, app_status_reason: string|null, app_status_changed_at: Carbon|null}>
+     * @return Collection<int, array{id: int, name: string, status: string, past_due_since: Carbon|null, created_at: Carbon, connected: bool, token_expires_at: Carbon|null, has_refresh_token: bool, active_subscription: bool, done: int, app_status: string, app_status_reason: string|null, app_status_changed_at: Carbon|null, firebase_invited_at: Carbon|null, firebase_saved: bool}>
      */
     private function clients(): Collection
     {
@@ -240,8 +245,10 @@ class StaffOverview
             ->orderBy('t.id')
             ->select([
                 't.id', 't.name', 't.status', 't.past_due_since', 't.created_at',
-                't.shopify_shop_domain', 't.shopify_admin_token_expires_at', 't.app_status', 't.app_status_reason', 't.app_status_changed_at', 'c.config',
+                't.shopify_shop_domain', 't.shopify_admin_token_expires_at', 't.app_status', 't.app_status_reason', 't.app_status_changed_at', 't.firebase_invited_at', 'c.config',
             ])
+            // Card 8.2: staff saved the Firebase server key and both app files (the Setup step's done rule).
+            ->selectRaw('(t.firebase_service_account IS NOT NULL AND t.firebase_android_config IS NOT NULL AND t.firebase_ios_config IS NOT NULL) as firebase_saved')
             ->selectRaw("(t.shopify_admin_token IS NOT NULL AND t.shopify_admin_token <> '') as has_token")
             ->selectRaw("(t.shopify_admin_refresh_token IS NOT NULL AND t.shopify_admin_refresh_token <> '') as has_refresh_token")
             ->get()
@@ -265,6 +272,8 @@ class StaffOverview
                     'app_status' => (string) $row->app_status,
                     'app_status_reason' => $row->app_status_reason !== null ? (string) $row->app_status_reason : null,
                     'app_status_changed_at' => $row->app_status_changed_at ? Carbon::parse($row->app_status_changed_at) : null,
+                    'firebase_invited_at' => $row->firebase_invited_at ? Carbon::parse($row->firebase_invited_at) : null,
+                    'firebase_saved' => (bool) $row->firebase_saved,
                 ];
             })
             ->values();

@@ -6,9 +6,8 @@ use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
-use Illuminate\Support\Facades\Storage;
-use Tests\Feature\AppAssets\AppAssetsSettingsTest;
 use Tests\Support\FakesFirebase;
+use Tests\Support\StoresAppAssets;
 
 /**
  * Card 8.2: puts a client through each step of its Setup list (SetupChecklist), the way the
@@ -17,6 +16,7 @@ use Tests\Support\FakesFirebase;
 trait CompletesSetup
 {
     use FakesFirebase;
+    use StoresAppAssets;
 
     protected function connectShopify(Tenant $tenant): void
     {
@@ -43,15 +43,6 @@ trait CompletesSetup
             'primary_color' => '#112233',
             'secondary_color' => '#445566',
         ]]);
-    }
-
-    /** A valid icon and splash stored on the disk (card 6.1: the files themselves are checked). */
-    protected function appAssets(Tenant $tenant): void
-    {
-        Storage::disk('public')->put($icon = $tenant->appAssetsFolder().'/icon.png', AppAssetsSettingsTest::png(1024, 1024));
-        Storage::disk('public')->put($splash = $tenant->appAssetsFolder().'/splash.png', AppAssetsSettingsTest::png(960, 960, 'alpha'));
-
-        $tenant->forceFill(['app_icon' => $icon, 'app_splash' => $splash])->save();
     }
 
     protected function chooseCategories(Tenant $tenant): void

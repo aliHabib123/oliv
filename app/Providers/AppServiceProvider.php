@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Filament\Navigation\SetupLockedNavigation;
 use App\Http\Middleware\ResolveCommerceContext;
 use App\Http\Responses\CustomerError;
 use App\Http\Responses\PortalLoginResponse;
@@ -13,6 +14,7 @@ use App\Services\Overview\StaffOverview;
 use App\Services\PublishChecklist;
 use BladeUI\Icons\Factory as IconFactory;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
+use Filament\Navigation\NavigationManager;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -45,6 +47,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Card 6.8: owners who haven't finished onboarding sign in to the step they stopped at.
         $this->app->bind(LoginResponse::class, PortalLoginResponse::class);
+        // Card 8.2: the sidebar shows locked items while a client's setup isn't done.
+        $this->app->scoped(NavigationManager::class, fn (): NavigationManager => new SetupLockedNavigation);
 
         // Icons heroicons doesn't have (resources/svg), used as "yc-<name>", e.g. the welcome
         // screens' leaf icon.

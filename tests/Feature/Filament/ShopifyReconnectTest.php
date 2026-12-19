@@ -7,6 +7,7 @@ use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
+use App\Http\Middleware\RequireSetupFirst;
 use App\Jobs\RegisterStoreWebhooks;
 use App\Models\Tenant;
 use App\Models\User;
@@ -38,6 +39,9 @@ class ShopifyReconnectTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // These clients are past setup; the Setup lock (card 8.2) is covered by SetupLockTest.
+        $this->withoutMiddleware(RequireSetupFirst::class);
 
         // Not setUpPortal(): its catch-all Http::fake() would answer before the Shopify fakes below.
         $this->withoutVite();

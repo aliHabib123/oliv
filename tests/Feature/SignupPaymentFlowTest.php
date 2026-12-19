@@ -354,7 +354,7 @@ class SignupPaymentFlowTest extends TestCase
 
         $this->signIn('owner@acme.test')->assertRedirect(Setup::getUrl());
         $this->actingAs($this->owner)->get(Setup::getUrl())->assertOk();
-        $this->actingAs($this->owner)->get(Filament::getUrl())->assertOk();
+        $this->actingAs($this->owner)->get(Filament::getUrl())->assertRedirect(Setup::getUrl()); // card 8.2: setup comes first
     }
 
     public function test_past_due_client_keeps_the_portal_but_not_onboarding(): void
@@ -364,13 +364,13 @@ class SignupPaymentFlowTest extends TestCase
         $this->tenant->update(['status' => 'past_due']);
 
         $this->assertHeldFromOnboarding('Your subscription isn\'t active');
-        $this->actingAs($this->owner)->get(Filament::getUrl())->assertOk();
+        $this->actingAs($this->owner)->get(Filament::getUrl())->assertRedirect(Setup::getUrl()); // card 8.2: setup comes first
     }
 
     public function test_paid_owner_opens_the_portal(): void
     {
         $this->paid();
-        $this->actingAs($this->owner)->get(Filament::getUrl())->assertOk();
+        $this->actingAs($this->owner)->get(Filament::getUrl())->assertRedirect(Setup::getUrl()); // card 8.2: setup comes first
     }
 
     public function test_staff_open_the_portal_whatever_the_clients_status(): void
@@ -389,7 +389,7 @@ class SignupPaymentFlowTest extends TestCase
         // Onboarding never completed: Setup (card 8.2), whose buttons open the wizard's steps.
         $this->signIn('owner@staffmade.test')->assertRedirect(Setup::getUrl());
         $this->actingAs($owner)->get(Setup::getUrl())->assertOk()->assertSee('/onboarding/'.$client->id.'/shopify?expires=', false);
-        $this->actingAs($owner)->get(Filament::getUrl())->assertOk();
+        $this->actingAs($owner)->get(Filament::getUrl())->assertRedirect(Setup::getUrl()); // card 8.2: setup comes first
         $this->assertNotNull(OnboardingLink::resume($client));
     }
 

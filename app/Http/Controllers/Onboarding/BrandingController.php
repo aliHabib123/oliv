@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Rules\AppImage;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Onboarding\RemoteLogoImporter;
 use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
+use App\Support\StoredImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -62,6 +64,9 @@ class BrandingController extends Controller
             'secondaryColor' => $secondaryColor,
             'logoPath' => $basic['logo'] ?? null,
             'suggestedLogoUrl' => blank($basic['logo'] ?? null) ? $suggested->logoUrl : null,
+            // Card 8.2: the app icon and splash, checked as on the Branding page (card 6.1).
+            'iconUrl' => AppImage::icon()->isValidStored($tenant, $tenant->app_icon) ? StoredImage::url($tenant->app_icon) : null,
+            'splashUrl' => AppImage::splash()->isValidStored($tenant, $tenant->app_splash) ? StoredImage::url($tenant->app_splash) : null,
         ]);
     }
 
@@ -80,8 +85,15 @@ class BrandingController extends Controller
             'secondary_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'logo' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:4096', $this->uploadedImageRule()],
             'use_suggested_logo' => ['nullable', 'boolean'],
+            // Card 8.2: needed to finish Branding; asked for only until a good one is saved.
+            'app_icon' => [AppImage::icon()->isValidStored($tenant, $tenant->app_icon) ? 'nullable' : 'required', 'file', 'max:5120', AppImage::icon()],
+            'app_splash' => [AppImage::splash()->isValidStored($tenant, $tenant->app_splash) ? 'nullable' : 'required', 'file', 'max:5120', AppImage::splash()],
         ], [
             'logo.mimes' => 'Upload a JPEG, PNG or WebP image.',
+            'app_icon.required' => 'Add your app icon: a square PNG, at least 1024 × 1024 px.',
+            'app_splash.required' => 'Add your splash image: a square PNG, at least 960 × 960 px.',
+            'app_icon.max' => 'Use an app icon under 5 MB.',
+            'app_splash.max' => 'Use a splash image under 5 MB.',
         ]);
 
         $config = AppConfiguration::firstOrCreate(['tenant_id' => $tenant->id], ['config' => []]);
@@ -100,6 +112,17 @@ class BrandingController extends Controller
         $full['basic'] = $basic;
         $config->config = $full;
         $config->save();
+
+        // Card 8.2: the icon and splash live on the client, in its own app-assets folder (card 6.1).
+        $assets = [];
+        foreach (['app_icon', 'app_splash'] as $field) {
+            if ($request->hasFile($field)) {
+                $assets[$field] = $request->file($field)->store($tenant->appAssetsFolder(), StoredImage::DISK);
+            }
+        }
+        if ($assets !== []) {
+            $tenant->forceFill($assets)->save();
+        }
 
         return redirect()->to(CategoriesController::signedShowUrl($tenant))
             ->with('status', 'Your branding has been saved.');

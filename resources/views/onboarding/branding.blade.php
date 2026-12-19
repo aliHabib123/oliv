@@ -21,7 +21,7 @@
 
             <div class="text-center mb-6">
                 <h1 class="text-2xl font-bold text-gray-900">Make it yours</h1>
-                <p class="text-gray-500 mt-1" data-step-description>We pulled these from your store, so change anything you like. Your name, logo and colours show in the app's header, on its start screen and on every button.</p>
+                <p class="text-gray-500 mt-1" data-step-description>We pulled these from your store, so change anything you like. Your name, logo and colours show in the app's header, on its start screen and on every button; the icon and splash image are what shoppers see on their phone before the app opens.</p>
             </div>
 
             @php
@@ -85,6 +85,30 @@
                                 @error('secondary_color') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                             </div>
                         </div>
+
+                        {{-- App icon and splash (card 8.2): same checks as the Branding page in the portal. --}}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6" data-app-assets>
+                            @foreach ([
+                                ['field' => 'app_icon', 'label' => 'App icon', 'rule' => 'Square PNG, at least 1024 × 1024 px, no transparency.', 'url' => $iconUrl],
+                                ['field' => 'app_splash', 'label' => 'Splash image', 'rule' => 'Square PNG, at least 960 × 960 px. Keep the logo in the middle.', 'url' => $splashUrl],
+                            ] as $asset)
+                                <div class="flex items-start gap-3 rounded-lg border border-gray-200 p-3">
+                                    <div class="h-14 w-14 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
+                                        <img id="pv-{{ $asset['field'] }}" src="{{ $asset['url'] }}" alt="" class="h-full w-full object-cover {{ $asset['url'] ? '' : 'hidden' }}">
+                                        <span id="pv-{{ $asset['field'] }}-empty" class="text-gray-300 text-xs {{ $asset['url'] ? 'hidden' : '' }}">None</span>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-medium text-gray-700">{{ $asset['label'] }}</p>
+                                        <p class="text-xs text-gray-500 mt-0.5">{{ $asset['rule'] }}</p>
+                                        <label class="mt-2 inline-block cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition">
+                                            {{ $asset['url'] ? 'Replace' : 'Upload' }}
+                                            <input type="file" name="{{ $asset['field'] }}" accept="image/png" class="sr-only" onchange="previewImage(this, 'pv-{{ $asset['field'] }}')" @unless ($asset['url']) required @endunless>
+                                        </label>
+                                        @error($asset['field']) <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
 
                     {{-- Live preview: the shared phone frame, in the client's template --}}
@@ -117,6 +141,14 @@
                 document.getElementById(input.id.replace('_color', '_hex')).textContent = input.value;
             });
         });
+
+        function previewImage(input, id) {
+            if (!input.files || !input.files[0]) return;
+            const thumb = document.getElementById(id);
+            thumb.src = URL.createObjectURL(input.files[0]);
+            thumb.classList.remove('hidden');
+            document.getElementById(id + '-empty')?.classList.add('hidden');
+        }
 
         function previewLogo(input) {
             if (!input.files || !input.files[0]) return;

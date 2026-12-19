@@ -53,6 +53,7 @@ class PublishChecklistTest extends TestCase
 
         Storage::fake('public');
         $this->setUpPortal();
+        $this->holdOnSetup();
         $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
         $this->owner = $this->makeClient($this->tenant);
         $this->staff = $this->makeStaff();

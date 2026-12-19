@@ -6,6 +6,7 @@ use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Http\Middleware\RequirePaidSignUp;
+use App\Http\Middleware\RequireSetupFirst;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -114,6 +115,9 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
                 RequirePaidSignUp::class,
             ])
+            // Card 8.2: until the critical setup steps are done, every other page sends the client to
+            // Setup. Persistent, so Livewire calls to a locked page's components are refused too.
+            ->authMiddleware([RequireSetupFirst::class], isPersistent: true)
             // The shared phone frame (components/phone-frame.blade.php) is plain CSS, also used by the sign-up pages.
             ->renderHook(
                 PanelsRenderHook::HEAD_END,

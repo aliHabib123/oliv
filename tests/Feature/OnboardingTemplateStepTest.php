@@ -23,8 +23,10 @@ use Database\Seeders\StarterPresetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\StoresAppAssets;
 use Tests\TestCase;
 
 /**
@@ -35,6 +37,7 @@ use Tests\TestCase;
 class OnboardingTemplateStepTest extends TestCase
 {
     use RefreshDatabase;
+    use StoresAppAssets;
 
     private Tenant $tenant;
 
@@ -388,7 +391,8 @@ class OnboardingTemplateStepTest extends TestCase
         $this->post(TemplateController::signedSaveUrl($this->tenant), ['template' => $fashion->id]);
         $this->assertStringContainsString('/branding', $step());
 
-        $this->post(BrandingController::signedSaveUrl($this->tenant), ['app_name' => 'Acme']);
+        Storage::fake('public');
+        $this->post(BrandingController::signedSaveUrl($this->tenant), ['app_name' => 'Acme', ...self::appAssetUploads()]);
         $this->assertStringContainsString('/categories', $step());
 
         $config = AppConfiguration::where('tenant_id', $this->tenant->id)->sole();

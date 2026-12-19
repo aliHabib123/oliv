@@ -61,6 +61,27 @@ class StaffAlerts
     }
 
     /**
+     * Card 8.2: the client added YottoCode to their Firebase project ("I've invited YottoCode" on
+     * Setup). Staff save the server key and app files on the client next; until then the client is
+     * in "Clients needing attention".
+     */
+    public function clientInvitedToFirebase(Tenant $tenant): void
+    {
+        Log::info('Client invited YottoCode to Firebase', ['tenant_id' => $tenant->id]);
+
+        $this->notifyStaff("firebase-invited:{$tenant->id}", Notification::make()
+            ->title('Firebase invite from a client')
+            ->body(sprintf('Client "%s" added YottoCode to their Firebase project. Save the server key and both app files in the Firebase section of the client.', $tenant->name))
+            ->info()
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
+    /**
      * Card 6.6: a client's store was reset (by its owner or by staff). Logged and sent to every staff
      * user, once per reset, with who asked for it and what was removed.
      *

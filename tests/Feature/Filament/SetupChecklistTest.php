@@ -3,6 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Enums\AppStatus;
+use App\Filament\Guides\Guide;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Pages\Settings\Branding;
@@ -12,6 +13,7 @@ use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
 use App\Support\Onboarding\OnboardingLink;
@@ -45,6 +47,7 @@ class SetupChecklistTest extends TestCase
 
         Storage::fake('public');
         $this->setUpPortal();
+        $this->holdOnSetup();
         $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
         $this->owner = $this->makeClient($this->tenant);
     }
@@ -257,15 +260,91 @@ class SetupChecklistTest extends TestCase
         $this->assertSame(SetupStatus::ToDo, $this->stepStatus('payments'));
     }
 
-    public function test_push_notifications_need_the_firebase_key_and_both_app_files(): void
+    public function test_firebase_waits_for_yottocode_after_the_invite_and_is_done_when_staff_save_the_files(): void
     {
         $this->assertSame(SetupStatus::ToDo, $this->stepStatus('firebase'));
 
-        $this->tenant->forceFill(['firebase_service_account' => ['project_id' => 'acme-app']])->save();
-        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('firebase'));
+        $this->tenant->forceFill(['firebase_invited_at' => now()])->save();
+        $this->assertSame(SetupStatus::Waiting, $this->stepStatus('firebase'));
+        $this->assertStringContainsString('We\'re connecting your Firebase project', $this->steps()['firebase']['missing']);
+
+        // Staff saved the key but not the app files yet: still ours to finish.
+        $this->tenant->forceFill(['firebase_invited_at' => null, 'firebase_service_account' => self::serviceAccount()])->save();
+        $this->assertSame(SetupStatus::Waiting, $this->stepStatus('firebase'));
 
         $this->connectFirebase($this->tenant);
         $this->assertSame(SetupStatus::Done, $this->stepStatus('firebase'));
+    }
+
+    public function test_a_step_waiting_for_yottocode_is_never_the_current_step(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $this->gatewayThatPassed($this->tenant);
+        $this->tenant->forceFill(['firebase_invited_at' => now()])->save();
+
+        $this->assertSame('home_screen', $this->current());
+
+        $this->publishHome($this->tenant);
+        $this->assertNull($this->current());
+        $this->assertFalse(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()), 'waiting is not done');
+    }
+
+    public function test_the_client_tells_us_they_invited_yottocode_and_staff_are_told(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $staff = $this->makeStaff();
+        $this->actingAs($this->owner);
+
+        $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('wire:click="markFirebaseInvited"', false)
+            ->assertSee('I&#039;ve invited YottoCode', false)
+            ->assertSee(e(Guide::Firebase->url()), false);
+
+        Livewire::test(Setup::class)->call('markFirebaseInvited')->assertNotified('Thanks, we\'ll take it from here');
+
+        $this->assertNotNull($invitedAt = $this->tenant->fresh()->firebase_invited_at);
+        $this->assertSame(SetupStatus::Waiting, $this->stepStatus('firebase'));
+        $this->assertSame(1, $staff->notifications()->count());
+        $this->assertStringContainsString('Firebase invite', $staff->notifications()->first()->data['title']);
+
+        // Pressing again (a stale page) changes nothing.
+        $this->travel(1)->days();
+        Livewire::test(Setup::class)->call('markFirebaseInvited');
+        $this->assertEquals($invitedAt, $this->tenant->fresh()->firebase_invited_at);
+        $this->assertSame(1, $staff->notifications()->count());
+
+        $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('data-step="firebase" data-state="waiting"', false)
+            ->assertSee('Waiting for YottoCode')
+            ->assertDontSee('wire:click="markFirebaseInvited"', false);
+    }
+
+    public function test_staff_see_clients_waiting_on_their_firebase_invite(): void
+    {
+        $this->tenant->forceFill(['firebase_invited_at' => now()])->save();
+
+        $reasons = collect(app(StaffOverview::class)->needingAttention())->firstWhere('id', $this->tenant->id)['reasons'] ?? [];
+        $this->assertContains('firebase', array_column($reasons, 'key'));
+
+        $this->connectFirebase($this->tenant);
+        $this->app->forgetScopedInstances();
+
+        $reasons = collect(app(StaffOverview::class)->needingAttention())->firstWhere('id', $this->tenant->id)['reasons'] ?? [];
+        $this->assertNotContains('firebase', array_column($reasons, 'key'));
+    }
+
+    public function test_the_invite_button_needs_the_critical_steps_and_an_owner_or_admin(): void
+    {
+        $this->actingAs($this->owner);
+        Livewire::test(Setup::class)->call('markFirebaseInvited');
+        $this->assertNull($this->tenant->fresh()->firebase_invited_at, 'locked until the critical steps are done');
+
+        $this->completeCriticalSetup($this->tenant);
+        $editor = $this->makeClient($this->tenant);
+        $editor->syncRoles(['editor']);
+        $this->actingAs($editor);
+        Livewire::test(Setup::class)->call('markFirebaseInvited')->assertForbidden();
+        $this->assertNull($this->tenant->fresh()->firebase_invited_at);
     }
 
     public function test_home_screen_needs_a_published_default_tab(): void
@@ -301,7 +380,7 @@ class SetupChecklistTest extends TestCase
             ->assertSee('Set up your app')
             ->assertSee('0 of 8 steps done')
             ->assertSee('5 steps left before you can edit the rest of your app.')
-            ->assertSeeInOrder(['Connect your store', 'Industry and template', 'Branding', 'Top-level categories', 'Store details', 'Payments', 'Push notifications', 'Publish your Home screen'])
+            ->assertSeeInOrder(['Connect your store', 'Industry and template', 'Branding', 'Top-level categories', 'Store details', 'Payments', 'Add YottoCode to your Firebase project', 'Publish your Home screen'])
             ->assertSee('data-step="shopify" data-state="to_do" data-current="true" aria-current="step"', false)
             ->assertSee('data-step="template" data-state="locked"', false)
             ->assertSee('data-step="payments" data-state="locked"', false)
@@ -328,10 +407,10 @@ class SetupChecklistTest extends TestCase
         $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding?', $steps['branding']['action']['url']);
         $this->assertNull($steps['categories']['action'], 'locked steps have no button');
 
-        // Name, logo and colours saved in the wizard: the icon and splash are on the Branding page.
+        // Started but not finished: the wizard's Branding step has every part, icon and splash too.
         $this->brandingBasics($this->tenant);
         $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
-        $this->assertSame(Branding::getUrl(), $steps['branding']['action']['url']);
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding?', $steps['branding']['action']['url']);
         $this->assertSame('Finish branding', $steps['branding']['action']['label']);
 
         $this->appAssets($this->tenant);
@@ -415,12 +494,13 @@ class SetupChecklistTest extends TestCase
 
     public function test_the_overview_shows_setup_progress_and_the_next_step(): void
     {
-        $this->connectShopify($this->tenant);
+        // The Overview opens once the critical steps are done (until then the client is on Setup).
+        $this->completeCriticalSetup($this->tenant);
         $this->actingAs($this->owner);
 
         $this->get('/admin')->assertOk()
-            ->assertSee('1 of 8 steps done')
-            ->assertSee('Next: Industry and template.')
+            ->assertSee('5 of 8 steps done')
+            ->assertSee('Next: Payments.')
             ->assertSee('Continue setup')
             ->assertSee(Setup::getUrl());
     }

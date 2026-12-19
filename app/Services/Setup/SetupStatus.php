@@ -9,6 +9,8 @@ enum SetupStatus: string
     case Done = 'done';
     /** Started but not finished, or finished and then broken (a disconnected store, a failed payment test). */
     case NeedsAttention = 'needs_attention';
+    /** The client did their part; YottoCode staff finish it (Firebase: we save the key and app files). */
+    case Waiting = 'waiting';
 
     public function label(): string
     {
@@ -16,6 +18,7 @@ enum SetupStatus: string
             self::ToDo => 'To do',
             self::Done => 'Done',
             self::NeedsAttention => 'Needs attention',
+            self::Waiting => 'Waiting for YottoCode',
         };
     }
 
@@ -25,6 +28,7 @@ enum SetupStatus: string
             self::ToDo => 'gray',
             self::Done => 'success',
             self::NeedsAttention => 'warning',
+            self::Waiting => 'info',
         };
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament\Concerns;
 
+use App\Http\Middleware\RequireSetupFirst;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
@@ -11,8 +12,14 @@ use Spatie\Permission\Models\Role;
 
 trait MakesPortalUsers
 {
+    /**
+     * Portal tests open pages as a new client. They run past the Setup lock (card 8.2: a client
+     * whose critical setup steps aren't done is sent to Setup), which SetupLockTest covers; a test
+     * about setup itself calls holdOnSetup().
+     */
     protected function setUpPortal(): void
     {
+        $this->withoutMiddleware(RequireSetupFirst::class);
         $this->withoutVite();
         Http::preventStrayRequests();
         Http::fake();
@@ -20,6 +27,12 @@ trait MakesPortalUsers
         foreach (['super_admin', 'owner', 'admin', 'editor'] as $role) {
             Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
         }
+    }
+
+    /** Card 8.2: put the Setup lock back for this test (see setUpPortal()). */
+    protected function holdOnSetup(): void
+    {
+        unset($this->app[RequireSetupFirst::class]);
     }
 
     protected function makeClient(?Tenant $tenant = null): User

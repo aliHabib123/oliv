@@ -19,11 +19,13 @@ use Database\Seeders\StarterPresetSeeder;
 use Filament\Notifications\Livewire\Notifications;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\Support\ChoosesTemplate;
+use Tests\Support\StoresAppAssets;
 use Tests\TestCase;
 
 /**
@@ -35,6 +37,7 @@ class OnboardingLinksTest extends TestCase
 {
     use ChoosesTemplate;
     use RefreshDatabase;
+    use StoresAppAssets;
 
     private Tenant $tenant;
 
@@ -320,7 +323,8 @@ class OnboardingLinksTest extends TestCase
         $this->assertMatchesRegularExpression('/value="'.$grocery->id.'"\s+class="peer sr-only"\s+checked/', $page);
         $next = $this->post($this->formAction($page), ['template' => $grocery->id])->headers->get('Location');
         $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding', $next);
-        $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['app_name' => 'My App'])->headers->get('Location');
+        Storage::fake('public');
+        $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['app_name' => 'My App', ...self::appAssetUploads()])->headers->get('Location');
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['selected_ids' => ['gid://shopify/Collection/1']])->headers->get('Location');
         $next = $this->post($this->formAction($this->get($next)->assertOk()->getContent()), ['contact' => ['email' => 'shop@example.com']])->headers->get('Location');
 

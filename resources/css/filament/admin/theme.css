@@ -1364,6 +1364,40 @@
         }
     }
 
+    /* Waiting for YottoCode (Firebase): the client's part is done. */
+    .yc-setup-step[data-state='waiting'] .yc-setup-step-missing {
+        color: var(--color-info-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-info-400);
+        }
+    }
+
+    /* Sidebar while setup is locked: other items are shown disabled; "Finish setup first" on hover. */
+    .fi-sidebar-item[data-setup-locked] {
+        cursor: not-allowed;
+
+        & > .fi-sidebar-item-btn {
+            pointer-events: none;
+            opacity: 0.45;
+        }
+    }
+
+    /* Setup's sidebar icon: a ring that fills as steps are done. */
+    .yc-setup-ring {
+        width: 100%;
+        height: 100%;
+    }
+
+    /* The sidebar is navy in light and dark mode. */
+    .yc-setup-ring-track {
+        stroke: rgb(255 255 255 / 0.2);
+    }
+
+    .yc-setup-ring-fill {
+        stroke: var(--yc-blue);
+    }
+
     /* ---------- Setup guides (card 5.5) ---------- */
 
     /* "Your app": the guides for the accounts the client opens before we publish. */

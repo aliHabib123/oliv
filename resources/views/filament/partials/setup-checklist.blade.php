@@ -60,8 +60,8 @@
 
                             @if ($step['locked'])
                                 <p class="yc-setup-step-missing">{{ $step['critical'] ? 'Opens when the steps before it are done.' : 'Opens when the first '.count(\App\Services\Setup\SetupChecklist::CRITICAL).' steps are done.' }}</p>
-                            @elseif ($step['status'] === \App\Services\Setup\SetupStatus::NeedsAttention && $step['missing'])
-                                {{-- A step to do is explained above; one that needs attention says what is left. --}}
+                            @elseif (in_array($step['status'], [\App\Services\Setup\SetupStatus::NeedsAttention, \App\Services\Setup\SetupStatus::Waiting], true) && $step['missing'])
+                                {{-- A step to do is explained above; one that needs attention says what is left, one waiting for us says so. --}}
                                 <p class="yc-setup-step-missing">{{ $step['missing'] }}</p>
                             @endif
                         </div>
@@ -72,6 +72,16 @@
                                     {{-- Staff view: no buttons, only the guide to send the client. --}}
                                 @elseif ($step['locked'])
                                     {{-- Locked: no button; the badge and the note above say when it opens. --}}
+                                @elseif (($step['action']['wire'] ?? null) !== null)
+                                    <x-filament::button
+                                        :wire:click="$step['action']['wire']"
+                                        :color="$step['current'] ? 'primary' : 'gray'"
+                                        :outlined="! $step['current']"
+                                        icon="heroicon-m-check"
+                                        class="yc-setup-step-button"
+                                    >
+                                        {{ $step['action']['label'] }}
+                                    </x-filament::button>
                                 @elseif ($step['action'])
                                     <x-filament::button
                                         tag="a"

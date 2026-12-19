@@ -73,6 +73,7 @@ class Tenant extends Model
     protected $casts = [
         'app_status' => AppStatus::class,
         'app_status_changed_at' => 'datetime',
+        'firebase_invited_at' => 'datetime',
         'store_reset_requested_at' => 'datetime',
         'past_due_since' => 'datetime',
         'home_layout' => 'array',
@@ -142,8 +143,9 @@ class Tenant extends Model
         });
 
         static::updated(function (Tenant $tenant): void {
-            // Card 6.9: counts and "needing attention" (past due, days left) follow the status.
-            if ($tenant->wasChanged('status')) {
+            // Card 6.9: counts and "needing attention" (past due, days left) follow the status;
+            // card 8.2: and the Firebase invite waiting on staff.
+            if ($tenant->wasChanged(['status', 'firebase_invited_at', 'firebase_service_account', 'firebase_android_config', 'firebase_ios_config'])) {
                 DB::afterCommit(fn () => StaffOverview::forget());
             }
 

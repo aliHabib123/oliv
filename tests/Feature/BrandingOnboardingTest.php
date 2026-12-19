@@ -10,12 +10,14 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ChoosesTemplate;
+use Tests\Support\StoresAppAssets;
 use Tests\TestCase;
 
 class BrandingOnboardingTest extends TestCase
 {
     use ChoosesTemplate;
     use RefreshDatabase;
+    use StoresAppAssets;
 
     private Tenant $tenant;
 
@@ -31,6 +33,9 @@ class BrandingOnboardingTest extends TestCase
             'shopify_storefront_token' => 'sft_x',
         ]);
         $this->seedConfig($this->tenant);
+        // Card 8.2: the step also needs an icon and splash (WizardAppAssetsTest); already saved here.
+        Storage::fake('public');
+        $this->appAssets($this->tenant);
     }
 
     public function test_show_requires_signed_url(): void
@@ -110,8 +115,6 @@ class BrandingOnboardingTest extends TestCase
 
     public function test_save_persists_branding_to_app_configuration(): void
     {
-        Storage::fake('public');
-
         $this->post(BrandingController::signedSaveUrl($this->tenant), [
             'app_name' => 'My App',
             'primary_color' => '#aabbcc',
@@ -126,8 +129,6 @@ class BrandingOnboardingTest extends TestCase
 
     public function test_save_stores_uploaded_logo(): void
     {
-        Storage::fake('public');
-
         $this->post(BrandingController::signedSaveUrl($this->tenant), [
             'app_name' => 'My App',
             'logo' => UploadedFile::fake()->image('logo.png', 200, 200),

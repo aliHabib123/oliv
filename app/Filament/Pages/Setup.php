@@ -11,13 +11,16 @@ use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Widgets\Concerns\OverviewAccess;
-use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
+use App\Services\StaffAlerts;
 use App\Support\Onboarding\OnboardingLink;
 use BackedEnum;
+use Filament\Navigation\NavigationItem;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\HtmlString;
 
 /**
  * Setup (card 8.2): the client's numbered list from a new account to an app we can publish
@@ -73,7 +76,9 @@ class Setup extends Page
     /**
      * The button that opens a step for the signed-in user, or null when their role can't open it.
      *
-     * @return array{url: string, label: string, external: bool}|null
+     * A `wire` action is a button on this page (a Livewire method) instead of a link.
+     *
+     * @return array{url: ?string, label: string, external: bool, wire?: string}|null
      */
     public static function action(string $key, Tenant $tenant, SetupStatus $status): ?array
     {
@@ -94,10 +99,9 @@ class Setup extends Page
                 Branding::canAccess() => $link(Branding::getUrl(), 'Change industry'),
                 default => null,
             },
-            // The wizard's Branding step has the name, logo and colours; the icon and splash are on
-            // the Branding page, so a client with the first part done finishes there.
+            // The wizard's Branding step has every part (name, logo, colours, icon, splash, card 8.2).
             'branding' => match (true) {
-                $wizard && ! self::wizardBrandingSaved($tenant) => $link(OnboardingLink::to('onboarding.branding.show', $tenant), 'Add your branding'),
+                $wizard && ! $done => $link(OnboardingLink::to('onboarding.branding.show', $tenant), $status === SetupStatus::NeedsAttention ? 'Finish branding' : 'Add your branding'),
                 Branding::canAccess() => $link(Branding::getUrl(), $done ? 'Edit branding' : ($status === SetupStatus::NeedsAttention ? 'Finish branding' : 'Add your branding')),
                 default => null,
             },
@@ -114,20 +118,17 @@ class Setup extends Page
             'payments' => PaymentGatewayResource::canViewAny()
                 ? $link(PaymentGatewayResource::getUrl('index'), $done ? 'View payments' : 'Set up payments')
                 : null,
-            'firebase' => Guide::Firebase->canRead() ? $link(Guide::Firebase->url(), 'Open the guide', true) : null,
+            // The client's part is the invite; staff save the key and files, which ticks the step.
+            'firebase' => match (true) {
+                ! Guide::Firebase->canRead() => null,
+                $status === SetupStatus::ToDo => ['url' => null, 'label' => 'I\'ve invited YottoCode', 'external' => false, 'wire' => 'markFirebaseInvited'],
+                default => $link(Guide::Firebase->url(), 'Open the guide', true),
+            },
             'home_screen' => HomeScreen::canAccess()
                 ? $link(HomeScreen::getUrl(), $done ? 'Edit Home screen' : 'Open Home screen')
                 : null,
             default => null,
         };
-    }
-
-    /** The wizard's Branding step saves the app name and logo; until both are there it is the place to start. */
-    private static function wizardBrandingSaved(Tenant $tenant): bool
-    {
-        $basic = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['basic'] ?? [];
-
-        return filled($basic['app_name'] ?? null) && filled($basic['logo'] ?? null);
     }
 
     /**
@@ -140,9 +141,62 @@ class Setup extends Page
         return array_map(fn (array $step): array => [
             ...$step,
             'action' => $step['locked'] ? null : self::action($step['key'], $tenant, $step['status']),
-            // Guides can be read ahead, even for a locked step.
-            'guide' => GuideLink::forChecklistLine($step['key']),
+            // Guides can be read ahead, even for a locked step. Firebase's guide sits next to its
+            // "I've invited YottoCode" button (later its button is the guide).
+            'guide' => $step['key'] === 'firebase'
+                ? ($step['status'] === SetupStatus::ToDo && Guide::Firebase->canRead() ? ['url' => Guide::Firebase->url(), 'label' => 'Guide'] : null)
+                : GuideLink::forChecklistLine($step['key']),
         ], app(SetupChecklist::class)->steps($tenant));
+    }
+
+    /**
+     * "I've invited YottoCode": the client added us to their Firebase project. Recorded once (the
+     * first date counts); staff get a bell notification and see the client in their attention list.
+     */
+    public function markFirebaseInvited(): void
+    {
+        abort_unless(self::shownToClient() && Guide::Firebase->canRead(), 403);
+
+        $tenant = OverviewAccess::tenant();
+        $step = collect(app(SetupChecklist::class)->steps($tenant))->firstWhere('key', 'firebase');
+
+        // The button only shows on an open, to-do step; anything else is a stale page.
+        if ($step['locked'] || $step['status'] !== SetupStatus::ToDo) {
+            return;
+        }
+
+        $tenant->forceFill(['firebase_invited_at' => now()])->save();
+        app(StaffAlerts::class)->clientInvitedToFirebase($tenant);
+
+        Notification::make()
+            ->title('Thanks, we\'ll take it from here')
+            ->body('We connect your Firebase project to your app and tick this step when it\'s done.')
+            ->success()
+            ->send();
+    }
+
+    /**
+     * The sidebar item carries a progress ring and "x/y" (card 8.2), until the app is live.
+     *
+     * @return array<NavigationItem>
+     */
+    public static function getNavigationItems(): array
+    {
+        $items = parent::getNavigationItems();
+
+        if (! self::shownToClient()) {
+            return $items;
+        }
+
+        $progress = app(SetupChecklist::class)->progress(OverviewAccess::tenant());
+
+        $ring = new HtmlString(view('filament.partials.setup-ring', $progress)->render());
+
+        return array_map(fn (NavigationItem $item): NavigationItem => $item
+            ->icon($ring)
+            ->activeIcon($ring)
+            ->badge($progress['done'].'/'.$progress['total'], 'gray')
+            ->badgeTooltip($progress['done'].' of '.$progress['total'].' setup steps done'), $items);
     }
 
     protected function getViewData(): array

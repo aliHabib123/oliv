@@ -54,9 +54,10 @@ class SetupChecklist
             $critical = in_array($key, self::CRITICAL, true);
             $done = $status === SetupStatus::Done;
 
-            // A done step is never locked: it shows as done whatever happened before it.
+            // A done step is never locked: it shows as done whatever happened before it. A step
+            // waiting for YottoCode is never the current one: the client has done their part.
             $locked = ! $done && ($critical ? $earlierCriticalOpen : ! $criticalComplete);
-            $current = ! $done && ! $locked && ! $currentFound;
+            $current = ! $done && ! $locked && ! $currentFound && $status !== SetupStatus::Waiting;
             $currentFound = $currentFound || $current;
 
             if ($critical && ! $done) {
@@ -237,24 +238,33 @@ class SetupChecklist
     }
 
     /**
-     * Push notifications: the client's Firebase project is connected. Staff save its server key
-     * and the two app files (card 3.20) once the client has added YottoCode to the project.
+     * Push notifications: the client adds YottoCode to their Firebase project and says so ("I've
+     * invited YottoCode", firebase_invited_at); staff then save its server key and the two app
+     * files (card 3.20). Done only once staff have saved all three; until then, after the invite
+     * (or once staff started), it waits for YottoCode and shows in the staff attention list.
      *
      * @return array{0: SetupStatus, 1: string}
      */
     private function firebase(Tenant $tenant): array
     {
-        $parts = [
-            'server key' => $tenant->hasFirebase(),
-            'Android file' => filled($tenant->firebase_android_config),
-            'iPhone file' => filled($tenant->firebase_ios_config),
-        ];
+        if (self::firebaseConnected($tenant)) {
+            return [SetupStatus::Done, ''];
+        }
 
-        [$status] = self::partsStatus($parts, '');
+        $started = $tenant->firebase_invited_at !== null
+            || $tenant->hasFirebase()
+            || filled($tenant->firebase_android_config)
+            || filled($tenant->firebase_ios_config);
 
-        return $status === SetupStatus::NeedsAttention
-            ? [$status, 'We\'re finishing the connection to your Firebase project. Nothing to do unless we ask.']
-            : [$status, 'Create a Firebase project and add YottoCode as Owner, as the guide shows. We connect it to your app.'];
+        return $started
+            ? [SetupStatus::Waiting, 'Thanks. We\'re connecting your Firebase project to your app; this step ticks when we\'re done. Nothing to do unless we email you.']
+            : [SetupStatus::ToDo, 'Add YottoCode to your Firebase project as the guide shows, then press "I\'ve invited YottoCode".'];
+    }
+
+    /** Staff saved the Firebase server key and both app files: pushes can be sent and the app built. */
+    public static function firebaseConnected(Tenant $tenant): bool
+    {
+        return $tenant->hasFirebase() && filled($tenant->firebase_android_config) && filled($tenant->firebase_ios_config);
     }
 
     /**
@@ -339,8 +349,8 @@ class SetupChecklist
             'minutes' => 10,
         ],
         'firebase' => [
-            'title' => 'Push notifications',
-            'what' => 'Create a Firebase project, or use one you have, and add YottoCode to it.',
+            'title' => 'Add YottoCode to your Firebase project',
+            'what' => 'Create a Firebase project, or use one you have, add YottoCode to it as the guide shows, and tell us. We connect it to your app.',
             'why' => 'Firebase delivers your push notifications. We need it before we build your app.',
             'minutes' => 15,
         ],

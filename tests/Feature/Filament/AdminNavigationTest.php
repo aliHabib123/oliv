@@ -3,6 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\WelcomeScreens;
+use App\Http\Middleware\RequireSetupFirst;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +26,9 @@ class AdminNavigationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // These clients are past setup; the Setup lock (card 8.2) is covered by SetupLockTest.
+        $this->withoutMiddleware(RequireSetupFirst::class);
 
         $this->withoutVite();
         Http::preventStrayRequests();

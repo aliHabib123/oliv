@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ChoosesTemplate;
+use Tests\Support\StoresAppAssets;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ class LogoImportTest extends TestCase
 {
     use ChoosesTemplate;
     use RefreshDatabase;
+    use StoresAppAssets;
 
     private Tenant $tenant;
 
@@ -48,6 +50,8 @@ class LogoImportTest extends TestCase
             'shopify_storefront_token' => 'sft_x',
         ]);
         $this->seedConfig($this->tenant);
+        // Card 8.2: the step also needs an icon and splash; already saved here, so only the logo is tested.
+        $this->appAssets($this->tenant);
 
         // DNS answers come from $this->dns, so a test can point a host at any address.
         $this->app->instance(RemoteLogoImporter::class, new class(fn (string $host): array => $this->dns[$host] ?? []) extends RemoteLogoImporter
@@ -279,7 +283,7 @@ class LogoImportTest extends TestCase
     private function assertNoLogo(): void
     {
         $this->assertNull($this->storedLogo());
-        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame([], Storage::disk('public')->allFiles(RemoteLogoImporter::DIRECTORY));
     }
 
     private function assertLogoNotFetched(string $url): void

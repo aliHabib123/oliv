@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Setup;
 use App\Http\Controllers\Onboarding\BrandingController;
 use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
@@ -25,14 +26,17 @@ use App\Services\Shopify\ShopifyAdminService;
 use App\Support\Onboarding\OnboardingLink;
 use Database\Seeders\StarterPresetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Stripe\Checkout\Session as StripeSession;
 use Tests\Support\SignsStripeWebhooks;
+use Tests\Support\StoresAppAssets;
 use Tests\TestCase;
 
 /**
@@ -43,6 +47,7 @@ class SignupEndToEndTest extends TestCase
 {
     use RefreshDatabase;
     use SignsStripeWebhooks;
+    use StoresAppAssets;
 
     private Package $package;
 
@@ -210,8 +215,9 @@ class SignupEndToEndTest extends TestCase
             ->assertRedirectContains('/onboarding/'.$tenant->id.'/branding');
         $this->assertNotEmpty(HomeTab::where('tenant_id', $tenant->id)->default()->sole()->sections);
 
-        // 6. Branding.
-        $this->post(BrandingController::signedSaveUrl($tenant), ['app_name' => 'Acme App'])
+        // 6. Branding, with the app icon and splash (card 8.2).
+        Storage::fake('public');
+        $this->post(BrandingController::signedSaveUrl($tenant), ['app_name' => 'Acme App', 'primary_color' => '#112233', 'secondary_color' => '#445566', 'logo' => UploadedFile::fake()->image('logo.png', 200, 200), ...self::appAssetUploads()])
             ->assertSessionHasNoErrors()
             ->assertRedirectContains('/onboarding/'.$tenant->id.'/categories');
 
@@ -234,10 +240,14 @@ class SignupEndToEndTest extends TestCase
         $this->get($finish->headers->get('Location'))->assertOk();
         $this->assertNotNull(AppConfiguration::where('tenant_id', $tenant->id)->first()->config['onboarding']['completed_at'] ?? null);
 
-        // 9. Sign-up signed the owner in, so the dashboard opens without a login prompt.
+        // 9. Sign-up signed the owner in, so the portal opens without a login prompt. Store info was
+        // left empty, so the portal waits on Setup (card 8.2) with that step needing attention.
         $this->assertAuthenticatedAs($owner);
         $this->assertStringContainsString('href="/admin"', $this->get($finish->headers->get('Location'))->getContent());
-        $this->get('/admin')->assertOk();
+        $this->get('/admin')->assertRedirect(Setup::getUrl());
+        $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('data-step="branding" data-state="done"', false)
+            ->assertSee('data-step="store_details" data-state="needs_attention" data-current="true"', false);
 
         Mail::assertQueuedCount(1);
     }
