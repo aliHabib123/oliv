@@ -154,11 +154,12 @@ class CustomerSessions
     }
 
     /**
-     * End one session; devices registered with it stop getting the shopper's pushes.
+     * End one session; devices registered with it stop getting the shopper's pushes. The store's
+     * credentials in it are dropped (card 8.12).
      */
     public function revoke(CustomerToken $token): void
     {
-        $token->forceFill(['revoked_at' => now()])->save();
+        $token->forceFill(['revoked_at' => now(), 'platform_token' => null])->save();
 
         self::unlinkDevices(DeviceToken::where('customer_token_id', $token->id));
     }
@@ -184,7 +185,7 @@ class CustomerSessions
             ->where('tenant_id', $tenant->id)
             ->where('customer_id', $customerId)
             ->whereNull('revoked_at')
-            ->update(['revoked_at' => now()]);
+            ->update(['revoked_at' => now(), 'platform_token' => null]);
 
         self::unlinkDevices(DeviceToken::where('tenant_id', $tenant->id)->where('customer_id', $customerId));
     }

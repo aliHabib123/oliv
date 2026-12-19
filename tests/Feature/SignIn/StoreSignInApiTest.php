@@ -8,6 +8,7 @@ use App\Models\SignInSettings;
 use App\Services\Commerce\Data\HostedSignIn;
 use App\Services\Customer\CustomerSessions;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Customer\CustomerApiTestCase;
 
 /**
@@ -180,6 +181,24 @@ class StoreSignInApiTest extends CustomerApiTestCase
         $this->travel(2)->hours();
         $this->assertError($this->customerApi('GET', 'profile', token: $token), 401, 'token_invalid');
         $this->assertNotNull(CustomerToken::sole()->revoked_at);
+    }
+
+    public function test_revoked_and_replaced_sessions_keep_no_store_credentials(): void
+    {
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+        $renewed = $this->customerApi('POST', 'token/renew', token: $token)->json('token');
+
+        $replaced = CustomerToken::whereNotNull('revoked_at')->sole();
+        $this->assertNull(DB::table('customer_tokens')->where('id', $replaced->id)->value('platform_token'));
+
+        $this->customerApi('POST', 'logout', token: $renewed)->assertOk();
+        $this->assertSame([null, null], DB::table('customer_tokens')->orderBy('id')->pluck('platform_token')->all());
+
+        // Every session of a deleted account too.
+        [$other] = $this->signIn(email: 'omar@example.com');
+        app(CustomerSessions::class)->revokeAll($this->tenant, CustomerToken::whereNotNull('platform_token')->sole()->customer_id);
+        $this->assertSame(0, CustomerToken::whereNotNull('platform_token')->count());
+        $this->customerApi('GET', 'profile', token: $other)->assertUnauthorized();
     }
 
     public function test_a_refused_code_is_invalid_credentials(): void

@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A signed-in shopper's session (card 2.4). `token_hash` is the SHA-256 of the token the
- * app holds; `platform_token` is the store platform's session, encrypted. `customer_id`
+ * app holds; `platform_token` is the store platform's session, encrypted, and null once the
+ * session is revoked or replaced (card 8.12). `customer_id`
  * is the platform's customer id. Card 8.12: `sign_in` is how the shopper signed in (SIGN_IN_*).
  */
 class CustomerToken extends Model
