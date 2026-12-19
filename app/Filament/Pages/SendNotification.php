@@ -5,16 +5,25 @@ namespace App\Filament\Pages;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\Components\EditorLayout;
+use App\Models\AppConfiguration;
+use App\Models\DeviceToken;
 use App\Models\KnownCustomer;
 use App\Models\LandingPage;
 use App\Models\PushSend;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\ClientLanguages;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Customer;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Home\ThemeBranding;
+use App\Services\Push\Firebase\FirebaseException;
+use App\Services\Push\Firebase\FirebaseMessaging;
 use App\Services\Push\PushAudience;
 use App\Services\Push\PushSender;
+use App\Support\ClientTime;
+use App\Support\StoredImage;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -26,12 +35,26 @@ use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View as ViewComponent;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
+/**
+ * Push notifications (cards 3.10, 3.20, 8.10): who gets it, the title and message, where a tap
+ * goes (data.link, contracts/push/v1), now or at a time in the client's time zone, a test to the
+ * sender's own phone, a phone preview (iOS lock screen or Android) and the sent history.
+ *
+ * Clients (owner, admin) send for their own client. Staff open it from a client's page
+ * (?client=<id>) and get an Advanced field for extra push data; without a client they are sent
+ * to the client list.
+ */
 class SendNotification extends Page implements HasForms
 {
     use InteractsWithForms;
@@ -44,17 +67,41 @@ class SendNotification extends Page implements HasForms
 
     protected static ?int $navigationSort = 1;
 
-    /** Client sidebar only; staff opening it keep the old behaviour. */
+    protected static ?string $title = 'Push notifications';
+
+    /** Guidance, not limits: what iOS and Android show before cutting text off (card 8.10). */
+    public const TITLE_VISIBLE = 40;
+
+    public const MESSAGE_VISIBLE = 150;
+
+    /** Hard limits: FCM takes up to 4 KB per message; these keep a push well inside it. */
+    public const TITLE_MAX = 100;
+
+    public const MESSAGE_MAX = 500;
+
+    public const SEND_NOW = 'now';
+
+    public const SEND_LATER = 'later';
+
+    /** Sends listed under the form. */
+    public const HISTORY_SIZE = 20;
+
+    /** Phones offered for a test send. */
+    public const TEST_DEVICES = 20;
+
+    /** Client sidebar only; staff open it from a client's page. */
     public static function shouldRegisterNavigation(): bool
     {
         return NavigationGroups::isClient() && static::canAccess();
     }
 
-    protected static ?string $title = 'Send Push Notification';
-
     public ?array $data = [];
 
+    #[Locked]
     public ?Tenant $tenant = null;
+
+    /** Which phone the preview draws: ios (lock screen) or android (notification shade). */
+    public string $previewDevice = 'ios';
 
     /**
      * Customers the picker's searches found in this client's store, id => label. Only the
@@ -75,14 +122,24 @@ class SendNotification extends Page implements HasForms
         }
 
         if ($user->hasRole('super_admin')) {
-            $this->redirect(TenantResource::getUrl());
+            $client = request()->query('client');
+            $this->tenant = is_scalar($client) ? Tenant::find((int) $client) : null;
 
-            return;
+            if (! $this->tenant) {
+                $this->redirect(TenantResource::getUrl());
+
+                return;
+            }
+        } else {
+            $this->tenant = $this->resolveTenant();
         }
 
-        $this->tenant = $this->resolveTenant();
-
-        $this->form->fill([]);
+        $this->form->fill([
+            'target' => PushAudience::ALL_DEVICES,
+            'language' => $this->tenant->defaultLanguage(),
+            'days' => 30,
+            'when' => self::SEND_NOW,
+        ]);
     }
 
     public static function canAccess(): bool
@@ -90,15 +147,17 @@ class SendNotification extends Page implements HasForms
         /** @var Authenticatable|null $user */
         $user = auth()->user();
 
-        if (! $user) {
-            return false;
-        }
+        return $user !== null && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super_admin', 'owner', 'admin']);
+    }
 
-        if (method_exists($user, 'hasAnyRole')) {
-            return $user->hasAnyRole(['owner', 'admin']);
-        }
+    public function getTitle(): string
+    {
+        return $this->isStaff() && $this->tenant ? "Push notifications · {$this->tenant->name}" : 'Push notifications';
+    }
 
-        return false;
+    public function getSubheading(): ?string
+    {
+        return 'A message on your shoppers\' phones, even when the app is closed.';
     }
 
     protected function resolveTenant(): Tenant
@@ -120,35 +179,56 @@ class SendNotification extends Page implements HasForms
         return $tenant;
     }
 
+    private function isStaff(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && method_exists($user, 'hasRole') && $user->hasRole('super_admin');
+    }
+
     public function send(): void
     {
         $data = $this->form->getState();
 
         if (! $this->tenant) {
-            Notification::make()
-                ->title('Error')
-                ->body('Client not found')
-                ->danger()
-                ->send();
-
             return;
+        }
+
+        $link = $data['link'] ?? null;
+
+        // The picker shows a page that is gone as "no longer exists"; a push can't be sent to it.
+        if (is_array($link) && $link['type'] === 'landing_page' && ! isset(LinkPicker::landingPagesOf($this->tenant)[$link['value']])) {
+            throw ValidationException::withMessages(['data.link.value' => 'Pick one of your landing pages.']);
         }
 
         $target = $data['target'] ?? PushAudience::ALL_DEVICES;
-        $options = ['customer_id' => $data['customer_id'] ?? null, 'days' => $data['days'] ?? null];
+        $options = $this->audienceOptions($data);
 
         if ($target === PushAudience::CUSTOMER && ! $this->customerLabel($options['customer_id'])) {
-            Notification::make()
-                ->title('Pick a customer')
-                ->danger()
-                ->send();
+            Notification::make()->title('Pick a customer')->danger()->send();
 
             return;
         }
 
+        /** @var User $user */
+        $user = auth()->user();
+        $payload = $this->pushData($data);
+
         try {
-            /** @var User $user */
-            $user = auth()->user();
+            if (($data['when'] ?? self::SEND_NOW) === self::SEND_LATER) {
+                $at = Carbon::parse((string) $data['send_at'], 'UTC');
+                $send = app(PushSender::class)->schedule($this->tenant, $user, $target, $options, $data['title'], $data['message'], $payload, $at);
+
+                Notification::make()
+                    ->title('Notification scheduled')
+                    ->body('It goes out on '.ClientTime::format($send->scheduled_at, $this->timezone()).' ('.ClientTime::label($this->timezone(), $send->scheduled_at).'). You can cancel it in the list below until then.')
+                    ->success()
+                    ->send();
+
+                $this->resetMessage($data);
+
+                return;
+            }
 
             $send = app(PushSender::class)->send(
                 tenant: $this->tenant,
@@ -157,74 +237,104 @@ class SendNotification extends Page implements HasForms
                 options: $options,
                 title: $data['title'],
                 message: $data['message'],
-                data: $this->pushData($data['custom_data'] ?? null, $data['landing_page'] ?? null),
+                data: $payload,
             );
+        } catch (\InvalidArgumentException $e) {
+            Notification::make()->title('Check who gets it')->body($e->getMessage())->danger()->send();
 
-            if (in_array($send->status, [PushSend::STATUS_SENT, PushSend::STATUS_PARTIAL, PushSend::STATUS_SENDING], true)) {
-                match ($send->status) {
-                    PushSend::STATUS_SENT => Notification::make()
-                        ->title('Notification sent successfully')
-                        ->body("Sent to {$send->recipients} device(s)")
-                        ->success()
-                        ->send(),
-                    PushSend::STATUS_SENDING => Notification::make()
-                        ->title('Notification is being sent')
-                        ->body("Sending to {$send->device_count} device(s) in the background.")
-                        ->success()
-                        ->send(),
-                    default => Notification::make()
-                        ->title('Notification partly sent')
-                        ->body("Sent to {$send->recipients} device(s). {$send->failed_count} of {$send->device_count} device(s) failed: ".($send->error ?? 'Unknown error'))
-                        ->warning()
-                        ->send(),
-                };
-
-                $this->form->fill([
-                    'target' => $target,
-                    'customer_id' => $data['customer_id'] ?? null,
-                    'days' => $data['days'] ?? 30,
-                    'title' => '',
-                    'message' => '',
-                    'landing_page' => null,
-                    'custom_data' => '',
-                ]);
-            } elseif ($send->status === PushSend::STATUS_NO_DEVICES && $target === PushAudience::CUSTOMER) {
-                Notification::make()
-                    ->title('Nothing sent')
-                    ->body('This customer isn\'t signed in to the app on any device.')
-                    ->warning()
-                    ->send();
-            } else {
-                Notification::make()
-                    ->title('Failed to send notification')
-                    ->body($send->status === PushSend::STATUS_NO_DEVICES ? 'No registered devices found' : ($send->error ?? 'Unknown error'))
-                    ->danger()
-                    ->send();
-            }
+            return;
         } catch (\Exception $e) {
+            Notification::make()->title('Error')->body($e->getMessage())->danger()->send();
+
+            return;
+        }
+
+        if (in_array($send->status, [PushSend::STATUS_SENT, PushSend::STATUS_PARTIAL, PushSend::STATUS_SENDING], true)) {
+            match ($send->status) {
+                PushSend::STATUS_SENT => Notification::make()
+                    ->title('Notification sent successfully')
+                    ->body("Sent to {$send->recipients} device(s)")
+                    ->success()
+                    ->send(),
+                PushSend::STATUS_SENDING => Notification::make()
+                    ->title('Notification is being sent')
+                    ->body("Sending to {$send->device_count} device(s) in the background.")
+                    ->success()
+                    ->send(),
+                default => Notification::make()
+                    ->title('Notification partly sent')
+                    ->body("Sent to {$send->recipients} device(s). {$send->failed_count} of {$send->device_count} device(s) failed: ".($send->error ?? 'Unknown error'))
+                    ->warning()
+                    ->send(),
+            };
+
+            $this->resetMessage($data);
+        } elseif ($send->status === PushSend::STATUS_NO_DEVICES && $target === PushAudience::CUSTOMER) {
             Notification::make()
-                ->title('Error')
-                ->body($e->getMessage())
+                ->title('Nothing sent')
+                ->body('This customer isn\'t signed in to the app on any device.')
+                ->warning()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Failed to send notification')
+                ->body($send->status === PushSend::STATUS_NO_DEVICES ? 'No registered devices found' : ($send->error ?? 'Unknown error'))
                 ->danger()
                 ->send();
         }
     }
 
-    /**
-     * The push's data: the custom JSON, plus `link` holding the contract link {type: landing_page,
-     * value: handle} as a JSON string when a landing page is picked (push data values are strings
-     * on FCM; the app's AppLink.fromPushData reads it). Only this client's pages are taken.
-     */
-    private function pushData(?string $customData, ?string $landingPage): ?array
+    /** After a send: the same audience, an empty message. */
+    private function resetMessage(array $data): void
     {
-        $data = filled($customData) ? json_decode($customData, true) : null;
-        $data = is_array($data) ? $data : null;
+        $this->form->fill([
+            'target' => $data['target'] ?? PushAudience::ALL_DEVICES,
+            'customer_id' => $data['customer_id'] ?? null,
+            'language' => $data['language'] ?? $this->tenant?->defaultLanguage(),
+            'days' => $data['days'] ?? 30,
+            'when' => self::SEND_NOW,
+        ]);
+    }
 
-        if ($this->tenant && filled($landingPage) && LandingPage::forTenant($this->tenant)->where('handle', $landingPage)->exists()) {
-            $data = ['link' => json_encode(['type' => 'landing_page', 'value' => $landingPage])] + ($data ?? []);
+    /**
+     * @return array{customer_id: ?string, days: mixed, language: ?string}
+     */
+    private function audienceOptions(array $data): array
+    {
+        return [
+            'customer_id' => $data['customer_id'] ?? null,
+            'days' => $data['days'] ?? null,
+            'language' => $data['language'] ?? null,
+        ];
+    }
+
+    /**
+     * The push's data (contracts/push/v1/push_data.schema.json): `link` is the JSON text of the
+     * picked link (FCM data values are strings; the app's AppLink.fromPushData reads it). A
+     * landing page must be this client's. Staff may add keys in Advanced; the picked link wins
+     * over a `link` key there. Clients never send extra keys.
+     */
+    private function pushData(array $data): ?array
+    {
+        $payload = [];
+
+        if ($this->isStaff() && filled($data['custom_data'] ?? null)) {
+            $custom = json_decode((string) $data['custom_data'], true);
+            $payload = is_array($custom) ? $custom : [];
         }
 
-        return $data;
+        $link = $data['link'] ?? null;
+
+        if (is_array($link) && ($link['type'] ?? null) === 'landing_page'
+            && ! ($this->tenant && LandingPage::forTenant($this->tenant)->where('handle', $link['value'])->exists())) {
+            $link = null;
+        }
+
+        if (is_array($link)) {
+            $payload = ['link' => json_encode($link, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)] + $payload;
+        }
+
+        return $payload === [] ? null : $payload;
     }
 
     private function customerLabel(?string $customerId): ?string
@@ -237,84 +347,174 @@ class SendNotification extends Page implements HasForms
             ?? KnownCustomer::where('tenant_id', $this->tenant->id)->where('customer_id', $customerId)->first()?->label();
     }
 
+    private function timezone(): string
+    {
+        return $this->tenant?->timezoneName() ?? Tenant::DEFAULT_TIMEZONE;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema
             ->statePath('data')
             ->schema([
-                Forms\Components\Select::make('target')
-                    ->label('Send to')
-                    ->options(PushAudience::TARGETS)
-                    ->default(PushAudience::ALL_DEVICES)
-                    ->required()
-                    ->live()
-                    ->helperText('Customer targets reach the devices of shoppers who are signed in to the app.')
-                    ->columnSpanFull(),
+                Section::make('Who gets it')
+                    ->compact()
+                    ->schema([
+                        Forms\Components\Radio::make('target')
+                            ->hiddenLabel()
+                            ->options(fn (): array => $this->targetOptions())
+                            ->descriptions(fn (): array => array_intersect_key(PushAudience::DESCRIPTIONS, $this->targetOptions()))
+                            ->in(fn (): array => array_keys($this->targetOptions()))
+                            ->default(PushAudience::ALL_DEVICES)
+                            ->columns(['default' => 1, 'sm' => 2])
+                            ->required()
+                            ->live(),
 
-                Forms\Components\Select::make('customer_id')
-                    ->label('Customer')
-                    ->placeholder('Search by email or name')
-                    ->searchable()
-                    ->getSearchResultsUsing(fn (string $search): array => $this->searchCustomers($search))
-                    ->getOptionLabelUsing(fn (?string $value): ?string => $this->customerLabel($value))
-                    ->visible(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
-                    ->required(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
-                    ->live()
-                    ->columnSpanFull(),
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Customer')
+                            ->placeholder('Search by email or name')
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (string $search): array => $this->searchCustomers($search))
+                            ->getOptionLabelUsing(fn (?string $value): ?string => $this->customerLabel($value))
+                            ->visible(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
+                            ->required(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER)
+                            ->live(),
 
-                Forms\Components\TextInput::make('days')
-                    ->label('Ordered in the last (days)')
-                    ->integer()
-                    ->minValue(1)
-                    ->maxValue(PushAudience::MAX_DAYS)
-                    ->default(30)
-                    ->visible(fn (Get $get): bool => $get('target') === PushAudience::ORDERED_RECENTLY)
-                    ->required(fn (Get $get): bool => $get('target') === PushAudience::ORDERED_RECENTLY)
-                    ->live(debounce: 500)
-                    ->columnSpanFull(),
+                        Forms\Components\Select::make('language')
+                            ->label('Language')
+                            ->options(fn (): array => $this->languageOptions())
+                            ->in(fn (): array => array_keys($this->languageOptions()))
+                            ->native(false)
+                            ->selectablePlaceholder(false)
+                            ->helperText('Write the message in this language. Phones that haven\'t told us their language count as your main language.')
+                            ->visible(fn (Get $get): bool => $get('target') === PushAudience::LANGUAGE)
+                            ->required(fn (Get $get): bool => $get('target') === PushAudience::LANGUAGE)
+                            ->live(),
 
-                Forms\Components\TextInput::make('title')
-                    ->label('Notification Title')
-                    ->required()
-                    ->maxLength(255)
-                    ->placeholder('e.g., New Sale Starting!')
-                    ->columnSpanFull(),
+                        Forms\Components\TextInput::make('days')
+                            ->label('Ordered in the last (days)')
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(PushAudience::MAX_DAYS)
+                            ->default(30)
+                            ->visible(fn (Get $get): bool => $get('target') === PushAudience::ORDERED_RECENTLY)
+                            ->required(fn (Get $get): bool => $get('target') === PushAudience::ORDERED_RECENTLY)
+                            ->live(debounce: 500),
 
-                Forms\Components\Textarea::make('message')
-                    ->label('Message')
-                    ->required()
-                    ->maxLength(500)
-                    ->rows(4)
-                    ->placeholder('e.g., Get 50% off on all items this weekend!')
-                    ->columnSpanFull(),
+                        Forms\Components\Placeholder::make('audience')
+                            ->hiddenLabel()
+                            ->content(fn (Get $get): string => $this->audienceSummary($get('target'), $get('customer_id'), $get('days'), $get('language')))
+                            ->extraAttributes(['class' => 'yc-push-audience', 'aria-live' => 'polite']),
+                    ]),
 
-                Forms\Components\Select::make('landing_page')
-                    ->label('When tapped, open a landing page')
-                    ->placeholder('Nothing (opens the app)')
-                    ->options(fn (): array => $this->tenant ? LinkPicker::landingPagesOf($this->tenant) : [])
-                    ->searchable()
-                    ->native(false)
-                    ->in(fn (): array => $this->tenant ? array_map('strval', array_keys(LinkPicker::landingPagesOf($this->tenant))) : [])
-                    ->helperText('Shoppers who tap the notification see this page while it is published and inside its dates.')
-                    ->columnSpanFull(),
+                Section::make('Message')
+                    ->compact()
+                    ->extraAttributes(['data-yc-part' => 'push-notification'])
+                    ->schema([
+                        Forms\Components\TextInput::make('title')
+                            ->label('Title')
+                            ->required()
+                            ->maxLength(self::TITLE_MAX)
+                            ->placeholder('New season, new styles')
+                            ->live(debounce: 300)
+                            ->hint(fn (?string $state): string => self::counter($state, self::TITLE_VISIBLE))
+                            ->hintColor(fn (?string $state): string => mb_strlen((string) $state) > self::TITLE_VISIBLE ? 'warning' : 'gray')
+                            ->helperText('About '.self::TITLE_VISIBLE.' characters show on one line; longer titles are cut off.'),
 
-                Forms\Components\Textarea::make('custom_data')
-                    ->label('Custom Data (JSON)')
-                    ->helperText('Optional JSON object sent with the notification, e.g. the link the app opens')
-                    ->rule(fn (): \Closure => function (string $attribute, mixed $value, \Closure $fail): void {
-                        if (filled($value) && (! is_array($decoded = json_decode((string) $value, true)) || ($decoded !== [] && array_is_list($decoded)))) {
-                            $fail('Custom data must be a JSON object, e.g. {"link": {"type": "product", "value": "123"}}.');
-                        }
-                    })
-                    ->placeholder('{"link": {"type": "product", "value": "123"}}')
-                    ->rows(3)
-                    ->columnSpanFull(),
+                        Forms\Components\Textarea::make('message')
+                            ->label('Message')
+                            ->required()
+                            ->maxLength(self::MESSAGE_MAX)
+                            ->rows(3)
+                            ->placeholder('Take 20% off everything until Sunday.')
+                            ->live(debounce: 300)
+                            ->hint(fn (?string $state): string => self::counter($state, self::MESSAGE_VISIBLE))
+                            ->hintColor(fn (?string $state): string => mb_strlen((string) $state) > self::MESSAGE_VISIBLE ? 'warning' : 'gray')
+                            ->helperText('iOS shows about '.self::MESSAGE_VISIBLE.' characters (4 lines); Android shows one line until the shopper expands it.'),
 
-                Forms\Components\Placeholder::make('device_count')
-                    ->label('Recipients')
-                    ->content(fn (Get $get): string => $this->audienceSummary($get('target'), $get('customer_id'), $get('days')))
-                    ->columnSpanFull(),
+                        LinkPicker::make('link')
+                            ->types(LinkPicker::PUSH_TYPES)
+                            ->tenant(fn (): ?Tenant => $this->tenant)
+                            ->typeLabel('When tapped, open')
+                            ->noLinkLabel('Just open the app'),
+                    ]),
+
+                Section::make('Advanced')
+                    ->description('Staff only. Extra data sent with the push, as a JSON object of text values.')
+                    ->compact()
+                    ->collapsed()
+                    ->visible(fn (): bool => $this->isStaff())
+                    ->schema([
+                        Forms\Components\Textarea::make('custom_data')
+                            ->label('Extra data (JSON)')
+                            ->rule(fn (): \Closure => function (string $attribute, mixed $value, \Closure $fail): void {
+                                if (filled($value) && (! is_array($decoded = json_decode((string) $value, true)) || ($decoded !== [] && array_is_list($decoded)))) {
+                                    $fail('Extra data must be a JSON object, e.g. {"campaign": "winter-sale"}.');
+                                }
+                            })
+                            ->placeholder('{"campaign": "winter-sale"}')
+                            ->helperText('"When tapped, open" above replaces a "link" key here.')
+                            ->rows(3),
+                    ]),
+
+                Section::make('When')
+                    ->compact()
+                    ->schema([
+                        Forms\Components\ToggleButtons::make('when')
+                            ->hiddenLabel()
+                            ->options([self::SEND_NOW => 'Send now', self::SEND_LATER => 'Schedule'])
+                            ->icons([self::SEND_NOW => 'heroicon-o-paper-airplane', self::SEND_LATER => 'heroicon-o-clock'])
+                            ->default(self::SEND_NOW)
+                            ->inline()
+                            ->required()
+                            ->live(),
+
+                        Forms\Components\DateTimePicker::make('send_at')
+                            ->label('Send on')
+                            ->seconds(false)
+                            ->native(false)
+                            ->timezone(fn (): string => $this->timezone())
+                            ->helperText(fn (): string => 'Times in '.ClientTime::label($this->timezone()).'. Change it in Store details.')
+                            ->visible(fn (Get $get): bool => $get('when') === self::SEND_LATER)
+                            ->required(fn (Get $get): bool => $get('when') === self::SEND_LATER)
+                            // The field holds the time as typed, in the client's zone.
+                            ->rule(fn (): \Closure => function (string $attribute, mixed $value, \Closure $fail): void {
+                                $at = ClientTime::parse(ClientTime::toUtc($value, $this->timezone()));
+
+                                if (! $at || $at->lessThan(now()->addMinute())) {
+                                    $fail('Pick a time at least a minute from now.');
+                                }
+                            }),
+                    ]),
             ]);
+    }
+
+    private static function counter(?string $state, int $visible): string
+    {
+        return mb_strlen((string) $state).' / '.$visible;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function targetOptions(): array
+    {
+        $options = PushAudience::TARGETS;
+
+        // One language: "By language" would be the same as Everyone.
+        if (count($this->languageOptions()) < 2) {
+            unset($options[PushAudience::LANGUAGE]);
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<string, string> code => the language's own name, default first
+     */
+    private function languageOptions(): array
+    {
+        return $this->tenant ? array_column(ClientLanguages::of($this->tenant), 'name', 'code') : [];
     }
 
     /**
@@ -366,7 +566,8 @@ class SendNotification extends Page implements HasForms
         };
     }
 
-    private function audienceSummary(?string $target, ?string $customerId, mixed $days): string
+    /** The estimated reach, counted now; phones can join or leave before the push goes out. */
+    private function audienceSummary(?string $target, ?string $customerId, mixed $days, ?string $language): string
     {
         if (! $this->tenant) {
             return '0 devices';
@@ -379,27 +580,257 @@ class SendNotification extends Page implements HasForms
         }
 
         try {
-            $audience = app(PushAudience::class)->count($this->tenant, $target, ['customer_id' => $customerId, 'days' => $days]);
+            $audience = app(PushAudience::class)->count($this->tenant, $target, ['customer_id' => $customerId, 'days' => $days, 'language' => $language]);
         } catch (\InvalidArgumentException $e) {
             return $e->getMessage();
         }
 
-        if ($target === PushAudience::ALL_DEVICES) {
-            return $audience['devices'].' device(s) will receive this notification';
+        if (in_array($target, [PushAudience::ALL_DEVICES, PushAudience::LANGUAGE], true)) {
+            return 'About '.self::devices($audience['devices']).' will get this notification';
         }
 
         if ($target === PushAudience::CUSTOMER && $audience['devices'] === 0) {
             return 'This customer isn\'t signed in to the app on any device, so nothing will be sent';
         }
 
-        return "{$audience['customers']} customer(s) on {$audience['devices']} device(s) will receive this notification";
+        return 'About '.$audience['customers'].' '.Str::plural('shopper', $audience['customers']).' on '.self::devices($audience['devices']).' will get this notification';
+    }
+
+    private static function devices(int $count): string
+    {
+        return $count.' '.Str::plural('device', $count);
+    }
+
+    // ---------- Test to my device ----------
+
+    /**
+     * Card 8.10: sends the message as it is now to one phone, without recording it in the history.
+     * The sender's own phones (signed in to the app with their portal email) come first.
+     */
+    public function sendTestAction(): Action
+    {
+        return Action::make('sendTest')
+            ->label('Send a test to my device')
+            ->icon('heroicon-o-device-phone-mobile')
+            ->color('gray')
+            ->modalHeading('Send a test to my device')
+            ->modalDescription(fn (): string => 'To get tests on your phone: install your app on it, allow notifications, and sign in to the app with '
+                .(auth()->user()?->email ?? 'your email').'. It then shows here as "Your phone". Any phone that opened the app recently is listed too.')
+            ->modalSubmitActionLabel('Send test')
+            ->schema([
+                Forms\Components\Select::make('device_id')
+                    ->label('Phone')
+                    ->options(fn (): array => $this->testDeviceOptions())
+                    ->default(fn (): ?int => array_key_first($this->testDeviceOptions()))
+                    ->native(false)
+                    ->required()
+                    ->noSearchResultsMessage('No phone found.')
+                    ->placeholder('No phone has your app yet'),
+            ])
+            ->action(function (array $data): void {
+                $state = $this->data ?? [];
+                $title = trim((string) ($state['title'] ?? ''));
+                $message = trim((string) ($state['message'] ?? ''));
+
+                if (! $this->tenant || $title === '' || $message === '') {
+                    Notification::make()->danger()->title('Write a title and message first')->send();
+
+                    return;
+                }
+
+                $device = DeviceToken::where('tenant_id', $this->tenant->id)->whereKey($data['device_id'] ?? null)->first();
+
+                if (! $device) {
+                    Notification::make()->danger()->title('Pick one of the phones listed')->send();
+
+                    return;
+                }
+
+                $link = LinkPicker::toContract(is_array($state['link'] ?? null) ? $state['link'] : null, LinkPicker::PUSH_TYPES);
+
+                try {
+                    $result = app(FirebaseMessaging::class)->send(
+                        $this->tenant,
+                        [$device->push_token],
+                        Str::limit($title, self::TITLE_MAX, ''),
+                        Str::limit($message, self::MESSAGE_MAX, ''),
+                        $this->pushData(['link' => $link, 'custom_data' => $state['custom_data'] ?? null]),
+                    );
+                } catch (FirebaseException $e) {
+                    Notification::make()->danger()->title('Test not sent')->body($e->getMessage())->send();
+
+                    return;
+                }
+
+                $result['sent'] > 0
+                    ? Notification::make()->success()->title('Test sent')->body('It should show on the phone in a few seconds. Nothing is added to your sent list.')->send()
+                    : Notification::make()->danger()->title('Test not sent')->body(($result['error'] ?? 'Unknown error').($result['removed'] !== [] ? '. That phone no longer has the app and was removed.' : ''))->persistent()->send();
+            });
+    }
+
+    /**
+     * The sender's own phones first ("Your phone": signed in to the app with the portal email),
+     * then the client's most recently active phones.
+     *
+     * @return array<int, string>
+     */
+    public function testDeviceOptions(): array
+    {
+        if (! $this->tenant) {
+            return [];
+        }
+
+        $email = Str::lower((string) auth()->user()?->email);
+        $mine = $email === '' ? collect() : KnownCustomer::where('tenant_id', $this->tenant->id)
+            ->whereRaw('lower(email) = ?', [$email])
+            ->pluck('customer_id');
+
+        $own = $mine->isEmpty() ? collect() : DeviceToken::where('tenant_id', $this->tenant->id)
+            ->signedIn()
+            ->whereIn('device_tokens.customer_id', $mine)
+            ->latest('last_active_at')
+            ->get();
+
+        $recent = DeviceToken::where('tenant_id', $this->tenant->id)
+            ->whereNotIn('id', $own->pluck('id')->all())
+            ->latest('last_active_at')
+            ->latest('id')
+            ->limit(self::TEST_DEVICES)
+            ->get();
+
+        return $own->mapWithKeys(fn (DeviceToken $device): array => [$device->id => 'Your phone · '.self::deviceLabel($device)])
+            ->union($recent->mapWithKeys(fn (DeviceToken $device): array => [$device->id => self::deviceLabel($device)]))
+            ->all();
+    }
+
+    private static function deviceLabel(DeviceToken $device): string
+    {
+        return implode(' · ', array_filter([
+            match ($device->platform) {
+                'ios' => 'iPhone',
+                'android' => 'Android',
+                default => 'Phone',
+            },
+            $device->device_type && ! in_array(Str::lower($device->device_type), ['phone', 'ios', 'android'], true) ? $device->device_type : null,
+            $device->app_version ? 'app '.$device->app_version : null,
+            $device->customer_id ? 'signed in' : 'not signed in',
+            $device->last_active_at ? 'opened '.$device->last_active_at->diffForHumans() : null,
+        ]));
+    }
+
+    // ---------- History ----------
+
+    /**
+     * Cancels a scheduled push that hasn't gone out. Only this client's.
+     */
+    public function cancelScheduled(int $id): void
+    {
+        $cancelled = $this->tenant ? PushSend::where('tenant_id', $this->tenant->id)
+            ->whereKey($id)
+            ->where('status', PushSend::STATUS_SCHEDULED)
+            ->update(['status' => PushSend::STATUS_CANCELLED]) : 0;
+
+        $cancelled
+            ? Notification::make()->success()->title('Scheduled notification cancelled')->send()
+            : Notification::make()->warning()->title('Too late to cancel')->body('It has already gone out or was cancelled.')->send();
+    }
+
+    /**
+     * The latest sends for the history list, as the view shows them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function history(): array
+    {
+        if (! $this->tenant) {
+            return [];
+        }
+
+        $tz = $this->timezone();
+        $languages = $this->languageOptions();
+
+        return PushSend::where('tenant_id', $this->tenant->id)
+            ->latest('id')
+            ->limit(self::HISTORY_SIZE)
+            ->get()
+            ->map(fn (PushSend $send): array => [
+                'id' => $send->id,
+                'title' => $send->title,
+                'message' => $send->message,
+                'audience' => match ($send->target) {
+                    PushAudience::LANGUAGE => 'By language: '.($languages[$send->target_options['language'] ?? ''] ?? ($send->target_options['language'] ?? '')),
+                    PushAudience::ORDERED_RECENTLY => 'Ordered in the last '.($send->target_options['days'] ?? '?').' days',
+                    default => PushAudience::TARGETS[$send->target] ?? $send->target,
+                },
+                'when' => ClientTime::format($send->status === PushSend::STATUS_SCHEDULED || $send->status === PushSend::STATUS_CANCELLED
+                    ? $send->scheduled_at
+                    : ($send->sent_at ?? $send->created_at), $tz),
+                'status' => $send->status,
+                'status_label' => match ($send->status) {
+                    PushSend::STATUS_SCHEDULED => 'Scheduled',
+                    PushSend::STATUS_CANCELLED => 'Cancelled',
+                    PushSend::STATUS_SENDING => 'Sending',
+                    PushSend::STATUS_SENT => 'Sent',
+                    PushSend::STATUS_PARTIAL => 'Partly sent',
+                    PushSend::STATUS_NO_DEVICES => 'No devices',
+                    default => 'Failed',
+                },
+                'sent' => in_array($send->status, [PushSend::STATUS_SCHEDULED, PushSend::STATUS_CANCELLED], true) ? null : (int) $send->recipients,
+                'devices' => (int) $send->device_count,
+                'label' => PushSend::analyticsLabel($send->id),
+            ])
+            ->all();
+    }
+
+    // ---------- Preview ----------
+
+    public function showPreviewOn(string $device): void
+    {
+        $this->previewDevice = in_array($device, ['ios', 'android'], true) ? $device : 'ios';
+    }
+
+    /**
+     * What the phone draws: the client's app name and icon, the title and message as typed.
+     *
+     * @return array<string, mixed>
+     */
+    protected function preview(): array
+    {
+        $state = $this->data ?? [];
+        $config = $this->tenant ? (AppConfiguration::where('tenant_id', $this->tenant->id)->value('config') ?? []) : [];
+        $name = is_array($config) && filled($config['basic']['app_name'] ?? null) ? trim((string) $config['basic']['app_name']) : ($this->tenant?->name ?? 'Your app');
+        $now = Carbon::now($this->timezone());
+        // The icon's stand-in (no app icon uploaded yet) uses the client's brand colour.
+        $primary = ThemeBranding::fromBasic(is_array($config['basic'] ?? null) ? $config['basic'] : [])['primary_color'] ?? null;
+
+        return [
+            'device' => $this->previewDevice,
+            'primary' => $primary,
+            'on_primary' => $primary ? ThemeBranding::onColor($primary) : null,
+            'app_name' => $name,
+            'icon' => StoredImage::url($this->tenant?->app_icon),
+            'title' => trim((string) ($state['title'] ?? '')),
+            'message' => trim((string) ($state['message'] ?? '')),
+            'time' => $now->format('G:i'),
+            'date' => $now->format('l j F'),
+        ];
     }
 
     public function content(Schema $schema): Schema
     {
         return $schema
             ->components([
-                $this->getFormContentComponent(),
+                EditorLayout::make(
+                    form: [
+                        $this->getFormContentComponent(),
+                        ViewComponent::make('filament.pages.send-notification.history')
+                            ->viewData(fn (): array => ['sends' => $this->history()]),
+                    ],
+                    preview: [
+                        ViewComponent::make('filament.pages.send-notification.preview')
+                            ->viewData(fn (): array => ['preview' => $this->preview()]),
+                    ],
+                )->previewLabel('Preview of your notification'),
             ]);
     }
 
@@ -408,9 +839,11 @@ class SendNotification extends Page implements HasForms
         return Form::make([EmbeddedSchema::make('form')])
             ->id('form')
             ->livewireSubmitHandler('send')
-            ->footer([
+            // Card 8.5: the actions stay at the top of the form while it scrolls.
+            ->header([
                 SchemaActions::make($this->getFormActions())
-                    ->key('form-actions'),
+                    ->key('form-actions')
+                    ->extraAttributes(['class' => 'yc-editor-bar']),
             ]);
     }
 
@@ -421,14 +854,16 @@ class SendNotification extends Page implements HasForms
     {
         return [
             $this->getSendAction(),
+            $this->sendTestAction(),
+            EditorLayout::previewAction(),
         ];
     }
 
     protected function getSendAction(): Action
     {
         return Action::make('send')
-            ->label('Send Notification')
-            ->icon('heroicon-o-paper-airplane')
+            ->label(fn (): string => ($this->data['when'] ?? self::SEND_NOW) === self::SEND_LATER ? 'Schedule' : 'Send now')
+            ->icon(fn (): string => ($this->data['when'] ?? self::SEND_NOW) === self::SEND_LATER ? 'heroicon-o-clock' : 'heroicon-o-paper-airplane')
             ->submit('send');
     }
 }

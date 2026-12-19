@@ -30,6 +30,7 @@ class DeviceTokenController extends Controller
                 new OA\Property(property: 'device_type', type: 'string', nullable: true),
                 new OA\Property(property: 'platform', type: 'string', enum: ['ios', 'android'], nullable: true),
                 new OA\Property(property: 'app_version', type: 'string', nullable: true),
+                new OA\Property(property: 'language', type: 'string', nullable: true, example: 'en', description: 'The language the app shows the shopper (a code from GET /v1/catalog/languages, e.g. en, ar, pt-BR); used for pushes sent by language. Leaving it out keeps the last one sent.'),
                 new OA\Property(property: 'metadata', type: 'object', nullable: true),
             ]
         )
@@ -45,6 +46,7 @@ class DeviceTokenController extends Controller
             'device_type' => 'nullable|string',
             'platform' => 'nullable|string|in:ios,android',
             'app_version' => 'nullable|string',
+            'language' => ['nullable', 'string', 'max:16', 'regex:/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/'],
             'metadata' => 'nullable|array',
         ]);
 
@@ -76,7 +78,8 @@ class DeviceTokenController extends Controller
                 platform: $request->platform,
                 appVersion: $request->app_version,
                 metadata: $request->metadata,
-                customerToken: $customerToken
+                customerToken: $customerToken,
+                language: $request->input('language'),
             );
 
             return response()->json([

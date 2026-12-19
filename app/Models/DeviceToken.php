@@ -22,6 +22,7 @@ class DeviceToken extends Model
         'device_type',
         'platform',
         'app_version',
+        'language',
         'metadata',
         'last_active_at',
     ];
@@ -71,7 +72,8 @@ class DeviceToken extends Model
         ?string $platform = null,
         ?string $appVersion = null,
         ?array $metadata = null,
-        ?CustomerToken $customerToken = null
+        ?CustomerToken $customerToken = null,
+        ?string $language = null,
     ): self {
         $attributes = [
             'user_id' => $userId,
@@ -82,6 +84,11 @@ class DeviceToken extends Model
             'metadata' => $metadata,
             'last_active_at' => now(),
         ];
+
+        // Card 8.10: the app's language, for pushes "By language". A registration without it keeps the last one.
+        if ($language !== null) {
+            $attributes['language'] = $language;
+        }
 
         if ($customerToken) {
             $attributes += ['customer_id' => $customerToken->customer_id, 'customer_token_id' => $customerToken->id];
@@ -95,6 +102,24 @@ class DeviceToken extends Model
             // A concurrent first registration of the same device created it first.
             return static::updateOrCreate($key, $attributes);
         }
+    }
+
+    /**
+     * Devices whose app is in this language (card 8.10): the code itself or a regional form of it
+     * (en matches en-GB). Devices that never reported a language count as the client's default
+     * language, which is what the app shows a shopper whose own language it doesn't have.
+     */
+    // $language is one of the client's language codes (letters, digits and a hyphen only), so it has no LIKE wildcards.
+    public function scopeInLanguage(Builder $query, string $language, bool $isDefault): Builder
+    {
+        return $query->where(function (Builder $query) use ($language, $isDefault): void {
+            $query->where('device_tokens.language', $language)
+                ->orWhere('device_tokens.language', 'like', $language.'-%');
+
+            if ($isDefault) {
+                $query->orWhereNull('device_tokens.language');
+            }
+        });
     }
 
     /**

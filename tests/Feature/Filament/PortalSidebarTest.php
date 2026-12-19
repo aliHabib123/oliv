@@ -149,8 +149,9 @@ class PortalSidebarTest extends TestCase
             $this->get($url)->assertRedirect('/admin/clients');
         }
 
-        // Push notifications and Extras are closed to staff.
-        $this->get('/admin/send-notification')->assertForbidden();
+        // Card 8.10: staff send a client's pushes from that client's page (?client=), so without one they go to Clients.
+        $this->get('/admin/send-notification')->assertRedirect('/admin/clients');
+        // Extras is closed to staff.
         $this->get('/admin/extras')->assertForbidden();
     }
 

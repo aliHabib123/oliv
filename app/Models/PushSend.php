@@ -23,6 +23,12 @@ class PushSend extends Model
 
     public const STATUS_NO_DEVICES = 'no_devices';
 
+    /** Card 8.10: waiting for scheduled_at; `push:send-scheduled` sends it. */
+    public const STATUS_SCHEDULED = 'scheduled';
+
+    /** Card 8.10: a scheduled push the client cancelled before it went out. */
+    public const STATUS_CANCELLED = 'cancelled';
+
     protected $fillable = [
         'tenant_id',
         'user_id',
@@ -30,17 +36,32 @@ class PushSend extends Model
         'target_options',
         'title',
         'message',
+        'data',
         'customer_count',
         'device_count',
         'recipients',
         'failed_count',
         'status',
         'error',
+        'scheduled_at',
+        'sent_at',
     ];
 
     protected $casts = [
         'target_options' => 'array',
+        'data' => 'array',
+        'scheduled_at' => 'datetime',
+        'sent_at' => 'datetime',
     ];
+
+    /**
+     * The label the send's messages carry for Firebase's reports (fcm_options.analytics_label,
+     * at most 50 of [a-zA-Z0-9-_.~%]), so its deliveries and opens can be found there.
+     */
+    public static function analyticsLabel(int $id): string
+    {
+        return 'yc-push-'.$id;
+    }
 
     public function tenant(): BelongsTo
     {

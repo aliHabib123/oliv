@@ -278,9 +278,9 @@ class SendPushPageTest extends TestCase
         $this->actingAs($this->owner);
 
         Livewire::test(SendNotification::class)
-            ->assertSee('2 device(s) will receive this notification')
+            ->assertSee('About 2 devices will get this notification')
             ->fillForm(['target' => PushAudience::SIGNED_IN])
-            ->assertSee('1 customer(s) on 1 device(s) will receive this notification')
+            ->assertSee('About 1 shopper on 1 device will get this notification')
             ->fillForm(['target' => PushAudience::CUSTOMER])
             ->assertSee('Pick a customer');
     }

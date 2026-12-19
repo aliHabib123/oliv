@@ -47,14 +47,16 @@ class FirebaseMessaging
     /**
      * Sends one notification to each token. The result counts devices FCM accepted (`sent`)
      * and refused (`failed`); `removed` lists the tokens deleted as no longer valid; `error`
-     * is the first error, preferring one that isn't about a single device.
+     * is the first error, preferring one that isn't about a single device. $analyticsLabel tags
+     * the messages for Firebase's own reports (Messaging reports in the Firebase console and the
+     * FCM delivery data), which is where deliveries and opens are counted (card 8.10).
      *
      * @param  list<string>  $tokens
      * @return array{sent: int, failed: int, removed: list<string>, error: ?string}
      *
      * @throws FirebaseNotConfigured
      */
-    public function send(Tenant $tenant, array $tokens, string $title, string $body, ?array $data = null): array
+    public function send(Tenant $tenant, array $tokens, string $title, string $body, ?array $data = null, ?string $analyticsLabel = null): array
     {
         $account = $this->serviceAccount($tenant);
         $url = sprintf(self::SEND_URL, rawurlencode($account['project_id']));
@@ -73,7 +75,7 @@ class FirebaseMessaging
 
         foreach (array_chunk($tokens, self::CONCURRENCY) as $chunk) {
             $responses = Http::pool(fn (Pool $pool) => array_map(
-                fn (string $token) => $pool->withToken($accessToken)->timeout(self::HTTP_TIMEOUT)->connectTimeout(self::CONNECT_TIMEOUT)->post($url, self::message($token, $title, $body, $data)),
+                fn (string $token) => $pool->withToken($accessToken)->timeout(self::HTTP_TIMEOUT)->connectTimeout(self::CONNECT_TIMEOUT)->post($url, self::message($token, $title, $body, $data, $analyticsLabel)),
                 $chunk,
             ));
 
@@ -212,7 +214,7 @@ class FirebaseMessaging
     /**
      * @param  array<string, string>  $data
      */
-    public static function message(string $token, string $title, string $body, array $data): array
+    public static function message(string $token, string $title, string $body, array $data, ?string $analyticsLabel = null): array
     {
         $message = [
             'token' => $token,
@@ -223,6 +225,10 @@ class FirebaseMessaging
 
         if ($data !== []) {
             $message['data'] = $data;
+        }
+
+        if ($analyticsLabel !== null) {
+            $message['fcm_options'] = ['analytics_label' => $analyticsLabel];
         }
 
         return ['message' => $message];

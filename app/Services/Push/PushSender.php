@@ -9,13 +9,16 @@ use App\Models\User;
 use App\Services\Push\Firebase\FirebaseException;
 use App\Services\Push\Firebase\FirebaseMessaging;
 use App\Services\Push\Firebase\FirebaseNotConfigured;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Bus;
+use InvalidArgumentException;
 use Throwable;
 
 /**
  * Sends a portal push to one of PushAudience's targets through the client's Firebase project
  * and records the send. Up to INLINE_LIMIT devices are sent right away; larger audiences go
  * out in queued batches of BATCH_SIZE devices (status `sending` until the last one is done).
+ * Card 8.10: a push can also be scheduled; it is recorded with its data and sent when due.
  */
 class PushSender
 {
@@ -40,9 +43,85 @@ class PushSender
             'target_options' => self::recordedOptions($target, $options) ?: null,
             'title' => $title,
             'message' => $message,
+            'data' => $data ?: null,
+        ]);
+
+        return $this->go($send, $tenant, $audience);
+    }
+
+    /**
+     * Card 8.10: records the push to go out at $at (stored in UTC); `push:send-scheduled` sends it
+     * then, to the audience as it is at that time. The counts recorded now are an estimate.
+     */
+    public function schedule(Tenant $tenant, ?User $sender, string $target, array $options, string $title, string $message, ?array $data, CarbonInterface $at): PushSend
+    {
+        $audience = $this->audience->count($tenant, $target, $options);
+
+        return PushSend::create([
+            'tenant_id' => $tenant->id,
+            'user_id' => $sender?->id,
+            'target' => $target,
+            'target_options' => self::recordedOptions($target, $options) ?: null,
+            'title' => $title,
+            'message' => $message,
+            'data' => $data ?: null,
             'customer_count' => $audience['customers'],
             'device_count' => $audience['devices'],
+            'recipients' => null,
+            'failed_count' => 0,
+            'status' => PushSend::STATUS_SCHEDULED,
+            'scheduled_at' => $at->copy()->utc(),
         ]);
+    }
+
+    /**
+     * Sends a scheduled push that is due. Claimed with a conditional update first, so two
+     * schedulers never send it twice; a push cancelled in the meantime is left alone. An
+     * audience that no longer works (e.g. the customer's details were erased) fails the send.
+     */
+    public function sendScheduled(PushSend $send): ?PushSend
+    {
+        $claimed = PushSend::whereKey($send->id)
+            ->where('status', PushSend::STATUS_SCHEDULED)
+            ->update(['status' => PushSend::STATUS_SENDING]);
+
+        if ($claimed === 0) {
+            return null;
+        }
+
+        $send->refresh();
+        $tenant = $send->tenant;
+
+        if (! $tenant) {
+            return null;
+        }
+
+        try {
+            $audience = $this->audience->count($tenant, $send->target, $send->target_options ?? []);
+        } catch (InvalidArgumentException $e) {
+            $send->update(['status' => PushSend::STATUS_FAILED, 'recipients' => 0, 'error' => $e->getMessage(), 'sent_at' => now()]);
+
+            return $send;
+        }
+
+        return $this->go($send, $tenant, $audience);
+    }
+
+    /**
+     * Sends a recorded (or about to be recorded) push now: up to INLINE_LIMIT devices right
+     * away, more in queued batches.
+     *
+     * @param  array{customers: int, devices: int}  $audience
+     */
+    private function go(PushSend $send, Tenant $tenant, array $audience): PushSend
+    {
+        $target = $send->target;
+        $options = $send->target_options ?? [];
+        $title = $send->title;
+        $message = $send->message;
+        $data = $send->data;
+
+        $send->fill(['customer_count' => $audience['customers'], 'device_count' => $audience['devices'], 'sent_at' => now()]);
 
         try {
             $this->firebase->serviceAccount($tenant);
@@ -106,7 +185,7 @@ class PushSender
     public function deliver(PushSend $send, array $tokens, string $title, string $message, ?array $data = null): void
     {
         try {
-            $result = $this->firebase->send($send->tenant, $tokens, $title, $message, $data);
+            $result = $this->firebase->send($send->tenant, $tokens, $title, $message, $data, PushSend::analyticsLabel($send->id));
         } catch (FirebaseException $e) {
             $result = ['sent' => 0, 'error' => $e->getMessage()];
         } catch (Throwable $e) {
@@ -159,6 +238,7 @@ class PushSender
         return match ($target) {
             PushAudience::CUSTOMER => ['customer_id' => (string) $options['customer_id']],
             PushAudience::ORDERED_RECENTLY => ['days' => PushAudience::days($options)],
+            PushAudience::LANGUAGE => ['language' => (string) $options['language']],
             default => [],
         };
     }

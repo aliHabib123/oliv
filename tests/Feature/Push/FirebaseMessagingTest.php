@@ -198,19 +198,19 @@ class FirebaseMessagingTest extends TestCase
         Log::shouldHaveReceived('warning')->with('Push refused: the client has no Firebase server key', ['tenant_id' => $bare->id])->atLeast()->once();
     }
 
-    public function test_custom_data_must_be_a_json_object(): void
+    public function test_staff_extra_data_must_be_a_json_object(): void
     {
         $this->devices($this->tenant, 'device-1');
-        $this->actingAs($this->makeClient($this->tenant));
+        $this->actingAs($this->makeStaff());
 
         foreach (['not json', '["a"]'] as $data) {
-            Livewire::test(SendNotification::class)
+            Livewire::withQueryParams(['client' => $this->tenant->id])->test(SendNotification::class)
                 ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Hello', 'message' => 'Sale', 'custom_data' => $data])
                 ->call('send')
                 ->assertHasFormErrors(['custom_data']);
         }
 
-        Livewire::test(SendNotification::class)
+        Livewire::withQueryParams(['client' => $this->tenant->id])->test(SendNotification::class)
             ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Hello', 'message' => 'Sale', 'custom_data' => '{"link": {"type": "category", "value": "shoes"}}'])
             ->call('send')
             ->assertHasNoFormErrors()

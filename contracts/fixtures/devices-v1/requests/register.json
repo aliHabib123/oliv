@@ -3,5 +3,6 @@
   "provider": "firebase",
   "device_type": "phone",
   "platform": "ios",
-  "app_version": "1.0.0"
+  "app_version": "1.0.0",
+  "language": "en"
 }

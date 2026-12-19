@@ -2,7 +2,28 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php` and `LandingPagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php` and `PushV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-12-19 — push v1 (new) and devices v1 `language` (card 8.10)
+
+New contract for portal pushes; additive change to device registration. App side: card M8.6 (sync first).
+
+- New `push/v1/push_link.schema.json`: where a push opens when tapped. A section link (`sections/v1` common `link`,
+  same types and values) or the new app-only `{"type": "screen", "value": "home" | "basket" | "wishlist" | "orders"}`
+  (the app's `AppScreen`). The portal's "When tapped, open" offers product, collection, category, landing page, app
+  screen and web page (`url`). `screen` is not a section link type: `sections/v1` is unchanged.
+- New `push/v1/push_data.schema.json`: the FCM `data` of a portal push. All values are strings (FCM); `link` is the JSON
+  text of a push link, as before (card 3.21) but now for every type. A push without `link` only opens the app. Staff may
+  add other string keys (the portal's staff-only Advanced field); the app ignores keys it doesn't know.
+- Fixtures `fixtures/push-v1/`: `link.<type>.json` for each type the portal offers and `data.*.json` (no link, screen,
+  url, a staff extra key). Validated by `tests/Feature/Contract/PushV1ContractTest.php`; the portal's payload per type
+  is checked against the same schemas in `tests/Feature/Push/PushNotificationsPageTest.php`.
+- `devices/v1/requests/register.schema.json`: optional `language` (a `language_code`): the language the app shows the
+  shopper. Send it on every registration and register again when the shopper changes language; leaving it out keeps
+  the last one. Used for pushes sent "By language"; a device that never sent one counts as the client's default
+  language. The request fixture gains `"language": "en"`; responses are unchanged. Invalid codes are 422.
+- Server only, no shape change: each portal push carries `fcm_options.analytics_label` = `yc-push-<send id>` so its
+  deliveries (Android) and opens can be found in the client's Firebase Messaging reports.
 
 ## 2026-12-19 — home v2.1: when `home_layout` changes (card 8.8)
 

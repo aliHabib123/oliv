@@ -12,6 +12,10 @@
     "device_type": { "type": "string" },
     "platform": { "enum": ["ios", "android"] },
     "app_version": { "type": "string" },
+    "language": {
+      "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/language_code",
+      "description": "Added in card 8.10 (optional). The language the app shows the shopper (one of the codes in GET /v1/catalog/languages, e.g. en, ar, pt-BR). Send it on every registration and register again when the shopper changes language: the portal can send a push to the phones using one language. Leaving it out keeps the last language sent; a device that never sent one counts as the client's default language."
+    },
     "metadata": { "type": "object" }
   }
 }

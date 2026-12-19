@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/push/v1/push_data.schema.json",
+  "title": "The data of a push notification sent from the portal (card 8.10)",
+  "description": "The FCM message's `data` (RemoteMessage.data in the app). The title and message are the FCM notification, not part of data. FCM data values are strings only, so `link` is the JSON text of a push link (push_link.schema.json), e.g. \"{\\\"type\\\":\\\"product\\\",\\\"value\\\":\\\"123\\\"}\"; the app decodes it (AppLink.fromPushData also accepts an object). A push without `link` only opens the app. Staff may add other keys (the portal's staff-only Advanced field); the app ignores keys it doesn't know.",
+  "type": "object",
+  "properties": {
+    "link": {
+      "type": "string",
+      "minLength": 1,
+      "description": "JSON text of a push link (push_link.schema.json)."
+    }
+  },
+  "additionalProperties": { "type": "string" }
+}

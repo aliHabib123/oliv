@@ -6,6 +6,7 @@ use App\Models\Cart;
 use App\Models\CheckoutSession;
 use App\Models\DeviceToken;
 use App\Models\Tenant;
+use App\Services\ClientLanguages;
 use App\Services\Overview\ClientOverview;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\LazyCollection;
@@ -27,12 +28,27 @@ class PushAudience
 
     public const ABANDONED_CART = 'abandoned_cart';
 
+    /** Card 8.10: devices whose app is in one of the client's languages. */
+    public const LANGUAGE = 'language';
+
+    /** Labels as the portal shows them, in screen order (card 8.10). */
     public const TARGETS = [
-        self::ALL_DEVICES => 'All devices',
+        self::ALL_DEVICES => 'Everyone',
+        self::SIGNED_IN => 'Shoppers signed in',
         self::CUSTOMER => 'One customer',
-        self::SIGNED_IN => 'All signed-in customers',
-        self::ORDERED_RECENTLY => 'Customers who ordered in the last N days',
-        self::ABANDONED_CART => 'Customers with an abandoned cart',
+        self::LANGUAGE => 'By language',
+        self::ORDERED_RECENTLY => 'Ordered recently',
+        self::ABANDONED_CART => 'Left items in their cart',
+    ];
+
+    /** One line under each choice. */
+    public const DESCRIPTIONS = [
+        self::ALL_DEVICES => 'Every phone with your app and notifications allowed, signed in or not.',
+        self::SIGNED_IN => 'Shoppers signed in to their account in your app.',
+        self::CUSTOMER => 'One shopper, on every phone they are signed in on.',
+        self::LANGUAGE => 'Phones using your app in one language.',
+        self::ORDERED_RECENTLY => 'Signed-in shoppers who ordered in the app recently.',
+        self::ABANDONED_CART => 'Signed-in shoppers who left items in their cart for a day or more.',
     ];
 
     public const MAX_DAYS = 365;
@@ -41,7 +57,7 @@ class PushAudience
     public const ABANDONED_WITHIN_DAYS = 30;
 
     /**
-     * @param  array{customer_id?: string|null, days?: int|string|null}  $options
+     * @param  array{customer_id?: string|null, days?: int|string|null, language?: string|null}  $options
      */
     public function devices(Tenant $tenant, string $target, array $options = []): Builder
     {
@@ -51,6 +67,12 @@ class PushAudience
 
         if ($target === self::ALL_DEVICES) {
             return $devices;
+        }
+
+        if ($target === self::LANGUAGE) {
+            $language = self::language($tenant, $options);
+
+            return $devices->inLanguage($language, $language === ClientLanguages::defaultOf($tenant));
         }
 
         $devices->signedIn();
@@ -120,6 +142,20 @@ class PushAudience
         }
 
         return $days;
+    }
+
+    /**
+     * The picked language when it is one of the client's languages.
+     */
+    public static function language(Tenant $tenant, array $options): string
+    {
+        $language = $options['language'] ?? null;
+
+        if (! is_string($language) || ! in_array($language, ClientLanguages::codesOf($tenant), true)) {
+            throw new InvalidArgumentException('Pick one of your app\'s languages.');
+        }
+
+        return $language;
     }
 
     /**

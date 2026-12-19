@@ -2863,6 +2863,12 @@
                                         "type": "string",
                                         "nullable": true
                                     },
+                                    "language": {
+                                        "description": "The language the app shows the shopper (a code from GET /v1/catalog/languages, e.g. en, ar, pt-BR); used for pushes sent by language. Leaving it out keeps the last one sent.",
+                                        "type": "string",
+                                        "example": "en",
+                                        "nullable": true
+                                    },
                                     "metadata": {
                                         "type": "object",
                                         "nullable": true

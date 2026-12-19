@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TenantResource\Pages;
 
 use App\Enums\AppStatus;
 use App\Filament\Concerns\RemembersMissingUploads;
+use App\Filament\Pages\SendNotification;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\StoreReset;
@@ -63,6 +64,13 @@ class EditTenant extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // Card 8.10: staff send this client's pushes from the Push notifications page (with Advanced data).
+            Action::make('pushNotifications')
+                ->label('Push notifications')
+                ->icon('heroicon-o-bell')
+                ->color('gray')
+                ->visible(fn (): bool => TenantResource::isStaff())
+                ->url(fn (Tenant $record): string => SendNotification::getUrl(['client' => $record->id])),
             // Staff issue a fresh onboarding link when the client lost theirs or it expired.
             Action::make('onboardingLink')
                 ->label('Onboarding link')

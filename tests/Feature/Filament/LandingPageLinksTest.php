@@ -110,19 +110,17 @@ class LandingPageLinksTest extends TestCase
         DeviceToken::registerToken(tenantId: $this->tenant->id, pushToken: 'fcm-token-1');
 
         Livewire::test(SendNotification::class)
-            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Back to school', 'message' => 'New term deals', 'landing_page' => 'back-to-school', 'custom_data' => '{"campaign":"bts"}'])
+            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Back to school', 'message' => 'New term deals', 'link' => ['type' => 'landing_page', 'value' => 'back-to-school']])
             ->call('send')
             ->assertHasNoErrors();
 
-        $data = $this->fcmSent[0]['message']['data'];
-        $this->assertSame('{"type":"landing_page","value":"back-to-school"}', $data['link']);
-        $this->assertSame('bts', $data['campaign']);
+        $this->assertSame(['link' => '{"type":"landing_page","value":"back-to-school"}'], $this->fcmSent[0]['message']['data']);
 
         // Another client's page can't be picked.
         Livewire::test(SendNotification::class)
-            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Sale', 'message' => 'Now on', 'landing_page' => 'brands-sale'])
+            ->fillForm(['target' => PushAudience::ALL_DEVICES, 'title' => 'Sale', 'message' => 'Now on', 'link' => ['type' => 'landing_page', 'value' => 'brands-sale']])
             ->call('send')
-            ->assertHasErrors(['data.landing_page']);
+            ->assertHasErrors(['data.link.value']);
         $this->assertCount(1, $this->fcmSent);
     }
 }

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/push/v1/push_link.schema.json",
+  "title": "Where a push notification opens when tapped (card 8.10)",
+  "description": "The decoded value of a push's data.link (see push_data.schema.json). Either a section link (sections/v1 common link: product, collection, category, brand, url, landing_page, with the same values) or an app screen: {\"type\": \"screen\", \"value\": \"home\" | \"basket\" | \"wishlist\" | \"orders\"}. The portal offers product, collection, category, landing page, app screen and web page (url). The app opens the screen for the type in every app state (closed, background, foreground); a type or value it doesn't know, or a landing page shoppers can't open, opens Home and never crashes.",
+  "anyOf": [
+    { "$ref": "https://contracts.yottocode.com/sections/v1/common.schema.json#/$defs/link" },
+    { "$ref": "#/$defs/screen_link" }
+  ],
+  "$defs": {
+    "screen": {
+      "description": "An app screen: home (Home tab), basket (the cart), wishlist, orders (the signed-in shopper's orders screen).",
+      "type": "string",
+      "enum": ["home", "basket", "wishlist", "orders"]
+    },
+    "screen_link": {
+      "type": "object",
+      "required": ["type", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "screen" },
+        "value": { "$ref": "#/$defs/screen" }
+      }
+    }
+  }
+}
