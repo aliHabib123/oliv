@@ -19,6 +19,7 @@ class PaymentConnectionTester
         PaymentGatewayType::TAMARA,
         PaymentGatewayType::TAP,
         PaymentGatewayType::AMAZON_PAYMENT_SERVICES,
+        PaymentGatewayType::STRIPE,
     ];
 
     public static function supports(PaymentGateway $gateway): bool
@@ -47,6 +48,7 @@ class PaymentConnectionTester
                 PaymentGatewayType::TAMARA => app(TamaraService::class)->testConnection($gateway),
                 PaymentGatewayType::TAP => app(TapService::class)->testConnection($gateway),
                 PaymentGatewayType::AMAZON_PAYMENT_SERVICES => app(AmazonPaymentService::class)->testConnection($gateway),
+                PaymentGatewayType::STRIPE => app(StripeService::class)->testConnection($gateway),
             };
         } catch (ConnectionException) {
             $result = ConnectionTestResult::unreachable($type->getLabel());

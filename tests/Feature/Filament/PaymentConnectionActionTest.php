@@ -69,16 +69,16 @@ class PaymentConnectionActionTest extends TestCase
 
     public function test_providers_without_a_test_have_no_button(): void
     {
-        $stripe = PaymentGateway::create([
+        $paypal = PaymentGateway::create([
             'tenant_id' => $this->tenant->id,
-            'gateway_type' => 'stripe',
-            'config' => ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_1'],
+            'gateway_type' => 'paypal',
+            'config' => ['client_id' => 'client-1', 'client_secret' => 'secret-1'],
         ]);
         $this->actingAs($this->makeStaff());
 
-        Livewire::test(EditPaymentGateway::class, ['record' => $stripe->getRouteKey()])
+        Livewire::test(EditPaymentGateway::class, ['record' => $paypal->getRouteKey()])
             ->assertActionHidden('testConnection');
         Livewire::test(ListPaymentGateways::class)
-            ->assertActionHidden(TestAction::make('testConnection')->table($stripe));
+            ->assertActionHidden(TestAction::make('testConnection')->table($paypal));
     }
 }

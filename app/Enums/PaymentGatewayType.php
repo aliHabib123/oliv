@@ -93,21 +93,21 @@ enum PaymentGatewayType: string
                     'type' => 'text',
                     'required' => true,
                     'public' => true,
-                    'hint' => 'Your Stripe publishable key (starts with pk_)',
+                    'hint' => 'Your Stripe publishable key (pk_test_ with Test Mode on, pk_live_ with it off)',
                 ],
                 'secret_key' => [
                     'label' => 'Secret Key',
                     'type' => 'password',
                     'required' => true,
-                    'public' => false,
-                    'hint' => 'Your Stripe secret key (starts with sk_)',
+                    'public' => false, // server-side only: creates and reads the payments
+                    'hint' => 'Your Stripe secret key (sk_test_ or sk_live_), or a restricted key (rk_) with write access to PaymentIntents',
                 ],
                 'webhook_secret' => [
-                    'label' => 'Webhook Secret',
+                    'label' => 'Webhook Signing Secret',
                     'type' => 'password',
                     'required' => false,
                     'public' => false,
-                    'hint' => 'Webhook signing secret for event verification',
+                    'hint' => 'Signing secret (whsec_) of a Stripe webhook endpoint for '.rtrim((string) config('app.url'), '/').'/api/webhooks/stripe with the events payment_intent.succeeded, payment_intent.payment_failed and payment_intent.canceled. Settles payments the app could not confirm.',
                 ],
             ],
 
@@ -271,12 +271,13 @@ enum PaymentGatewayType: string
     }
 
     /**
-     * Card 6.2: providers a client can add now. Stripe, PayPal and Telr have no "Test connection",
-     * so they can't count towards Ready to publish; gateways already saved with them keep working.
+     * Card 6.2: providers a client can add now. PayPal and Telr have no "Test connection", so they
+     * can't count towards Ready to publish; gateways already saved with them keep working. Card 10.7:
+     * Stripe is addable again.
      */
     public function canBeAdded(): bool
     {
-        return ! in_array($this, [self::STRIPE, self::PAYPAL, self::TELR], true);
+        return ! in_array($this, [self::PAYPAL, self::TELR], true);
     }
 
     /** options() limited to the providers a client can add (canBeAdded()). */
@@ -382,13 +383,14 @@ enum PaymentGatewayType: string
                 ],
             ],
 
+            // Card 10.7: Apple Pay runs in Stripe's payment sheet in the app; no web domain is needed.
             self::STRIPE => [
-                'apple_pay_domain' => [
-                    'label' => 'Verified Domain',
+                'apple_pay_merchant_id' => [
+                    'label' => 'Apple Pay Merchant ID',
                     'type' => 'text',
                     'required' => true,
-                    'public' => false,
-                    'hint' => 'Domain registered in Stripe Dashboard for Apple Pay',
+                    'public' => true,
+                    'hint' => 'Your Apple merchant ID (merchant.com...), with its Apple Pay certificate created in the Stripe Dashboard',
                 ],
             ],
 

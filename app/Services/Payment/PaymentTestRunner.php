@@ -40,10 +40,10 @@ class PaymentTestRunner
 
     public const TEST_PHONE = '500000001';
 
-    /** Only sandbox gateways of a provider with a hosted page. */
+    /** Only sandbox gateways of a provider with a hosted page (Stripe has none: its payment sheet is in the app). */
     public static function supports(PaymentGateway $gateway): bool
     {
-        return $gateway->is_test_mode && PaymentConnectionTester::supports($gateway);
+        return $gateway->is_test_mode && PaymentConnectionTester::supports($gateway) && isset(self::CURRENCIES[$gateway->gateway_type]);
     }
 
     /** 10 in two-decimal currencies, 1 in three-decimal ones (KWD, BHD, OMR). */

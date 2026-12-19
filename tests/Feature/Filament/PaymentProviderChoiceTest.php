@@ -40,7 +40,6 @@ class PaymentProviderChoiceTest extends TestCase
     public static function hiddenProviders(): array
     {
         return [
-            'stripe' => ['stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_1']],
             'paypal' => ['paypal', ['client_id' => 'client-1', 'client_secret' => 'secret-1']],
             'telr' => ['telr', ['store_id' => 'store-1', 'auth_key' => 'auth-1']],
         ];
@@ -65,7 +64,7 @@ class PaymentProviderChoiceTest extends TestCase
             ->assertOk()
             ->assertFormFieldExists('gateway_type', function (Select $field): bool {
                 $this->assertSame(
-                    ['tabby' => 'Tabby', 'tamara' => 'Tamara', 'amazon_payment_services' => 'Amazon Payment Services', 'tap' => 'Tap Payments'],
+                    ['tabby' => 'Tabby', 'tamara' => 'Tamara', 'stripe' => 'Stripe', 'amazon_payment_services' => 'Amazon Payment Services', 'tap' => 'Tap Payments'],
                     $field->getOptions(),
                 );
 

@@ -46,7 +46,7 @@
                 "supports_google_pay": true,
                 "wallets": [],
                 "apple_pay_config": {
-                    "merchant_id": null,
+                    "merchant_id": "stripe.apple_pay_merchant_id",
                     "supported_networks": [
                         "visa",
                         "masterCard",

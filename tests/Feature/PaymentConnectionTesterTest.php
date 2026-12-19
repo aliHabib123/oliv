@@ -27,6 +27,8 @@ class PaymentConnectionTesterTest extends TestCase
 
     private const TAMARA_TOKEN = 'tamara-token-secret-0001';
 
+    private const STRIPE_TEST_KEY = 'sk_test_stripe_secret_0001';
+
     private const APS_CONFIG = [
         'merchant_identifier' => 'merchant123',
         'access_code' => 'aps-access-secret-0001',
@@ -279,6 +281,7 @@ class PaymentConnectionTesterTest extends TestCase
             'tamara' => ['tamara', ['api_token' => self::TAMARA_TOKEN]],
             'tap' => ['tap', ['public_key' => 'pk_test_1', 'secret_key' => self::TAP_TEST_KEY]],
             'aps' => ['amazon_payment_services', self::APS_CONFIG],
+            'stripe' => ['stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY, 'webhook_secret' => 'whsec_stripe_secret_0001']],
         ];
     }
 
@@ -308,7 +311,7 @@ class PaymentConnectionTesterTest extends TestCase
     #[DataProvider('providers')]
     public function test_no_secret_shows_in_any_answer(string $type, array $config): void
     {
-        $secrets = array_values(array_diff_key($config, array_flip(['public_key', 'merchant_identifier', 'sha_type'])));
+        $secrets = array_values(array_diff_key($config, array_flip(['public_key', 'publishable_key', 'merchant_identifier', 'sha_type'])));
         $echo = 'echo '.implode(' ', $secrets);
 
         $statuses = [200, 400, 401, 404, 500];
@@ -354,10 +357,93 @@ class PaymentConnectionTesterTest extends TestCase
     public function test_other_providers_are_not_supported(): void
     {
         Http::fake();
-        $stripe = $this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_1']);
+        $paypal = $this->gateway('paypal', ['client_id' => 'client-1', 'client_secret' => 'secret-1']);
 
-        $this->assertFalse(PaymentConnectionTester::supports($stripe));
-        $this->assertSame('Test connection is not available for Stripe yet.', $this->test($stripe)->message);
+        $this->assertFalse(PaymentConnectionTester::supports($paypal));
+        $this->assertSame('Test connection is not available for PayPal yet.', $this->test($paypal)->message);
+        Http::assertNothingSent();
+    }
+
+    public function test_stripe_ok_lists_one_payment_intent_with_the_secret_key(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['object' => 'list', 'data' => [], 'has_more' => false])]);
+
+        $gateway = $this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY, 'webhook_secret' => 'whsec_1']);
+        $result = $this->test($gateway);
+
+        $this->assertTrue($result->ok);
+        $this->assertSame('Stripe accepted the saved keys (sandbox).', $result->message);
+        $this->assertNotNull($gateway->fresh()->connection_tested_at);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => $request->method() === 'GET'
+            && $request->url() === 'https://api.stripe.com/v1/payment_intents?limit=1'
+            && $request->hasHeader('Authorization', 'Bearer '.self::STRIPE_TEST_KEY));
+    }
+
+    public function test_stripe_live_keys_pass_with_test_mode_off_and_restricted_keys_are_taken(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['object' => 'list', 'data' => []])]);
+
+        $gateway = $this->gateway('stripe', ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_live_stripe_1'], testMode: false);
+        $this->assertTrue($this->test($gateway)->ok);
+
+        $gateway->update(['is_test_mode' => true, 'config' => ['publishable_key' => 'pk_test_1', 'secret_key' => 'rk_test_stripe_1']]);
+        $this->assertTrue($this->test($gateway->fresh())->ok);
+    }
+
+    public function test_stripe_refused_key_says_so(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['error' => ['type' => 'invalid_request_error', 'message' => 'Invalid API Key provided: sk_test_****0001']], 401)]);
+
+        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY]));
+
+        $this->assertFalse($result->ok);
+        $this->assertSame('Stripe refused the secret key. Check it was copied in full and that it is for the sandbox account: Test Mode is on.', $result->message);
+    }
+
+    public function test_stripe_restricted_key_without_payment_access_says_what_to_grant(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['error' => ['type' => 'invalid_request_error', 'code' => 'secret_key_required']], 403)]);
+
+        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => 'rk_test_stripe_1']));
+
+        $this->assertFalse($result->ok);
+        $this->assertStringContainsString('write access to PaymentIntents', $result->message);
+    }
+
+    public function test_stripe_error_text_is_shown(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['error' => ['message' => 'Your account cannot currently make live charges.']], 400)]);
+
+        $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY]));
+
+        $this->assertSame('Stripe answered with an error (HTTP 400): Your account cannot currently make live charges.', $result->message);
+    }
+
+    /** @return array<string, array{bool, array<string, string>, string}> */
+    public static function stripeKeysRefusedWithoutACall(): array
+    {
+        return [
+            'live secret, test mode on' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_live_stripe_1'], 'Test Mode is on, but the secret key is a live Stripe key'],
+            'test secret, test mode off' => [false, ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_test_stripe_1'], 'Test Mode is off, but the secret key is a sandbox Stripe key (sk_test_)'],
+            'test publishable, test mode off' => [false, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_live_stripe_1'], 'Test Mode is off, but the publishable key is a sandbox Stripe key (pk_test_)'],
+            'live publishable, test mode on' => [true, ['publishable_key' => 'pk_live_1', 'secret_key' => 'sk_test_stripe_1'], 'Test Mode is on, but the publishable key is a live Stripe key'],
+            'publishable key as the secret' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'pk_test_2'], 'The secret key is not a Stripe secret key'],
+            'webhook secret of another kind' => [true, ['publishable_key' => 'pk_test_1', 'secret_key' => 'sk_test_stripe_1', 'webhook_secret' => 'sk_test_stripe_1'], 'The webhook signing secret is not a Stripe one'],
+        ];
+    }
+
+    #[DataProvider('stripeKeysRefusedWithoutACall')]
+    public function test_stripe_keys_for_the_wrong_mode_or_field_are_refused_without_a_call(bool $testMode, array $config, string $message): void
+    {
+        Http::fake();
+
+        $gateway = $this->gateway('stripe', $config, testMode: $testMode);
+        $result = $this->test($gateway);
+
+        $this->assertFalse($result->ok);
+        $this->assertStringContainsString($message, $result->message);
+        $this->assertNull($gateway->fresh()->connection_tested_at);
         Http::assertNothingSent();
     }
 }
