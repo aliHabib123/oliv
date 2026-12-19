@@ -137,7 +137,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 10.7 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ade8c3e, 98757ae, ea3ee36; app b978b2c). QA PASS + follow-ups (expired session, amount errors, webhook secret required, Stripe guide). PaymentIntent initialize, verify, webhook, reconciler. 🔑 Real Stripe test-mode payment; register the webhook per client. |
 | 10.8 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ea78e84, 2910d3b, 6a34782, c18be10, 137b9f7; app 2b38a9a, 7d3109d, 83602b2, 029f0ff). Three QA rounds → PASS. PayPal Orders v2, raw-body webhook verify, switch method after cancel, signed return pages, payment_pending waiting_for. 🔑 Confirm PayPal currency list; one real sandbox webhook; register webhook per client. |
 | M10.1 | Mobile | merged | main | yottocode-app | On main (20 Dec; 3cbb717, c4bd463). QA PASS + follow-ups. Stripe Payment Sheet with Apple/Google Pay, confirm, all error codes; Android FlutterFragmentActivity + AppCompat themes. 🔑 Android build + splash + other payment flows on a device; Apple Pay entitlement per client; 3DS return. |
-| M10.2 | Mobile | in-progress | main | yottocode-app | 155aace; QA PASS; follow-up: already-paid answer on every method. 🔑 Device checks in card-notes/M10.2.md; shared deep-link scheme decision. |
+| M10.2 | Mobile | merged | main | yottocode-app | On main (20 Dec; 155aace, 9dfd1a0, 0d5560f, 499ccaf, 3c8db25, c34d5bb). QA PASS after 3 rounds: PayPal approval in a secure browser; an earlier unclear payment is always asked before a new charge. 🔑 Device checks in card-notes/M10.2.md; shared deep-link scheme decision. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
@@ -470,3 +470,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-20 03:00 · 10.5 · staff Apps page, tiles, stuck bell; QA PASS + follow-ups → merged · 93fa0b1, 6793c41
 2026-12-20 03:30 · 10.6 · Messages and information requests; QA FAIL → fixed → PASS → merged · ee066d8, 4ce9ef0, 3d714c1
 2026-12-20 04:00 · 10.8 · PayPal for shoppers on the server; QA FAIL x2 → fixed → PASS → merged · ea78e84 … 137b9f7
+2026-12-20 04:30 · M10.2 · PayPal in the app + no second charge after an unclear payment; QA FAIL x2 → fixed → PASS → merged · 155aace … c34d5bb
