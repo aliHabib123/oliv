@@ -278,8 +278,9 @@ class HomeSchedulingTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'data-schedule="scheduled"'));
         $this->assertSame(1, substr_count($html, 'data-schedule="ended"'));
-        $this->assertMatchesRegularExpression('/Gift guide\s*<span class="yc-schedule-badge" data-schedule="scheduled">Scheduled<\/span>/', $html);
-        $this->assertMatchesRegularExpression('/Old sale\s*<span class="yc-schedule-badge" data-schedule="ended">Ended<\/span>/', $html);
+        // Card 8.8: the badge follows the row's name and summary.
+        $this->assertMatchesRegularExpression('/Gift guide<\/span><\/span>\s*<span class="yc-schedule-badge" data-schedule="scheduled">Scheduled<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/Old sale<\/span><\/span>\s*<span class="yc-schedule-badge" data-schedule="ended">Ended<\/span>/', $html);
     }
 
     // ---------- Preview ----------

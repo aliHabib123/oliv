@@ -15,11 +15,31 @@
                 data-preview-locale="{{ $preview['locale'] }}"
                 style="{{ $preview['style'] }}"
             >
-                @forelse ($preview['sections'] as $section)
-                    @include('livewire.partials.preview-section', ['section' => $section, 'index' => $loop->index, 'preview' => $preview])
-                @empty
-                    <p class="yc-app-empty" dir="ltr" lang="en">No sections yet. Add one to see it here.</p>
-                @endforelse
+                @if ($header)
+                    {{-- Card 8.8: the whole Home as the app draws it (the Branding phone's header and tab bar, card 8.6). --}}
+                    @php
+                        $w = $header['words'];
+                        $parts = $header['parts'];
+                        $part = fn (?string $key): string => '';
+                    @endphp
+                    <div class="yc-home-view" data-yc-home-view>
+                        @include('components.branding-preview.home-header', ['preview' => $header])
+
+                        @forelse ($preview['sections'] as $section)
+                            @include('livewire.partials.preview-section', ['section' => $section, 'index' => $loop->index, 'preview' => $preview])
+                        @empty
+                            <p class="yc-app-empty" dir="ltr" lang="en">No sections yet. Add one to see it here.</p>
+                        @endforelse
+
+                        @include('components.branding-preview.tab-bar', ['preview' => $header, 'selected' => 'home'])
+                    </div>
+                @else
+                    @forelse ($preview['sections'] as $section)
+                        @include('livewire.partials.preview-section', ['section' => $section, 'index' => $loop->index, 'preview' => $preview])
+                    @empty
+                        <p class="yc-app-empty" dir="ltr" lang="en">No sections yet. Add one to see it here.</p>
+                    @endforelse
+                @endif
         </x-phone-frame>
     @endif
 

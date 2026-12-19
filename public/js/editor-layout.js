@@ -398,6 +398,36 @@
         }
     });
 
+    // Card 8.8: opening a section's row (a click on its header) scrolls the phone to that section.
+    document.addEventListener('click', function (event) {
+        var header = event.target instanceof Element ? event.target.closest('[data-yc-editor] .yc-editor-form .fi-fo-builder-item-header') : null;
+        var item = header ? header.closest(ITEM) : null;
+
+        if (item) {
+            window.setTimeout(function () {
+                highlight(partOf(item));
+            }, 80);
+        }
+    });
+
+    // Card 8.8: a section added from the gallery (HomeScreen::addSection()) opens in place, comes into view
+    // and the phone scrolls to it, once Livewire has drawn it.
+    window.addEventListener('yc-section-added', function (event) {
+        var key = event.detail && event.detail.key;
+
+        window.setTimeout(function () {
+            var item = key ? document.querySelector('[data-yc-editor] .fi-fo-builder-item[x-sortable-item="' + escapeKey(key) + '"]') : null;
+
+            if (!item) {
+                return;
+            }
+
+            openItem(item);
+            highlight(partOf(item));
+            item.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 150);
+    });
+
     // ---------- 4. Preview sheet on small screens ----------
 
     var opener = null;

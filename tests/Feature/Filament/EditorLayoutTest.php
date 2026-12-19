@@ -332,10 +332,10 @@ class EditorLayoutTest extends TestCase
     {
         $this->signIn();
 
-        // Home: the first section open, the rest closed.
+        // Home (card 8.8): every section is a compact row; a row opens its fields in place.
         $html = Livewire::test(HomeScreen::class)->html();
         preg_match_all('/isCollapsed:\s+(true|false)\s*,\s*\}"[^>]*class="fi-fo-builder-item /', $html, $home);
-        $this->assertSame(['false', 'true'], $home[1]);
+        $this->assertSame(['true', 'true'], $home[1]);
 
         // Welcome screens: slide 1 open, slides 2 and 3 closed.
         $this->assertSame(

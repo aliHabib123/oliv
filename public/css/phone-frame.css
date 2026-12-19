@@ -2759,7 +2759,8 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
 
 /* Card 8.7: the Top-level categories phone (onboarding/preview/categories.blade.php): one column like the
    Branding phone's Home view; the category tabs row can be hidden (one Home screen for everyone). */
-.yc-categories-view {
+.yc-categories-view,
+.yc-home-view {
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;

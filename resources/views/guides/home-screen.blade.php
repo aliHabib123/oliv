@@ -13,10 +13,11 @@
 
 <h2 id="sections">Sections</h2>
 <ol>
-    <li>Add a section from the list. It only shows the kinds of sections your app’s design can use.</li>
-    <li>Fill in the section: pictures, titles, and the products or collection it shows.</li>
-    <li>Drag sections to change their order. Hide a section to keep it without showing it.</li>
-    <li>The phone preview next to the editor shows how your Home screen will look.</li>
+    <li>Your sections are listed as rows: what each one is and a line on what it shows. Click a row to open its fields right there.</li>
+    <li>Press <strong>Add section</strong> to pick a new one from the gallery: banners, products, categories and text. It only shows the kinds of sections your app’s design can use.</li>
+    <li>Drag a row by its handle to change the order. The eye hides a section from shoppers without deleting it.</li>
+    <li>The phone next to the editor shows your whole Home as the app draws it, and moves to the section you are editing. <strong>Preview at</strong> under the phone shows it at a later date, for scheduled sections.</li>
+    <li>A Home screen with no sections offers <strong>Start from template</strong> or <strong>Add your first section</strong>.</li>
 </ol>
 <x-guide.screenshot label="The section editor with the phone preview" />
 

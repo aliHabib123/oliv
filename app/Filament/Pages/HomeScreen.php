@@ -22,6 +22,7 @@ use App\Services\Home\HomeTabPublisher;
 use App\Services\Home\InvalidSectionsException;
 use App\Services\Home\LegacyBlockConverter;
 use App\Services\Home\SectionValidator;
+use App\Services\Home\StarterHome;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -397,7 +398,24 @@ class HomeScreen extends Page
     {
         $this->previewSections = $this->toSections($this->previewState($this->data['sections'] ?? []));
 
-        $this->dispatch(HomeScreenPreview::EVENT, sections: $this->previewSections);
+        $this->dispatch(HomeScreenPreview::EVENT, sections: $this->previewSections, tabs: $this->previewTabs());
+    }
+
+    /**
+     * Card 8.8: the tabs the phone draws under the Home header: the top-level categories with the open one
+     * selected, for a Home screen per top-level category; none for one Home.
+     *
+     * @return array{titles: list<string>, selected: int}
+     */
+    public function previewTabs(): array
+    {
+        if (! $this->showsTabs()) {
+            return ['titles' => [], 'selected' => 0];
+        }
+
+        $selected = array_search($this->activeTab, $this->categoryHandles(), true);
+
+        return ['titles' => array_column($this->categories, 'title'), 'selected' => $selected === false ? 0 : $selected];
     }
 
     public function updated(string $name): void
@@ -421,34 +439,186 @@ class HomeScreen extends Page
         $theme = $this->theme();
 
         return $schema->schema([
+            // Card 8.8: the sections as compact rows (icon, name, one-line summary, visibility eye, drag
+            // handle); a row opens its fields in place. Sections are added from the gallery (addSection).
             Forms\Components\Builder::make('sections')
                 ->label('Sections')
                 ->hiddenLabel()
                 ->blocks($theme ? (new HomeSectionBlocks($theme, $tenant))->blocks() : [])
-                ->addActionLabel('Add section')
-                ->blockPickerColumns(2)
+                ->blockIcons()
+                ->addable(false)
                 ->reorderableWithDragAndDrop()
-                ->reorderableWithButtons()
+                ->reorderableWithButtons(false)
                 ->cloneable(false)
                 ->collapsible()
-                ->collapsed(EditorLayout::onlyFirstItemOpen())
+                ->collapsed()
                 ->blockNumbers(false)
+                ->extraItemActions([$this->toggleSectionVisibleAction()])
+                ->extraAttributes(['class' => 'yc-section-list'])
                 ->live()
                 ->afterStateUpdated(fn () => $this->refreshPreview())
-                ->collapseAllAction(
-                    fn (Action $action) => $action
-                        ->label('')
-                        ->icon('heroicon-o-chevron-up')
-                        ->tooltip('Collapse all sections')
-                )
-                ->expandAllAction(
-                    fn (Action $action) => $action
-                        ->label('')
-                        ->icon('heroicon-o-chevron-down')
-                        ->tooltip('Expand all sections')
-                )
+                ->collapseAllAction(fn (Action $action) => $action->hidden())
+                ->expandAllAction(fn (Action $action) => $action->hidden())
                 ->columnSpanFull(),
         ]);
+    }
+
+    /** The eye in a section's row: hides it from shoppers (kept in the list) or shows it again. */
+    protected function toggleSectionVisibleAction(): Action
+    {
+        $visible = fn (array $arguments, Forms\Components\Builder $component): bool => ($component->getRawState()[$arguments['item'] ?? '']['data']['visible'] ?? true) !== false;
+
+        return Action::make('toggleVisible')
+            ->label(fn (array $arguments, Forms\Components\Builder $component): string => $visible($arguments, $component) ? 'Hide from shoppers' : 'Show to shoppers')
+            ->icon(fn (array $arguments, Forms\Components\Builder $component): string => $visible($arguments, $component) ? 'heroicon-o-eye' : 'heroicon-o-eye-slash')
+            ->iconButton()
+            ->color('gray')
+            ->extraAttributes(['data-section-eye' => ''])
+            ->action(function (array $arguments, Forms\Components\Builder $component) use ($visible): void {
+                $items = $component->getRawState();
+                $key = $arguments['item'] ?? null;
+
+                if (! is_string($key) || ! isset($items[$key])) {
+                    return;
+                }
+
+                $items[$key]['data']['visible'] = ! $visible($arguments, $component);
+                $component->rawState($items);
+                $component->callAfterStateUpdated();
+            });
+    }
+
+    /**
+     * Card 8.8: "Add section" opens a gallery of the section types the client's theme allows, grouped, each
+     * with a small picture; picking one adds it at the end of the list, open, and the phone scrolls to it.
+     */
+    public function addSectionAction(): Action
+    {
+        return Action::make('addSection')
+            ->modalHeading('Add a section')
+            ->modalDescription('It goes at the end of the list; drag it where you want it.')
+            ->modalWidth('4xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalContent(fn () => view('filament.pages.home-screen.section-gallery', ['groups' => $this->sectionGallery()]))
+            ->action(fn (array $arguments) => $this->addSection(is_string($arguments['type'] ?? null) ? $arguments['type'] : ''));
+    }
+
+    /**
+     * The gallery: the theme's section types in groups, each marked when the Home already has as many as
+     * the theme allows.
+     *
+     * @return list<array{label: string, types: list<array{type: string, name: string, text: string, available: bool}>}>
+     */
+    public function sectionGallery(): array
+    {
+        $builder = $this->sectionsBuilder();
+        $allowed = array_map(fn ($block) => $block->getName(), $builder?->getBlocks() ?? []);
+        $available = $this->addableTypes();
+        $groups = [];
+
+        foreach (HomeSectionBlocks::GALLERY as $label => $types) {
+            $items = [];
+
+            foreach ($types as $type => $text) {
+                if (in_array($type, $allowed, true)) {
+                    $items[] = ['type' => $type, 'name' => SectionValidator::typeLabel($type), 'text' => $text, 'available' => in_array($type, $available, true)];
+                }
+            }
+
+            if ($items !== []) {
+                $groups[] = ['label' => $label, 'types' => $items];
+            }
+        }
+
+        return $groups;
+    }
+
+    /** @return list<string> section types that can be added now: allowed by the theme and under its cap */
+    protected function addableTypes(): array
+    {
+        return array_values(array_map(fn ($block) => $block->getName(), $this->sectionsBuilder()?->getBlockPickerBlocks() ?? []));
+    }
+
+    /**
+     * Adds a section of this type at the end of the open Home or tab (starting a tab that isn't started),
+     * open in place. Only types the theme allows and has room for.
+     */
+    public function addSection(string $type): void
+    {
+        if ($this->activeTab !== null && $this->selectedTabId === null) {
+            $this->startEmpty();
+        }
+
+        $builder = $this->sectionsBuilder();
+
+        if ($builder === null || ! in_array($type, $this->addableTypes(), true)) {
+            Notification::make()->danger()->title('Couldn’t add that section')
+                ->body('Your app’s design doesn’t include it, or your Home already has as many as it allows.')->send();
+
+            return;
+        }
+
+        $key = $builder->generateUuid();
+        $items = $builder->getRawState() ?? [];
+        $items[$key] = ['type' => $type, 'data' => []];
+
+        $builder->rawState($items);
+        $builder->getChildSchema($key)->fill();
+        // The new section renders open; the others keep their state in the browser.
+        $builder->collapsed(false, shouldMakeComponentCollapsible: false);
+        $builder->callAfterStateUpdated();
+
+        $this->dispatch('yc-section-added', key: $key);
+    }
+
+    /** "Start from template" in the empty state: the client's template for the Home, or drawn for the open category. */
+    public function startFromTemplate(): void
+    {
+        $tenant = $this->resolveTenant();
+        $starter = app(StarterHome::class);
+        $category = $this->activeTab === null ? null : $this->category($this->activeTab);
+        $sections = $category !== null ? $starter->forCategory($tenant, $category) : $starter->templateFor($tenant)?->startingSections($tenant);
+
+        if ($sections === null || $sections === []) {
+            $this->notifyFailure('There is no template for your industry yet.');
+
+            return;
+        }
+
+        $this->fillActiveTab($sections);
+
+        Notification::make()->success()->title('Template applied')
+            ->body("{$this->activeTabTitle()} now starts from your template, as a draft. Shoppers see it once you publish.")
+            ->send();
+    }
+
+    protected function sectionsBuilder(): ?Forms\Components\Builder
+    {
+        return collect($this->form->getFlatFields(withHidden: true))->first(fn ($field) => $field instanceof Forms\Components\Builder);
+    }
+
+    /**
+     * What the list area shows under the sections: the empty state (no sections yet) or the Add section
+     * button.
+     *
+     * @return array<string, mixed>
+     */
+    protected function emptyStateData(): array
+    {
+        $tenant = $this->resolveTenant();
+        $template = app(StarterHome::class)->templateFor($tenant);
+        $tabs = $this->tabsViewData();
+
+        return [
+            'empty' => ($this->data['sections'] ?? []) === [] || ! $this->editorShown(),
+            'title' => $this->activeTab === null ? 'your Home screen' : 'the '.$this->activeTabTitle().' Home screen',
+            'template' => $template?->name,
+            'canAdd' => $this->addableTypes() !== [] || ! $this->editorShown(),
+            'copySources' => $tabs['copySources'],
+            'presets' => $tabs['presets'],
+            'notStarted' => ! $this->editorShown(),
+        ];
     }
 
     public function content(Schema $schema): Schema
@@ -459,7 +629,7 @@ class HomeScreen extends Page
                 ViewComponent::make('filament.pages.home-screen.tabs')
                     ->key('home-tabs-alone')
                     ->visible(fn (): bool => ! $this->editorShown())
-                    ->viewData(fn (): array => $this->tabsViewData()),
+                    ->viewData(fn (): array => [...$this->tabsViewData(), 'emptyState' => $this->emptyStateData()]),
 
                 // Card 8.5: the shared editor layout, the section list on the left and the phone on the right.
                 EditorLayout::make(
@@ -476,11 +646,15 @@ class HomeScreen extends Page
                                 'name' => $this->showsTabs() ? 'this tab' : 'your Home screen',
                             ]),
                         $this->getFormContentComponent(),
+                        // Card 8.8: the empty state, or Add section under the list.
+                        ViewComponent::make('filament.pages.home-screen.section-adder')
+                            ->key('home-section-adder')
+                            ->viewData(fn (): array => $this->emptyStateData()),
                     ],
                     preview: [
                         LivewireComponent::make(HomeScreenPreview::class)
                             ->key('home-screen-preview')
-                            ->data(fn (): array => ['sections' => $this->previewSections]),
+                            ->data(fn (): array => ['sections' => $this->previewSections, 'tabs' => $this->previewTabs()]),
                     ],
                 )
                     ->visible(fn (): bool => $this->editorShown()),

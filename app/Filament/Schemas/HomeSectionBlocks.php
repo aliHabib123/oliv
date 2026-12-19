@@ -52,6 +52,30 @@ class HomeSectionBlocks
         'banner_grid' => 'heroicon-o-squares-plus',
     ];
 
+    /**
+     * Card 8.8: the "Add section" gallery, in groups, with a line on what each type is for. Only the types the
+     * client's theme allows are shown (HomeScreen::sectionGallery()); pictures: section-thumb.blade.php.
+     */
+    public const GALLERY = [
+        'Banners' => [
+            'hero' => 'Big pictures at the top that slide, each with a button.',
+            'promo_banner' => 'One wide picture with a title and a link.',
+            'banner_pair' => 'Two pictures side by side.',
+            'banner_grid' => 'Pictures in rows of one, two or three.',
+            'tile_rail' => 'A row of tall pictures shoppers scroll sideways.',
+        ],
+        'Products' => [
+            'product_rail' => 'A row of products: your newest, a collection or your own picks.',
+        ],
+        'Categories' => [
+            'shop_by_category' => 'Tiles that open your categories.',
+            'shop_by_brand' => 'Logos that open your brands.',
+        ],
+        'Text' => [
+            'announcement_bar' => 'A short line at the very top, like free delivery.',
+        ],
+    ];
+
     /** Theme image ratio each section type's images are shown at. */
     public const RATIOS = [
         'hero' => 'hero',
@@ -600,20 +624,29 @@ class HomeSectionBlocks
     /**
      * @param  array<string, mixed>|null  $state
      */
+    /**
+     * Card 8.8: a section's row in the list: its name, a one-line summary of what it shows, "Hidden" when it
+     * is hidden, and its schedule. Drawn in the builder item's header (icon, drag handle and the visibility
+     * eye come from the builder; styles .yc-section-row* in the admin theme).
+     */
     private function blockLabel(string $type, ?array $state): Htmlable
     {
-        $label = SectionValidator::typeLabel($type);
-        $title = $this->pick($state['props']['title'] ?? null);
+        $hidden = is_array($state) && ($state['visible'] ?? true) === false;
+        $summary = $this->summary($type, is_array($state['props'] ?? null) ? $state['props'] : []);
 
-        if (is_string($title) && trim($title) !== '') {
-            $label .= ' · '.Str::limit(trim($title), 40);
+        $html = '<span class="yc-section-row" data-section-row="'.e($type).'"'.($hidden ? ' data-hidden' : '').'>'
+            .'<span class="yc-section-row-name">'.e(SectionValidator::typeLabel($type)).'</span>';
+
+        if ($summary !== '') {
+            $html .= '<span class="yc-section-row-summary">'.e($summary).'</span>';
         }
 
-        if (is_array($state) && ($state['visible'] ?? true) === false) {
-            $label .= ' (hidden)';
+        $html .= '</span>';
+
+        if ($hidden) {
+            $html .= ' <span class="yc-section-row-hidden">Hidden</span>';
         }
 
-        $html = e($label);
         $status = self::scheduleStatus(is_array($state['schedule'] ?? null) ? $state['schedule'] : null, $this->tenant->timezoneName());
 
         if ($status !== null) {
@@ -621,6 +654,47 @@ class HomeSectionBlocks
         }
 
         return new HtmlString($html);
+    }
+
+    /**
+     * One line saying what a section shows: its title, then what fills it ("Newest products", "3 slides").
+     *
+     * @param  array<string, mixed>  $props
+     */
+    public function summary(string $type, array $props): string
+    {
+        $count = fn (mixed $list): int => is_array($list) ? count($list) : 0;
+        $plural = fn (int $n, string $word): string => $n.' '.Str::plural($word, $n);
+        $source = is_array($props['source'] ?? null) ? ($props['source']['type'] ?? null) : null;
+
+        $detail = match ($type) {
+            'announcement_bar' => $this->pick(collect($props['messages'] ?? [])->first()['text'] ?? null) ?? '',
+            'hero' => $plural($count($props['slides'] ?? null), 'slide'),
+            'product_rail' => match ($source) {
+                'newest' => 'Newest products',
+                'collection' => 'Products from a collection',
+                'category' => 'Products from a category',
+                'brand' => 'Products from a brand',
+                'manual' => $plural($count($props['source']['product_ids'] ?? null), 'product'),
+                default => '',
+            },
+            'shop_by_category' => match ($source) {
+                'menu' => 'Your store’s categories',
+                'mixed' => 'Your picks, then your store’s categories',
+                default => $plural($count($props['items'] ?? null), 'category'),
+            },
+            'shop_by_brand' => $source === 'brands' ? 'Your brands' : $plural($count($props['items'] ?? null), 'brand'),
+            'promo_banner' => $this->pick($props['text'] ?? null) ?? '',
+            'banner_pair' => $plural($count($props['items'] ?? null), 'banner'),
+            'banner_grid' => $plural(collect($props['rows'] ?? [])->sum(fn (mixed $row): int => $count(is_array($row) ? ($row['items'] ?? null) : null)), 'banner'),
+            'tile_rail' => $plural($count($props['items'] ?? null), 'tile'),
+            default => '',
+        };
+
+        $title = $this->pick($props['title'] ?? null);
+        $parts = array_filter([is_string($title) ? trim($title) : '', trim((string) $detail)], fn (string $part): bool => $part !== '');
+
+        return Str::limit(implode(' · ', array_unique($parts)), 70);
     }
 
     private function lookup(): CatalogLookup

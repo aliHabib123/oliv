@@ -1,6 +1,6 @@
 {{--
     Card 8.8: the Home layout line (with "Change", which opens the switch dialog), the tab bar when the
-    client has a Home screen for each top-level category, and the setup panel of a tab not started yet.
+    client has a Home screen for each top-level category, and the empty state of a tab not started yet.
     Data comes from ManagesHomeTabs::tabsViewData(). Styles: resources/css/filament/admin/theme.css (.yc-home-layout*).
 --}}
 @php
@@ -74,69 +74,8 @@
         </x-filament::tabs>
     @endif
 
-    @if (! $activeIsSetUp)
-        <x-filament::section>
-            <x-slot name="heading">Start the {{ $activeTitle }} Home screen</x-slot>
-            <x-slot name="description">Start from a template made for your industry, copy another Home screen, or start empty. You can change every section afterwards.</x-slot>
-
-            <div class="flex flex-col gap-6">
-                <div class="flex flex-col gap-3">
-                    <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Templates</h3>
-
-                    @forelse ($presets as $preset)
-                        @if ($loop->first)
-                            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                        @endif
-
-                        <div class="flex flex-col overflow-hidden rounded-xl ring-1 ring-gray-950/10 dark:ring-white/10" wire:key="preset-{{ $preset->id }}">
-                            @if ($preset->preview_image)
-                                <img src="{{ \App\Support\StoredImage::url($preset->preview_image) }}" alt="" class="aspect-video w-full object-cover" />
-                            @else
-                                <div class="flex aspect-video w-full items-center justify-center bg-gray-100 text-xs text-gray-500 dark:bg-white/5 dark:text-gray-400">No picture</div>
-                            @endif
-
-                            <div class="flex items-center justify-between gap-2 p-3">
-                                <span class="truncate text-sm font-medium text-gray-950 dark:text-white">{{ $preset->name }}</span>
-
-                                <div class="flex shrink-0 gap-2">
-                                    <x-filament::button size="xs" color="gray" wire:click="previewPreset({{ $preset->id }})">Preview</x-filament::button>
-                                    <x-filament::button size="xs" wire:click="startFromPreset({{ $preset->id }})">Use</x-filament::button>
-                                </div>
-                            </div>
-                        </div>
-
-                        @if ($loop->last)
-                            </div>
-                        @endif
-                    @empty
-                        <p class="text-sm text-gray-500 dark:text-gray-400">There are no templates for your industry yet.</p>
-                    @endforelse
-                </div>
-
-                @if (count($copySources))
-                    <div class="flex flex-col gap-3">
-                        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Copy another Home screen</h3>
-
-                        <div class="flex flex-wrap gap-2">
-                            @foreach ($copySources as $source)
-                                <x-filament::button.group wire:key="copy-{{ $source['id'] }}">
-                                    <x-filament::button size="sm" color="gray" wire:click="previewTab({{ $source['id'] }})" icon="heroicon-o-eye" :tooltip="'Preview ' . $source['title']">
-                                        <span class="sr-only">Preview</span>
-                                    </x-filament::button>
-                                    <x-filament::button size="sm" color="gray" wire:click="copyFromTab({{ $source['id'] }})">
-                                        Copy {{ $source['title'] }}
-                                    </x-filament::button>
-                                </x-filament::button.group>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                <div>
-                    <x-filament::button size="sm" color="gray" icon="heroicon-o-plus" wire:click="startEmpty">Start empty</x-filament::button>
-                </div>
-            </div>
-        </x-filament::section>
+    @if (! $activeIsSetUp && isset($emptyState))
+        @include('filament.pages.home-screen.empty-state', $emptyState)
     @endif
 
     @if ($previewOpen)

@@ -139,7 +139,7 @@ class HomeScreenEditorTest extends TestCase
     {
         $this->get('/admin/home-screen')
             ->assertOk()
-            ->assertSee(['Add section', 'Announcement bar', 'Hero banner', 'Product row · Picks', 'every kind of section your app can use'])->assertDontSee(['Fashion', 'Grocery']);
+            ->assertSee(['Add section', 'Announcement bar', 'Hero banner', 'Product row', 'Picks · 2 products', 'every kind of section your app can use'])->assertDontSee(['Fashion', 'Grocery']);
     }
 
     public function test_staff_are_sent_to_the_clients_list(): void

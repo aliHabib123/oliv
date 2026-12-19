@@ -2,7 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Enums\HomeLayoutMode;
+use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Models\Theme;
+use App\Services\Branding\BrandingPreview;
 use App\Services\Home\HomePreview;
 use App\Services\Home\SectionValidator;
 use App\Support\ClientTime;
@@ -44,17 +48,27 @@ class HomeScreenPreview extends Component
     #[Locked]
     public bool $followsEditor = true;
 
+    /**
+     * Card 8.8: the top-level categories drawn as the app's tabs under the Home header (titles, and which one
+     * is open), for a Home screen per top-level category; empty for one Home.
+     *
+     * @var array{titles: list<string>, selected: int}
+     */
+    public array $tabs = ['titles' => [], 'selected' => 0];
+
     #[On(self::EVENT)]
-    public function updateSections(array $sections = []): void
+    public function updateSections(array $sections = [], array $tabs = []): void
     {
         if ($this->followsEditor) {
             $this->sections = self::limit($sections);
+            $this->tabs = self::tabs($tabs);
         }
     }
 
-    public function mount(array $sections = [], bool $followsEditor = true): void
+    public function mount(array $sections = [], bool $followsEditor = true, array $tabs = []): void
     {
         $this->sections = self::limit($sections);
+        $this->tabs = self::tabs($tabs);
         $this->followsEditor = $followsEditor;
         $this->locale = ($tenant = $this->tenant()) ? $tenant->defaultLanguage() : $this->locale;
     }
@@ -78,6 +92,18 @@ class HomeScreenPreview extends Component
             $sections,
             fn ($section) => is_array($section) && is_string($section['type'] ?? null) && isset(SectionValidator::TYPE_LABELS[$section['type']]),
         )), 0, self::MAX_SECTIONS);
+    }
+
+    /**
+     * Tab titles as strings only (the event payload comes from the browser).
+     *
+     * @return array{titles: list<string>, selected: int}
+     */
+    public static function tabs(array $tabs): array
+    {
+        $titles = array_values(array_filter(is_array($tabs['titles'] ?? null) ? $tabs['titles'] : [], 'is_string'));
+
+        return ['titles' => array_slice($titles, 0, 20), 'selected' => min(max(0, (int) ($tabs['selected'] ?? 0)), max(0, count($titles) - 1))];
     }
 
     public function setLocale(string $locale): void
@@ -107,14 +133,33 @@ class HomeScreenPreview extends Component
         }
     }
 
+    /** @return array<string, mixed> BrandingPreview::homeHeader() with the open tab */
+    private function header(Tenant $tenant, string $locale): array
+    {
+        $theme = $tenant->theme ?? Theme::default();
+        $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config');
+        $titles = $this->tabs['titles'];
+        $layout = $titles === [] ? HomeLayoutMode::Single : HomeLayoutMode::PerCategory;
+
+        return [
+            ...BrandingPreview::homeHeader($tenant, $theme, $locale, is_array($config) ? $config : [], array_map(fn (string $title): array => ['id' => null, 'title' => $title], $titles), $layout),
+            'selected_tab' => $this->tabs['selected'],
+        ];
+    }
+
     public function render(): View
     {
         $tenant = $this->tenant();
         $timezone = $tenant?->timezoneName() ?? Tenant::DEFAULT_TIMEZONE;
         $at = self::previewMoment($this->previewAt, $timezone);
 
+        $preview = $tenant ? app(HomePreview::class)->build($tenant, $this->sections, $this->locale, $at) : null;
+
         return view('livewire.home-screen-preview', [
-            'preview' => $tenant ? app(HomePreview::class)->build($tenant, $this->sections, $this->locale, $at) : null,
+            'preview' => $preview,
+            // Card 8.8: in the editor, the whole Home as the app draws it: its header (with the tabs for a Home
+            // per top-level category) and tab bar around the sections, as on the Branding phone (8.6).
+            'header' => $tenant && $preview && $this->followsEditor ? $this->header($tenant, $preview['locale']) : null,
             'languages' => $tenant?->contentLanguages() ?? [],
             'previewingLater' => $at !== null,
             'previewAtLabel' => $at !== null ? ClientTime::format($at, $timezone) : null,
