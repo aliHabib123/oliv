@@ -1040,25 +1040,72 @@
  * Portal-only preview overrides (landing page, welcome screens, muted sections and notes). They sit after the
  * base .yc-app-* rules above so one file, one cascade, decides how every preview looks (card 6.11).
  */
-/* Phone preview: app bar, banner, chips and the product grid under the sections. */
+/*
+ * Card 8.9: the landing page as the app draws it (landing_page_screen.dart): no gap between the parts (each
+ * part has its own spacing), the pinned app bar, the banner, the sections, the chip rows and the grid.
+ */
+.yc-phone-screen.yc-landing {
+    gap: 0;
+}
+
+/* App bar: back arrow and the title centred (titleMedium: body + 2, heading weight) on the background. */
 .yc-landing-appbar {
-    display: flex;
+    position: sticky;
+    top: 54px;
+    z-index: 2;
+    display: grid;
+    flex: none;
+    grid-template-columns: 56px 1fr 56px;
     align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    margin-top: -0.75rem;
-    padding-inline: var(--yc-app-space-md, 16px);
+    height: 56px;
+    background-color: var(--yc-app-background);
+    color: var(--yc-app-text-primary);
+}
+
+.yc-landing-back {
+    justify-self: center;
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
 }
 
 .yc-landing-appbar-title {
     overflow: hidden;
+    font-size: calc(var(--yc-app-body-size, 14px) + 2px);
+    font-weight: var(--yc-app-weight-heading, 600);
+    text-align: center;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
+/* Grocery: the dark title bar, the title next to the back arrow. */
+.yc-landing-grocery .yc-landing-appbar {
+    grid-template-columns: 56px 1fr;
+    background-color: var(--yc-app-app-bar, var(--yc-app-primary));
+    color: var(--yc-app-on-app-bar, var(--yc-app-on-primary));
+
+    & .yc-landing-appbar-title {
+        font-size: var(--yc-app-title-size, 18px);
+        text-align: start;
+    }
+}
+
+/* Banner: edge to edge (Grocery: a rounded card inside the gutter), text centred under it (Grocery: start). */
 .yc-landing-banner {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+
     & .yc-app-media {
         border-radius: 0;
+    }
+}
+
+.yc-landing-grocery .yc-landing-banner {
+    padding: var(--yc-app-space-sm, 8px) var(--yc-app-space-md, 16px) 0;
+
+    & .yc-app-media {
+        border-radius: var(--yc-app-radius-lg);
     }
 }
 
@@ -1066,90 +1113,263 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--yc-app-space-sm, 8px);
-    padding-inline: var(--yc-app-space-md, 16px);
+    padding: var(--yc-app-space-lg, 24px) var(--yc-app-space-md, 16px) 0;
     text-align: center;
+}
 
-    & .yc-app-body {
-        color: var(--yc-app-text-secondary);
-    }
+.yc-landing-grocery .yc-landing-banner-text {
+    align-items: flex-start;
+    padding-inline: 0;
+    text-align: start;
+}
 
-    & .yc-app-button {
-        align-self: center;
-        margin-top: var(--yc-app-space-sm, 8px);
-        padding: 0.9rem 1.6rem;
-        font-size: var(--yc-app-body-size, 14px);
-    }
+.yc-landing-banner-title {
+    font-family: inherit;
+    font-size: var(--yc-app-headline-size, 24px);
+    font-weight: var(--yc-app-headline-weight, 600);
+    line-height: 1.25;
+}
+
+.yc-landing-grocery .yc-landing-banner-title {
+    font-size: var(--yc-app-title-size, 18px);
+}
+
+.yc-landing-banner-body {
+    padding-top: var(--yc-app-space-sm, 8px);
+    font-size: var(--yc-app-body-size, 14px);
+    color: var(--yc-app-text-secondary);
+}
+
+/* The banner's button: the button colour, xl x md padding, large radius, label at body size. */
+.yc-landing-cta {
+    margin-top: var(--yc-app-space-md, 16px);
+    padding: var(--yc-app-space-md, 16px) var(--yc-app-space-xl, 32px);
+    border-radius: var(--yc-app-radius-lg);
+    background-color: var(--yc-app-role-button, var(--yc-app-primary));
+    color: var(--yc-app-on-role-button, var(--yc-app-on-primary));
+    font-size: var(--yc-app-body-size, 14px);
+    font-weight: var(--yc-app-weight-button, 600);
+    line-height: 1.2;
+}
+
+/* The sections keep the Home's gap between them; the banner is followed by the section gap too. */
+.yc-landing-sections {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--yc-app-section-gap, 16px);
+    padding-top: var(--yc-app-section-gap, 16px);
+}
+
+.yc-landing-products {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+}
+
+/* Chip rows (categories, then brands): 48 pt rows of 36 pt pills, none picked as the page opens. */
+.yc-landing-chip-rows {
+    padding: var(--yc-app-space-lg, 24px) 0 var(--yc-app-space-sm, 8px);
 }
 
 .yc-landing-chips {
-    gap: 0.375rem;
+    display: flex;
+    height: 48px;
+    align-items: center;
+    gap: var(--yc-app-space-sm, 8px);
+    overflow: hidden;
+    padding-inline: var(--yc-app-space-md, 16px);
 }
 
 .yc-landing-chip {
+    display: inline-flex;
     flex: none;
-    padding: 0.3rem 0.75rem;
+    box-sizing: border-box;
+    height: 36px;
+    min-width: 48px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: var(--yc-app-space-lg, 24px);
     border: 1px solid var(--yc-app-border);
     border-radius: var(--yc-app-radius-lg);
+    background-color: var(--yc-app-background);
     font-size: var(--yc-app-body-size, 14px);
-    font-weight: 500;
+    font-weight: 400;
     white-space: nowrap;
 }
 
-/* The selected chip uses the theme's selected-tab colour role, like the app's tabs. */
-.yc-landing-chip-on {
-    border-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
-    background-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
-    color: var(--yc-app-on-role-selected-tab, var(--yc-app-on-primary));
-    font-weight: 600;
+.yc-landing-grocery .yc-landing-chip {
+    border-radius: 9999px;
+}
+
+/* Two columns with the large spacing around and between (Grocery: small spacing, the gutter at the sides). */
+.yc-landing-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--yc-app-space-lg, 24px);
+    padding: var(--yc-app-space-lg, 24px);
+}
+
+.yc-landing-grocery .yc-landing-grid {
+    gap: var(--yc-app-space-sm, 8px);
+    padding-block: var(--yc-app-space-sm, 8px);
+}
+
+/* The app's product card: picture with rounded corners and the heart, then the title, brand and prices centred. */
+.yc-landing-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.yc-landing-card-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    margin-bottom: 18px;
+    border-radius: var(--yc-app-radius-lg);
+    background-color: var(--yc-app-surface);
+
+    & img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.yc-landing-grocery .yc-landing-card {
+    align-items: flex-start;
+    text-align: start;
+
+    & .yc-landing-card-media {
+        aspect-ratio: var(--yc-app-ratio-product, 1 / 1);
+        margin-bottom: var(--yc-app-space-sm, 8px);
+    }
 }
 
 .yc-landing-heart {
     position: absolute;
-    top: 0.5rem;
-    inset-inline-end: 0.5rem;
+    top: 8px;
+    inset-inline-end: 8px;
     display: flex;
-    width: 2rem;
-    height: 2rem;
+    width: 32px;
+    height: 32px;
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
     background-color: var(--yc-app-surface);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--yc-app-text-primary) 10%, transparent);
     color: var(--yc-app-text-primary);
-    font-size: 1rem;
+
+    & svg {
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
+    }
 }
 
-.yc-landing-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+.yc-landing-add {
+    position: absolute;
+    bottom: 8px;
+    inset-inline-end: 8px;
+    display: flex;
+    width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--yc-app-primary);
+    color: var(--yc-app-on-primary);
+    font-size: 20px;
+    line-height: 1;
+}
 
-    & .yc-app-card {
-        flex: none;
-        text-align: center;
+.yc-landing-card-title {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: calc(var(--yc-app-body-size, 14px) + 1px);
+    font-weight: 500;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+}
 
-        & .yc-app-media {
-            aspect-ratio: var(--yc-app-ratio-product, 3 / 4);
-        }
+.yc-landing-card-brand {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: 300;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
 
-        & .yc-app-price s {
-            margin-inline: 0 0.375rem;
-        }
+.yc-landing-card-prices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 6px;
+    margin-top: 4px;
+    font-size: var(--yc-app-caption-size, 11px);
+    font-weight: 600;
+
+    & s {
+        color: color-mix(in srgb, var(--yc-app-text-primary) 45%, transparent);
     }
+}
+
+.yc-landing-card-price {
+    color: var(--yc-app-role-price, var(--yc-app-text-primary));
+}
+
+/* The app's "No products here yet" under the chips. */
+.yc-landing-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--yc-app-space-sm, 8px);
+    padding: var(--yc-app-space-xl, 32px) var(--yc-app-space-lg, 24px);
+    text-align: center;
+
+    & svg {
+        width: 48px;
+        height: 48px;
+        fill: var(--yc-app-text-secondary);
+    }
+}
+
+.yc-landing-empty-title {
+    font-size: calc(var(--yc-app-body-size, 14px) + 2px);
+    font-weight: var(--yc-app-weight-heading, 600);
+}
+
+.yc-landing-empty-text {
+    font-size: var(--yc-app-body-size, 14px);
+    color: var(--yc-app-text-secondary);
 }
 
 /* Phone preview of the welcome screens. */
 .yc-app-ratio-welcome { aspect-ratio: var(--yc-app-ratio-welcome, 3 / 4); }
 
-/* The app's welcome screens: full-width picture on top (60% of the screen, a third for the
-   benefits banner), text and controls inside 24px side margins. */
+/*
+ * Card 8.9: the app's welcome screens (welcome_flow.dart). No top safe area: the picture runs under the
+ * status bar, which floats over it. The bottom safe area stays (the screen's 34 pt padding).
+ */
 .yc-welcome {
+    position: relative;
     gap: 0;
-    padding-bottom: 1.25rem;
+
+    & > .yc-phone-status {
+        position: absolute;
+        inset-inline: 0;
+        background-color: transparent;
+    }
 }
 
 .yc-welcome-off {
-    top: 2.75rem;
+    top: 3.75rem;
 }
 
 .yc-welcome-screen {
@@ -1158,119 +1378,209 @@
     flex: 1 1 0;
     min-height: 0;
     flex-direction: column;
-    gap: 0.75rem;
 }
 
-.yc-welcome-body {
+/* The picture: full width at the Theme's welcome ratio, no taller than 62% (one screen), 68% (slides) or
+   34% (benefits) of the screen, cropped to cover. */
+.yc-welcome-image {
+    flex: none;
+    width: 100%;
+    max-height: 62%;
+    border-radius: 0;
+}
+
+.yc-welcome-slides > .yc-welcome-image {
+    max-height: 68%;
+}
+
+.yc-welcome-scroll > .yc-welcome-image {
+    max-height: calc(818px * 0.34);
+}
+
+/* Benefits without a picture: the status bar height plus the Theme's xl spacing. */
+.yc-welcome-top {
+    flex: none;
+    height: calc(54px + var(--yc-app-space-xl, 32px));
+}
+
+/* Title and text, centred; the text block takes the room left and scrolls in the app. */
+.yc-welcome-text {
     display: flex;
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-height: 0;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--yc-app-space-sm, 8px);
+    overflow: hidden;
+    padding: var(--yc-app-space-lg, 24px) var(--yc-app-space-lg, 24px) var(--yc-app-space-md, 16px);
+    text-align: center;
+}
 
-    & > .yc-app-media {
-        flex: none;
-        height: 60%;
-        aspect-ratio: auto;
-        border-radius: 0;
+.yc-welcome-slides > .yc-welcome-text {
+    padding-bottom: var(--yc-app-space-sm, 8px);
+}
+
+.yc-welcome-title {
+    font-family: inherit;
+    font-size: var(--yc-app-headline-size, 24px);
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--yc-app-text-primary);
+}
+
+/* bodyLarge: the Theme's body size + 2. */
+.yc-welcome-body {
+    font-size: calc(var(--yc-app-body-size, 14px) + 2px);
+    line-height: 1.45;
+    color: var(--yc-app-text-secondary);
+}
+
+/* The Theme's primary button: full width, 48 pt high. */
+.yc-welcome-button {
+    display: flex;
+    box-sizing: border-box;
+    height: 48px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--yc-app-space-md, 16px);
+    border: 0;
+    border-radius: var(--yc-app-radius-md);
+    background-color: var(--yc-app-role-button, var(--yc-app-primary));
+    color: var(--yc-app-on-role-button, var(--yc-app-on-primary));
+    font-family: inherit;
+    font-size: calc(var(--yc-app-body-size, 14px) + 2px);
+    font-weight: var(--yc-app-weight-button, 600);
+    white-space: nowrap;
+}
+
+button.yc-welcome-button {
+    cursor: pointer;
+}
+
+.yc-welcome-actions {
+    flex: none;
+    padding: 0 var(--yc-app-space-lg, 24px) var(--yc-app-space-lg, 24px);
+
+    & .yc-welcome-button {
+        width: 100%;
     }
+}
+
+.yc-welcome-benefits-screen > .yc-welcome-actions {
+    padding-top: var(--yc-app-space-md, 16px);
+}
+
+/* Slides: pill dots (the current one wider), then Skip and the button on one row. */
+.yc-welcome-dots {
+    display: flex;
+    flex: none;
+    justify-content: center;
+}
+
+.yc-welcome-dot {
+    width: var(--yc-app-space-sm, 8px);
+    height: var(--yc-app-space-sm, 8px);
+    margin-inline: calc(var(--yc-app-space-xs, 4px) / 2);
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--yc-app-border);
+    cursor: pointer;
+    transition: width 200ms ease;
+}
+
+.yc-welcome-dot-on {
+    width: var(--yc-app-space-lg, 24px);
+    background-color: var(--yc-app-primary);
 }
 
 .yc-welcome-controls {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 1rem;
-    padding-inline: var(--yc-app-space-lg, 1.5rem);
+    gap: var(--yc-app-space-md, 16px);
+    padding: var(--yc-app-space-md, 16px) var(--yc-app-space-lg, 24px) var(--yc-app-space-lg, 24px) var(--yc-app-space-md, 16px);
 
     & .yc-welcome-button {
         flex: 1 1 auto;
     }
 }
 
-.yc-welcome-text {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-    padding-inline: var(--yc-app-space-lg, 1.5rem);
-    text-align: center;
+/* Skip: a text button in the secondary text colour; on the last slide it keeps its place, unseen. */
+.yc-welcome-skip {
+    flex: none;
+    min-width: 64px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: calc(var(--yc-app-body-size, 14px) + 2px);
+    font-weight: var(--yc-app-weight-button, 600);
+    color: var(--yc-app-text-secondary);
+    cursor: pointer;
+}
 
-    & p {
-        color: var(--yc-app-text-secondary);
+.yc-welcome-skip-hidden {
+    visibility: hidden;
+}
+
+/* Benefits: the copy and a row per benefit scroll above the button. */
+.yc-welcome-scroll {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+
+    & > .yc-welcome-text {
+        flex: none;
     }
 }
 
-.yc-welcome-body > .yc-welcome-banner {
-    height: 34%;
-}
-
-.yc-welcome-screen > .yc-welcome-button {
-    align-self: stretch;
-    margin-inline: var(--yc-app-space-lg, 1.5rem);
-}
-
-.yc-welcome-button {
-    text-align: center;
-}
-
-.yc-welcome-skip {
-    font-size: var(--yc-app-label-size, 12px);
-    color: var(--yc-app-text-secondary);
-}
-
-/* Skip and Next are real buttons in the preview (they switch the shown slide). */
-button.yc-welcome-skip {
-    background: none;
-    border: 0;
-    padding: 0;
-    font-family: inherit;
-    cursor: pointer;
-}
-
-button.yc-welcome-button {
-    font-family: inherit;
-    cursor: pointer;
-}
-
-.yc-welcome .yc-app-dot-on {
-    width: 1.1rem;
-}
-
-.yc-welcome .yc-app-dots button {
-    padding: 0;
-    cursor: pointer;
-}
-
 .yc-welcome-benefits {
-    display: grid;
-    gap: 0.625rem;
-    padding-inline: var(--yc-app-space-lg, 1.5rem);
+    display: flex;
+    flex-direction: column;
 
     & li {
         display: flex;
         align-items: flex-start;
-        gap: 0.625rem;
+        gap: var(--yc-app-space-md, 16px);
+        padding: var(--yc-app-space-sm, 8px) var(--yc-app-space-lg, 24px);
     }
 }
 
+/* A 44 pt circle in the primary colour at 8%, the icon in the primary colour. */
 .yc-welcome-benefit-icon {
     display: flex;
-    flex: 0 0 2rem;
-    height: 2rem;
+    flex: 0 0 44px;
+    height: 44px;
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
-    background-color: var(--yc-app-surface);
+    background-color: color-mix(in srgb, var(--yc-app-primary) 8%, transparent);
     color: var(--yc-app-primary);
 
     & svg {
-        width: 1.125rem;
-        height: 1.125rem;
+        width: 24px;
+        height: 24px;
     }
 }
 
 .yc-welcome-benefit-text {
     display: grid;
-    gap: 0.125rem;
+    gap: calc(var(--yc-app-space-xs, 4px) / 2);
+    padding-top: var(--yc-app-space-xs, 4px);
+}
+
+/* titleMedium (body + 2, heading weight) and bodyMedium in the secondary text colour. */
+.yc-welcome-benefit-title {
+    font-size: calc(var(--yc-app-body-size, 14px) + 2px);
+    font-weight: var(--yc-app-weight-heading, 600);
+    color: var(--yc-app-text-primary);
+}
+
+.yc-welcome-benefit-details {
+    font-size: var(--yc-app-body-size, 14px);
+    color: var(--yc-app-text-secondary);
 }
 
 /* Hidden, scheduled or empty: still drawn, greyed, with a note. */

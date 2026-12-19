@@ -4,8 +4,10 @@ namespace App\Livewire;
 
 use App\Models\LandingPage;
 use App\Models\Tenant;
+use App\Models\Theme;
+use App\Services\Branding\BrandingPreview;
+use App\Services\ClientLanguages;
 use App\Services\Commerce\Data\CommerceContext;
-use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductSort;
 use App\Services\Home\CatalogLookup;
@@ -19,10 +21,16 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Phone preview of a landing page as the editor holds it (card 3.21): the app bar title, the
- * banner, the sections (drawn like the Home screen preview, HomePreview), then the filter chips
- * and a few products from the page's categories and brands (sample cards when the store can't
- * be read). A switch between the client's languages, like the Home screen preview.
+ * Phone preview of a landing page as the editor holds it (card 3.21), drawn like the app's landing page
+ * (card 8.9, yottocode-app landing_page_screen.dart): the app bar with the back arrow and the title, the banner,
+ * the sections (drawn like the Home screen preview, HomePreview), the category and brand chips (none picked,
+ * as the page opens) and the first products in two columns. A switch between the client's languages, like
+ * the Home screen preview.
+ *
+ * Products are the client's own, read once per scope and language through the cached commerce reads
+ * (CommerceManager, as /v1/catalog) and at most PRODUCTS of them: the page's categories and brands, or the
+ * store's newest until the client picks some. When the store can't be read: the industry's sample products,
+ * marked as samples. A scope with no products shows the app's "No products here yet".
  *
  * On the editor it follows the form through the `landing-preview-updated` event. The client is
  * always the signed-in user's own.
@@ -31,8 +39,17 @@ class LandingPagePreview extends Component
 {
     public const EVENT = 'landing-preview-updated';
 
-    /** Product cards drawn under the chips. */
-    public const SAMPLE_PRODUCTS = 4;
+    /** Product cards drawn under the chips (the first two rows of the app's grid). */
+    public const PRODUCTS = 4;
+
+    /** Where the drawn products come from: the page's scope, the store's newest, samples, or none in the scope. */
+    public const FROM_SCOPE = 'scope';
+
+    public const FROM_NEWEST = 'newest';
+
+    public const FROM_SAMPLES = 'samples';
+
+    public const FROM_NONE = 'none';
 
     /** @var array{title?: mixed, banner?: mixed, sections?: mixed, product_scope?: mixed} */
     #[Locked]
@@ -44,15 +61,15 @@ class LandingPagePreview extends Component
     public bool $followsEditor = true;
 
     /**
-     * Products last read for the scope ($sampleKey), so typing elsewhere doesn't read the store again.
+     * Products last read for the scope and language ($productsKey), so typing elsewhere doesn't read the store again.
      *
      * @var list<array<string, mixed>>|null
      */
     #[Locked]
-    public ?array $sampleProducts = null;
+    public ?array $readProducts = null;
 
     #[Locked]
-    public string $sampleKey = '';
+    public string $productsKey = '';
 
     public function mount(array $content = [], bool $followsEditor = true): void
     {
@@ -80,7 +97,7 @@ class LandingPagePreview extends Component
     {
         $tenantId = auth()->user()?->tenant_id;
 
-        return $tenantId ? Tenant::find($tenantId) : null;
+        return $tenantId ? Tenant::with('theme')->find($tenantId) : null;
     }
 
     public function render(): View
@@ -112,83 +129,98 @@ class LandingPagePreview extends Component
         ];
 
         $scope = LandingPage::productScope($this->content['product_scope'] ?? null);
-        [$products, $placeholder] = $this->products($tenant, $scope, $locale);
+        [$products, $from] = $this->products($tenant, $scope, $locale);
+        $word = fn (string $key): string => ClientLanguages::translation("storefront.screens.{$key}", $locale) ?? (string) __("storefront.screens.{$key}", [], 'en');
 
         return [
             ...$preview,
+            // Grocery draws its own dark title bar, chips and cards (lib/Themes/grocery), as on the Home.
+            'grocery' => ($tenant->theme ?? Theme::default())?->key === 'grocery',
             'title' => $t($this->content['title'] ?? null),
             'banner' => array_filter($banner) === [] ? null : $banner,
             'chips' => $this->chips($tenant, $scope),
             'has_scope' => $scope['categories'] !== [] || $scope['brands'] !== [],
             'products' => $products,
-            'placeholder' => $placeholder,
+            'from' => $from,
+            'placeholder' => $from === self::FROM_SAMPLES,
+            'empty' => ['title' => $word('landing_no_products_title'), 'text' => $word('landing_no_products_subtitle')],
         ];
     }
 
     /**
-     * Chip names: categories as their last menu name, brands as the store names them.
+     * Chip rows as the app has them: categories (their last menu name), then brands (as the store names them).
      *
      * @param  array{categories: list<string>, brands: list<string>}  $scope
-     * @return list<string>
+     * @return array{categories: list<string>, brands: list<string>}
      */
     private function chips(Tenant $tenant, array $scope): array
     {
+        $chips = ['categories' => [], 'brands' => []];
+
         if ($scope['categories'] === [] && $scope['brands'] === []) {
-            return [];
+            return $chips;
         }
 
         $lookup = CatalogLookup::for($tenant);
-        $chips = [];
 
         foreach (array_slice($scope['categories'], 0, 8) as $id) {
             $label = $lookup->label('category', $id);
 
             if ($label !== null) {
                 $parts = explode(' › ', $label);
-                $chips[] = end($parts);
+                $chips['categories'][] = end($parts);
             }
         }
 
         $brands = $scope['brands'] === [] ? [] : $lookup->search('brand', null);
 
         foreach (array_slice($scope['brands'], 0, 8) as $id) {
-            $chips[] = $brands[$id] ?? $lookup->label('brand', $id) ?? $id;
+            $chips['brands'][] = $brands[$id] ?? $lookup->label('brand', $id) ?? $id;
         }
 
         return $chips;
     }
 
     /**
-     * A few products within the scope, read once per scope and language; sample cards otherwise.
+     * The products drawn and where they come from: the page's scope (or the store's newest before one is
+     * picked), read once per scope and language; samples when the store can't be read.
      *
      * @param  array{categories: list<string>, brands: list<string>}  $scope
-     * @return array{0: list<array<string, mixed>>, 1: bool}
+     * @return array{0: list<array<string, mixed>>, 1: string}
      */
     private function products(Tenant $tenant, array $scope, string $locale): array
     {
-        $placeholders = array_fill(0, self::SAMPLE_PRODUCTS, ['title' => null, 'brand' => null, 'price' => null, 'compare_at' => null, 'image' => null]);
+        $hasScope = $scope['categories'] !== [] || $scope['brands'] !== [];
 
-        if ($scope['categories'] === [] && $scope['brands'] === []) {
-            return [$placeholders, true];
+        if (! BrandingPreview::canReadStore($tenant)) {
+            return [array_slice(BrandingPreview::samplesFor($tenant), 0, self::PRODUCTS), self::FROM_SAMPLES];
         }
 
-        $key = md5(json_encode([$scope, $locale]));
+        $key = md5((string) json_encode([$scope, $locale]));
 
-        if ($this->sampleKey !== $key) {
-            $this->sampleKey = $key;
-            $this->sampleProducts = $this->readProducts($tenant, $scope, $locale);
+        if ($this->productsKey !== $key) {
+            $this->productsKey = $key;
+            $this->readProducts = $hasScope
+                ? $this->scopeProducts($tenant, $scope, $locale)
+                : CatalogLookup::for($tenant)->railProducts(['type' => 'newest'], self::PRODUCTS, $locale);
         }
 
-        return $this->sampleProducts === null || $this->sampleProducts === []
-            ? [$placeholders, true]
-            : [$this->sampleProducts, false];
+        return match (true) {
+            $this->readProducts === null => [array_slice(BrandingPreview::samplesFor($tenant), 0, self::PRODUCTS), self::FROM_SAMPLES],
+            $this->readProducts !== [] => [array_slice($this->readProducts, 0, self::PRODUCTS), $hasScope ? self::FROM_SCOPE : self::FROM_NEWEST],
+            $hasScope => [[], self::FROM_NONE],
+            // A store with no products at all: samples, so the page still shows how the grid looks.
+            default => [array_slice(BrandingPreview::samplesFor($tenant), 0, self::PRODUCTS), self::FROM_SAMPLES],
+        };
     }
 
     /**
+     * The scope's first products, as the app's grid starts; null when the store can't be read.
+     *
      * @param  array{categories: list<string>, brands: list<string>}  $scope
      * @return list<array<string, mixed>>|null
      */
-    private function readProducts(Tenant $tenant, array $scope, string $locale): ?array
+    private function scopeProducts(Tenant $tenant, array $scope, string $locale): ?array
     {
         if (HomeStoreHealth::isDown($tenant->id)) {
             return null;
@@ -198,7 +230,7 @@ class LandingPagePreview extends Component
 
         try {
             $page = HomeStoreHealth::read(fn () => app(LandingPageService::class)->products(
-                $tenant, ['product_scope' => $scope], null, null, ProductSort::Default, self::SAMPLE_PRODUCTS, null, $context,
+                $tenant, ['product_scope' => $scope], null, null, ProductSort::Default, self::PRODUCTS, null, $context,
             ));
         } catch (\Throwable $exception) {
             HomeStoreHealth::failed($tenant->id, $exception, ['while' => 'previewing a landing page']);
@@ -206,16 +238,6 @@ class LandingPagePreview extends Component
             return null;
         }
 
-        $money = fn (?Money $money): ?string => $money ? "{$money->currency} {$money->toDecimal()}" : null;
-
-        return array_values(array_map(fn (Product $product): array => [
-            'title' => $product->title,
-            'brand' => $product->brand,
-            'price' => $money($product->minPrice),
-            'compare_at' => $product->compareAtPrice && $product->minPrice && $product->compareAtPrice->amount > $product->minPrice->amount
-                ? $money($product->compareAtPrice)
-                : null,
-            'image' => $product->featuredImage?->url ?? ($product->images[0]->url ?? null),
-        ], array_slice($page->items, 0, self::SAMPLE_PRODUCTS)));
+        return array_values(array_map(fn (Product $product): array => CatalogLookup::productCard($product), array_slice($page->items, 0, self::PRODUCTS)));
     }
 }

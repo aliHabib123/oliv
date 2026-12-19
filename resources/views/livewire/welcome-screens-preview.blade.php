@@ -2,6 +2,10 @@
     Phone preview of the welcome screens (App\Livewire\WelcomeScreensPreview). Same device
     frame and theme variables as the Home screen preview (.yc-preview / x-phone-frame / .yc-app-*);
     the welcome layouts are .yc-welcome-*.
+    Card 8.9: drawn like the app's WelcomeFlow (yottocode-app, welcome_flow.dart): the picture runs
+    edge to edge under the status bar (no top safe area) and is at most 62% (one screen), 68%
+    (slides) or 34% (benefits) of the screen high; title and text centred; the Theme's full-width
+    48 pt button; the slides' pill dots and Skip, which keeps its place (invisible) on the last slide.
 --}}
 <div class="yc-preview">
     @if ($preview)
@@ -25,46 +29,47 @@
                     @case('single_hero')
                         @php($screen = $preview['screens'][0] ?? null)
                         @if ($screen)
-                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-yc-part="slide-0">
-                                <div class="yc-welcome-body">
-                                    <div class="yc-app-media yc-app-ratio-welcome">
-                                        @if ($screen['image'])
-                                            <img src="{{ $screen['image'] }}" alt="" loading="lazy">
-                                        @endif
-                                    </div>
-                                    <div class="yc-welcome-text">
-                                        <h3 class="yc-app-headline">{{ $screen['title'] }}</h3>
-                                        <p class="yc-app-body">{{ $screen['text'] }}</p>
-                                    </div>
+                            <div @class(['yc-welcome-screen', 'yc-welcome-hero', 'yc-app-section-muted' => ! $preview['enabled']]) data-yc-part="slide-0">
+                                <div class="yc-welcome-image yc-app-media yc-app-ratio-welcome">
+                                    @if ($screen['image'])
+                                        <img src="{{ $screen['image'] }}" alt="" loading="lazy">
+                                    @endif
                                 </div>
-                                <span class="yc-app-button yc-welcome-button">{{ $screen['button'] }}</span>
+                                <div class="yc-welcome-text">
+                                    <h3 class="yc-welcome-title">{{ $screen['title'] }}</h3>
+                                    <p class="yc-welcome-body">{{ $screen['text'] }}</p>
+                                </div>
+                                <div class="yc-welcome-actions">
+                                    <span class="yc-welcome-button">{{ $screen['button'] }}</span>
+                                </div>
                             </div>
                         @endif
                         @break
 
                     @case('carousel')
                         @php($screen = $preview['screens'][$slide] ?? $preview['screens'][0] ?? null)
+                        @php($last = $slide === count($preview['screens']) - 1)
                         @if ($screen)
-                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-slide="{{ $slide + 1 }}" data-yc-part="slide-{{ $slide }}">
-                                <div class="yc-welcome-body">
-                                    <div class="yc-app-media yc-app-ratio-welcome">
-                                        @if ($screen['image'])
-                                            <img src="{{ $screen['image'] }}" alt="" loading="lazy">
-                                        @endif
-                                    </div>
-                                    <div class="yc-welcome-text">
-                                        <h3 class="yc-app-headline">{{ $screen['title'] }}</h3>
-                                        <p class="yc-app-body">{{ $screen['text'] }}</p>
-                                    </div>
+                            <div @class(['yc-welcome-screen', 'yc-welcome-slides', 'yc-app-section-muted' => ! $preview['enabled']]) data-slide="{{ $slide + 1 }}" data-yc-part="slide-{{ $slide }}">
+                                <div class="yc-welcome-image yc-app-media yc-app-ratio-welcome">
+                                    @if ($screen['image'])
+                                        <img src="{{ $screen['image'] }}" alt="" loading="lazy">
+                                    @endif
                                 </div>
-                                <div class="yc-app-dots" role="group" aria-label="Slides">
-                                    @foreach ($preview['screens'] as $dot)
-                                        <button type="button" wire:click="showSlide({{ $loop->index }})" aria-label="Show slide {{ $loop->iteration }}" aria-pressed="{{ $loop->index === $slide ? 'true' : 'false' }}" @class(['yc-app-dot', 'yc-app-dot-on' => $loop->index === $slide])></button>
-                                    @endforeach
+                                <div class="yc-welcome-text">
+                                    <h3 class="yc-welcome-title">{{ $screen['title'] }}</h3>
+                                    <p class="yc-welcome-body">{{ $screen['text'] }}</p>
                                 </div>
+                                @if (count($preview['screens']) > 1)
+                                    <div class="yc-welcome-dots" role="group" aria-label="Slides">
+                                        @foreach ($preview['screens'] as $dot)
+                                            <button type="button" wire:click="showSlide({{ $loop->index }})" aria-label="Show slide {{ $loop->iteration }}" aria-pressed="{{ $loop->index === $slide ? 'true' : 'false' }}" @class(['yc-welcome-dot', 'yc-welcome-dot-on' => $loop->index === $slide])></button>
+                                        @endforeach
+                                    </div>
+                                @endif
                                 <div class="yc-welcome-controls">
-                                    <button type="button" wire:click="skipSlides" class="yc-welcome-skip">{{ $preview['controls']['skip'] }}</button>
-                                    <button type="button" wire:click="nextSlide" class="yc-app-button yc-welcome-button">{{ $slide === count($preview['screens']) - 1 ? $preview['controls']['start'] : $preview['controls']['next'] }}</button>
+                                    <button type="button" wire:click="skipSlides" @class(['yc-welcome-skip', 'yc-welcome-skip-hidden' => $last]) @if ($last) tabindex="-1" aria-hidden="true" @endif>{{ $preview['controls']['skip'] }}</button>
+                                    <button type="button" wire:click="nextSlide" class="yc-welcome-button">{{ $last ? $preview['controls']['start'] : $preview['controls']['next'] }}</button>
                                 </div>
                             </div>
                         @endif
@@ -73,32 +78,36 @@
                     @case('benefits')
                         @php($screen = $preview['screens'][0] ?? null)
                         @if ($screen)
-                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-yc-part="slide-0">
-                                <div class="yc-welcome-body">
+                            <div @class(['yc-welcome-screen', 'yc-welcome-benefits-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-yc-part="slide-0">
+                                <div class="yc-welcome-scroll">
                                     @if ($screen['image'])
-                                        <div class="yc-app-media yc-app-ratio-welcome yc-welcome-banner">
+                                        <div class="yc-welcome-image yc-app-media yc-app-ratio-welcome">
                                             <img src="{{ $screen['image'] }}" alt="" loading="lazy">
                                         </div>
+                                    @else
+                                        <div class="yc-welcome-top" aria-hidden="true"></div>
                                     @endif
                                     <div class="yc-welcome-text">
-                                        <h3 class="yc-app-headline">{{ $screen['title'] }}</h3>
-                                        <p class="yc-app-body">{{ $screen['text'] }}</p>
+                                        <h3 class="yc-welcome-title">{{ $screen['title'] }}</h3>
+                                        <p class="yc-welcome-body">{{ $screen['text'] }}</p>
                                     </div>
                                     <ul class="yc-welcome-benefits">
                                         @foreach ($screen['items'] as $item)
                                             <li>
                                                 <span class="yc-welcome-benefit-icon">@svg($item['icon'])</span>
                                                 <span class="yc-welcome-benefit-text">
-                                                    <span class="yc-app-label">{{ $item['title'] }}</span>
+                                                    <span class="yc-welcome-benefit-title">{{ $item['title'] }}</span>
                                                     @if ($item['text'])
-                                                        <span class="yc-app-caption">{{ $item['text'] }}</span>
+                                                        <span class="yc-welcome-benefit-details">{{ $item['text'] }}</span>
                                                     @endif
                                                 </span>
                                             </li>
                                         @endforeach
                                     </ul>
                                 </div>
-                                <span class="yc-app-button yc-welcome-button">{{ $preview['controls']['start'] }}</span>
+                                <div class="yc-welcome-actions">
+                                    <span class="yc-welcome-button">{{ $preview['controls']['start'] }}</span>
+                                </div>
                             </div>
                         @endif
                         @break

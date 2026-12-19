@@ -123,17 +123,17 @@ class BrandingPreview
 
         $locale = $home['locale'];
         $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config') ?? [];
-        $readable = $this->canReadStore($tenant);
+        $readable = self::canReadStore($tenant);
         $lookup = $readable ? CatalogLookup::for($tenant) : null;
 
         $real = $lookup?->railProducts(['type' => 'newest'], self::PRODUCTS, $locale);
         $currency = $real[0]['currency'] ?? null;
-        $currency ??= is_string($config['checkout']['currency'] ?? null) && preg_match('/^[A-Z]{3}$/', $config['checkout']['currency']) ? $config['checkout']['currency'] : null;
+        $currency ??= self::checkoutCurrency($config);
         $currency ??= $lookup?->currency() ?? self::FALLBACK_CURRENCY;
 
         [$products, $sample] = is_array($real) && $real !== []
             ? [array_slice($real, 0, self::PRODUCTS), false]
-            : [$this->samples($theme?->key, $currency), true];
+            : [self::samples($theme?->key, $currency), true];
 
         $bag = array_slice($products, 0, 2);
         $total = array_sum(array_map(fn (array $product): int => (int) ($product['amount'] ?? 0), $bag));
@@ -290,11 +290,32 @@ class BrandingPreview
     }
 
     /**
+     * Card 8.9: sample products for a client whose store can't be read, in their industry and their checkout
+     * currency (AED when none is set); the landing page phone uses them too.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function samplesFor(Tenant $tenant): array
+    {
+        $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config');
+
+        return self::samples(($tenant->theme ?? Theme::default())?->key, self::checkoutCurrency(is_array($config) ? $config : []) ?? self::FALLBACK_CURRENCY);
+    }
+
+    /** The client's checkout currency from their settings, when it's a currency code. */
+    private static function checkoutCurrency(array $config): ?string
+    {
+        $currency = $config['checkout']['currency'] ?? null;
+
+        return is_string($currency) && preg_match('/^[A-Z]{3}$/', $currency) ? $currency : null;
+    }
+
+    /**
      * The industry's sample products, priced in the client's currency.
      *
      * @return list<array<string, mixed>>
      */
-    private function samples(?string $industry, string $currency): array
+    private static function samples(?string $industry, string $currency): array
     {
         $money = fn (string $amount): Money => Money::fromDecimal($amount, $currency);
 
@@ -352,7 +373,8 @@ class BrandingPreview
     }
 
     /** A Shopify store must be connected before it is read; other platforms are read as they are. */
-    private function canReadStore(Tenant $tenant): bool
+    /** Whether the client's store can be read now (connected and not marked down); shared with the landing page phone. */
+    public static function canReadStore(Tenant $tenant): bool
     {
         if (HomeStoreHealth::isDown($tenant->id)) {
             return false;

@@ -6,6 +6,7 @@ use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
+use App\Filament\Pages\Concerns\BuildsSections;
 use App\Filament\Pages\Concerns\EditsSections;
 use App\Filament\Resources\LandingPages\LandingPageActions;
 use App\Filament\Resources\LandingPages\LandingPageResource;
@@ -27,7 +28,6 @@ use App\Services\LandingPages\LandingPageValidator;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -50,9 +50,10 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
 /**
- * The landing page editor (card 3.21): page (title, link, dates), banner, sections (the Home
- * screen's section types the client's theme allows, minus hero and announcement bar, at most 6)
- * and products (categories and brands), with a live phone preview.
+ * The landing page editor (card 3.21): page settings (title, link, dates) in one compact panel at the
+ * top (card 8.9), banner, sections (the Home screen's section types the client's theme allows, minus hero
+ * and announcement bar, at most 6, in the Home screen's builder: BuildsSections) and products
+ * (categories and brands), with a live phone preview drawn like the app's landing page.
  *
  * Saving stores a draft (LandingPagePublisher); shoppers keep the published version until the
  * client publishes. A changed link is saved right away (links use it). Errors from the server
@@ -62,6 +63,7 @@ use Livewire\Attributes\Locked;
  */
 class EditLandingPage extends Page
 {
+    use BuildsSections;
     use EditsSections;
     use InteractsWithRecord;
     use RemembersMissingUploads;
@@ -201,11 +203,11 @@ class EditLandingPage extends Page
         $timezoneHint = 'Times are in '.ClientTime::label($tenant->timezoneName()).', set in Store details.';
 
         return $schema->schema([
-            // Card 8.5: the groups open one at a time, Page first.
-            Section::make('Page')
-                ->collapsible()
+            // Card 8.9: the page settings in one compact panel at the top, always open.
+            Section::make('Page settings')
+                ->compact()
                 // data-yc-part: linked editing with the phone (card 8.5).
-                ->extraAttributes(['data-yc-part' => 'page'])
+                ->extraAttributes(['data-yc-part' => 'page', 'class' => 'yc-page-settings'])
                 ->schema([
                     LocalizedTextInput::make('title')
                         ->label('Title')
@@ -218,32 +220,27 @@ class EditLandingPage extends Page
                         ->maxLength(LandingPage::HANDLE_MAX)
                         ->prefixIcon('heroicon-m-link')
                         ->extraInputAttributes(['class' => 'yc-landing-handle', 'dir' => 'ltr'])
-                        ->helperText('How your home screen, other pages and notifications point to this page. Lowercase letters, numbers and dashes.')
+                        ->hintIcon('heroicon-m-information-circle', 'How your home screen, other pages and notifications point to this page. Lowercase letters, numbers and dashes.')
                         ->live(onBlur: true)
                         ->hint(fn (Get $get): ?string => $this->renamesPublishedPage($get('handle')) ? 'Old links will stop working' : null)
-                        ->hintIcon(fn (Get $get): ?string => $this->renamesPublishedPage($get('handle')) ? 'heroicon-m-exclamation-triangle' : null)
-                        ->hintColor('warning'),
+                        ->hintColor(fn (Get $get): ?string => $this->renamesPublishedPage($get('handle')) ? 'warning' : null),
                     Text::make(fn (): string => $this->renameWarning())
                         ->color('warning')
                         ->visible(fn (Get $get): bool => $this->renamesPublishedPage($get('handle'))),
-                    Fieldset::make('Dates')
-                        ->schema([
-                            $this->dateTime('starts_at')
-                                ->label('Starts')
-                                ->placeholder('As soon as it’s published'),
-                            $this->dateTime('ends_at')
-                                ->label('Ends')
-                                ->placeholder('No end date'),
-                            Text::make('Optional. Shoppers can open the page only between these times. '.$timezoneHint)
-                                ->color('gray')
-                                ->columnSpanFull(),
-                        ])
-                        ->columns(['default' => 1, 'sm' => 2]),
-                ]),
+                    $this->dateTime('starts_at')
+                        ->label('Starts')
+                        ->placeholder('As soon as it’s published')
+                        ->hintIcon('heroicon-m-information-circle', 'Optional. Shoppers can open the page only between these times. '.$timezoneHint),
+                    $this->dateTime('ends_at')
+                        ->label('Ends')
+                        ->placeholder('No end date'),
+                ])
+                ->columns(['default' => 1, 'sm' => 2]),
 
             Section::make('Banner')
                 ->description('The image at the top of the page, with an optional title, text and button.')
                 ->extraAttributes(['data-yc-part' => 'banner'])
+                ->compact()
                 ->collapsible()
                 ->collapsed()
                 ->schema([
@@ -264,33 +261,35 @@ class EditLandingPage extends Page
                 ])
                 ->statePath('banner'),
 
+            // Card 8.9: the same builder as the Home screen (BuildsSections): compact rows, the eye, Move up /
+            // Move down, drag, edit in place, and Add section with the gallery.
             Section::make('Sections')
-                ->description('Shown under the banner, up to '.LandingPageValidator::MAX_WIDGETS.'. The list has every kind of section your app can use here.')
-                ->collapsible()
-                ->collapsed()
+                ->description('Shown under the banner, up to '.LandingPageValidator::MAX_WIDGETS.'.')
+                ->compact()
+                ->extraAttributes(['class' => 'yc-page-sections'])
                 ->schema([
                     ViewComponent::make('filament.resources.landing-pages.left-out')
                         ->visible(fn (): bool => $this->sectionsLeftOut !== [])
                         ->viewData(fn (): array => ['leftOut' => $this->sectionsLeftOut]),
-                    Builder::make('sections')
-                        ->hiddenLabel()
-                        ->blocks($theme ? (new HomeSectionBlocks($theme, $tenant))->blocks(LandingPageValidator::EXCLUDED_TYPES, 'this page') : [])
-                        ->maxItems(LandingPageValidator::MAX_WIDGETS)
-                        ->addActionLabel('Add section')
-                        ->blockPickerColumns(2)
-                        ->reorderableWithDragAndDrop()
-                        ->reorderableWithButtons()
-                        ->cloneable(false)
-                        ->collapsible()
-                        ->collapsed(EditorLayout::onlyFirstItemOpen())
-                        ->blockNumbers(false)
-                        ->live()
-                        ->afterStateUpdated(fn () => $this->refreshPreview()),
+                    $this->sectionList(
+                        $theme ? (new HomeSectionBlocks($theme, $tenant))->blocks(LandingPageValidator::EXCLUDED_TYPES, 'this page') : [],
+                        LandingPageValidator::MAX_WIDGETS,
+                    ),
+                    ViewComponent::make('filament.section-builder.adder')
+                        ->key('landing-section-adder')
+                        ->viewData(fn (): array => [
+                            ...$this->sectionAdderData(),
+                            'emptyText' => 'No sections yet. Add banners, product rows or category tiles under the banner.',
+                            'full' => $this->sectionsFull()
+                                ? 'This page has as many sections as it can hold ('.LandingPageValidator::MAX_WIDGETS.').'
+                                : 'This page has every section your app’s design allows.',
+                        ]),
                 ]),
 
             Section::make('Products')
                 ->description('The products listed under the sections. Shoppers can narrow them with a chip per category and brand.')
                 ->extraAttributes(['data-yc-part' => 'products'])
+                ->compact()
                 ->collapsible()
                 ->collapsed()
                 ->schema([
@@ -321,6 +320,11 @@ class EditLandingPage extends Page
                 ])
                 ->statePath('product_scope'),
         ]);
+    }
+
+    protected function sectionsPlace(): string
+    {
+        return 'this page';
     }
 
     private function dateTime(string $name): DateTimePicker

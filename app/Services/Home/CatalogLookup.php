@@ -140,27 +140,37 @@ class CatalogLookup
                 default => $provider->products(new ProductQuery(sort: ProductSort::Newest, first: $limit))->items,
             };
 
-            return array_values(array_map(fn (Product $product): array => [
-                'title' => $product->title,
-                'brand' => $product->brand,
-                'price' => self::money($product->minPrice),
-                'compare_at' => $product->compareAtPrice && $product->minPrice && $product->compareAtPrice->amount > $product->minPrice->amount
-                    ? self::money($product->compareAtPrice)
-                    : null,
-                'image' => $product->featuredImage?->url ?? ($product->images[0]->url ?? null),
-                // Card 8.6: prices in minor units, so the Branding preview can add up the bag and show the discount.
-                'amount' => $product->minPrice?->amount,
-                'compare_amount' => $product->compareAtPrice && $product->minPrice && $product->compareAtPrice->amount > $product->minPrice->amount
-                    ? $product->compareAtPrice->amount
-                    : null,
-                // Card 8.6: the product page's "Available Options" line (Shopify's default "Title" option is no choice).
-                'option' => ($option = $product->options[0] ?? null) && $option->name !== 'Title' ? $option->name : null,
-                'values' => $option && $option->name !== 'Title' ? array_values(array_slice($option->values, 0, 5)) : [],
-                // Card 8.6: the product page's description (plain text, the app shows 3 lines).
-                'description' => mb_substr(trim($product->description), 0, 600),
-                'currency' => $product->minPrice?->currency,
-            ], array_slice($products, 0, $limit)));
+            return array_values(array_map(self::productCard(...), array_slice($products, 0, $limit)));
         }, null);
+    }
+
+    /**
+     * A product as the previews draw a card (product rows, the Branding phone, the landing page grid).
+     *
+     * @return array{title: string, brand: ?string, price: ?string, compare_at: ?string, image: ?string, amount: ?int, compare_amount: ?int, currency: ?string, option: ?string, values: list<string>, description: string}
+     */
+    public static function productCard(Product $product): array
+    {
+        return [
+            'title' => $product->title,
+            'brand' => $product->brand,
+            'price' => self::money($product->minPrice),
+            'compare_at' => $product->compareAtPrice && $product->minPrice && $product->compareAtPrice->amount > $product->minPrice->amount
+                ? self::money($product->compareAtPrice)
+                : null,
+            'image' => $product->featuredImage?->url ?? ($product->images[0]->url ?? null),
+            // Card 8.6: prices in minor units, so the Branding preview can add up the bag and show the discount.
+            'amount' => $product->minPrice?->amount,
+            'compare_amount' => $product->compareAtPrice && $product->minPrice && $product->compareAtPrice->amount > $product->minPrice->amount
+                ? $product->compareAtPrice->amount
+                : null,
+            // Card 8.6: the product page's "Available Options" line (Shopify's default "Title" option is no choice).
+            'option' => ($option = $product->options[0] ?? null) && $option->name !== 'Title' ? $option->name : null,
+            'values' => $option && $option->name !== 'Title' ? array_values(array_slice($option->values, 0, 5)) : [],
+            // Card 8.6: the product page's description (plain text, the app shows 3 lines).
+            'description' => mb_substr(trim($product->description), 0, 600),
+            'currency' => $product->minPrice?->currency,
+        ];
     }
 
     /**

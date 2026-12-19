@@ -55,7 +55,8 @@ class WelcomePreviewSlideTest extends TestCase
             ->call('choosePreset', 'carousel')
             ->assertSeeHtml('data-welcome-slide="0"')
             ->assertSeeHtml('data-welcome-slide="2"')
-            ->assertSeeHtml("window.Livewire.dispatch('welcome-slide-focused', { slide: 1 })");
+            // Card 8.9: one handler on the slide list sends the panel's place to the preview.
+            ->assertSeeHtml("window.Livewire.dispatch('welcome-slide-focused', { slide: Number(marker.dataset.welcomeSlide) })");
     }
 
     public function test_dots_next_and_skip_switch_the_slide(): void

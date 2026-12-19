@@ -50,6 +50,7 @@
                 wire:click="choosePreset('{{ $key }}')"
                 wire:key="preset-{{ $key }}"
                 data-preset="{{ $key }}"
+                title="{{ $descriptions[$key] }}"
                 @class(['yc-preset-card', 'yc-preset-card-on' => $preset === $key])
             >
                 <span class="yc-preset-thumb yc-preset-thumb-{{ str_replace('_', '-', $key) }}" aria-hidden="true">

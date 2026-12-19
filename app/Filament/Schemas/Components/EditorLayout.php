@@ -5,6 +5,7 @@ namespace App\Filament\Schemas\Components;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Builder;
+use Filament\Forms\Components\Repeater;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 
@@ -92,19 +93,21 @@ class EditorLayout extends Component
     }
 
     /**
-     * For a Builder's ->collapsed(): the first item opens and the rest start closed, so a long list
-     * reads as rows (one open at a time; public/js/editor-layout.js keeps it that way).
+     * For a Builder's or Repeater's ->collapsed(): the first item opens and the rest start closed, so a long
+     * list reads as rows (one open at a time; public/js/editor-layout.js keeps it that way).
      */
     public static function onlyFirstItemOpen(): Closure
     {
-        return function (?Schema $item, Builder $component): bool {
+        return function (?Schema $item, Builder|Repeater $component): bool {
             if (! $item) {
                 return false;
             }
 
             $first = array_key_first((array) $component->getRawState());
+            // A builder item's fields sit under {key}.data, a repeater item's under {key}.
+            $path = '.'.$first.($component instanceof Builder ? '.data' : '');
 
-            return $first === null || ! str_ends_with((string) $item->getStatePath(), '.'.$first.'.data');
+            return $first === null || ! str_ends_with((string) $item->getStatePath(), $path);
         };
     }
 }

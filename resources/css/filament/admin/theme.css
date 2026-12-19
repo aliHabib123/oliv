@@ -493,41 +493,63 @@
         content: 'i';
     }
 
-    /* Welcome screens' layout cards: three small cards in one row. */
+    /* Card 8.9: Welcome screens' layout cards: three compact cards in one row, a tiny phone drawing beside the
+       name; what each layout is shows on hover and focus (title) and to screen readers. */
     .yc-editor-form .yc-preset-cards {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.5rem;
     }
 
     .yc-editor-form .yc-preset-card {
-        flex-direction: column;
+        position: relative;
         align-items: center;
         gap: 0.5rem;
-        padding: 0.625rem;
-        text-align: center;
+        padding: 0.375rem 0.5rem;
+        border-radius: var(--radius-lg);
 
         & .yc-preset-card-text {
-            justify-items: center;
+            min-width: 0;
+            gap: 0.125rem;
         }
 
         & .yc-preset-card-name {
-            justify-content: center;
             gap: 0.25rem;
-            font-size: 0.8125rem;
-        }
-
-        & .yc-preset-card-description {
-            font-size: 0.6875rem;
+            font-size: 0.75rem;
             line-height: 1rem;
         }
 
-        & .yc-preset-thumb {
-            flex: none;
-            width: 2.75rem;
-            height: 4.25rem;
-            padding: 0.25rem;
-            border-radius: 0.5rem;
+        & .yc-preset-card-description {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
         }
+
+        & .yc-preset-thumb {
+            flex: 0 0 1.625rem;
+            height: 2.5rem;
+            gap: 0.125rem;
+            padding: 0.1875rem;
+            border-width: 1.5px;
+            border-radius: 0.375rem;
+        }
+
+        & .fi-badge {
+            padding-inline: 0.25rem;
+            font-size: 0.625rem;
+        }
+
+        /* Two benefit rows fit the small drawing. */
+        & .yc-preset-thumb-benefit ~ .yc-preset-thumb-benefit ~ .yc-preset-thumb-benefit {
+            display: none;
+        }
+    }
+
+    /* Card 8.9: the three slides as panels; the drag handle and Move up / Move down sit in each panel's header. */
+    .yc-editor-form .yc-slide-list .fi-fo-repeater-item-header {
+        padding-block: 0.5rem;
     }
 
     /* Intro lines above the form. */
@@ -795,7 +817,7 @@
         }
     }
 
-    /* Card 8.8: the Add section gallery (section-gallery.blade.php, section-thumb.blade.php). */
+    /* Card 8.8: the Add section gallery (filament/section-builder/gallery.blade.php and thumb.blade.php). */
     .yc-gallery {
         display: flex;
         flex-direction: column;

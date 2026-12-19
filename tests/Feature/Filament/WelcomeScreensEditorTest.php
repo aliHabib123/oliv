@@ -88,6 +88,16 @@ class WelcomeScreensEditorTest extends TestCase
     }
 
     /**
+     * Card 8.9: three slides are a reorderable list, keyed like a repeater's items (in slide order).
+     *
+     * @return list<string>
+     */
+    private function slideKeys(Testable $page): array
+    {
+        return array_keys($page->get('data.screens'));
+    }
+
+    /**
      * @return list<string>
      */
     private function itemKeys(Testable $page): array
@@ -156,10 +166,10 @@ class WelcomeScreensEditorTest extends TestCase
     {
         $page = Livewire::test(WelcomeScreens::class)->call('choosePreset', 'carousel');
 
-        foreach (range(0, 2) as $slide) {
-            $page->set("data.screens.{$slide}.image.url", [self::photo("slide-{$slide}.jpg")]);
-            $this->fillText($page, "data.screens.{$slide}.title", 'Slide '.($slide + 1));
-            $this->fillText($page, "data.screens.{$slide}.text", 'About slide '.($slide + 1));
+        foreach ($this->slideKeys($page) as $slide => $key) {
+            $page->set("data.screens.{$key}.image.url", [self::photo("slide-{$slide}.jpg")]);
+            $this->fillText($page, "data.screens.{$key}.title", 'Slide '.($slide + 1));
+            $this->fillText($page, "data.screens.{$key}.text", 'About slide '.($slide + 1));
         }
 
         $page->call('publish')->assertHasNoErrors();
@@ -318,19 +328,20 @@ class WelcomeScreensEditorTest extends TestCase
 
         $page = Livewire::test(WelcomeScreens::class)
             ->call('choosePreset', 'carousel')
-            ->assertSet('preset', 'carousel')
-            ->assertSet('data.screens.0.title', $hero['title'])
-            ->assertSet('data.screens.0.text', $hero['text'])
-            ->assertSet('data.screens.1.title', ['en' => null, 'ar' => null]);
+            ->assertSet('preset', 'carousel');
+        [$first, $second] = $this->slideKeys($page);
 
-        $this->assertSame($hero['image']['url'], array_values($page->get('data.screens.0.image.url'))[0]);
+        $page->assertSet("data.screens.{$first}.title", $hero['title'])
+            ->assertSet("data.screens.{$first}.text", $hero['text'])
+            ->assertSet("data.screens.{$second}.title", ['en' => null, 'ar' => null]);
+
+        $this->assertSame($hero['image']['url'], array_values($page->get("data.screens.{$first}.image.url"))[0]);
     }
 
     public function test_an_unsaved_upload_moves_with_a_switch(): void
     {
-        $page = Livewire::test(WelcomeScreens::class)
-            ->call('choosePreset', 'carousel')
-            ->set('data.screens.0.image.url', [self::photo('first.jpg')])
+        $page = Livewire::test(WelcomeScreens::class)->call('choosePreset', 'carousel');
+        $page->set('data.screens.'.$this->slideKeys($page)[0].'.image.url', [self::photo('first.jpg')])
             ->call('choosePreset', 'single_hero')
             ->assertSet('preset', 'single_hero');
 

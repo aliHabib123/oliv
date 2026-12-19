@@ -337,15 +337,13 @@ class EditorLayoutTest extends TestCase
         preg_match_all('/isCollapsed:\s+(true|false)\s*,\s*\}"[^>]*class="fi-fo-builder-item /', $html, $home);
         $this->assertSame(['true', 'true'], $home[1]);
 
-        // Welcome screens: slide 1 open, slides 2 and 3 closed.
-        $this->assertSame(
-            ['Slide 1' => 'false', 'Slide 2' => 'true', 'Slide 3' => 'true'],
-            $this->sectionStates(Livewire::test(WelcomeScreens::class)->html()),
-        );
+        // Welcome screens: the slides are one list (card 8.9), slide 1 open, slides 2 and 3 closed.
+        preg_match_all('/isCollapsed:\s+(true|false)\s*,\s*\}"[^>]*class="fi-fo-repeater-item /', Livewire::test(WelcomeScreens::class)->html(), $slides);
+        $this->assertSame(['false', 'true', 'true'], $slides[1]);
 
-        // Landing page: Page open, Banner, Sections and Products closed.
+        // Landing page (card 8.9): the page settings panel and the section rows always show; Banner and Products closed.
         $this->assertSame(
-            ['Page' => 'false', 'Banner' => 'true', 'Sections' => 'true', 'Products' => 'true'],
+            ['Page settings' => 'false', 'Banner' => 'true', 'Sections' => 'false', 'Products' => 'true'],
             $this->sectionStates(Livewire::test(EditLandingPage::class, ['record' => $this->page->id])->html()),
         );
     }
@@ -490,8 +488,8 @@ class EditorLayoutTest extends TestCase
         $home->set("data.sections.{$second}.data.visible", false)->call('save')->assertHasNoErrors();
         $this->assertFalse($this->tab->fresh()->draft_sections[1]['visible']);
 
-        Livewire::test(WelcomeScreens::class)
-            ->set('data.screens.0.title.en', 'Hello there')
+        $welcome = Livewire::test(WelcomeScreens::class);
+        $welcome->set('data.screens.'.array_key_first($welcome->get('data.screens')).'.title.en', 'Hello there')
             ->call('save')
             ->assertHasNoErrors();
         $this->assertSame('Hello there', $this->tenant->fresh()->welcome_screens_draft['screens'][0]['title']['en']);

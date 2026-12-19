@@ -65,5 +65,8 @@ return [
         // Card 8.7: the Top-level categories phone's tiles (the starter templates' category section title; the app's 'shop').
         'shop_by_category' => 'Shop by category',
         'shop' => 'SHOP',
+        // Card 8.9: the landing page phone (landing_page_screen.dart) when the page's categories and brands hold no products.
+        'landing_no_products_title' => 'No products here yet',
+        'landing_no_products_subtitle' => 'Check back soon.',
     ],
 ];

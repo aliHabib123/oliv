@@ -27,6 +27,7 @@ use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\View as ViewComponent;
@@ -84,6 +85,15 @@ class WelcomeScreens extends Page
     public array $previewWelcome = [];
 
     protected ?Tenant $tenant = null;
+
+    /**
+     * Browser side of "the phone follows the slide": the slide panel the event happened in tells the preview
+     * which slide to show (its data-welcome-slide position).
+     */
+    private const FOLLOW_SLIDE = "const marker = \$event.target.closest('.fi-fo-repeater-item')?.querySelector('[data-welcome-slide]'); if (marker) { window.Livewire.dispatch('".WelcomeScreensPreview::SLIDE_EVENT."', { slide: Number(marker.dataset.welcomeSlide) }) }";
+
+    /** Slide order before a drag (reorderAction), to tell which slide moved. */
+    private array $slideOrder = [];
 
     /** Client sidebar only; staff are sent to Clients. */
     public static function shouldRegisterNavigation(): bool
@@ -208,7 +218,11 @@ class WelcomeScreens extends Page
     protected function applyPreset(string $preset, array $screens): void
     {
         $this->preset = $preset;
-        $this->data['screens'] = array_map($this->rawScreen(...), $screens);
+        $screens = array_map($this->rawScreen(...), $screens);
+        // Three slides are a reorderable list (card 8.9): items keyed like a repeater's, so a move keeps each slide's fields.
+        $this->data['screens'] = $preset === 'carousel'
+            ? array_combine(array_map(fn () => (string) Str::uuid(), $screens), $screens)
+            : $screens;
         $this->data['enabled'] ??= true;
         $this->resetErrorBag();
 
@@ -468,11 +482,7 @@ class WelcomeScreens extends Page
                         $this->text('button_label')->label('Button label')->required()->maxLength(30),
                     ]),
                 ],
-                'carousel' => array_map(fn (int $index): Section => $this->screenSection($index, 'Slide '.($index + 1), [
-                    $this->image()->required(),
-                    $this->text('title')->label('Title')->required()->maxLength(80),
-                    $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
-                ]), range(0, WelcomeEditor::SLIDES - 1)),
+                'carousel' => [$this->slides()],
                 'benefits' => [
                     $this->screenSection(0, 'Your benefits screen', [
                         $this->image()->label('Image (optional)'),
@@ -523,6 +533,108 @@ class WelcomeScreens extends Page
             ->schema($fields)
             ->live(debounce: 600)
             ->compact();
+    }
+
+    /**
+     * Card 8.9: the three slides as panels in one list, in the order shoppers swipe through them. Each panel
+     * holds one slide's fields; drag a panel by its handle or use Move up / Move down to change the order.
+     * State: data.screens.{item key}.{image, title, text}, in slide order.
+     */
+    private function slides(): Forms\Components\Repeater
+    {
+        return Forms\Components\Repeater::make('screens')
+            ->hiddenLabel()
+            ->schema([
+                Group::make([
+                    $this->image()->required(),
+                    $this->text('title')->label('Title')->required()->maxLength(80),
+                    $this->text('text')->label('Text')->multiline()->required()->maxLength(300),
+                ])
+                    // Linked editing (card 8.5) and the slide the phone shows (6.15), by the slide's place in the list.
+                    ->extraAttributes(fn (Group $component): array => [
+                        'data-welcome-slide' => $position = $this->slidePosition($component->getContainer()->getStatePath()),
+                        'data-yc-part' => "slide-{$position}",
+                    ])
+                    ->live(debounce: 600),
+            ])
+            ->minItems(WelcomeEditor::SLIDES)
+            ->maxItems(WelcomeEditor::SLIDES)
+            ->addable(false)
+            ->deletable(false)
+            ->cloneable(false)
+            ->reorderableWithDragAndDrop()
+            ->reorderableWithButtons()
+            ->collapsible()
+            ->collapsed(EditorLayout::onlyFirstItemOpen())
+            ->itemLabel(fn (string $key, array $state): string => $this->slideLabel($key, $state))
+            ->collapseAllAction(fn (Action $action): Action => $action->hidden())
+            ->expandAllAction(fn (Action $action): Action => $action->hidden())
+            // Working in a slide (focus, a click on its panel) shows it on the phone.
+            ->extraAttributes([
+                'class' => 'yc-slide-list',
+                'x-on:focusin' => self::FOLLOW_SLIDE,
+                'x-on:click' => self::FOLLOW_SLIDE,
+            ])
+            // After a move the phone shows the slide that moved, at its new place.
+            ->reorderAction(fn (Action $action): Action => $action
+                ->before(function (Forms\Components\Repeater $component): void {
+                    $this->slideOrder = array_keys($component->getRawState() ?? []);
+                })
+                ->after(fn (array $arguments) => $this->followMovedSlide($this->slideOrder, array_values(array_filter((array) ($arguments['items'] ?? []), 'is_string')))))
+            ->moveUpAction(fn (Action $action): Action => $action->after(fn (array $arguments) => $this->followSlide($arguments['item'] ?? null)))
+            ->moveDownAction(fn (Action $action): Action => $action->after(fn (array $arguments) => $this->followSlide($arguments['item'] ?? null)))
+            ->afterStateUpdated(fn () => $this->refreshPreview());
+    }
+
+    /** 0-based place of a slide in the list, from its item's state path (data.screens.{key}). */
+    private function slidePosition(?string $statePath): int
+    {
+        $position = array_search(Str::afterLast((string) $statePath, '.'), array_keys($this->data['screens'] ?? []), true);
+
+        return $position === false ? 0 : $position;
+    }
+
+    /** "Slide 2 · Delivered in a day": the place and the title in the client's default language. */
+    private function slideLabel(string $key, array $state): string
+    {
+        $title = LocalizedText::pick($state['title'] ?? null, $this->resolveTenant()->defaultLanguage());
+        $label = 'Slide '.($this->slidePosition("data.screens.{$key}") + 1);
+
+        return is_string($title) && trim($title) !== '' ? $label.' · '.Str::limit(trim($title), 40) : $label;
+    }
+
+    /** Shows a slide on the phone by its item key, at its place now. */
+    public function followSlide(?string $key): void
+    {
+        $position = array_search($key, array_keys($this->data['screens'] ?? []), true);
+
+        if ($position !== false) {
+            $this->dispatch(WelcomeScreensPreview::SLIDE_EVENT, slide: $position);
+        }
+    }
+
+    /**
+     * After a drag: the slide that moved is the one whose removal leaves both orders the same (one slide
+     * dragged); the phone shows it at its new place.
+     *
+     * @param  list<string>  $before
+     * @param  list<string>  $after
+     */
+    private function followMovedSlide(array $before, array $after): void
+    {
+        if ($before === $after) {
+            return;
+        }
+
+        foreach ($after as $key) {
+            if (array_values(array_diff($before, [$key])) === array_values(array_diff($after, [$key]))) {
+                $this->followSlide($key);
+
+                return;
+            }
+        }
+
+        $this->followSlide($after[0] ?? null);
     }
 
     /** Text shoppers read, with an input per language of the client. */

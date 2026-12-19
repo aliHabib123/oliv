@@ -377,8 +377,8 @@ class LandingPagesPortalTest extends TestCase
             ->assertSee('مستعدون للفصل الجديد')
             ->assertSeeHtml('dir="rtl"');
 
-        // Before any category or brand is picked: sample cards and a hint.
+        // Before any category or brand is picked (card 8.9): the store's newest products and a hint.
         Livewire::test(LandingPagePreview::class, ['content' => ['title' => ['en' => 'New']]])
-            ->assertSee('Pick categories or brands to choose the products shown here.');
+            ->assertSee('Your newest products, until you pick categories or brands for this page.');
     }
 }
