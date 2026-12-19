@@ -79,13 +79,16 @@ enum AppStatus: string
         return $this === self::TestReady;
     }
 
-    /** Statuses staff may pick. Submitted to YottoCode only comes from the client's submit, unless it is the current one. */
+    /** Set only by the client: Submitted to YottoCode ("Submit my app") and Approved by you (their test version approval). */
+    public const CLIENT_ONLY = [self::Submitted, self::Approved];
+
+    /** Statuses staff may pick: not the client's own ones (CLIENT_ONLY), unless it is the current one. */
     public static function staffOptions(?self $current = null): array
     {
         $options = [];
 
         foreach (self::cases() as $status) {
-            if ($status !== self::Submitted || $current === self::Submitted) {
+            if (! in_array($status, self::CLIENT_ONLY, true) || $current === $status) {
                 $options[$status->value] = $status->label('en');
             }
         }

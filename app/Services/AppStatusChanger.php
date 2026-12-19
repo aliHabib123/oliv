@@ -62,9 +62,19 @@ class AppStatusChanger
         }
 
         $changed = DB::transaction(function () use ($tenant, $status, $reason, $platforms, $note, $testLink, $by): array {
-            // One change at a time per client: the overall status is worked out from what is saved.
-            Tenant::whereKey($tenant->id)->lockForUpdate()->first();
-            $current = $tenant->platforms();
+            // Ali, card 10.4: a platform goes to the store only with the client's approval of its latest test version.
+            if ($status === AppStatus::StoreSubmitted) {
+                foreach ($platforms as $platform) {
+                    if (! self::latestTestVersionApproved($tenant, $platform)) {
+                        throw new InvalidArgumentException("{$platform->label('en')} can't be submitted to the store before the client approves its test version. Set Test version ready with the link, or ask them in Messages.");
+                    }
+                }
+            }
+
+            // One change at a time per client: the overall status is worked out from what is saved
+            // now, never from the caller's copy, which may be older.
+            $locked = $this->lock($tenant);
+            $current = $locked->platforms();
             $changed = [];
 
             foreach ($platforms as $platform) {
@@ -92,7 +102,7 @@ class AppStatusChanger
             }
 
             if ($changed !== []) {
-                $this->saveOverall($tenant, $current);
+                $this->saveOverall($locked, $current, $tenant);
             }
 
             return $changed;
@@ -116,8 +126,8 @@ class AppStatusChanger
     public function restart(Tenant $tenant, ?User $by = null): void
     {
         DB::transaction(function () use ($tenant, $by): void {
-            Tenant::whereKey($tenant->id)->lockForUpdate()->first();
-            $current = $tenant->platforms();
+            $locked = $this->lock($tenant);
+            $current = $locked->platforms();
 
             foreach ($current as $row) {
                 if ($row->status === AppStatus::DEFAULT && $row->reason === null) {
@@ -136,7 +146,7 @@ class AppStatusChanger
                 ]);
             }
 
-            $this->saveOverall($tenant, $current);
+            $this->saveOverall($locked, $current, $tenant);
         });
 
         // Card 10.3: the client submits again once they have set up their app again.
@@ -147,9 +157,11 @@ class AppStatusChanger
      * The overall status from the platforms (AppStatus::overall()), with the reason of the platform
      * that decides it. Card 10.3: back to Setting up or live on both platforms ends the submission.
      *
+     * @param  Tenant  $tenant  the client row locked for this change
      * @param  array<string, AppPlatformStatus>  $platforms
+     * @param  Tenant  $caller  the caller's copy, brought up to date
      */
-    private function saveOverall(Tenant $tenant, array $platforms): void
+    private function saveOverall(Tenant $tenant, array $platforms, Tenant $caller): void
     {
         // A platform without a row yet stood where the overall status did: keep it there from now on.
         foreach ($platforms as $row) {
@@ -179,12 +191,34 @@ class AppStatusChanger
             ])->save();
         }
 
+        $keys = ['app_status', 'app_status_reason', 'app_status_changed_at'];
+        $caller->forceFill($tenant->only($keys))->syncOriginalAttributes($keys);
+
         if ($overall === AppStatus::SettingUp || $overall === AppStatus::Live) {
             AppSubmission::closeFor($tenant->id);
         }
 
         // The staff attention list shows Submitted and Needs your action clients (cards 6.2, 10.3).
         DB::afterCommit(fn () => Cache::forget(StaffOverview::ATTENTION_KEY));
+    }
+
+    /** The platform's latest test version (Test version ready) was approved by the client (Approved by you). */
+    public static function latestTestVersionApproved(Tenant $tenant, AppPlatform $platform): bool
+    {
+        $latest = AppStatusEvent::where('tenant_id', $tenant->id)
+            ->where('platform', $platform->value)
+            ->where('kind', AppStatusEvent::KIND_STATUS)
+            ->whereIn('status', [AppStatus::TestReady->value, AppStatus::Approved->value])
+            ->latest('id')
+            ->first();
+
+        return $latest?->status === AppStatus::Approved;
+    }
+
+    /** The client row, read again and locked until the change is saved. */
+    private function lock(Tenant $tenant): Tenant
+    {
+        return Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
     }
 
     /** The language the client's emails are written in: its default language when we have the words, else English. */

@@ -70,8 +70,21 @@ return new class extends Migration
             });
     }
 
+    /** The statuses before card 10.4 for each status it added (rejected keeps its reason). */
+    private const BACK = [
+        'reviewing' => 'submitted',
+        'test_ready' => 'building',
+        'approved' => 'building',
+        'store_submitted' => 'in_review',
+        'rejected' => 'needs_action',
+    ];
+
     public function down(): void
     {
+        foreach (self::BACK as $new => $old) {
+            DB::table('tenants')->where('app_status', $new)->update(['app_status' => $old]);
+        }
+
         Schema::dropIfExists('app_status_events');
         Schema::dropIfExists('app_platform_statuses');
     }

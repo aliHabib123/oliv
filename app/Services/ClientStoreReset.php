@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\AppStatus;
 use App\Jobs\ResetClientStore;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
@@ -39,7 +38,7 @@ use Illuminate\Support\Facades\Storage;
  * Kept: the client itself (name, app key, contact details, template), its plan and add-ons, and
  * its users (the owner's login and the team).
  *
- * The client's owner asks for it on Store details while the app isn't Live; staff may at any
+ * The client's owner asks for it on Store details while the app isn't live in a store; staff may at any
  * time from the Client form. It runs as one queued job (ResetClientStore) and staff are told.
  */
 class ClientStoreReset
@@ -110,7 +109,7 @@ class ClientStoreReset
         private StaffAlerts $staffAlerts,
     ) {}
 
-    /** Staff always; the client's owner until the app is Live. Never while a reset is running. */
+    /** Staff always; the client's owner until the app is live on either platform (card 10.4). Never while a reset is running. */
     public static function mayRequest(?User $user, Tenant $tenant): bool
     {
         if ($user === null || $tenant->storeResetPending()) {
@@ -121,7 +120,7 @@ class ClientStoreReset
             return true;
         }
 
-        return OnboardingLink::isOwner($user, $tenant) && $tenant->appStatus() !== AppStatus::Live;
+        return OnboardingLink::isOwner($user, $tenant) && ! $tenant->hasLivePlatform();
     }
 
     /**

@@ -2,7 +2,6 @@
 
 namespace App\Filament\Concerns;
 
-use App\Enums\AppStatus;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Models\AppSubmission;
 use App\Services\AppSubmitter;
@@ -66,7 +65,8 @@ trait SubmitsApp
 
         $tenant = OverviewAccess::tenant();
 
-        if ($tenant->appStatus() !== AppStatus::SettingUp) {
+        // Card 10.4: submittable while a platform is at Setting up and no submission is open (AppSubmitter).
+        if ($tenant->platformsSettingUp() === [] || AppSubmission::openFor($tenant->id) !== null) {
             $submittedAt = AppSubmission::openFor($tenant->id)?->submitted_at;
 
             return [

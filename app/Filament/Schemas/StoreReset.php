@@ -2,7 +2,6 @@
 
 namespace App\Filament\Schemas;
 
-use App\Enums\AppStatus;
 use App\Models\Tenant;
 use App\Services\ClientStoreReset;
 use App\Support\Onboarding\OnboardingLink;
@@ -18,8 +17,8 @@ use Livewire\Component as LivewireComponent;
 
 /**
  * Card 6.6: "Reset store", in the danger zone of Store details (the client's owner, until the app
- * is Live) and in the Client form's header (staff, at any time). The user types the client's name
- * to confirm; ClientStoreReset queues the reset. The owner goes to step 1 of onboarding, which
+ * is live on either platform, card 10.4) and in the Client form's header (staff, at any time).
+ * The user types the client's name to confirm; ClientStoreReset queues the reset. The owner goes to step 1 of onboarding, which
  * waits for the reset to finish; staff stay on the Client form.
  */
 class StoreReset
@@ -121,8 +120,8 @@ class StoreReset
             return 'Only your account owner can reset the store.';
         }
 
-        if ($tenant->appStatus() === AppStatus::Live) {
-            return 'Your app is live, so the store can\'t be reset here. Contact us if you need to start again.';
+        if ($tenant->hasLivePlatform()) {
+            return 'Your app is live in a store, so the store can\'t be reset here. Contact us if you need to start again.';
         }
 
         return null;

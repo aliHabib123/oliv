@@ -4,8 +4,10 @@ namespace Tests\Feature\Filament;
 
 use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
+use App\Filament\Pages\Setup;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
+use App\Filament\Schemas\StoreReset;
 use App\Filament\Widgets\ClientAppStatus;
 use App\Models\AppPlatformStatus;
 use App\Models\AppStatusEvent;
@@ -16,6 +18,7 @@ use App\Notifications\AppStatusChanged;
 use App\Notifications\StaffEmail;
 use App\Services\AppStatusChanger;
 use App\Services\AppSubmitter;
+use App\Services\ClientStoreReset;
 use App\Services\TestFeedbackRefused;
 use App\Services\TestVersionFeedback;
 use Filament\Actions\Testing\TestAction;
@@ -421,5 +424,122 @@ class PlatformStatusTest extends TestCase
         }
 
         $this->assertSame(2, AppStatusEvent::where('note', 'Store reset')->count());
+    }
+
+    // ---- QA follow-ups ----
+
+    public function test_the_owner_cannot_reset_the_store_once_one_platform_is_live(): void
+    {
+        $this->changer()->change($this->tenant, AppStatus::Live, platforms: [AppPlatform::Ios]);
+        $this->changer()->change($this->tenant->fresh(), AppStatus::InReview, platforms: [AppPlatform::Android]);
+        $tenant = $this->tenant->fresh();
+
+        $this->assertSame(AppStatus::InReview, $tenant->appStatus(), 'overall is not Live');
+        $this->assertTrue($tenant->hasLivePlatform());
+        $this->assertFalse(ClientStoreReset::mayRequest($this->owner, $tenant));
+        $this->assertTrue(ClientStoreReset::mayRequest($this->staff, $tenant));
+
+        $this->actingAs($this->owner);
+        $this->assertSame('Your app is live in a store, so the store can\'t be reset here. Contact us if you need to start again.', StoreReset::unavailableReason($tenant));
+    }
+
+    public function test_rolling_back_maps_the_new_statuses_to_the_old_ones(): void
+    {
+        $cases = ['reviewing' => 'submitted', 'test_ready' => 'building', 'approved' => 'building', 'store_submitted' => 'in_review', 'rejected' => 'needs_action', 'live' => 'live'];
+        $ids = [];
+
+        foreach ($cases as $new => $old) {
+            $ids[$new] = Tenant::create(['name' => "Client {$new}", 'status' => 'active'])->id;
+            DB::table('tenants')->where('id', $ids[$new])->update(['app_status' => $new, 'app_status_reason' => $new === 'rejected' ? 'Broken link.' : null]);
+        }
+
+        (require database_path('migrations/2027_01_16_200000_create_app_platform_statuses_and_events.php'))->down();
+
+        foreach ($cases as $new => $old) {
+            $this->assertSame($old, DB::table('tenants')->where('id', $ids[$new])->value('app_status'), $new);
+        }
+
+        $this->assertSame('Broken link.', DB::table('tenants')->where('id', $ids['rejected'])->value('app_status_reason'));
+        $this->assertFalse(Schema::hasTable('app_platform_statuses'));
+    }
+
+    public function test_a_change_from_an_older_copy_of_the_client_works_from_what_is_saved(): void
+    {
+        $this->completeSetup($this->tenant);
+        $stale = $this->tenant->fresh();
+        $this->assertSame(AppStatus::SettingUp, $stale->appStatus());
+
+        // Meanwhile the client submits from another request.
+        app(AppSubmitter::class)->submit($this->tenant->fresh(), $this->owner);
+        $this->assertSame(AppStatus::Submitted, $this->tenant->fresh()->appStatus());
+
+        // Staff send iOS back from a copy still at Setting up: the saved overall status must follow.
+        $this->changer()->change($stale, AppStatus::SettingUp, platforms: [AppPlatform::Ios]);
+
+        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+        $this->assertSame(AppStatus::SettingUp, $stale->appStatus());
+        $this->assertNull(AppSubmission::openFor($this->tenant->id));
+    }
+
+    public function test_staff_cannot_pick_approved_by_you_and_the_store_needs_the_clients_approval(): void
+    {
+        $this->assertArrayNotHasKey('approved', AppStatus::staffOptions(AppStatus::TestReady));
+        $this->assertArrayHasKey('approved', AppStatus::staffOptions(AppStatus::Approved));
+
+        $this->asStaff()
+            ->callAction(self::staffAction('changeAppStatus'), ['platform' => 'ios', 'status' => 'approved'])
+            ->assertHasFormErrors(['status']);
+
+        $this->markTestReady();
+
+        try {
+            $this->changer()->change($this->tenant->fresh(), AppStatus::StoreSubmitted, platforms: [AppPlatform::Ios]);
+            $this->fail('Submitted to the store without the client\'s approval.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('before the client approves its test version', $e->getMessage());
+        }
+
+        $this->asStaff()
+            ->callAction(self::staffAction('changeAppStatus'), ['platform' => 'ios', 'status' => 'store_submitted'])
+            ->assertNotified('Not saved');
+        $this->assertSame(AppStatus::TestReady, $this->platformStatus(AppPlatform::Ios));
+
+        app(TestVersionFeedback::class)->approve($this->tenant->fresh(), AppPlatform::Ios, $this->owner);
+        $this->assertTrue($this->changer()->change($this->tenant->fresh(), AppStatus::StoreSubmitted, platforms: [AppPlatform::Ios]));
+
+        // Rejected, then sent again: the same approved version may go back.
+        $this->changer()->change($this->tenant->fresh(), AppStatus::Rejected, 'Broken link.', platforms: [AppPlatform::Ios]);
+        $this->assertTrue($this->changer()->change($this->tenant->fresh(), AppStatus::StoreSubmitted, platforms: [AppPlatform::Ios]));
+
+        // A new test version needs a new approval.
+        $this->markTestReady();
+        $this->expectException(InvalidArgumentException::class);
+        $this->changer()->change($this->tenant->fresh(), AppStatus::StoreSubmitted, platforms: [AppPlatform::Ios]);
+    }
+
+    public function test_a_platform_at_setting_up_can_be_submitted_while_the_other_needs_action(): void
+    {
+        $this->completeSetup($this->tenant);
+        $this->changer()->change($this->tenant, AppStatus::NeedsAction, 'Send us your Play listing text.', platforms: [AppPlatform::Android]);
+        $this->assertSame(AppStatus::NeedsAction, $this->tenant->fresh()->appStatus());
+
+        $this->actingAs($this->owner);
+        Livewire::test(Setup::class)->assertActionVisible('submitApp')->assertActionEnabled('submitApp');
+
+        $submission = app(AppSubmitter::class)->submit($this->tenant->fresh(), $this->owner);
+
+        $this->assertSame(['ios'], $submission->platforms);
+        $this->assertSame(AppStatus::Submitted, $this->platformStatus(AppPlatform::Ios));
+        $this->assertSame(AppStatus::NeedsAction, $this->platformStatus(AppPlatform::Android));
+    }
+
+    public function test_the_test_version_buttons_name_their_platform(): void
+    {
+        $this->markTestReady();
+        $this->actingAs($this->owner);
+
+        Livewire::test(ClientAppStatus::class)
+            ->assertSeeHtml('aria-label="Approve the iOS test version"')
+            ->assertSeeHtml('aria-label="Report a problem with the iOS test version"');
     }
 }

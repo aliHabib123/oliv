@@ -272,6 +272,39 @@ class Tenant extends Model
         return $this->app_status instanceof AppStatus ? $this->app_status : AppStatus::DEFAULT;
     }
 
+    /**
+     * Card 10.4: at least one platform is in its store. Rules that protect a live app (the client
+     * can't reset their store) use this, not the overall status, which is Live only when both are.
+     */
+    public function hasLivePlatform(): bool
+    {
+        foreach ($this->platforms() as $row) {
+            if ($row->status === AppStatus::Live) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Card 10.4: the platforms at Setting up, which "Submit my app" sends to YottoCode.
+     *
+     * @return list<AppPlatform>
+     */
+    public function platformsSettingUp(): array
+    {
+        $platforms = [];
+
+        foreach ($this->platforms() as $row) {
+            if ($row->status === AppStatus::SettingUp) {
+                $platforms[] = $row->platform;
+            }
+        }
+
+        return $platforms;
+    }
+
     /** Card 10.4: each platform's status row. */
     public function platformStatuses(): HasMany
     {

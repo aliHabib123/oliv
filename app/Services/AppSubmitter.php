@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
-use App\Models\AppPlatformStatus;
 use App\Models\AppSubmission;
 use App\Models\Tenant;
 use App\Models\User;
@@ -65,7 +64,10 @@ class AppSubmitter
         $submission = DB::transaction(function () use ($tenant, $user): AppSubmission {
             $tenant = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
 
-            if (AppSubmission::openFor($tenant->id) !== null || $tenant->appStatus() !== AppStatus::SettingUp) {
+            // Card 10.4: any platform at Setting up can be submitted while no submission is open.
+            $platforms = $tenant->platformsSettingUp();
+
+            if (AppSubmission::openFor($tenant->id) !== null || $platforms === []) {
                 throw new SubmitRefused('Your app is already submitted. We\'ll email you as it moves on.');
             }
 
@@ -75,12 +77,6 @@ class AppSubmitter
             if (! $this->setup->readyToPublish($tenant)) {
                 throw new SubmitRefused(self::stepsLeftMessage($this->stepsLeft($tenant)));
             }
-
-            // Card 10.4: the platforms still Setting up (both, unless staff sent just one back).
-            $platforms = array_values(array_map(
-                fn (AppPlatformStatus $row): AppPlatform => $row->platform,
-                array_filter($tenant->platforms(), fn (AppPlatformStatus $row): bool => $row->status === AppStatus::SettingUp),
-            ));
 
             $submission = AppSubmission::create([
                 'tenant_id' => $tenant->id,

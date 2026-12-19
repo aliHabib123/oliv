@@ -175,7 +175,7 @@ class StoreResetPortalTest extends TestCase
         $this->goLive();
         $this->actingAs($this->owner);
 
-        $this->get(StoreDetails::getUrl())->assertOk()->assertSee('Your app is live, so the store can');
+        $this->get(StoreDetails::getUrl())->assertOk()->assertSee('Your app is live in a store, so the store can');
 
         $this->assertOwnerResetRefused();
     }
