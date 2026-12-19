@@ -1,0 +1,10 @@
+{
+    "ok": true,
+    "transaction_id": 61,
+    "psp_type": "paypal",
+    "order_id": "5O190127TN364715T",
+    "approval_url": "https://www.sandbox.paypal.com/checkoutnow?token=5O190127TN364715T",
+    "return_url": "https://portal.yottocode.com/payments/paypal/success?app=com.maisonnour.app",
+    "cancel_url": "https://portal.yottocode.com/payments/paypal/cancel?app=com.maisonnour.app",
+    "is_test_mode": true
+}

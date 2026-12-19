@@ -30,7 +30,7 @@ class PaymentSettingsSecretsTest extends TestCase
         'tabby' => ['public_key', 'merchant_code'],
         'tamara' => ['merchant_url'],
         'stripe' => ['publishable_key'],
-        'paypal' => ['client_id'],
+        'paypal' => [],
         'telr' => ['store_id'],
         'amazon_payment_services' => ['merchant_identifier'],
         'tap' => ['public_key', 'merchant_id'],

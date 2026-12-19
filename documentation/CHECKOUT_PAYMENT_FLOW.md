@@ -203,6 +203,7 @@ payment_initiated → expired (terminal)
 | **Tabby** | BNPL | WebView redirect |
 | **Tamara** | BNPL | WebView redirect; the server creates the checkout (below) |
 | **Stripe** | Cards, Apple Pay, Google Pay | Stripe payment sheet; the server creates the PaymentIntent (below) |
+| **PayPal** | PayPal wallet | Approval page in a secure in-app browser; the server creates and captures the order (below) |
 
 ### Tamara (card 3.11)
 
@@ -227,6 +228,31 @@ from the PaymentIntent's metadata, `Stripe-Signature` checked with that client's
 tolerance) settles `payment_intent.succeeded` (amount checked), keeps `payment_intent.payment_failed` as the last decline
 and fails on `payment_intent.canceled`. Once the session has expired, the reconciler (or a late confirm) cancels a
 PaymentIntent that is still unpaid, so it can no longer be paid without an order. Contract: `contracts/payments/v1`.
+
+### PayPal (card 10.8)
+
+The client's own PayPal REST app (Orders v2). After step 1 the app calls
+`POST /v1/payments/paypal/initialize {session_id, return_scheme?}`: the server gets an OAuth token (client credentials,
+cached per client), creates the order (intent `CAPTURE`, the session total, `PayPal-Request-Id` per session, `custom_id`
+`yc:<tenant id>:<session uuid>`, `invoice_id` `yc-<session uuid>`), records a pending payment and answers
+`approval_url`, `return_url` and `cancel_url`. A repeat call answers the same order.
+
+Return path: `return_url` / `cancel_url` are YottoCode pages (`/payments/paypal/success|cancel`). The app opens
+`approval_url` in a secure in-app browser session (ASWebAuthenticationSession / Custom Tabs, as store sign-in) and
+passes its own URL scheme as `return_scheme`: the return page then redirects to `<scheme>://payments/paypal/<outcome>`,
+which closes the session (only an app scheme, never http/https or a system scheme; nothing from PayPal's query string
+is passed on). Without `return_scheme` the pages just show a neutral message and the app matches them by prefix.
+
+Nothing is charged until the server captures. Confirm / record-payment / the reconciler read the order: `APPROVED` is
+captured (`PayPal-Request-Id` per order; `ORDER_ALREADY_CAPTURED` is read again) only while the session still takes
+payment and the order total is the session's (as Tamara's authorise, card 3.16; otherwise it is not taken and staff
+are alerted); the capture's status and amount decide (`COMPLETED` captured, `PENDING` pending, `DECLINED`/`FAILED` or a
+declined funding source failed). An order not approved by the time the session expires is failed (the reconciler
+expires the session). `record-payment` takes only the order the server created. `POST /api/webhooks/paypal` (outside
+the tenant middleware; the client from `custom_id`; PayPal's `verify-webhook-signature` with that client's webhook id,
+fail closed, 503 when PayPal can't be asked) handles `CHECKOUT.ORDER.APPROVED` (captures an order the app never came
+back for), `PAYMENT.CAPTURE.COMPLETED` and `PAYMENT.CAPTURE.DENIED` by reading the order the same way. Amounts: the
+currency's decimals, none for HUF, JPY and TWD (with decimals: `psp_error`). Contract: `contracts/payments/v1`.
 
 ---
 

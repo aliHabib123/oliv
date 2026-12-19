@@ -40,9 +40,9 @@ Route::get('/subscriptions/payment/{tenant}/{subscription}', [SubscriptionContro
 Route::get('/subscriptions/success', [SubscriptionController::class, 'success'])->name('subscriptions.success');
 Route::post('/webhooks/stripe', [SubscriptionController::class, 'webhook'])->name('webhooks.stripe');
 
-// PSP return pages (Tabby, Tamara, Tap; PaymentReturnUrls): GET only, no app key, no session or cookies.
+// PSP return pages (Tabby, Tamara, Tap, PayPal; PaymentReturnUrls): GET only, no app key, no session or cookies.
 Route::get('/payments/{psp}/{outcome}', PaymentReturnController::class)
-    ->whereIn('psp', ['tabby', 'tamara', 'tap'])
+    ->whereIn('psp', ['tabby', 'tamara', 'tap', 'paypal'])
     ->whereIn('outcome', ['success', 'cancel', 'failure', 'redirect'])
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, ValidateCsrfToken::class, AddQueuedCookiesToResponse::class, EncryptCookies::class])
     ->name('payments.return');

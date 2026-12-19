@@ -112,7 +112,7 @@ class SetupGuidesTest extends TestCase
         }
 
         $this->assertSame(
-            ['tabby', 'tamara', 'tap', 'amazon_payment_services', 'stripe'],
+            ['tabby', 'tamara', 'tap', 'amazon_payment_services', 'stripe', 'paypal'],
             array_values(array_filter(array_map(fn (Guide $guide) => $guide->gateway()?->value, Guide::cases()))),
         );
     }
@@ -162,7 +162,7 @@ class SetupGuidesTest extends TestCase
         $this->get(Guide::Tabby->url())->assertRedirect();
 
         $this->actingAs($this->makeClient($this->tenant))
-            ->get(SetupGuides::getUrl(['guide' => 'paypal']))
+            ->get(SetupGuides::getUrl(['guide' => 'telr']))
             ->assertNotFound();
     }
 
@@ -293,6 +293,7 @@ class SetupGuidesTest extends TestCase
         $this->assertSame(Guide::Tap, Guide::forGateway('tap'));
         $this->assertSame(Guide::AmazonPaymentServices, Guide::forGateway(PaymentGatewayType::AMAZON_PAYMENT_SERVICES));
         $this->assertSame(Guide::Stripe, Guide::forGateway('stripe'));
+        $this->assertSame(Guide::PayPal, Guide::forGateway('paypal'));
         $this->assertNull(Guide::forGateway('telr'));
         $this->assertNull(Guide::forGateway(null));
     }

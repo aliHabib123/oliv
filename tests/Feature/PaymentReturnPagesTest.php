@@ -113,7 +113,7 @@ class PaymentReturnPagesTest extends TestCase
 
     public function test_unknown_psp_or_outcome_is_not_found(): void
     {
-        foreach (['/payments/tap/success', '/payments/tabby/redirect', '/payments/paypal/success', '/payments/tamara/approved', '/payments/tamara'] as $path) {
+        foreach (['/payments/tap/success', '/payments/tabby/redirect', '/payments/paypal/failure', '/payments/telr/success', '/payments/tamara/approved', '/payments/tamara'] as $path) {
             $this->get($path)->assertNotFound();
         }
 

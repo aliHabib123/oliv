@@ -17,9 +17,36 @@ class PaymentReturnUrls
         'tap' => ['redirect'],
     ];
 
+    /** Card 10.8: PayPal's pages, given per order in paypal/initialize (not in /v1/app-config). */
+    public const PAYPAL_OUTCOMES = ['success', 'cancel'];
+
+    /** PSP => every return page served (OUTCOMES plus PayPal's). */
+    public static function pages(): array
+    {
+        return [...self::OUTCOMES, 'paypal' => self::PAYPAL_OUTCOMES];
+    }
+
+    /**
+     * Card 10.8: PayPal's return page for an outcome. With $appScheme (the app's own URL scheme) the
+     * page sends the browser on to "<scheme>://payments/paypal/<outcome>", which closes the app's
+     * secure browser session (as store sign-in does).
+     */
+    public static function payPal(string $outcome, ?string $appScheme = null): string
+    {
+        return self::url('paypal', $outcome).($appScheme !== null ? '?'.http_build_query(['app' => $appScheme]) : '');
+    }
+
+    /** Whether $scheme may be redirected to: an app's own URL scheme, never a web or system one. */
+    public static function isAppScheme(mixed $scheme): bool
+    {
+        return is_string($scheme)
+            && preg_match('/^[a-z][a-z0-9+.-]{2,62}$/', $scheme) === 1
+            && ! in_array($scheme, ['http', 'https', 'javascript', 'data', 'file', 'about', 'blob', 'ftp', 'mailto', 'tel', 'sms', 'intent', 'content', 'vbscript'], true);
+    }
+
     public static function url(string $psp, string $outcome): string
     {
-        if (! in_array($outcome, self::OUTCOMES[$psp] ?? [], true)) {
+        if (! in_array($outcome, self::pages()[$psp] ?? [], true)) {
             throw new \InvalidArgumentException("No return page for {$psp} {$outcome}.");
         }
 

@@ -1431,18 +1431,19 @@
                                         "format": "uuid"
                                     },
                                     "psp_type": {
-                                        "description": "Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409. stripe likewise takes only the PaymentIntent POST /v1/payments/stripe/initialize created, and verifies it with Stripe again while it is pending (confirm does too).",
+                                        "description": "Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409. stripe likewise takes only the PaymentIntent POST /v1/payments/stripe/initialize created, and paypal only the order POST /v1/payments/paypal/initialize created; both are verified again while pending (a PayPal order is captured then), as confirm does.",
                                         "type": "string",
                                         "enum": [
                                             "tap",
                                             "aps",
                                             "tabby",
                                             "tamara",
-                                            "stripe"
+                                            "stripe",
+                                            "paypal"
                                         ]
                                     },
                                     "psp_transaction_id": {
-                                        "description": "Transaction ID from PSP (charge_id for Tap, fort_id for APS, PaymentIntent id for Stripe)",
+                                        "description": "Transaction ID from PSP (charge_id for Tap, fort_id for APS, PaymentIntent id for Stripe, order id for PayPal)",
                                         "type": "string"
                                     }
                                 },
@@ -3706,6 +3707,126 @@
                         "AppKey": []
                     }
                 ]
+            }
+        },
+        "/v1/payments/paypal/initialize": {
+            "post": {
+                "tags": [
+                    "Payment"
+                ],
+                "summary": "Create the PayPal order for a checkout session",
+                "description": "The server creates the PayPal order (Orders v2, intent CAPTURE) with the client's PayPal app (its credentials never reach the app): the amount and currency come from the session, one order per session. Records a pending payment and answers approval_url. Open it in a secure in-app browser session (as store sign-in). PayPal returns to return_url (approved) or cancel_url; with return_scheme those pages go on to \"<return_scheme>://payments/paypal/success\" or \".../cancel\", which closes the session. Then call /v1/checkout/confirm: the server captures the order and checks the amount and currency (the return itself proves nothing). Calling again for the session answers the same order. Contract: contracts/payments/v1 (paypal_order, error).",
+                "operationId": "2867f4db3635ce869d65cdabd3f9ad40",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "session_id"
+                                ],
+                                "properties": {
+                                    "session_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    },
+                                    "return_scheme": {
+                                        "description": "The app's own URL scheme (lowercase, not http/https). Only the first call for a session sets it.",
+                                        "type": "string",
+                                        "example": "com.maisonnour.app",
+                                        "nullable": true
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The PayPal order of the session",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "transaction_id": {
+                                            "type": "integer"
+                                        },
+                                        "psp_type": {
+                                            "type": "string",
+                                            "example": "paypal"
+                                        },
+                                        "order_id": {
+                                            "description": "PayPal order id",
+                                            "type": "string"
+                                        },
+                                        "approval_url": {
+                                            "type": "string",
+                                            "format": "uri"
+                                        },
+                                        "return_url": {
+                                            "type": "string",
+                                            "format": "uri"
+                                        },
+                                        "cancel_url": {
+                                            "type": "string",
+                                            "format": "uri"
+                                        },
+                                        "is_test_mode": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Error \"session_not_found\", or \"client_not_found\" (bad X-App-Key)"
+                    },
+                    "409": {
+                        "description": "Error \"session_not_payable\" (current_status: expired, failed, or already paid: authorized, captured, order_created, then call confirm), or \"payment_in_progress\": another call for this session is creating the order (retry_after), or another method's payment is on the session."
+                    },
+                    "422": {
+                        "description": "Error \"validation_failed\" (errors per field), \"psp_not_configured\": the client has no PayPal set up; hide PayPal, or \"provider_not_available_in_country\" with country (card 9.5)."
+                    },
+                    "502": {
+                        "description": "Error \"psp_error\": PayPal refused to create the order (the client's PayPal setup, a currency PayPal does not take, or HUF/JPY/TWD with decimals). Nothing was charged."
+                    },
+                    "503": {
+                        "description": "Error \"psp_unavailable\": PayPal could not be reached. Retry after retry_after seconds (also in Retry-After)."
+                    }
+                },
+                "security": [
+                    {
+                        "AppKey": []
+                    }
+                ]
+            }
+        },
+        "/webhooks/paypal": {
+            "post": {
+                "tags": [
+                    "Webhooks"
+                ],
+                "summary": "PayPal payment webhook",
+                "description": "Set up by the client on its PayPal app for CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED and PAYMENT.CAPTURE.DENIED, with the webhook id saved on its PayPal gateway. The client comes from the order's custom_id (\"yc:<client id>:<session id>\"); PayPal's verify-webhook-signature checks the event with that client's webhook id. Each event is settled by reading the order from PayPal: an approved order the app never came back for is captured while its checkout still takes payment (amount and currency checked); confirm or checkout:expire-sessions then places the order.",
+                "operationId": "1ac8e66f3f36fc09aa2c50fee4105123",
+                "responses": {
+                    "200": {
+                        "description": "Webhook processed, or an event that is not for a YottoCode checkout (ignored)"
+                    },
+                    "401": {
+                        "description": "Signature not verified by PayPal, or no webhook id configured for the client"
+                    },
+                    "503": {
+                        "description": "PayPal could not be reached to verify the event or read the order: nothing changed, PayPal retries"
+                    }
+                }
             }
         },
         "/v1/payments/stripe/initialize": {

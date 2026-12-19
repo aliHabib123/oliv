@@ -171,8 +171,8 @@ class CheckoutSessionController extends Controller
             required: ['session_id', 'psp_type', 'psp_transaction_id'],
             properties: [
                 new OA\Property(property: 'session_id', type: 'string', format: 'uuid', description: 'The checkout session ID'),
-                new OA\Property(property: 'psp_type', type: 'string', enum: ['tap', 'aps', 'tabby', 'tamara', 'stripe'], description: 'Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409. stripe likewise takes only the PaymentIntent POST /v1/payments/stripe/initialize created, and verifies it with Stripe again while it is pending (confirm does too).'),
-                new OA\Property(property: 'psp_transaction_id', type: 'string', description: 'Transaction ID from PSP (charge_id for Tap, fort_id for APS, PaymentIntent id for Stripe)'),
+                new OA\Property(property: 'psp_type', type: 'string', enum: ['tap', 'aps', 'tabby', 'tamara', 'stripe', 'paypal'], description: 'Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409. stripe likewise takes only the PaymentIntent POST /v1/payments/stripe/initialize created, and paypal only the order POST /v1/payments/paypal/initialize created; both are verified again while pending (a PayPal order is captured then), as confirm does.'),
+                new OA\Property(property: 'psp_transaction_id', type: 'string', description: 'Transaction ID from PSP (charge_id for Tap, fort_id for APS, PaymentIntent id for Stripe, order id for PayPal)'),
             ]
         )
     )]
@@ -189,7 +189,7 @@ class CheckoutSessionController extends Controller
 
         $validated = $request->validate([
             'session_id' => 'required|string',
-            'psp_type' => 'required|string|in:tap,aps,tabby,tamara,stripe',
+            'psp_type' => 'required|string|in:tap,aps,tabby,tamara,stripe,paypal',
             'psp_transaction_id' => 'required|string',
         ]);
 
@@ -233,8 +233,8 @@ class CheckoutSessionController extends Controller
             ->where('psp_transaction_id', $validated['psp_transaction_id'])
             ->first();
 
-        // Card 10.7: a Stripe PaymentIntent is created by stripe/initialize, so it is recorded already: verified here while open.
-        if ($existingTransaction && $existingTransaction->psp_type === 'stripe' && ! $existingTransaction->isTerminal()) {
+        // Cards 10.7/10.8: Stripe PaymentIntents and PayPal orders are created by their initialize, so recorded already: verified here while open.
+        if ($existingTransaction && in_array($existingTransaction->psp_type, ['stripe', 'paypal'], true) && ! $existingTransaction->isTerminal()) {
             return $this->verifyRecorded($session, $existingTransaction, $validated);
         }
 
@@ -266,6 +266,14 @@ class CheckoutSessionController extends Controller
             return response()->json([
                 'ok' => false,
                 'error' => 'Stripe payments start with POST /v1/payments/stripe/initialize',
+            ], 409);
+        }
+
+        // Card 10.8: likewise PayPal orders (paypal/initialize).
+        if ($validated['psp_type'] === 'paypal') {
+            return response()->json([
+                'ok' => false,
+                'error' => 'PayPal payments start with POST /v1/payments/paypal/initialize',
             ], 409);
         }
 

@@ -67,9 +67,7 @@
                 "type": "paypal",
                 "display_name": "PayPal",
                 "is_test_mode": true,
-                "config": {
-                    "client_id": "paypal.client_id"
-                },
+                "config": [],
                 "supports_apple_pay": false,
                 "supports_google_pay": false,
                 "wallets": []

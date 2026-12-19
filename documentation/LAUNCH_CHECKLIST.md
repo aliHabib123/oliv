@@ -75,6 +75,12 @@ Run each provider's portal **Test connection** and **Test payment** first (Payme
 - [ ] Apple Pay certificate created in the client's Stripe Dashboard for the Apple merchant id; Google Pay in the sheet [10.7, M10.1]
 - [ ] KWD/BHD/OMR totals not in whole tens of fils are refused by Stripe (psp_error): decide whether the app should hide Stripe for them [10.7]
 
+### PayPal (shoppers, the client's own PayPal app)
+- [ ] PayPal app webhook `{APP_URL}/api/webhooks/paypal` with CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.DENIED; its Webhook ID saved on the client's PayPal provider; Test connection passes (it checks the URL and events) [10.8]
+- [ ] Real sandbox webhook: `verify-webhook-signature` answers SUCCESS for our re-encoded event body (PayPal checks the event as we send it back) [10.8]
+- [ ] A sandbox payment in the in-app browser: approval returns to the app through `return_scheme`; confirm captures; closing the browser after approving still captures via the webhook [10.8, M10.2]
+- [ ] PayPal's currency list in `PaymentGatewayType::supportedCurrencies()` matches PayPal's current docs [10.8]
+
 ### Apple Pay / Google Pay
 - [ ] Wallet charges in sandbox through Tap (Apple + Google Pay) and APS (Apple Pay) [3.9]
 - [ ] Apple Pay merchant id per client: from Tap, or created by us (see open decisions); APS: payment processing certificate via the `.csr` flow in `APPLE_PAY_SETUP.md` [3.9, 5.5]

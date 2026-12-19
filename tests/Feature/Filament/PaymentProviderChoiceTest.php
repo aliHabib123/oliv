@@ -18,8 +18,8 @@ use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
 
 /**
- * Card 6.2: Stripe, PayPal and Telr can't be added any more (they have no "Test connection");
- * gateways already saved with them keep working and stay editable.
+ * Card 6.2: providers without a "Test connection" (Telr; Stripe and PayPal until cards 10.7/10.8)
+ * can't be added; gateways already saved with them keep working and stay editable.
  */
 class PaymentProviderChoiceTest extends TestCase
 {
@@ -40,7 +40,6 @@ class PaymentProviderChoiceTest extends TestCase
     public static function hiddenProviders(): array
     {
         return [
-            'paypal' => ['paypal', ['client_id' => 'client-1', 'client_secret' => 'secret-1']],
             'telr' => ['telr', ['store_id' => 'store-1', 'auth_key' => 'auth-1']],
         ];
     }
@@ -64,7 +63,7 @@ class PaymentProviderChoiceTest extends TestCase
             ->assertOk()
             ->assertFormFieldExists('gateway_type', function (Select $field): bool {
                 $this->assertSame(
-                    ['tabby' => 'Tabby', 'tamara' => 'Tamara', 'stripe' => 'Stripe', 'amazon_payment_services' => 'Amazon Payment Services', 'tap' => 'Tap Payments'],
+                    ['tabby' => 'Tabby', 'tamara' => 'Tamara', 'stripe' => 'Stripe', 'paypal' => 'PayPal', 'amazon_payment_services' => 'Amazon Payment Services', 'tap' => 'Tap Payments'],
                     $field->getOptions(),
                 );
 

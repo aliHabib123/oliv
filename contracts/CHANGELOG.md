@@ -4,6 +4,22 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-20 — PayPal for shoppers: paypal_order (card 10.8)
+
+Additive, payments stays v1. App side: M10.2 (sync first).
+
+- New `POST /v1/payments/paypal/initialize` (`payments/v1/requests/paypal_order`): `{session_id, return_scheme?}`.
+  `return_scheme` is the app's own URL scheme (lowercase, not http/https). The server creates one PayPal order per
+  session (intent CAPTURE, the session total) with the client's PayPal app and answers `payments/v1/paypal_order`:
+  `transaction_id`, `psp_type` "paypal", `order_id`, `approval_url`, `return_url`, `cancel_url`, `is_test_mode`.
+- Open `approval_url` in a secure in-app browser session (as store sign-in). PayPal returns to `return_url` (approved)
+  or `cancel_url`; with `return_scheme` these YottoCode pages go on to `<return_scheme>://payments/paypal/success` or
+  `.../cancel`. Then call `POST /v1/checkout/confirm`: the server captures and checks amount and currency.
+- `payments/v1/error`: the same codes for paypal/initialize; `psp_error` also covers a currency PayPal doesn't take and
+  HUF/JPY/TWD amounts with decimals.
+- Fixtures: `payments-v1/paypal_order.created.json`, `payments-v1/requests/paypal_order.json`,
+  `payments-v1/requests/paypal_order.without-scheme.json`.
+
 ## 2026-12-20 — Stripe for shoppers: stripe_payment_intent (card 10.7)
 
 Additive, payments stays v1. App side: M10.1 (sync first).

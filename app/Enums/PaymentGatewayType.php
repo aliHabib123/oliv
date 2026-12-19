@@ -111,20 +111,28 @@ enum PaymentGatewayType: string
                 ],
             ],
 
+            // Card 10.8: the app only opens PayPal's approval link, so nothing here is sent to it.
             self::PAYPAL => [
                 'client_id' => [
                     'label' => 'Client ID',
                     'type' => 'text',
                     'required' => true,
-                    'public' => true,
-                    'hint' => 'Your PayPal REST API client ID',
+                    'public' => false,
+                    'hint' => 'The Client ID of your PayPal REST app (Sandbox app with Test Mode on, Live app with it off)',
                 ],
                 'client_secret' => [
                     'label' => 'Client Secret',
                     'type' => 'password',
                     'required' => true,
                     'public' => false,
-                    'hint' => 'Your PayPal REST API client secret',
+                    'hint' => 'The Secret of the same PayPal REST app',
+                ],
+                'webhook_id' => [
+                    'label' => 'Webhook ID',
+                    'type' => 'text',
+                    'required' => true,
+                    'public' => false,
+                    'hint' => 'ID of the webhook added to the same PayPal app for '.rtrim((string) config('app.url'), '/').'/api/webhooks/paypal with the events Checkout order approved, Payment capture completed and Payment capture denied. Required: it settles payments the app could not confirm.',
                 ],
             ],
 
@@ -271,13 +279,13 @@ enum PaymentGatewayType: string
     }
 
     /**
-     * Card 6.2: providers a client can add now. PayPal and Telr have no "Test connection", so they
-     * can't count towards Ready to publish; gateways already saved with them keep working. Card 10.7:
-     * Stripe is addable again.
+     * Card 6.2: providers a client can add now. Telr has no "Test connection", so it can't count
+     * towards Ready to publish; gateways already saved with it keep working. Stripe (card 10.7) and
+     * PayPal (card 10.8) are addable again.
      */
     public function canBeAdded(): bool
     {
-        return ! in_array($this, [self::PAYPAL, self::TELR], true);
+        return $this !== self::TELR;
     }
 
     /** options() limited to the providers a client can add (canBeAdded()). */
@@ -454,6 +462,7 @@ enum PaymentGatewayType: string
             self::TAMARA => ['SAR', 'AED', 'KWD', 'BHD', 'QAR', 'OMR'],
             self::TAP => ['AED', 'SAR', 'KWD', 'BHD', 'QAR', 'OMR', 'EGP', 'JOD', 'USD', 'EUR', 'GBP'],
             self::AMAZON_PAYMENT_SERVICES => ['AED', 'SAR', 'KWD', 'BHD', 'QAR', 'OMR', 'EGP', 'JOD', 'USD', 'EUR', 'GBP'],
+            // PayPal's REST currency codes (developer.paypal.com "Currency codes"); INR is in-country only. HUF, JPY and TWD take no decimals.
             self::PAYPAL => ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD'],
             self::STRIPE, self::TELR => null,
         };

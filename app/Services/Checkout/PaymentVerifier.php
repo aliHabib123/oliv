@@ -7,6 +7,7 @@ use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\AmazonPaymentService;
+use App\Services\Payment\PayPalService;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\StripeService;
 use App\Services\Payment\TabbyService;
@@ -40,6 +41,7 @@ class PaymentVerifier
         'tap' => ['secret_key'],
         'aps' => ['merchant_identifier', 'access_code', 'sha_request_phrase'],
         'stripe' => ['secret_key'],
+        'paypal' => ['client_id', 'client_secret'],
     ];
 
     public function __construct(
@@ -48,6 +50,7 @@ class PaymentVerifier
         private TapService $tapService,
         private AmazonPaymentService $apsService,
         private StripeService $stripeService,
+        private PayPalService $payPalService,
         private StaffAlerts $alerts,
     ) {}
 
@@ -115,6 +118,7 @@ class PaymentVerifier
                 'tap' => $this->tapService->verifyPayment($transaction->psp_transaction_id, $gateway),
                 'aps' => $this->apsService->verifyPayment($transaction->psp_transaction_id, $gateway, $session, isset($transaction->psp_session_data['wallet'])),
                 'stripe' => $this->stripeService->verifyPayment($transaction->psp_transaction_id, $gateway, $session),
+                'paypal' => $this->payPalService->verifyPayment($transaction->psp_transaction_id, $gateway, $session),
                 default => new PspPaymentStatus('failed'),
             };
         } catch (PspApiException $e) {

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/payments/v1/requests/paypal_order.schema.json",
+  "title": "POST /v1/payments/paypal/initialize request",
+  "description": "No amount, currency or PayPal credentials: the server takes them from the session and the client's settings. return_scheme is the app's own URL scheme (lowercase letters, digits, +, ., -; not http or https), for the browser session to return to; only the first call for a session sets it.",
+  "type": "object",
+  "required": ["session_id"],
+  "additionalProperties": false,
+  "properties": {
+    "session_id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "session_id from POST /v1/checkout/session." },
+    "return_scheme": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9+.-]{2,62}$", "not": { "enum": ["http", "https", "javascript", "data", "file", "about", "blob", "ftp", "mailto", "tel", "sms", "intent", "content", "vbscript"] } }
+  }
+}

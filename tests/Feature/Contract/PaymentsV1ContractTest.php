@@ -10,9 +10,9 @@ use Tests\TestCase;
 
 /**
  * Validates the payments contract (contracts/payments/v1, card 3.11: Tamara checkout created by
- * the server; card 10.7: Stripe PaymentIntent) and every fixture in contracts/fixtures/payments-v1.
+ * the server; card 10.7: Stripe PaymentIntent; card 10.8: PayPal order) and every fixture in contracts/fixtures/payments-v1.
  * The live answers are checked against the same schemas in tests/Feature/TamaraServerCheckoutTest.php
- * and tests/Feature/Commerce/StripeCheckoutTest.php.
+ * tests/Feature/Commerce/StripeCheckoutTest.php and PayPalCheckoutTest.php.
  *
  * Fixture naming: fixtures/payments-v1/<schema>[.<case>].json is checked against
  * payments/v1/<schema>.schema.json; fixtures/payments-v1/requests/<schema>[.<case>].json against
@@ -22,9 +22,9 @@ class PaymentsV1ContractTest extends TestCase
 {
     private const BASE_URI = 'https://contracts.yottocode.com/';
 
-    private const RESPONSES = ['tamara_checkout', 'stripe_payment_intent', 'error'];
+    private const RESPONSES = ['tamara_checkout', 'stripe_payment_intent', 'paypal_order', 'error'];
 
-    private const REQUESTS = ['tamara_checkout', 'stripe_payment_intent'];
+    private const REQUESTS = ['tamara_checkout', 'stripe_payment_intent', 'paypal_order'];
 
     private JsonSchemaValidator $validator;
 
@@ -151,6 +151,18 @@ class PaymentsV1ContractTest extends TestCase
             'stripe answer with an unknown wallet' => ['stripe_payment_intent.created', function (stdClass $p) {
                 $p->wallets->paypal = new stdClass;
             }, "unexpected property 'paypal'"],
+            'paypal request with a web scheme' => ['requests/paypal_order', function (stdClass $p) {
+                $p->return_scheme = 'https';
+            }, "must not match 'not'"],
+            'paypal request with an uppercase scheme' => ['requests/paypal_order', function (stdClass $p) {
+                $p->return_scheme = 'MyApp';
+            }, 'does not match'],
+            'paypal answer with a non-https approval' => ['paypal_order.created', function (stdClass $p) {
+                $p->approval_url = 'http://www.paypal.com/checkoutnow';
+            }, 'does not match ^https://'],
+            'paypal answer with the client secret' => ['paypal_order.created', function (stdClass $p) {
+                $p->client_secret = 'secret';
+            }, "unexpected property 'client_secret'"],
             'unknown error code' => ['error.psp-error', function (stdClass $p) {
                 $p->error = 'oops';
             }, 'must be one of'],

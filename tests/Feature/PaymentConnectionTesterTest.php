@@ -29,6 +29,8 @@ class PaymentConnectionTesterTest extends TestCase
 
     private const STRIPE_TEST_KEY = 'sk_test_stripe_secret_0001';
 
+    private const PAYPAL_SECRET = 'paypal-secret-0001';
+
     private const APS_CONFIG = [
         'merchant_identifier' => 'merchant123',
         'access_code' => 'aps-access-secret-0001',
@@ -357,10 +359,10 @@ class PaymentConnectionTesterTest extends TestCase
     public function test_other_providers_are_not_supported(): void
     {
         Http::fake();
-        $paypal = $this->gateway('paypal', ['client_id' => 'client-1', 'client_secret' => 'secret-1']);
+        $telr = $this->gateway('telr', ['store_id' => 'store-1', 'auth_key' => 'auth-1']);
 
-        $this->assertFalse(PaymentConnectionTester::supports($paypal));
-        $this->assertSame('Test connection is not available for PayPal yet.', $this->test($paypal)->message);
+        $this->assertFalse(PaymentConnectionTester::supports($telr));
+        $this->assertSame('Test connection is not available for Telr yet.', $this->test($telr)->message);
         Http::assertNothingSent();
     }
 
@@ -418,6 +420,104 @@ class PaymentConnectionTesterTest extends TestCase
         $result = $this->test($this->gateway('stripe', ['publishable_key' => 'pk_test_1', 'secret_key' => self::STRIPE_TEST_KEY, 'webhook_secret' => 'whsec_1']));
 
         $this->assertSame('Stripe answered with an error (HTTP 400): Your account cannot currently make live charges.', $result->message);
+    }
+
+    private function payPal(bool $testMode = true, array $config = []): PaymentGateway
+    {
+        return $this->gateway('paypal', [...['client_id' => 'paypal-client-1', 'client_secret' => self::PAYPAL_SECRET, 'webhook_id' => 'WH-1'], ...$config], testMode: $testMode);
+    }
+
+    private function fakePayPal(string $host, array $webhook = [], int $tokenStatus = 200, int $webhookStatus = 200): void
+    {
+        config(['app.url' => 'https://portal.yottocode.com']);
+        Http::fake([
+            "{$host}/v1/oauth2/token" => Http::response($tokenStatus === 200 ? ['access_token' => 'A21-token', 'expires_in' => 32400] : ['error' => 'invalid_client', 'error_description' => 'Client Authentication failed'], $tokenStatus),
+            "{$host}/v1/notifications/webhooks/*" => Http::response($webhookStatus === 200 ? [
+                'id' => 'WH-1',
+                'url' => 'https://portal.yottocode.com/api/webhooks/paypal',
+                'event_types' => [['name' => 'CHECKOUT.ORDER.APPROVED'], ['name' => 'PAYMENT.CAPTURE.COMPLETED'], ['name' => 'PAYMENT.CAPTURE.DENIED']],
+                ...$webhook,
+            ] : ['name' => 'INVALID_RESOURCE_ID', 'message' => 'Specified resource ID does not exist.'], $webhookStatus),
+        ]);
+    }
+
+    public function test_paypal_ok_gets_a_token_and_reads_the_saved_webhook(): void
+    {
+        $this->fakePayPal('api-m.sandbox.paypal.com');
+
+        $gateway = $this->payPal();
+        $result = $this->test($gateway);
+
+        $this->assertTrue($result->ok, $result->message);
+        $this->assertSame('PayPal accepted the saved keys (sandbox).', $result->message);
+        $this->assertNotNull($gateway->fresh()->connection_tested_at);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://api-m.sandbox.paypal.com/v1/oauth2/token'
+            && $request->hasHeader('Authorization', 'Basic '.base64_encode('paypal-client-1:'.self::PAYPAL_SECRET))
+            && $request['grant_type'] === 'client_credentials');
+        Http::assertSent(fn (Request $request) => $request->method() === 'GET'
+            && $request->url() === 'https://api-m.sandbox.paypal.com/v1/notifications/webhooks/WH-1'
+            && $request->hasHeader('Authorization', 'Bearer A21-token'));
+    }
+
+    public function test_paypal_live_uses_the_live_host_and_takes_all_events(): void
+    {
+        $this->fakePayPal('api-m.paypal.com', ['event_types' => [['name' => '*']]]);
+
+        $this->assertTrue($this->test($this->payPal(testMode: false))->ok);
+        Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'https://api-m.paypal.com/'));
+    }
+
+    public function test_paypal_refused_credentials_say_so_for_the_mode(): void
+    {
+        $this->fakePayPal('api-m.sandbox.paypal.com', tokenStatus: 401);
+
+        $result = $this->test($this->payPal());
+
+        $this->assertFalse($result->ok);
+        $this->assertSame('PayPal refused the client ID and secret. Check it was copied in full and that it is for the sandbox account: Test Mode is on.', $result->message);
+        $this->assertStringNotContainsString(self::PAYPAL_SECRET, $result->message);
+        Http::assertSentCount(1);
+    }
+
+    /** @return array<string, array{array<string, mixed>, int, string}> */
+    public static function payPalWebhookProblems(): array
+    {
+        return [
+            'unknown webhook id' => [[], 404, 'PayPal has no webhook with the saved Webhook ID in this sandbox app.'],
+            'another url' => [['url' => 'https://old.example.com/hooks/paypal'], 200, 'The PayPal webhook sends to another address. Set its URL to https://portal.yottocode.com/api/webhooks/paypal.'],
+            'missing events' => [['event_types' => [['name' => 'PAYMENT.CAPTURE.COMPLETED']]], 200, 'The PayPal webhook is missing the events CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.DENIED.'],
+        ];
+    }
+
+    #[DataProvider('payPalWebhookProblems')]
+    public function test_paypal_webhook_problems_are_named(array $webhook, int $status, string $message): void
+    {
+        $this->fakePayPal('api-m.sandbox.paypal.com', $webhook, webhookStatus: $status);
+
+        $gateway = $this->payPal();
+        $result = $this->test($gateway);
+
+        $this->assertFalse($result->ok);
+        $this->assertStringContainsString($message, $result->message);
+        $this->assertNull($gateway->fresh()->connection_tested_at);
+    }
+
+    public function test_paypal_without_a_webhook_id_is_not_tested(): void
+    {
+        Http::fake();
+
+        $result = $this->test($this->gateway('paypal', ['client_id' => 'paypal-client-1', 'client_secret' => self::PAYPAL_SECRET]));
+
+        $this->assertSame('Fill in and save Webhook ID first.', $result->message);
+        Http::assertNothingSent();
+    }
+
+    public function test_paypal_unreachable_says_try_again(): void
+    {
+        Http::fake(fn () => Http::failedConnection());
+
+        $this->assertStringEndsWith('could not be reached (no answer in time or a network error). Try again in a minute.', $this->test($this->payPal())->message);
     }
 
     /** @return array<string, array{bool, array<string, string>, string}> */
