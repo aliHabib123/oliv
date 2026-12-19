@@ -512,8 +512,8 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [x] Tests for the layout component; screenshots at 1280, 1440 and 1920 wide
 
 **8.6 Branding with a live phone `[Portal]`** — Ali, 19 Dec; needs 8.5
-- [ ] Wizard Branding step and the Branding page use 8.5: the phone shows the client's Home (from their template) with their app name, logo, colours and fonts as they change; hovering a colour shows where it's used (buttons, prices, selected tab)
-- [ ] A toggle under the phone switches between Home, Product and Cart screens and the app icon on a home screen, so every branding choice can be seen where it shows
+- [x] Wizard Branding step and the Branding page use 8.5: the phone shows the client's Home (from their template) with their app name, logo, colours and fonts as they change; hovering a colour shows where it's used (buttons, prices, selected tab)
+- [x] A toggle under the phone switches between Home, Product and Cart screens and the app icon on a home screen, so every branding choice can be seen where it shows
 
 **8.7 Top-level categories and Home layout `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5
 - [ ] The step and page are called **Top-level categories**, with a short description under the title ("The first groups shoppers see and browse from, like Men, Women and Kids, or Fruit & veg, Dairy and Bakery") and industry-specific examples; the client ticks and orders their Shopify collections (as 6.16) and the phone shows them as they will appear
