@@ -640,10 +640,10 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] Tests: targeting stored, served per country, push audience counts per country, default all countries; contract fixtures
 
 **9.4 Editing in several languages `[Portal]` `[API]`** — Ali, 19 Dec; needs 9.2; app side M9.4
-- [ ] An "Editing: English | العربية | Français | …" switch at the top of every editor (Home, landing pages, welcome screens, in-app messages, push, category names): the form shows only that language's text inputs (LocalizedTextInput follows the switch instead of showing every language side by side); the phone preview follows the same language; the default language is marked and stays required
-- [ ] Missing translations are visible: each language tab shows "N missing", section and list rows show a dot when text is missing in the language being edited; "Copy from <default>" fills that language's empty fields from the default language as a starting point
-- [ ] Pictures per language (optional) on banner and promo pictures: "Use a different picture for <language>"; without one the default picture is used; stored additively in the section/landing/welcome/in-app contracts (contract-keeper, backward compatible)
-- [ ] Tests: switch shows one language's inputs and saves all languages unchanged, missing counts, copy from default, per-language picture saved and served with the default as fallback
+- [x] An "Editing: English | العربية | Français | …" switch at the top of every editor (Home, landing pages, welcome screens, in-app messages, push, category names): the form shows only that language's text inputs (LocalizedTextInput follows the switch instead of showing every language side by side); the phone preview follows the same language; the default language is marked and stays required
+- [x] Missing translations are visible: each language tab shows "N missing", section and list rows show a dot when text is missing in the language being edited; "Copy from <default>" fills that language's empty fields from the default language as a starting point
+- [x] Pictures per language (optional) on banner and promo pictures: "Use a different picture for <language>"; without one the default picture is used; stored additively in the section/landing/welcome/in-app contracts (contract-keeper, backward compatible)
+- [x] Tests: switch shows one language's inputs and saves all languages unchanged, missing counts, copy from default, per-language picture saved and served with the default as fallback
 
 **9.5 Payment providers per country `[Portal]` `[API]`** — Ali, 19 Dec ("each merchant is responsible for his setup"); needs 9.1, after 9.3
 - [ ] Each payment provider gets "Show in": All countries (default) / Only these countries / All except, picked from the client's offered countries (9.1); stored per gateway
