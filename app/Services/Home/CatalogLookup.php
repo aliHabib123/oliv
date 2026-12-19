@@ -146,6 +146,9 @@ class CatalogLookup
                     ? self::money($product->compareAtPrice)
                     : null,
                 'image' => $product->featuredImage?->url ?? ($product->images[0]->url ?? null),
+                // Card 8.6: the price in minor units, so the Branding preview's bag can add up a total.
+                'amount' => $product->minPrice?->amount,
+                'currency' => $product->minPrice?->currency,
             ], array_slice($products, 0, $limit)));
         }, null);
     }

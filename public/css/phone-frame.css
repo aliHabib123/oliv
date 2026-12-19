@@ -1786,3 +1786,453 @@ button.yc-welcome-button {
     background-color: var(--yc-blue-strong, #2aabee);
     color: var(--yc-navy, #0f1626);
 }
+
+/*
+ * Card 8.6: the Branding phone (resources/views/components/branding-preview.blade.php), shared by the sign-up
+ * Branding step and the Branding page. One phone with four views; public/js/branding-preview.js keeps the one on
+ * show as data-yc-brand-view on <html> (Home without it), so a Livewire re-render never resets it.
+ */
+.yc-brand-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.yc-brand-screen {
+    position: relative;
+}
+
+.yc-brand-view {
+    display: none;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: var(--yc-app-section-gap, 16px);
+}
+
+html:not([data-yc-brand-view]) .yc-brand-home,
+html[data-yc-brand-view="home"] .yc-brand-home,
+html[data-yc-brand-view="product"] .yc-brand-product,
+html[data-yc-brand-view="cart"] .yc-brand-cart,
+html[data-yc-brand-view="icon"] .yc-brand-springboard {
+    display: flex;
+}
+
+/* Linked editing: small parts get their outline outside, so the text stays readable. */
+.yc-brand-screen :is(.yc-app-button, .yc-app-price, .yc-app-badge, .yc-app-add, .yc-landing-chip, .yc-brand-tab, .yc-app-topbar-logo, .yc-app-topbar-name, .yc-ios-icon, .yc-ios-label)[data-yc-part] {
+    outline-offset: 2px;
+}
+
+.yc-brand-button-block {
+    display: block;
+    align-self: stretch;
+    padding: 14px 16px;
+    text-align: center;
+    font-size: var(--yc-app-body-size, 14px);
+    letter-spacing: 0.02em;
+}
+
+.yc-brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--yc-app-space-sm, 8px);
+    padding-block: 12px;
+    border-block: 1px solid var(--yc-app-border);
+}
+
+/* The app's bottom tab bar: stays at the bottom of the screen, over the home indicator area. */
+.yc-brand-tabbar {
+    position: sticky;
+    bottom: -34px;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    margin-top: auto;
+    margin-bottom: -34px;
+    padding: 8px 4px 38px;
+    border-top: 1px solid var(--yc-app-border);
+    background-color: var(--yc-app-background);
+}
+
+.yc-brand-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--yc-app-text-secondary);
+    font-size: 10px;
+    font-weight: 500;
+    opacity: 0.6;
+}
+
+.yc-brand-tab svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+.yc-brand-tab-on {
+    color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+    font-weight: 600;
+    opacity: 1;
+}
+
+/* Product page. */
+.yc-brand-pdp-bar {
+    display: flex;
+    justify-content: space-between;
+    padding-inline: var(--yc-app-space-md, 16px);
+}
+
+.yc-brand-pdp-bar svg {
+    width: 24px;
+    height: 24px;
+    fill: var(--yc-app-text-primary);
+}
+
+.yc-brand-pdp-media {
+    position: relative;
+    padding-inline: 72px;
+}
+
+.yc-brand-pdp-heart {
+    position: absolute;
+    bottom: -22px;
+    inset-inline-end: var(--yc-app-space-md, 16px);
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--yc-app-surface);
+}
+
+.yc-brand-pdp-heart svg {
+    width: 22px;
+    height: 22px;
+    fill: var(--yc-app-text-primary);
+}
+
+.yc-brand-pdp-info,
+.yc-brand-options {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--yc-app-space-xs, 4px);
+    text-align: center;
+}
+
+.yc-brand-pdp-prices {
+    display: flex;
+    align-items: baseline;
+    gap: var(--yc-app-space-sm, 8px);
+    margin: 0;
+
+    & s {
+        color: var(--yc-app-text-secondary);
+    }
+}
+
+.yc-brand-price-large {
+    font-size: var(--yc-app-title-size, 18px);
+}
+
+.yc-brand-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--yc-app-space-sm, 8px);
+}
+
+/* Bag. */
+.yc-brand-cart-title {
+    text-align: center;
+}
+
+.yc-brand-cart-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.yc-brand-cart-line {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--yc-app-border);
+    border-radius: var(--yc-app-radius-md);
+    background-color: var(--yc-app-surface);
+}
+
+.yc-brand-cart-line > .yc-app-media {
+    flex: none;
+    width: 88px;
+    border-radius: var(--yc-app-radius-md);
+    background-color: var(--yc-app-border);
+}
+
+.yc-brand-cart-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.yc-brand-cart-total {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-block: 16px;
+    background-color: var(--yc-app-surface);
+
+    & .yc-brand-row {
+        padding-block: 0;
+        border: 0;
+    }
+}
+
+/* App icon: a phone's home screen (always drawn left to right, as iOS draws icons in a grid). */
+.yc-brand-springboard {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    padding: 74px 18px 30px;
+    background: linear-gradient(165deg, #0f2a47 0%, #1f5f99 45%, #7fb4df 80%, #c9def0 100%);
+}
+
+html[data-yc-brand-view="icon"] .yc-brand-screen > .yc-phone-status {
+    background-color: transparent;
+    color: #fff;
+}
+
+html[data-yc-brand-view="icon"][data-yc-brand-splash="on"] .yc-brand-screen:has(.yc-brand-splash:not([hidden])) > .yc-phone-status {
+    color: var(--yc-brand-splash-on, #000);
+}
+
+.yc-ios-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 26px;
+    justify-items: center;
+}
+
+.yc-ios-app {
+    display: flex;
+    width: 76px;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.yc-ios-icon {
+    position: relative;
+    display: flex;
+    flex: none;
+    width: 62px;
+    height: 62px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+
+.yc-ios-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.yc-ios-icon-empty {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--yc-app-primary);
+    color: var(--yc-app-on-primary);
+    font-family: var(--yc-app-font), system-ui, sans-serif;
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.yc-ios-icon-empty[hidden] {
+    display: none;
+}
+
+.yc-ios-label {
+    max-width: 76px;
+    overflow: hidden;
+    color: #fff;
+    font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    white-space: nowrap;
+}
+
+.yc-ios-dock {
+    display: flex;
+    justify-content: space-around;
+    margin-top: auto;
+    padding: 14px 10px;
+    border-radius: 32px;
+    background-color: rgb(255 255 255 / 0.28);
+}
+
+/* Other apps: plain coloured icons with a simple white shape, so the client's icon is the one that stands out. */
+.yc-ios-generic::after {
+    content: "";
+    width: 44%;
+    height: 44%;
+    border-radius: 9999px;
+    background-color: rgb(255 255 255 / 0.92);
+}
+
+.yc-ios-photos { background: #fff; }
+.yc-ios-photos::after { background: conic-gradient(#f9c74f, #f3722c, #f94144, #b5179e, #4361ee, #4cc9f0, #90be6d, #f9c74f); }
+.yc-ios-camera { background: linear-gradient(#d1d5db, #6b7280); }
+.yc-ios-camera::after { background-color: #1f2937; box-shadow: 0 0 0 4px #e5e7eb; }
+.yc-ios-maps { background: linear-gradient(135deg, #bbf7d0, #60a5fa); }
+.yc-ios-maps::after { width: 14%; height: 14%; background-color: #ef4444; }
+.yc-ios-weather { background: linear-gradient(#38bdf8, #1d4ed8); }
+.yc-ios-weather::after { background-color: #fde047; }
+.yc-ios-mail { background: linear-gradient(#60a5fa, #2563eb); }
+.yc-ios-mail::after { width: 56%; height: 38%; border-radius: 3px; }
+.yc-ios-clock { background: #111827; }
+.yc-ios-clock::after { width: 70%; height: 70%; }
+.yc-ios-notes { background: linear-gradient(#fcd34d 28%, #fff 28%); }
+.yc-ios-notes::after { width: 60%; height: 4%; border-radius: 0; background-color: #d1d5db; box-shadow: 0 8px 0 #d1d5db, 0 16px 0 #d1d5db; }
+.yc-ios-phone { background: linear-gradient(#4ade80, #16a34a); }
+.yc-ios-safari { background: linear-gradient(#fff, #e5e7eb); }
+.yc-ios-safari::after { width: 66%; height: 66%; background-color: #3b82f6; }
+.yc-ios-messages { background: linear-gradient(#4ade80, #22c55e); }
+.yc-ios-messages::after { width: 60%; height: 46%; }
+.yc-ios-music { background: linear-gradient(#fb7185, #e11d48); }
+
+/* The splash screen, over the home screen while "Show the splash screen" is on. */
+.yc-brand-splash {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--yc-brand-splash, #fff);
+}
+
+html[data-yc-brand-view="icon"][data-yc-brand-splash="on"] .yc-brand-splash:not([hidden]) {
+    display: flex;
+}
+
+.yc-brand-splash img {
+    width: 200px;
+    height: 200px;
+    object-fit: contain;
+}
+
+/* Under the phone, one row: the view switch (Home, Product, Cart, App icon) and, on App icon, the splash switch. */
+.yc-brand-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.yc-brand-switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9999px;
+    background-color: rgb(15 22 38 / 0.07);
+}
+
+.yc-brand-switch:where(.dark, .dark *) {
+    background-color: rgb(255 255 255 / 0.08);
+}
+
+.yc-brand-switch-option {
+    padding: 0.35rem 0.85rem;
+    border: 0;
+    border-radius: 9999px;
+    background-color: transparent;
+    color: #475569;
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.yc-brand-switch-option:hover {
+    color: #0f1626;
+}
+
+.yc-brand-switch-option[aria-checked="true"] {
+    background-color: #fff;
+    color: #0f1626;
+    box-shadow: 0 1px 3px rgb(15 22 38 / 0.14);
+}
+
+.yc-brand-switch-option:where(.dark, .dark *) {
+    color: #cbd5e1;
+}
+
+.yc-brand-switch-option:where(.dark, .dark *):hover {
+    color: #fff;
+}
+
+.yc-brand-switch-option[aria-checked="true"]:where(.dark, .dark *) {
+    background-color: #1e293b;
+    color: #fff;
+}
+
+.yc-brand-switch-option:focus-visible,
+.yc-brand-splash-toggle:focus-visible {
+    outline: 2px solid var(--yc-blue-strong, #007ec1);
+    outline-offset: 2px;
+}
+
+/* A pressed-or-not pill, so the row keeps its height whichever view shows. */
+.yc-brand-splash-toggle {
+    display: none;
+    padding: calc(0.35rem + 2px) 0.85rem;
+    border: 1px solid rgb(15 22 38 / 0.15);
+    border-radius: 9999px;
+    background-color: transparent;
+    color: #475569;
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.yc-brand-splash-toggle[aria-pressed="true"] {
+    border-color: #007ec1;
+    background-color: #007ec1;
+    color: #fff;
+}
+
+.yc-brand-splash-toggle:where(.dark, .dark *) {
+    border-color: rgb(255 255 255 / 0.2);
+    color: #cbd5e1;
+}
+
+.yc-brand-splash-toggle[aria-pressed="true"]:where(.dark, .dark *) {
+    border-color: #5bc3f5;
+    background-color: #5bc3f5;
+    color: #0f1626;
+}
+
+html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
+    display: inline-block;
+}

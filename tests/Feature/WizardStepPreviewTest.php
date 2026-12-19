@@ -7,6 +7,7 @@ use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\ShopifyOnboardingController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Models\Tenant;
+use App\Services\Branding\BrandingPreview;
 use App\Services\Onboarding\WizardPreview;
 use App\Services\Shopify\ShopifyAdminService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,9 +65,8 @@ class WizardStepPreviewTest extends TestCase
             ->assertSee('data-step-description', false)
             ->assertSee("show in the app's header", false)
             ->assertSee('data-wizard-preview="branding"', false)
-            ->assertSee('yc-phone-sm', false)
-            ->assertSee('data-wz="name"', false)
-            ->assertSeeInOrder(['data-wz="name"', 'Acme Shop'], false)
+            ->assertSee('data-yc-brand-preview', false)
+            ->assertSeeInOrder(['data-yc-brand="name"', 'Acme Shop'], false)
             ->assertSee('--yc-app-primary: #112233', false)
             ->assertSee('--yc-app-secondary: #AABBCC', false)
             ->assertSee('name="app_name"', false)
@@ -75,11 +75,12 @@ class WizardStepPreviewTest extends TestCase
 
     public function test_branding_preview_lists_the_variables_that_follow_each_colour(): void
     {
-        $screen = app(WizardPreview::class)->screen($this->tenant, ['primary_color' => '#112233', 'secondary_color' => '#aabbcc']);
+        // Card 8.6: the Branding phone (BrandingPreview) carries them for the sign-up page's script.
+        $preview = app(BrandingPreview::class)->build($this->tenant, ['primary_color' => '#112233', 'secondary_color' => '#aabbcc']);
 
-        $this->assertSame('--yc-app-on-primary', $screen['live']['primary']['--yc-app-primary']);
-        $this->assertArrayHasKey('--yc-app-secondary', $screen['live']['secondary']);
-        $this->assertStringContainsString('--yc-app-primary: #112233', $screen['style']);
+        $this->assertSame('--yc-app-on-primary', $preview['live']['primary']['--yc-app-primary']);
+        $this->assertArrayHasKey('--yc-app-secondary', $preview['live']['secondary']);
+        $this->assertStringContainsString('--yc-app-primary: #112233', $preview['screen']['style']);
     }
 
     public function test_categories_step_has_a_description_and_previews_the_selected_collections_in_order(): void

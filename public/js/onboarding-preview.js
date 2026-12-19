@@ -1,5 +1,6 @@
 /*
  * Sign-up step previews (card 6.11): keeps the phone preview in step with the form beside it.
+ * The Branding step has its own phone, shared with the Branding page (card 8.6, branding-preview.js).
  * The page draws the preview on the server; this only moves what the client just changed.
  * [data-wizard-preview] is the phone screen, [data-wizard-form] the form, [data-wz="..."] the parts to update.
  */
@@ -15,54 +16,6 @@
 
     var part = function (name) { return screen.querySelector('[data-wz="' + name + '"]'); };
     var field = function (name) { return form.elements[name]; };
-
-    // Black or white text for a background, like ThemeBranding::onColor().
-    function onColor(hex) {
-        var channels = [1, 3, 5].map(function (i) {
-            var c = parseInt(hex.substr(i, 2), 16) / 255;
-            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-        });
-        var l = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-        return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#FFFFFF' : '#000000';
-    }
-
-    var branding = {
-        init: function () {
-            var live = JSON.parse(screen.dataset.live || '{}');
-            var name = part('name');
-            var logo = part('logo');
-
-            field('app_name').addEventListener('input', function () {
-                name.textContent = this.value.trim() || 'Your app';
-            });
-
-            [['primary_color', 'primary'], ['secondary_color', 'secondary']].forEach(function (pair) {
-                var input = field(pair[0]);
-                var follow = live[pair[1]] || {};
-
-                if (!Object.keys(follow).length) {
-                    follow['--yc-app-' + pair[1]] = '--yc-app-on-' + pair[1];
-                }
-
-                input.addEventListener('input', function () {
-                    Object.keys(follow).forEach(function (variable) {
-                        screen.style.setProperty(variable, input.value);
-                        if (follow[variable]) {
-                            screen.style.setProperty(follow[variable], onColor(input.value));
-                        }
-                    });
-                });
-            });
-
-            field('logo').addEventListener('change', function () {
-                if (!this.files || !this.files[0]) {
-                    return;
-                }
-                logo.src = URL.createObjectURL(this.files[0]);
-                logo.hidden = false;
-            });
-        },
-    };
 
     var categories = {
         init: function () {
@@ -182,5 +135,5 @@
         },
     };
 
-    ({ branding: branding, categories: categories, 'store-info': storeInfo })[screen.dataset.wizardPreview].init();
+    ({ categories: categories, 'store-info': storeInfo })[screen.dataset.wizardPreview].init();
 })();

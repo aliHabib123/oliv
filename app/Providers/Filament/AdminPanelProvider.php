@@ -118,13 +118,15 @@ class AdminPanelProvider extends PanelProvider
             // Card 8.2: until the critical setup steps are done, every other page sends the client to
             // Setup. Persistent, so Livewire calls to a locked page's components are refused too.
             ->authMiddleware([RequireSetupFirst::class], isPersistent: true)
-            // The shared phone frame, editor layout and template picker (components/phone-frame, components/editor-layout,
-            // components/template-picker) are plain CSS and JS, also used by the sign-up pages.
+            // The shared phone frame, editor layout, template picker and Branding phone (components/phone-frame,
+            // components/editor-layout, components/template-picker, components/branding-preview) are plain CSS and JS, also used by the sign-up pages.
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => '<link rel="stylesheet" href="'.e(asset('css/phone-frame.css')).'?v='.@filemtime(public_path('css/phone-frame.css')).'">'
                     .'<script src="'.e(asset('js/editor-layout.js')).'?v='.@filemtime(public_path('js/editor-layout.js')).'" defer></script>'
                     .'<script src="'.e(asset('js/template-picker.js')).'?v='.@filemtime(public_path('js/template-picker.js')).'" defer></script>'
+                    // Card 8.6: the Branding phone's view switch (components/branding-preview).
+                    .'<script src="'.e(asset('js/branding-preview.js')).'?v='.@filemtime(public_path('js/branding-preview.js')).'" defer></script>'
             )
             ->renderHook(
                 PanelsRenderHook::SIDEBAR_FOOTER,

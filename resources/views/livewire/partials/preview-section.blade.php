@@ -1,13 +1,18 @@
 {{--
     One section of a phone preview (HomePreview::build() item), shared by the Home screen and
     landing page previews. Needs $section, $index and $preview (for the app's own words).
+    Card 8.6 (Branding): $linkSections = false leaves out the section keys (Branding edits no section),
+    and $colorParts (BrandingPreview::colorParts()) marks the buttons, prices, badges and banners with the
+    key of the brand colour they follow, so hovering a colour field shows where it is used.
 --}}
 @php($data = $section['data'])
+@php($linkSections ??= true)
+@php($colorPart = fn (string $role): string => filled($colorParts[$role] ?? null) ? ' data-yc-part="'.e($colorParts[$role]).'"' : '')
 
 <section
     wire:key="preview-{{ $section['id'] ?? $index }}"
     data-section-type="{{ $section['type'] }}"
-    @if ($section['id'] ?? null) data-yc-part="section-{{ $section['id'] }}" @endif
+    @if ($linkSections && ($section['id'] ?? null)) data-yc-part="section-{{ $section['id'] }}" @endif
     @class([
         'yc-app-section',
         'yc-app-' . str_replace('_', '-', $section['type']),
@@ -20,7 +25,7 @@
 
     @switch($section['type'])
         @case('announcement_bar')
-            <div class="yc-app-announcement">
+            <div class="yc-app-announcement"{!! $colorPart('primary') !!}>
                 <span>{{ $data['messages'][0] ?? '' }}</span>
             </div>
             @break
@@ -37,7 +42,7 @@
                 @if ($slide['badge'] || $slide['title'] || $slide['subtitle'] || $slide['cta'])
                     <div class="yc-app-hero-text">
                         @if ($slide['badge'])
-                            <span class="yc-app-badge">{{ $slide['badge'] }}</span>
+                            <span class="yc-app-badge"{!! $colorPart('accent') !!}>{{ $slide['badge'] }}</span>
                         @endif
                         @if ($slide['title'])
                             <h3 class="yc-app-headline">{{ $slide['title'] }}</h3>
@@ -46,7 +51,7 @@
                             <p class="yc-app-body">{{ $slide['subtitle'] }}</p>
                         @endif
                         @if ($slide['cta'])
-                            <span class="yc-app-button">{{ $slide['cta'] }}</span>
+                            <span class="yc-app-button"{!! $colorPart('button') !!}>{{ $slide['cta'] }}</span>
                         @endif
                     </div>
                 @endif
@@ -208,9 +213,9 @@
                             @endif
                             <span class="yc-app-label">{{ $product['title'] }}</span>
                             @if ($data['layout'] === 'compact')
-                                <span class="yc-app-add" aria-hidden="true">+</span>
+                                <span class="yc-app-add" aria-hidden="true"{!! $colorPart('primary') !!}>+</span>
                             @endif
-                            <span class="yc-app-price">
+                            <span class="yc-app-price"{!! $colorPart('price') !!}>
                                 {{ $product['price'] }}
                                 @if ($product['compare_at'])
                                     <s>{{ $product['compare_at'] }}</s>
@@ -228,7 +233,7 @@
             @break
 
         @case('promo_banner')
-            <div class="yc-app-promo">
+            <div class="yc-app-promo"{!! $colorPart('primary') !!}>
                 <div class="yc-app-media yc-app-ratio-banner">
                     @if ($data['image'])
                         <img src="{{ $data['image'] }}" alt="" loading="lazy">

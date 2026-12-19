@@ -12,7 +12,9 @@
  *    closes the others.
  * 3. Linked editing: a form group and the part of the phone it changes share data-yc-part="key".
  *    Focusing a field outlines its part of the phone (and scrolls the phone to it); clicking a part
- *    of the phone opens its group in the form and scrolls to it.
+ *    of the phone opens its group in the form and scrolls to it. A phone part may carry several keys
+ *    (space separated) and several parts may share one (card 8.6: every button follows the primary
+ *    colour); all of them are outlined. Form markers with data-yc-hover also outline on hover.
  * 4. Small screens (below 1024px): the preview is a sheet. [data-yc-editor-open] (or
  *    ycEditorLayout.open(button)) opens it; the rest of the page is inert while it is open; the
  *    Close button, Esc or a click on the backdrop closes it and focus goes back to the button
@@ -263,10 +265,17 @@
         return null;
     }
 
-    function phonePart(key) {
+    // The parts of the phone a key changes that are drawn now (a part in a hidden view has no box).
+    function phoneParts(key) {
         var col = column();
 
-        return col ? col.querySelector('[data-yc-part="' + escapeKey(key) + '"]') : null;
+        if (!col) {
+            return [];
+        }
+
+        return Array.prototype.filter.call(col.querySelectorAll('[data-yc-part~="' + escapeKey(key) + '"]'), function (part) {
+            return part.getClientRects().length > 0;
+        });
     }
 
     function highlight(key) {
@@ -276,29 +285,60 @@
 
         highlighted = key;
         highlightStyle.textContent = key
-            ? '[data-yc-editor-preview] [data-yc-part="' + escapeKey(key) + '"] { outline-color: var(--yc-blue-strong, #2aabee); }'
+            ? '[data-yc-editor-preview] [data-yc-part~="' + escapeKey(key) + '"] { outline-color: var(--yc-blue-strong, #2aabee); }'
             : '';
 
         if (!highlightStyle.isConnected) {
             document.head.appendChild(highlightStyle);
         }
 
-        var part = key ? phonePart(key) : null;
-        var screen = part ? part.closest('.yc-phone-screen') : null;
+        var found = key ? phoneParts(key) : [];
+        var screen = found.length ? found[0].closest('.yc-phone-screen') : null;
 
         if (!screen) {
             return;
         }
 
-        // Scroll the phone (not the page) so the part shows under the status bar.
+        // Scroll the phone (not the page) so a part shows under the status bar; not when one already shows.
         var scale = screen.getBoundingClientRect().width / screen.offsetWidth || 1;
-        var offset = (part.getBoundingClientRect().top - screen.getBoundingClientRect().top) / scale;
-        var bottom = offset + part.getBoundingClientRect().height / scale;
+        var where = function (part) {
+            var offset = (part.getBoundingClientRect().top - screen.getBoundingClientRect().top) / scale;
 
-        if (offset < STATUS_BAR || bottom > screen.clientHeight) {
-            screen.scrollTo({ top: Math.max(0, screen.scrollTop + offset - STATUS_BAR - 8), behavior: 'smooth' });
+            return { top: offset, bottom: offset + part.getBoundingClientRect().height / scale };
+        };
+        var inView = found.some(function (part) {
+            var at = where(part);
+
+            return at.top >= STATUS_BAR && at.bottom <= screen.clientHeight;
+        });
+
+        if (!inView) {
+            screen.scrollTo({ top: Math.max(0, screen.scrollTop + where(found[0]).top - STATUS_BAR - 8), behavior: 'smooth' });
         }
     }
+
+    // ---------- Hover: form markers with data-yc-hover outline their parts while the pointer is on them ----------
+
+    var hovered = null;
+
+    function focusedPart() {
+        var active = document.activeElement;
+
+        return active instanceof Element && active.closest('[data-yc-editor] .yc-editor-form') ? partOf(active) : null;
+    }
+
+    document.addEventListener('mouseover', function (event) {
+        var target = event.target instanceof Element ? event.target : null;
+        var marker = target ? target.closest('[data-yc-editor] .yc-editor-form [data-yc-hover][data-yc-part]') : null;
+        var key = marker ? marker.getAttribute('data-yc-part') : null;
+
+        if (key === hovered) {
+            return;
+        }
+
+        hovered = key;
+        highlight(key || focusedPart());
+    });
 
     // The form group for a key: the marked element, then the collapsible item it is or holds.
     function formItem(key) {
@@ -322,8 +362,17 @@
         return marker.matches(ITEM) ? marker : (marker.querySelector(ITEM) || marker.closest(ITEM) || marker);
     }
 
-    function openPart(key) {
-        var target = formItem(key);
+    function openPart(keys) {
+        // A part with several keys opens the first group found.
+        var key = null;
+        var target = null;
+
+        String(keys).split(/\s+/).some(function (candidate) {
+            target = candidate ? formItem(candidate) : null;
+            key = candidate;
+
+            return target !== null;
+        });
 
         if (!target) {
             return;

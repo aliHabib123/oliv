@@ -402,7 +402,7 @@ class EditorLayoutTest extends TestCase
 
         foreach ([
             "addEventListener('focusin'",          // focusing a field outlines its part of the phone
-            '[data-yc-editor-preview] [data-yc-part="',
+            '[data-yc-editor-preview] [data-yc-part~="', // card 8.6: a part may carry several keys
             'openPart(part.getAttribute(\'data-yc-part\'))', // clicking a part opens its fields
             'scrollIntoView',
             "event.key === 'Escape'",              // the sheet closes with Esc,

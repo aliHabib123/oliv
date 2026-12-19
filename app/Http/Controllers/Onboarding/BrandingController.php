@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Rules\AppImage;
+use App\Services\Branding\BrandingPreview;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Onboarding\RemoteLogoImporter;
-use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
 use App\Support\StoredImage;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +26,7 @@ class BrandingController extends Controller
     public function __construct(
         private CommerceManager $commerce,
         private RemoteLogoImporter $logos,
-        private WizardPreview $preview,
+        private BrandingPreview $preview,
     ) {}
 
     /**
@@ -54,19 +54,34 @@ class BrandingController extends Controller
 
         $primaryColor = old('primary_color', $basic['primary_color'] ?? $suggested->primaryColor ?? '#252621');
         $secondaryColor = old('secondary_color', $basic['secondary_color'] ?? $suggested->secondaryColor ?? '#B98B69');
+        $appName = $basic['app_name'] ?? $suggested->name;
+        $logoPath = $basic['logo'] ?? null;
+        $suggestedLogoUrl = blank($logoPath) ? $suggested->logoUrl : null;
+        // Card 8.2: the app icon and splash, checked as on the Branding page (card 6.1).
+        $iconUrl = AppImage::icon()->isValidStored($tenant, $tenant->app_icon) ? StoredImage::url($tenant->app_icon) : null;
+        $splashUrl = AppImage::splash()->isValidStored($tenant, $tenant->app_splash) ? StoredImage::url($tenant->app_splash) : null;
+        $logoUrl = $logoPath ? StoredImage::url($logoPath) : $suggestedLogoUrl;
 
         return view('onboarding.branding', [
             'tenant' => $tenant,
             'saveUrl' => self::signedSaveUrl($tenant),
-            'screen' => $this->preview->screen($tenant, ['primary_color' => $primaryColor, 'secondary_color' => $secondaryColor]),
-            'appName' => $basic['app_name'] ?? $suggested->name,
+            // Card 8.6: the same phone as the Branding page; the page script moves it as the fields change.
+            'preview' => $this->preview->build($tenant, [
+                'app_name' => old('app_name', $appName),
+                'logo' => $logoUrl,
+                'primary_color' => $primaryColor,
+                'secondary_color' => $secondaryColor,
+                'icon' => $iconUrl,
+                'splash' => $splashUrl,
+                'splash_color' => $tenant->app_splash_color,
+            ]),
+            'appName' => $appName,
             'primaryColor' => $primaryColor,
             'secondaryColor' => $secondaryColor,
-            'logoPath' => $basic['logo'] ?? null,
-            'suggestedLogoUrl' => blank($basic['logo'] ?? null) ? $suggested->logoUrl : null,
-            // Card 8.2: the app icon and splash, checked as on the Branding page (card 6.1).
-            'iconUrl' => AppImage::icon()->isValidStored($tenant, $tenant->app_icon) ? StoredImage::url($tenant->app_icon) : null,
-            'splashUrl' => AppImage::splash()->isValidStored($tenant, $tenant->app_splash) ? StoredImage::url($tenant->app_splash) : null,
+            'logoUrl' => $logoUrl,
+            'suggestedLogoUrl' => $suggestedLogoUrl,
+            'iconUrl' => $iconUrl,
+            'splashUrl' => $splashUrl,
         ]);
     }
 

@@ -17,7 +17,7 @@
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
         <div class="max-w-5xl mx-auto">
             @php
-                $initialLogo = $logoPath ? \App\Support\StoredImage::url($logoPath) : $suggestedLogoUrl;
+                $initialLogo = $logoUrl;
             @endphp
             <form method="POST" action="{{ $saveUrl }}" enctype="multipart/form-data" data-wizard-form>
                 @csrf
@@ -36,15 +36,18 @@
 
                     {{-- Form card --}}
                     <div class="bg-white rounded-2xl shadow-lg p-8">
-                        {{-- App name --}}
+                        {{-- App name. Card 8.6: each field carries the key of the part of the phone it changes. --}}
+                        <div data-yc-part="app-name" data-yc-hover>
                         <label for="app_name" class="block text-sm font-medium text-gray-700 mb-2">App name</label>
-                        <input type="text" name="app_name" id="app_name"
+                        <input type="text" name="app_name" id="app_name" data-yc-brand-input="name"
                             value="{{ old('app_name', $appName) }}"
                             class="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 @error('app_name') ring-1 ring-red-400 @enderror"
                             style="--tw-ring-color: var(--yc-blue-strong);" required>
                         @error('app_name') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                        </div>
 
                         {{-- Logo --}}
+                        <div data-yc-part="logo" data-yc-hover>
                         <label class="block text-sm font-medium text-gray-700 mt-6 mb-2">Logo</label>
                         <div class="flex items-center gap-4">
                             <div class="h-16 w-16 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
@@ -52,32 +55,33 @@
                                     class="h-full w-full object-contain {{ $initialLogo ? '' : 'hidden' }}">
                                 <span id="pv-logo-empty" class="text-gray-300 text-xs {{ $initialLogo ? 'hidden' : '' }}">No logo</span>
                             </div>
-                            <label class="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
+                            <label class="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-sky-500 transition">
                                 Upload logo
-                                <input type="file" name="logo" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="previewLogo(this)">
+                                <input type="file" name="logo" accept="image/jpeg,image/png,image/webp" class="sr-only" data-yc-brand-input="logo" onchange="previewLogo(this)">
                             </label>
                         </div>
                         @if ($suggestedLogoUrl)
                             <p class="mt-2 text-xs text-gray-400">Suggested from your Shopify brand assets. Upload to replace.</p>
                         @endif
                         @error('logo') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                        </div>
 
                         {{-- Colors --}}
                         <div class="grid grid-cols-2 gap-4 mt-6">
-                            <div>
+                            <div data-yc-part="color-primary" data-yc-hover>
                                 <label for="primary_color" class="block text-sm font-medium text-gray-700 mb-2">Primary color</label>
                                 <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2">
-                                    <input type="color" id="primary_color" name="primary_color"
+                                    <input type="color" id="primary_color" name="primary_color" data-yc-brand-input="primary"
                                         value="{{ old('primary_color', $primaryColor) }}"
                                         class="h-8 w-8 rounded cursor-pointer border-0 bg-transparent p-0">
                                     <span id="primary_hex" class="text-sm text-gray-600 font-mono">{{ old('primary_color', $primaryColor) }}</span>
                                 </div>
                                 @error('primary_color') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                             </div>
-                            <div>
+                            <div data-yc-part="color-secondary" data-yc-hover>
                                 <label for="secondary_color" class="block text-sm font-medium text-gray-700 mb-2">Secondary color</label>
                                 <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2">
-                                    <input type="color" id="secondary_color" name="secondary_color"
+                                    <input type="color" id="secondary_color" name="secondary_color" data-yc-brand-input="secondary"
                                         value="{{ old('secondary_color', $secondaryColor) }}"
                                         class="h-8 w-8 rounded cursor-pointer border-0 bg-transparent p-0">
                                     <span id="secondary_hex" class="text-sm text-gray-600 font-mono">{{ old('secondary_color', $secondaryColor) }}</span>
@@ -89,10 +93,10 @@
                         {{-- App icon and splash (card 8.2): same checks as the Branding page in the portal. --}}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6" data-app-assets>
                             @foreach ([
-                                ['field' => 'app_icon', 'label' => 'App icon', 'rule' => 'Square PNG, at least 1024 × 1024 px, no transparency.', 'url' => $iconUrl],
-                                ['field' => 'app_splash', 'label' => 'Splash image', 'rule' => 'Square PNG, at least 960 × 960 px. Keep the logo in the middle.', 'url' => $splashUrl],
+                                ['field' => 'app_icon', 'label' => 'App icon', 'rule' => 'Square PNG, at least 1024 × 1024 px, no transparency.', 'url' => $iconUrl, 'part' => 'app-icon', 'input' => 'icon'],
+                                ['field' => 'app_splash', 'label' => 'Splash image', 'rule' => 'Square PNG, at least 960 × 960 px. Keep the logo in the middle.', 'url' => $splashUrl, 'part' => 'splash', 'input' => 'splash'],
                             ] as $asset)
-                                <div class="flex items-start gap-3 rounded-lg border border-gray-200 p-3">
+                                <div class="flex items-start gap-3 rounded-lg border border-gray-200 p-3" data-yc-part="{{ $asset['part'] }}" data-yc-hover>
                                     <div class="h-14 w-14 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
                                         <img id="pv-{{ $asset['field'] }}" src="{{ $asset['url'] }}" alt="" class="h-full w-full object-cover {{ $asset['url'] ? '' : 'hidden' }}">
                                         <span id="pv-{{ $asset['field'] }}-empty" class="text-gray-300 text-xs {{ $asset['url'] ? 'hidden' : '' }}">None</span>
@@ -100,9 +104,9 @@
                                     <div class="min-w-0">
                                         <p class="text-sm font-medium text-gray-700">{{ $asset['label'] }}</p>
                                         <p class="text-xs text-gray-500 mt-0.5">{{ $asset['rule'] }}</p>
-                                        <label class="mt-2 inline-block cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition">
+                                        <label class="mt-2 inline-block cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-sky-500 transition">
                                             {{ $asset['url'] ? 'Replace' : 'Upload' }}
-                                            <input type="file" name="{{ $asset['field'] }}" accept="image/png" class="sr-only" onchange="previewImage(this, 'pv-{{ $asset['field'] }}')" @unless ($asset['url']) required @endunless>
+                                            <input type="file" name="{{ $asset['field'] }}" accept="image/png" class="sr-only" data-yc-brand-input="{{ $asset['input'] }}" onchange="previewImage(this, 'pv-{{ $asset['field'] }}')" @unless ($asset['url']) required @endunless>
                                         </label>
                                         @error($asset['field']) <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                                     </div>
@@ -111,9 +115,9 @@
                         </div>
                     </div>
 
-                    {{-- Live preview: the shared phone frame, in the client's template --}}
+                    {{-- Card 8.6: the Branding phone (Home, Product, Cart, App icon), the same drawing as the Branding page. --}}
                     <x-slot:preview>
-                        @include('onboarding.preview.branding', ['screen' => $screen, 'appName' => old('app_name', $appName), 'logoUrl' => $initialLogo])
+                        <x-branding-preview :preview="$preview" />
                     </x-slot:preview>
                 </x-editor-layout>
 
@@ -160,6 +164,6 @@
             document.getElementById('pv-logo-empty')?.classList.add('hidden');
         }
     </script>
-    <script src="{{ asset('js/onboarding-preview.js') }}?v={{ @filemtime(public_path('js/onboarding-preview.js')) }}" defer></script>
+    <script src="{{ asset('js/branding-preview.js') }}?v={{ @filemtime(public_path('js/branding-preview.js')) }}" defer></script>
 </body>
 </html>

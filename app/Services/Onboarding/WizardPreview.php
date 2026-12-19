@@ -18,21 +18,15 @@ class WizardPreview
     public function __construct(private HomePreview $home) {}
 
     /**
-     * The phone screen in the client's template with the brand colours over it, plus the CSS variables
-     * the page rewrites live when a colour is picked (variable => its "on colour" variable, if any).
+     * The phone screen in the client's template with the brand colours over it (Categories and Store info;
+     * the Branding step draws BrandingPreview, card 8.6).
      *
      * @param  array{primary_color?: ?string, secondary_color?: ?string}  $brand
-     * @return array{dir: string, style: string, font_url: ?string, words: array<string, string>, live: array{primary: array<string, ?string>, secondary: array<string, ?string>}}
+     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
      */
     public function screen(Tenant $tenant, array $brand = []): array
     {
-        $colors = ThemeBranding::fromBasic($brand);
-        $screen = $this->home->themeScreen($tenant->theme ?? Theme::default(), 'en', $colors);
-
-        return $screen + ['live' => [
-            'primary' => $this->followers($screen['style'], $colors['primary_color'] ?? null, 'primary'),
-            'secondary' => $this->followers($screen['style'], $colors['secondary_color'] ?? null, 'secondary'),
-        ]];
+        return $this->home->themeScreen($tenant->theme ?? Theme::default(), 'en', ThemeBranding::fromBasic($brand));
     }
 
     /**
@@ -133,35 +127,5 @@ class WizardPreview
             'social' => array_values(array_filter(['facebook', 'instagram', 'twitter', 'tiktok'], fn (string $key): bool => filled($social[$key] ?? null))),
             'privacy' => filled($pages['privacy_policy'] ?? null),
         ];
-    }
-
-    /**
-     * The theme variables that currently hold this brand colour, so the page can move them when it changes.
-     *
-     * @return array<string, ?string>
-     */
-    private function followers(string $style, ?string $color, string $name): array
-    {
-        if ($color === null) {
-            return [];
-        }
-
-        $follow = [];
-
-        foreach (explode('; ', $style) as $declaration) {
-            [$variable, $value] = array_pad(explode(': ', $declaration, 2), 2, null);
-
-            if ($value === null || strcasecmp($value, $color) !== 0) {
-                continue;
-            }
-
-            $follow[$variable] = match (true) {
-                $variable === "--yc-app-{$name}" => "--yc-app-on-{$name}",
-                str_starts_with($variable, '--yc-app-role-') => '--yc-app-on-role-'.substr($variable, 14),
-                default => null,
-            };
-        }
-
-        return $follow;
     }
 }
