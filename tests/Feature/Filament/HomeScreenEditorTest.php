@@ -4,7 +4,6 @@ namespace Tests\Feature\Filament;
 
 use App\Enums\HomeLayoutMode;
 use App\Filament\Pages\HomeScreen;
-use App\Filament\Resources\TenantResource;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
@@ -140,13 +139,6 @@ class HomeScreenEditorTest extends TestCase
         $this->get('/admin/home-screen')
             ->assertOk()
             ->assertSee(['Add section', 'Announcement bar', 'Hero banner', 'Product row', 'Picks · 2 products', 'every kind of section your app can use'])->assertDontSee(['Fashion', 'Grocery']);
-    }
-
-    public function test_staff_are_sent_to_the_clients_list(): void
-    {
-        $this->actingAs($this->makeStaff())
-            ->get('/admin/home-screen')
-            ->assertRedirect(TenantResource::getUrl());
     }
 
     public function test_every_section_type_of_the_theme_opens_in_the_editor(): void

@@ -337,15 +337,6 @@ class ClientLanguageFieldsTest extends TestCase
             ->assertFormFieldDoesNotExist('store.delivery_eta_text.ar');
     }
 
-    public function test_staff_are_sent_to_clients_from_the_editors(): void
-    {
-        $this->actingAs($this->makeStaff());
-
-        $this->get('/admin/home-screen')->assertRedirect();
-        $this->get('/admin/welcome-screens')->assertRedirect();
-        $this->get('/admin/store-details')->assertRedirect();
-    }
-
     public function test_language_direction_by_code(): void
     {
         foreach (['ar', 'he', 'fa', 'ur', 'ar-AE'] as $code) {

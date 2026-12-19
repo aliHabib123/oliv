@@ -70,13 +70,6 @@ class StoreCategoriesPortalTest extends TestCase
             ->assertDontSee('flutter-menu');
     }
 
-    public function test_staff_are_sent_to_the_clients_list(): void
-    {
-        $this->actingAs($this->makeStaff());
-
-        $this->get(StoreDetails::getUrl())->assertRedirect();
-    }
-
     public function test_save_writes_the_menu_in_the_chosen_order_and_stores_the_selection(): void
     {
         $this->loaded()

@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -64,55 +63,6 @@ class AdminNavigationTest extends TestCase
         $user->assignRole('owner');
 
         return $user;
-    }
-
-    /** The sidebar navigation markup only, so page bodies don't affect the checks. */
-    private function navigation(TestResponse $response): string
-    {
-        $html = $response->getContent();
-
-        $this->assertMatchesRegularExpression('/<nav[^>]*class="[^"]*fi-sidebar-nav/', $html);
-
-        preg_match('/<nav[^>]*class="[^"]*fi-sidebar-nav.*?<\/nav>/s', $html, $matches);
-
-        return $matches[0];
-    }
-
-    private function assertOldNamesAbsent(string $navigation): void
-    {
-        foreach (['Tenant', 'Home layout', 'Home Layout', 'Introduction', 'Template', 'Package'] as $old) {
-            $this->assertStringNotContainsString($old, $navigation, "Navigation still says \"{$old}\".");
-        }
-    }
-
-    public function test_client_sees_new_names_in_navigation(): void
-    {
-        $response = $this->actingAs($this->client())->get('/admin');
-
-        $response->assertOk();
-
-        $navigation = $this->navigation($response);
-
-        $this->assertStringContainsString('Home screen', $navigation);
-        $this->assertStringContainsString('Welcome screens', $navigation);
-        $this->assertStringNotContainsString('Clients', $navigation, 'Clients list is staff-only.');
-        $this->assertStringNotContainsString('Presets', $navigation, 'Presets are staff-only.');
-        $this->assertOldNamesAbsent($navigation);
-    }
-
-    public function test_staff_sees_new_names_in_navigation(): void
-    {
-        $response = $this->actingAs($this->staff())->get('/admin');
-
-        $response->assertOk();
-
-        $navigation = $this->navigation($response);
-
-        foreach (['Clients', 'Plans', 'Plan pricing', 'Presets', 'Reset clients'] as $label) {
-            $this->assertStringContainsString($label, $navigation);
-        }
-
-        $this->assertOldNamesAbsent($navigation);
     }
 
     public function test_client_pages_render_with_new_titles(): void

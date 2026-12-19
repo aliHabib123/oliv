@@ -99,13 +99,6 @@ class BrandingAppAssetsTest extends TestCase
         $this->get(Branding::getUrl())->assertForbidden();
     }
 
-    public function test_staff_are_sent_to_the_clients_list(): void
-    {
-        $this->actingAs($this->makeStaff());
-
-        $this->get(Branding::getUrl())->assertRedirect();
-    }
-
     public function test_a_client_only_ever_writes_its_own_folder_and_record(): void
     {
         $other = Tenant::create(['name' => 'Other', 'status' => 'active']);

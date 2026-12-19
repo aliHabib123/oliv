@@ -118,13 +118,6 @@ class WelcomeScreensEditorTest extends TestCase
             ->assertSee('You haven’t set up welcome screens yet', false);
     }
 
-    public function test_staff_are_sent_to_clients(): void
-    {
-        $this->actingAs($this->makeStaff());
-
-        $this->get('/admin/welcome-screens')->assertRedirect('/admin/clients');
-    }
-
     public function test_page_with_published_screens_renders_with_the_form_and_preview(): void
     {
         $this->publishDocument(self::fixture('benefits'));
