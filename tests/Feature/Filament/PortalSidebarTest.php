@@ -16,6 +16,7 @@ class PortalSidebarTest extends TestCase
     use RefreshDatabase;
 
     private const CLIENT_SIDEBAR = [
+        'Setup', // card 8.2, until the app is live
         'Overview',
         '# Storefront',
         'Home screen',
@@ -56,6 +57,7 @@ class PortalSidebarTest extends TestCase
 
     /** Client-only pages; staff are sent to the Clients list instead. */
     private const CLIENT_PAGES = [
+        '/admin/setup',
         '/admin/home-screen',
         '/admin/welcome-screens',
         '/admin/landing-pages',

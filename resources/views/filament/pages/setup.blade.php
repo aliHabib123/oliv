@@ -1,0 +1,22 @@
+{{-- Card 8.2: the client's Setup list, first thing after signing in until the critical steps are done. --}}
+<x-filament-panels::page>
+    <x-filament::section class="yc-setup-page">
+        <div class="yc-setup-progress">
+            <div class="yc-setup-progress-text">
+                <p class="yc-setup-progress-count">{{ $done }} of {{ $total }} steps done</p>
+                <p class="yc-setup-progress-note">
+                    @if ($done === $total)
+                        Everything is in place. We build your app next and tell you when it's in the stores.
+                    @elseif ($criticalLeft > 0)
+                        {{ $criticalLeft }} {{ \Illuminate\Support\Str::plural('step', $criticalLeft) }} left before you can edit the rest of your app.
+                    @else
+                        Your app is ready to edit. Finish the last steps so we can publish it.
+                    @endif
+                </p>
+            </div>
+            <progress class="yc-setup-progress-bar" value="{{ $done }}" max="{{ $total }}" aria-label="Setup progress">{{ $done }} of {{ $total }} steps done</progress>
+        </div>
+
+        @include('filament.partials.setup-checklist', ['steps' => $steps, 'interactive' => true])
+    </x-filament::section>
+</x-filament-panels::page>

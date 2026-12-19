@@ -1,0 +1,481 @@
+<?php
+
+namespace Tests\Feature\Filament;
+
+use App\Enums\AppStatus;
+use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\HomeScreen;
+use App\Filament\Pages\Settings\Branding;
+use App\Filament\Pages\Settings\StoreDetails;
+use App\Filament\Pages\Setup;
+use App\Filament\Resources\PaymentGatewayResource;
+use App\Filament\Resources\TenantResource\Pages\EditTenant;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupStatus;
+use App\Support\Onboarding\OnboardingLink;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Tests\Feature\AppAssets\AppAssetsSettingsTest;
+use Tests\Feature\Filament\Concerns\CompletesSetup;
+use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\TestCase;
+
+/**
+ * Card 8.2: the client's Setup list. One numbered list in the order it must be done, what "done"
+ * means for each step (SetupChecklist), which step is current and which are locked, the Setup page
+ * and its buttons, and landing on Setup after signing in.
+ */
+class SetupChecklistTest extends TestCase
+{
+    use CompletesSetup;
+    use MakesPortalUsers;
+    use RefreshDatabase;
+
+    private Tenant $tenant;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('public');
+        $this->setUpPortal();
+        $this->tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
+        $this->owner = $this->makeClient($this->tenant);
+    }
+
+    /** @return array<string, array<string, mixed>> step key => step */
+    private function steps(): array
+    {
+        return array_column(app(SetupChecklist::class)->steps($this->tenant->fresh()), null, 'key');
+    }
+
+    private function stepStatus(string $key): SetupStatus
+    {
+        return $this->steps()[$key]['status'];
+    }
+
+    private function current(): ?string
+    {
+        foreach ($this->steps() as $key => $step) {
+            if ($step['current']) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private function locked(): array
+    {
+        return array_keys(array_filter($this->steps(), fn (array $step): bool => $step['locked']));
+    }
+
+    private function completeOnboarding(): void
+    {
+        $this->settings($this->tenant, ['onboarding' => ['completed_at' => now()->toIso8601String()]]);
+    }
+
+    // ---- Order ----
+
+    public function test_steps_are_numbered_in_the_order_they_must_be_done(): void
+    {
+        $steps = app(SetupChecklist::class)->steps($this->tenant);
+
+        $this->assertSame(
+            ['shopify', 'template', 'branding', 'categories', 'store_details', 'payments', 'firebase', 'home_screen'],
+            array_column($steps, 'key'),
+        );
+        $this->assertSame(range(1, 8), array_column($steps, 'number'));
+        $this->assertSame([true, true, true, true, true, false, false, false], array_column($steps, 'critical'));
+
+        foreach ($steps as $step) {
+            $this->assertNotSame('', $step['title']);
+            $this->assertNotSame('', $step['what']);
+            $this->assertNotSame('', $step['why']);
+            $this->assertGreaterThan(0, $step['minutes']);
+        }
+    }
+
+    public function test_a_new_client_starts_at_connect_your_store_with_everything_after_it_locked(): void
+    {
+        $this->assertSame('shopify', $this->current());
+        $this->assertSame(['template', 'branding', 'categories', 'store_details', 'payments', 'firebase', 'home_screen'], $this->locked());
+        $this->assertSame(['done' => 0, 'total' => 8], app(SetupChecklist::class)->progress($this->tenant));
+    }
+
+    public function test_each_critical_step_opens_the_next_one(): void
+    {
+        $this->connectShopify($this->tenant);
+        $this->assertSame('template', $this->current());
+        $this->assertSame(['branding', 'categories', 'store_details', 'payments', 'firebase', 'home_screen'], $this->locked());
+
+        $this->chooseTemplate($this->tenant);
+        $this->assertSame('branding', $this->current());
+
+        $this->brandingBasics($this->tenant);
+        $this->appAssets($this->tenant);
+        $this->assertSame('categories', $this->current());
+
+        $this->chooseCategories($this->tenant);
+        $this->assertSame('store_details', $this->current());
+        $this->assertFalse(app(SetupChecklist::class)->criticalComplete($this->tenant->fresh()));
+
+        $this->storeDetails($this->tenant);
+        $this->assertTrue(app(SetupChecklist::class)->criticalComplete($this->tenant->fresh()));
+        $this->assertSame('payments', $this->current());
+        $this->assertSame([], $this->locked());
+    }
+
+    public function test_before_publish_steps_open_together_and_in_any_order(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $this->publishHome($this->tenant);
+        $this->connectFirebase($this->tenant);
+
+        $this->assertSame('payments', $this->current());
+        $this->assertFalse(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
+
+        $this->gatewayThatPassed($this->tenant);
+
+        $this->assertNull($this->current());
+        $this->assertTrue(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
+        $this->assertSame(['done' => 8, 'total' => 8], app(SetupChecklist::class)->progress($this->tenant->fresh()));
+    }
+
+    public function test_a_step_done_out_of_order_shows_done_not_locked(): void
+    {
+        $this->connectShopify($this->tenant);
+        $this->chooseCategories($this->tenant);
+        $this->gatewayThatPassed($this->tenant);
+
+        $steps = $this->steps();
+        $this->assertSame(SetupStatus::Done, $steps['categories']['status']);
+        $this->assertFalse($steps['categories']['locked']);
+        $this->assertSame(SetupStatus::Done, $steps['payments']['status']);
+        $this->assertFalse($steps['payments']['locked']);
+        $this->assertSame('template', $this->current());
+        $this->assertTrue($steps['branding']['locked']);
+    }
+
+    // ---- Done rules ----
+
+    public function test_connect_your_store_needs_the_store_and_its_access(): void
+    {
+        $this->tenant->update(['shopify_shop_domain' => 'acme.myshopify.com']);
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('shopify'));
+        $this->assertStringContainsString('no longer connected', $this->steps()['shopify']['missing']);
+
+        $this->connectShopify($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('shopify'));
+        $this->assertNull($this->steps()['shopify']['missing']);
+    }
+
+    public function test_industry_and_template_needs_a_chosen_template(): void
+    {
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('template'));
+
+        $this->chooseTemplate($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('template'));
+    }
+
+    public function test_branding_needs_name_logo_colours_icon_and_splash(): void
+    {
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('branding'));
+
+        // What the wizard's Branding step saves: started, not finished.
+        $this->brandingBasics($this->tenant);
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('branding'));
+        $this->assertSame('Still missing: app icon, splash screen.', $this->steps()['branding']['missing']);
+
+        $this->appAssets($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('branding'));
+
+        // An icon that is named but not a valid file on the disk does not count (card 6.1).
+        Storage::disk('public')->put($this->tenant->appAssetsFolder().'/small.png', AppAssetsSettingsTest::png(100, 100));
+        $this->tenant->forceFill(['app_icon' => $this->tenant->appAssetsFolder().'/small.png'])->save();
+        $this->assertSame('Still missing: app icon.', $this->steps()['branding']['missing']);
+    }
+
+    public function test_branding_without_colours_is_not_done(): void
+    {
+        $this->settings($this->tenant, ['basic' => ['app_name' => 'Acme', 'logo' => 'app-settings/logo.png']]);
+        $this->appAssets($this->tenant);
+
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('branding'));
+        $this->assertSame('Still missing: primary colour, secondary colour.', $this->steps()['branding']['missing']);
+    }
+
+    public function test_top_level_categories_need_at_least_one_category(): void
+    {
+        $this->settings($this->tenant, ['categories' => ['collection_ids' => []]]);
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('categories'));
+
+        $this->chooseCategories($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('categories'));
+    }
+
+    public function test_store_details_need_contact_email_phone_and_privacy_policy(): void
+    {
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('store_details'));
+
+        $this->settings($this->tenant, ['contact' => ['email' => 'hello@acme.test']]);
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('store_details'));
+        $this->assertSame('Still missing: phone number, privacy policy link.', $this->steps()['store_details']['missing']);
+
+        $this->storeDetails($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('store_details'));
+    }
+
+    public function test_store_details_skipped_in_the_wizard_need_attention(): void
+    {
+        $this->completeOnboarding();
+
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('store_details'));
+    }
+
+    public function test_payments_need_a_switched_on_provider_passing_test_connection_with_live_keys(): void
+    {
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('payments'));
+
+        $gateway = $this->gatewayThatPassed($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('payments'));
+
+        $gateway->forceFill(['connection_tested_at' => null])->save();
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('payments'));
+
+        $gateway->forceFill(['connection_tested_at' => now(), 'is_test_mode' => true])->save();
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('payments'));
+
+        $gateway->forceFill(['is_test_mode' => false, 'is_enabled' => false])->save();
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('payments'));
+    }
+
+    public function test_push_notifications_need_the_firebase_key_and_both_app_files(): void
+    {
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('firebase'));
+
+        $this->tenant->forceFill(['firebase_service_account' => ['project_id' => 'acme-app']])->save();
+        $this->assertSame(SetupStatus::NeedsAttention, $this->stepStatus('firebase'));
+
+        $this->connectFirebase($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('firebase'));
+    }
+
+    public function test_home_screen_needs_a_published_default_tab(): void
+    {
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('home_screen'));
+
+        $this->publishHome($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('home_screen'));
+    }
+
+    public function test_the_wizard_resumes_from_the_same_rules(): void
+    {
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify', OnboardingLink::resume($this->tenant));
+
+        $this->connectShopify($this->tenant);
+        $this->assertStringContainsString('/template', OnboardingLink::resume($this->tenant->fresh()));
+
+        $this->chooseTemplate($this->tenant);
+        $this->assertStringContainsString('/branding', OnboardingLink::resume($this->tenant->fresh()));
+
+        $this->brandingBasics($this->tenant);
+        $this->chooseCategories($this->tenant);
+        $this->assertStringContainsString('/store-info', OnboardingLink::resume($this->tenant->fresh()));
+    }
+
+    // ---- Setup page ----
+
+    public function test_the_owner_sees_the_numbered_list_with_the_current_step_highlighted(): void
+    {
+        $this->actingAs($this->owner);
+
+        $response = $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('Set up your app')
+            ->assertSee('0 of 8 steps done')
+            ->assertSee('5 steps left before you can edit the rest of your app.')
+            ->assertSeeInOrder(['Connect your store', 'Industry and template', 'Branding', 'Top-level categories', 'Store details', 'Payments', 'Push notifications', 'Publish your Home screen'])
+            ->assertSee('data-step="shopify" data-state="to_do" data-current="true" aria-current="step"', false)
+            ->assertSee('data-step="template" data-state="locked"', false)
+            ->assertSee('data-step="payments" data-state="locked"', false)
+            ->assertSee('About 2 min');
+
+        // One button for the current step, which opens the wizard's first step; the others are locked.
+        $html = $response->getContent();
+        $this->assertSame(1, substr_count($html, '/onboarding/'.$this->tenant->id.'/'));
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify?expires=', $html);
+        $this->assertSame(7, substr_count($html, 'Opens when'));
+    }
+
+    public function test_critical_step_buttons_open_the_wizard_steps_while_onboarding_is_open(): void
+    {
+        $this->connectShopify($this->tenant);
+        $this->chooseTemplate($this->tenant);
+        $this->actingAs($this->owner);
+
+        $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
+
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify?', $steps['shopify']['action']['url']);
+        $this->assertSame('Reconnect your store', $steps['shopify']['action']['label']);
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/template?', $steps['template']['action']['url']);
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/branding?', $steps['branding']['action']['url']);
+        $this->assertNull($steps['categories']['action'], 'locked steps have no button');
+
+        // Name, logo and colours saved in the wizard: the icon and splash are on the Branding page.
+        $this->brandingBasics($this->tenant);
+        $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
+        $this->assertSame(Branding::getUrl(), $steps['branding']['action']['url']);
+        $this->assertSame('Finish branding', $steps['branding']['action']['label']);
+
+        $this->appAssets($this->tenant);
+        $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/categories?', $steps['categories']['action']['url']);
+        $this->assertNull($steps['store_details']['action']);
+
+        $this->chooseCategories($this->tenant);
+        $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/store-info?', $steps['store_details']['action']['url']);
+    }
+
+    public function test_after_onboarding_the_buttons_open_the_portal_pages(): void
+    {
+        $this->completeSetup($this->tenant);
+        $this->completeOnboarding();
+        $this->actingAs($this->owner);
+
+        $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
+
+        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify?', $steps['shopify']['action']['url']);
+        $this->assertSame(Branding::getUrl(), $steps['template']['action']['url']);
+        $this->assertSame(Branding::getUrl(), $steps['branding']['action']['url']);
+        $this->assertSame(StoreDetails::getUrl(), $steps['categories']['action']['url']);
+        $this->assertSame(StoreDetails::getUrl(), $steps['store_details']['action']['url']);
+        $this->assertSame(PaymentGatewayResource::getUrl('index'), $steps['payments']['action']['url']);
+        $this->assertStringContainsString('guide=firebase', $steps['firebase']['action']['url']);
+        $this->assertTrue($steps['firebase']['action']['external']);
+        $this->assertSame(HomeScreen::getUrl(), $steps['home_screen']['action']['url']);
+
+        // Only the owner may connect a different store once onboarding is finished.
+        $admin = $this->makeClient($this->tenant);
+        $admin->syncRoles(['admin']);
+        $this->actingAs($admin);
+        $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
+        $this->assertNull($steps['shopify']['action']);
+        $this->assertSame(Branding::getUrl(), $steps['branding']['action']['url']);
+    }
+
+    public function test_an_editor_sees_the_list_without_buttons_they_cannot_use(): void
+    {
+        $editor = $this->makeClient($this->tenant);
+        $editor->syncRoles(['editor']);
+        $this->connectShopify($this->tenant);
+        $this->actingAs($editor);
+
+        $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('Your account owner or an admin does this step.')
+            ->assertDontSee('/onboarding/', false);
+    }
+
+    public function test_everything_done_says_so(): void
+    {
+        $this->completeSetup($this->tenant);
+        $this->actingAs($this->owner);
+
+        $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('8 of 8 steps done')
+            ->assertSee('Everything is in place.')
+            ->assertDontSee('data-current="true"', false);
+    }
+
+    public function test_staff_never_get_the_setup_page(): void
+    {
+        $this->actingAs($this->makeStaff());
+
+        $this->get(Setup::getUrl())->assertRedirect('/admin/clients');
+        $this->assertNotContains('Setup', $this->sidebar($this->get('/admin')->assertOk()));
+    }
+
+    public function test_setup_leaves_once_the_app_is_live(): void
+    {
+        $this->tenant->forceFill(['app_status' => AppStatus::Live->value])->save();
+        $this->actingAs($this->owner);
+
+        $this->get(Setup::getUrl())->assertForbidden();
+        $this->assertNotContains('Setup', $this->sidebar($this->get('/admin')->assertOk()));
+    }
+
+    // ---- Overview and staff form ----
+
+    public function test_the_overview_shows_setup_progress_and_the_next_step(): void
+    {
+        $this->connectShopify($this->tenant);
+        $this->actingAs($this->owner);
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('1 of 8 steps done')
+            ->assertSee('Next: Industry and template.')
+            ->assertSee('Continue setup')
+            ->assertSee(Setup::getUrl());
+    }
+
+    public function test_staff_see_the_list_read_only_on_the_client_form(): void
+    {
+        $this->connectShopify($this->tenant);
+        $this->actingAs($this->makeStaff());
+
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->assertSee('Connect your store')
+            ->assertSee('data-step="shopify" data-state="done"', false)
+            ->assertSee('data-step="template" data-state="to_do"', false)
+            ->assertSee('data-interactive="false"', false)
+            ->assertDontSee('Continue setup');
+    }
+
+    // ---- Landing after sign-in ----
+
+    private function signIn(User $user)
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        return Livewire::test(Login::class)
+            ->fillForm(['email' => $user->email, 'password' => 'secret'])
+            ->call('authenticate')
+            ->assertHasNoFormErrors();
+    }
+
+    public function test_a_client_with_setup_to_finish_lands_on_setup(): void
+    {
+        $this->signIn($this->owner)->assertRedirect(Setup::getUrl());
+    }
+
+    public function test_a_client_mid_way_lands_on_setup_not_the_dashboard(): void
+    {
+        $this->connectShopify($this->tenant);
+        $this->chooseTemplate($this->tenant);
+        $this->completeOnboarding();
+
+        $admin = $this->makeClient($this->tenant);
+        $admin->syncRoles(['admin']);
+
+        $this->signIn($admin)->assertRedirect(Setup::getUrl());
+    }
+
+    public function test_a_client_with_critical_setup_done_lands_on_the_portal(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+
+        $this->signIn($this->owner)->assertRedirect(Filament::getUrl());
+    }
+
+    public function test_staff_never_land_on_setup(): void
+    {
+        $this->signIn($this->makeStaff())->assertRedirect(Filament::getUrl());
+    }
+}

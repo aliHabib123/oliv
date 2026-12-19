@@ -70,7 +70,7 @@ final class GuideLink
     }
 
     /**
-     * The guide next to a Ready to publish checklist line, if the user may read it.
+     * The guide next to a step of the Setup list (card 8.2; SetupChecklist keys), if the user may read it.
      *
      * @return array{url: string, label: string}|null
      */

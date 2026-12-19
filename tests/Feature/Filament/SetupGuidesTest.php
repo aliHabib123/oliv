@@ -4,6 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Enums\PaymentGatewayType;
 use App\Filament\Guides\Guide;
+use App\Filament\Pages\Setup;
 use App\Filament\Pages\SetupGuides;
 use App\Filament\Resources\PaymentGatewayResource\Pages\CreatePaymentGateway;
 use App\Filament\Resources\PaymentGatewayResource\Pages\ListPaymentGateways;
@@ -219,14 +220,18 @@ class SetupGuidesTest extends TestCase
             ->assertSee('How to set this up');
     }
 
-    public function test_the_overview_links_the_store_account_guides_and_checklist_guides(): void
+    public function test_the_overview_links_the_store_account_guides_and_setup_links_the_step_guides(): void
     {
         $this->actingAs($this->makeClient($this->tenant))
             ->get('/admin')
             ->assertOk()
             ->assertSee('Before we can publish your app')
             ->assertSee(e(Guide::DeveloperAccounts->url()), false)
-            ->assertSee(e(Guide::Firebase->url()), false)
+            ->assertSee(e(Guide::Firebase->url()), false);
+
+        // Card 8.2: the Setup list took over the Ready to publish lines and their guides.
+        $this->get(Setup::getUrl())
+            ->assertOk()
             ->assertSee(e(Guide::Shopify->url()), false)
             ->assertSee(e(Guide::HomeScreen->url()), false)
             ->assertSee(e(SetupGuides::getUrl().'#payments'), false);

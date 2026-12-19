@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Setup;
 use App\Mail\WelcomeEmail;
 use App\Models\Addon;
 use App\Models\AppConfiguration;
@@ -267,13 +268,18 @@ class SignupPaymentFlowTest extends TestCase
         $this->assertSame('Welcome to YottoCode: let\'s set up your app', (new WelcomeEmail($this->tenant, 'Ali Owner'))->envelope()->subject);
     }
 
-    public function test_owner_signing_in_before_finishing_onboarding_resumes_their_step(): void
+    /** Card 8.2: sign-in lands on Setup, whose current step opens the wizard step they stopped at. */
+    public function test_owner_signing_in_before_finishing_onboarding_lands_on_setup_with_their_step(): void
     {
         $this->paid();
-        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => ['app_name' => 'Acme']]]);
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['onboarding' => ['template' => ['preset_id' => 1]], 'basic' => ['app_name' => 'Acme']]]);
         $this->tenant->forceFill(['shopify_shop_domain' => 'acme.myshopify.com', 'shopify_admin_token' => 'shpat_x'])->save();
 
-        $this->signIn('owner@acme.test')->assertRedirectContains('/onboarding/'.$this->tenant->id.'/categories?expires=');
+        $this->signIn('owner@acme.test')->assertRedirect(Setup::getUrl());
+        $this->actingAs($this->owner)->get(Setup::getUrl())
+            ->assertOk()
+            ->assertSee('data-step="branding" data-state="needs_attention" data-current="true"', false)
+            ->assertSee('/onboarding/'.$this->tenant->id.'/branding?expires=', false);
     }
 
     public function test_expired_link_recovers_through_the_portal_sign_in(): void
@@ -284,15 +290,18 @@ class SignupPaymentFlowTest extends TestCase
         $this->travel(73)->hours();
         $this->get($old)->assertForbidden();
 
-        $redirect = $this->signIn('owner@acme.test')->effects['redirect'] ?? null;
+        $this->signIn('owner@acme.test')->assertRedirect(Setup::getUrl());
 
-        $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify?expires=', (string) $redirect);
-        $this->get($redirect)->assertOk();
+        // Setup's first step opens the wizard on a fresh link.
+        $html = $this->actingAs($this->owner)->get(Setup::getUrl())->assertOk()->getContent();
+        $this->assertSame(1, preg_match('#href="([^"]+/onboarding/'.$this->tenant->id.'/shopify\?expires=[^"]+)"#', $html, $match));
+        $this->get(html_entity_decode($match[1]))->assertOk();
     }
 
     public function test_owner_still_waiting_for_payment_signs_in_to_the_holding_page(): void
     {
-        $this->signIn('owner@acme.test')->assertRedirect(Filament::getUrl());
+        $this->signIn('owner@acme.test')->assertRedirect(Setup::getUrl());
+        $this->actingAs($this->owner)->get(Setup::getUrl())->assertRedirectContains('/onboarding/'.$this->tenant->id.'/shopify?expires=');
 
         $portal = $this->actingAs($this->owner)->get(Filament::getUrl());
         $portal->assertRedirectContains('/onboarding/'.$this->tenant->id.'/shopify?expires=');
@@ -328,8 +337,10 @@ class SignupPaymentFlowTest extends TestCase
         $this->assertHeldFromOnboarding('Your subscription isn\'t active');
         $this->get(OnboardingLink::start($this->tenant))->assertDontSee('http-equiv="refresh"', false);
 
-        $this->signIn('owner@acme.test')->assertRedirect(Filament::getUrl());
-        $this->actingAs($this->owner)->get(Filament::getUrl())
+        $this->signIn('owner@acme.test')->assertRedirect(Setup::getUrl());
+        $this->actingAs($this->owner)->get(Setup::getUrl())
+            ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/shopify?expires=');
+        $this->get(Filament::getUrl())
             ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/shopify?expires=');
     }
 
@@ -341,7 +352,8 @@ class SignupPaymentFlowTest extends TestCase
 
         $this->assertHeldFromOnboarding('Your subscription isn\'t active');
 
-        $this->signIn('owner@acme.test')->assertRedirect(Filament::getUrl());
+        $this->signIn('owner@acme.test')->assertRedirect(Setup::getUrl());
+        $this->actingAs($this->owner)->get(Setup::getUrl())->assertOk();
         $this->actingAs($this->owner)->get(Filament::getUrl())->assertOk();
     }
 
@@ -368,14 +380,15 @@ class SignupPaymentFlowTest extends TestCase
         $this->actingAs($staff)->get(Filament::getUrl())->assertOk();
     }
 
-    public function test_staff_created_client_owner_signs_in_to_the_dashboard(): void
+    public function test_staff_created_client_owner_signs_in_to_setup(): void
     {
         $client = Tenant::create(['name' => 'Staff Made', 'status' => 'active']);
         $owner = User::create(['tenant_id' => $client->id, 'name' => 'Staff Made Owner', 'email' => 'owner@staffmade.test', 'password' => Hash::make('secret-password')]);
         $owner->assignRole('owner');
 
-        // Onboarding never completed (set up by staff in the portal): still the dashboard.
-        $this->signIn('owner@staffmade.test')->assertRedirect(Filament::getUrl());
+        // Onboarding never completed: Setup (card 8.2), whose buttons open the wizard's steps.
+        $this->signIn('owner@staffmade.test')->assertRedirect(Setup::getUrl());
+        $this->actingAs($owner)->get(Setup::getUrl())->assertOk()->assertSee('/onboarding/'.$client->id.'/shopify?expires=', false);
         $this->actingAs($owner)->get(Filament::getUrl())->assertOk();
         $this->assertNotNull(OnboardingLink::resume($client));
     }
@@ -391,12 +404,12 @@ class SignupPaymentFlowTest extends TestCase
         $this->assertStringContainsString(Filament::getPanel('admin')->getLoginUrl(), $html);
     }
 
-    public function test_owner_with_onboarding_complete_signs_in_to_the_portal(): void
+    public function test_owner_with_onboarding_complete_but_setup_steps_left_signs_in_to_setup(): void
     {
         $this->paid();
         AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['onboarding' => ['completed_at' => now()->toIso8601String()]]]);
 
-        $this->signIn('owner@acme.test')->assertRedirect(Filament::getUrl());
+        $this->signIn('owner@acme.test')->assertRedirect(Setup::getUrl());
     }
 
     public function test_staff_sign_in_to_the_portal(): void

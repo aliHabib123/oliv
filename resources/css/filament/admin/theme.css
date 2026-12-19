@@ -1046,54 +1046,29 @@
         }
     }
 
-    /* ---------- Ready to publish checklist (card 5.4: ClientPublishChecklist, staff Client form) ---------- */
+    /* ---------- Setup (card 8.2: Setup page, Overview Setup progress, staff Client form) ---------- */
 
-    .yc-publish-checklist {
+    .yc-setup-progress {
         display: grid;
-        gap: 0.5rem;
-    }
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
 
-    .yc-publish-checklist-line {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        align-items: start;
-        gap: 0.25rem 0.75rem;
-        padding: 0.75rem;
-        border-radius: var(--radius-lg);
-        background-color: var(--color-gray-50);
+        .yc-setup-progress-widget & {
+            margin-bottom: 0;
 
-        &:where(.dark, .dark *) {
-            background-color: rgb(255 255 255 / 0.03);
-        }
-
-        @media (min-width: 40rem) {
-            grid-template-columns: auto 1fr auto;
-            align-items: center;
+            @media (min-width: 40rem) {
+                grid-template-columns: 1fr auto;
+                align-items: center;
+                column-gap: 1.5rem;
+            }
         }
     }
 
-    .yc-publish-checklist-icon {
-        width: 1.25rem;
-        height: 1.25rem;
-        color: var(--color-gray-400);
-
-        [data-state='done'] > & {
-            color: var(--yc-blue-strong);
-        }
-
-        &:where(.dark, .dark *) {
-            color: var(--color-gray-500);
-        }
-
-        [data-state='done'] > &:where(.dark, .dark *) {
-            color: var(--yc-blue);
-        }
-    }
-
-    .yc-publish-checklist-label {
+    .yc-setup-progress-count {
         font-family: var(--font-heading);
-        font-size: 0.875rem;
-        font-weight: 700;
+        font-size: 1.125rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
         color: var(--color-gray-950);
 
         &:where(.dark, .dark *) {
@@ -1101,9 +1076,9 @@
         }
     }
 
-    .yc-publish-checklist-missing {
+    .yc-setup-progress-note {
         margin-top: 0.125rem;
-        font-size: 0.8125rem;
+        font-size: 0.875rem;
         color: var(--color-gray-600);
 
         &:where(.dark, .dark *) {
@@ -1111,18 +1086,281 @@
         }
     }
 
-    /* The line's guide (card 5.5) and its "Go to" link, under the text on phones, at the end on wider screens. */
-    .yc-publish-checklist-links {
-        grid-column: 2;
+    /* Native <progress>, drawn in the brand gradient on every engine. */
+    .yc-setup-progress-bar {
+        appearance: none;
+        width: 100%;
+        height: 0.5rem;
+        border: 0;
+        border-radius: 999px;
+        overflow: hidden;
+        background-color: var(--color-gray-200);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.1);
+        }
+
+        &::-webkit-progress-bar {
+            background-color: transparent;
+        }
+
+        &::-webkit-progress-value {
+            border-radius: 999px;
+            background-image: var(--yc-title-gradient);
+        }
+
+        &::-moz-progress-bar {
+            border-radius: 999px;
+            background-image: var(--yc-title-gradient);
+        }
+
+        .yc-setup-progress-widget & {
+            grid-column: 1 / -1;
+            grid-row: 2;
+        }
+    }
+
+    .yc-setup-progress-button {
         justify-self: start;
+
+        @media (min-width: 40rem) {
+            grid-column: 2;
+            grid-row: 1;
+            justify-self: end;
+        }
+    }
+
+    .yc-setup {
+        display: grid;
+        gap: 2rem;
+    }
+
+    .yc-setup-part-heading {
+        font-family: var(--font-heading);
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-setup-part-note {
+        margin-top: 0.125rem;
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-setup-steps {
+        display: grid;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+        list-style: none;
+        padding: 0;
+    }
+
+    /* Marker, then text; the button goes under the text on phones and to the right on wider screens. */
+    .yc-setup-step {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.75rem 1rem;
+        padding: 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: var(--radius-xl);
+        background-color: var(--color-white);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+            background-color: rgb(255 255 255 / 0.03);
+        }
+
+        @media (min-width: 48rem) {
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            padding: 1.25rem 1.5rem;
+        }
+
+        &[data-state='done'],
+        &[data-state='locked'] {
+            background-color: var(--color-gray-50);
+
+            &:where(.dark, .dark *) {
+                background-color: transparent;
+            }
+        }
+
+        &[data-state='locked'] .yc-setup-step-body {
+            opacity: 0.7;
+        }
+
+        /* The step to do now: brand border and glow. */
+        &[data-current='true'] {
+            border-color: var(--yc-blue-strong);
+            box-shadow: var(--yc-glow), var(--yc-shadow-card);
+            background-color: var(--yc-light-blue);
+
+            &:where(.dark, .dark *) {
+                border-color: var(--yc-blue);
+                background-color: rgb(91 195 245 / 0.06);
+            }
+        }
+    }
+
+    .yc-setup-step-marker {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: start;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 999px;
+        font-family: var(--font-heading);
+        font-size: 0.875rem;
+        font-weight: 800;
+        color: var(--color-gray-600);
+        background-color: var(--color-gray-100);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+            background-color: rgb(255 255 255 / 0.08);
+        }
+
+        [data-current='true'] > & {
+            color: var(--color-white);
+            background-image: var(--yc-title-gradient);
+        }
+
+        [data-state='done'] > & {
+            color: var(--color-white);
+            background-color: var(--color-success-600);
+        }
+
+        [data-state='needs_attention']:not([data-current='true']) > & {
+            color: var(--color-warning-700);
+            background-color: var(--color-warning-100);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-warning-300);
+                background-color: rgb(245 158 11 / 0.15);
+            }
+        }
+    }
+
+    .yc-setup-step-marker-icon {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    .yc-setup-step-head {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem 1rem;
+        gap: 0.375rem 0.625rem;
+    }
 
-        @media (min-width: 40rem) {
+    .yc-setup-step-title {
+        font-family: var(--font-heading);
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-setup-step-next {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--color-primary-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    .yc-setup-step-what {
+        margin-top: 0.375rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-setup-step-why,
+    .yc-setup-step-time {
+        margin-top: 0.25rem;
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-setup-step-why-label {
+        font-weight: 600;
+    }
+
+    .yc-setup-step-time {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .yc-setup-step-time-icon {
+        width: 0.875rem;
+        height: 0.875rem;
+    }
+
+    .yc-setup-step-missing {
+        margin-top: 0.5rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+
+        [data-state='needs_attention'] & {
+            color: var(--color-warning-700);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-warning-400);
+            }
+        }
+    }
+
+    .yc-setup-step-actions {
+        grid-column: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+
+        @media (min-width: 48rem) {
             grid-column: 3;
-            justify-self: end;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+    }
+
+    .yc-setup-step-ask {
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
         }
     }
 

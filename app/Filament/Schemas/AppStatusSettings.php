@@ -7,7 +7,7 @@ use App\Filament\Guides\Guide;
 use App\Filament\Guides\GuideLink;
 use App\Filament\Resources\TenantResource;
 use App\Models\Tenant;
-use App\Services\PublishChecklist;
+use App\Services\Setup\SetupChecklist;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Section;
@@ -17,8 +17,8 @@ use Filament\Schemas\Components\View;
 /**
  * App status on the Client form (card 5.3), staff only, next to Firebase and the app icon: where
  * the client's app is on its way to the stores. EditTenant saves it through AppStatusChanger, which
- * emails the client's owner on a change. Above it, the client's Ready to publish checklist (card 5.4):
- * when every line is ticked, Setting up moves to Ready to publish on its own.
+ * emails the client's owner on a change. Above it, the client's Setup list (card 8.2, read-only):
+ * when every step is done, Setting up moves to Ready to publish on its own (card 5.4).
  */
 class AppStatusSettings
 {
@@ -26,15 +26,16 @@ class AppStatusSettings
     {
         return Section::make('App status')
             ->key('app-status')
-            ->description('The client sees this on their Overview. Their owner gets an email in the client\'s language whenever it changes. Setting up moves to Ready to publish by itself once every line of the checklist is ticked, and staff are notified. Only YottoCode staff can change it.')
+            ->description('The client sees this on their Overview. Their owner gets an email in the client\'s language whenever it changes. Setting up moves to Ready to publish by itself once every step of the client\'s Setup list is done, and staff are notified. Only YottoCode staff can change it.')
             ->visible(fn (string $operation): bool => TenantResource::isStaff() && $operation === 'edit')
             ->schema([
-                // Card 5.4: what the client has done; all ticked moves Setting up to Ready to publish.
-                View::make('filament.partials.publish-checklist')
-                    ->key('publish-checklist')
-                    ->viewData(fn (Tenant $record): array => ['lines' => array_map(
-                        fn (array $line): array => [...$line, 'guide' => GuideLink::forChecklistLine($line['key'])],
-                        app(PublishChecklist::class)->lines($record),
+                // Card 8.2: the client's Setup list as they see it, without their buttons; all done
+                // moves Setting up to Ready to publish.
+                View::make('filament.partials.setup-checklist')
+                    ->key('setup-checklist')
+                    ->viewData(fn (Tenant $record): array => ['interactive' => false, 'steps' => array_map(
+                        fn (array $step): array => [...$step, 'guide' => GuideLink::forChecklistLine($step['key'])],
+                        app(SetupChecklist::class)->steps($record),
                     )]),
 
                 // Card 5.5: what the client follows to open their store accounts and invite us.

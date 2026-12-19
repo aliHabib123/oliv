@@ -1,0 +1,354 @@
+<?php
+
+namespace App\Services\Setup;
+
+use App\Models\AppConfiguration;
+use App\Models\HomeTab;
+use App\Models\PaymentGateway;
+use App\Models\Tenant;
+use App\Rules\AppImage;
+use Illuminate\Support\Arr;
+
+/**
+ * The client's Setup list (card 8.2): every step from a new account to an app we can publish, in
+ * the order it must be done, and the one place that says what "done" means for each step.
+ *
+ * Critical steps come first and are done one after the other: a critical step stays locked until
+ * the ones before it are done, and until all of them are done the rest of the portal waits
+ * (criticalComplete()). The before-publish steps open once the critical ones are done and can be
+ * done in any order. When every step is done the app is ready to publish (readyToPublish(), used
+ * by PublishChecklist to move Setting up → Ready to publish).
+ *
+ * Read by the Setup page, the Overview's Setup progress, the staff Client form, the sign-in
+ * redirect and the onboarding wizard's resume point (OnboardingLink::stepsDone()).
+ */
+class SetupChecklist
+{
+    /** Done in this order; each one locks the ones after it, and the rest of the portal, until done. */
+    public const CRITICAL = ['shopify', 'template', 'branding', 'categories', 'store_details'];
+
+    /**
+     * Needed before we publish, in any order, once the critical steps are done. Joining later:
+     * analytics (8.11) and Google/Apple sign-in (8.12), each once its page exists.
+     */
+    public const BEFORE_PUBLISH = ['payments', 'firebase', 'home_screen'];
+
+    public const STEPS = [...self::CRITICAL, ...self::BEFORE_PUBLISH];
+
+    /**
+     * Every step in order, with its words, status and where it stands in the order.
+     *
+     * @return list<array{key: string, number: int, critical: bool, title: string, what: string, why: string, minutes: int, status: SetupStatus, missing: ?string, locked: bool, current: bool}>
+     */
+    public function steps(Tenant $tenant): array
+    {
+        $statuses = $this->statuses($tenant);
+        $criticalComplete = $this->allDone($statuses, self::CRITICAL);
+
+        $steps = [];
+        $earlierCriticalOpen = false;
+        $currentFound = false;
+
+        foreach (self::STEPS as $index => $key) {
+            [$status, $missing] = $statuses[$key];
+            $critical = in_array($key, self::CRITICAL, true);
+            $done = $status === SetupStatus::Done;
+
+            // A done step is never locked: it shows as done whatever happened before it.
+            $locked = ! $done && ($critical ? $earlierCriticalOpen : ! $criticalComplete);
+            $current = ! $done && ! $locked && ! $currentFound;
+            $currentFound = $currentFound || $current;
+
+            if ($critical && ! $done) {
+                $earlierCriticalOpen = true;
+            }
+
+            $steps[] = [
+                'key' => $key,
+                'number' => $index + 1,
+                'critical' => $critical,
+                ...self::WORDS[$key],
+                'status' => $status,
+                'missing' => $done ? null : $missing,
+                'locked' => $locked,
+                'current' => $current,
+            ];
+        }
+
+        return $steps;
+    }
+
+    /** Whether every critical step is done: until then the client finishes Setup first. */
+    public function criticalComplete(Tenant $tenant): bool
+    {
+        return $this->allDone($this->statuses($tenant), self::CRITICAL);
+    }
+
+    /** Every step done: the app is ready to publish. */
+    public function readyToPublish(Tenant $tenant): bool
+    {
+        return $this->allDone($this->statuses($tenant), self::STEPS);
+    }
+
+    /** @return array{done: int, total: int} */
+    public function progress(Tenant $tenant): array
+    {
+        $statuses = $this->statuses($tenant);
+
+        return [
+            'done' => count(array_filter($statuses, fn (array $status): bool => $status[0] === SetupStatus::Done)),
+            'total' => count($statuses),
+        ];
+    }
+
+    // ---- Done rules shared with the onboarding wizard (OnboardingLink::stepsDone) ----
+
+    /** Connect your store: the Shopify store and its admin access are saved. */
+    public static function storeConnected(?string $shopDomain, bool $hasAdminToken): bool
+    {
+        return filled($shopDomain) && $hasAdminToken;
+    }
+
+    /** Industry and template: the client picked a template on the wizard's Template step (card 6.13). */
+    public static function templateChosen(array $config): bool
+    {
+        return filled(Arr::get($config, 'onboarding.template.preset_id'));
+    }
+
+    /**
+     * Top-level categories: at least one collection picked (cards 6.12, 6.16).
+     * Card 8.7 hook: the step also covers the Home layout choice (one Home screen for everyone or
+     * one per top-level category). Once that choice is saved on the client, require it here too.
+     */
+    public static function categoriesChosen(array $config): bool
+    {
+        return filled(Arr::get($config, 'categories.collection_ids'));
+    }
+
+    // ---- Statuses ----
+
+    /** @return array<string, array{0: SetupStatus, 1: string}> step key => [status, what is still missing] */
+    private function statuses(Tenant $tenant): array
+    {
+        $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config');
+        $config = is_string($config) ? json_decode($config, true) : $config;
+        $config = is_array($config) ? $config : [];
+
+        return [
+            'shopify' => $this->shopify($tenant),
+            'template' => [self::templateChosen($config) ? SetupStatus::Done : SetupStatus::ToDo, 'Pick the kind of store you run and a template.'],
+            'branding' => $this->branding($tenant, $config),
+            'categories' => [self::categoriesChosen($config) ? SetupStatus::Done : SetupStatus::ToDo, 'Pick at least one category.'],
+            'store_details' => $this->storeDetails($tenant, $config),
+            'payments' => $this->payments($tenant),
+            'firebase' => $this->firebase($tenant),
+            'home_screen' => [
+                HomeTab::where('tenant_id', $tenant->id)
+                    ->where('is_default', true)
+                    ->where('status', 'active')
+                    ->whereNotNull('published_at')
+                    ->exists() ? SetupStatus::Done : SetupStatus::ToDo,
+                'Publish your Home screen.',
+            ],
+        ];
+    }
+
+    /** @return array{0: SetupStatus, 1: string} */
+    private function shopify(Tenant $tenant): array
+    {
+        if (self::storeConnected($tenant->shopify_shop_domain, filled($tenant->shopify_admin_token))) {
+            return [SetupStatus::Done, ''];
+        }
+
+        // The store was connected and its access is gone (removed in Shopify, or a reset).
+        return filled($tenant->shopify_shop_domain)
+            ? [SetupStatus::NeedsAttention, 'Your store is no longer connected. Connect it again.']
+            : [SetupStatus::ToDo, 'Connect your Shopify store.'];
+    }
+
+    /**
+     * Branding: app name, logo, both colours, and the app icon and splash screen. The icon and
+     * splash files must pass the upload checks (card 6.1), not just be named.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function branding(Tenant $tenant, array $config): array
+    {
+        $parts = [
+            'app name' => self::filledText($config, 'basic.app_name'),
+            'logo' => self::filledText($config, 'basic.logo'),
+            'primary colour' => self::filledText($config, 'basic.primary_color'),
+            'secondary colour' => self::filledText($config, 'basic.secondary_color'),
+            'app icon' => AppImage::icon()->isValidStored($tenant, $tenant->app_icon),
+            'splash screen' => AppImage::splash()->isValidStored($tenant, $tenant->app_splash),
+        ];
+
+        return self::partsStatus($parts, 'Add your app name, logo, colours, app icon and splash screen.');
+    }
+
+    /**
+     * Store details: the store's name (the client's name), contact email and phone, and a privacy
+     * policy link (cards 5.4, 6.2). Saving the wizard's Store info step without them leaves this
+     * step needing attention.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function storeDetails(Tenant $tenant, array $config): array
+    {
+        $parts = [
+            'contact email' => self::filledText($config, 'contact.email'),
+            'phone number' => self::filledText($config, 'contact.phone'),
+            'privacy policy link' => self::filledText($config, 'static_pages.privacy_policy'),
+        ];
+
+        if (trim((string) $tenant->name) === '') {
+            $parts = ['store name' => false, ...$parts];
+        }
+
+        [$status, $missing] = self::partsStatus($parts, 'Add your contact email, phone number and a link to your privacy policy.');
+
+        // Passed the wizard's Store info step and left something out.
+        if ($status === SetupStatus::ToDo && filled(Arr::get($config, 'onboarding.completed_at'))) {
+            $status = SetupStatus::NeedsAttention;
+        }
+
+        return [$status, $missing];
+    }
+
+    /**
+     * A payment provider switched on and passing Test connection with live keys (cards 5.4, 6.2).
+     * A pass is cleared when Test Mode or the keys change, so a pass with Test Mode off was run
+     * against the provider's live service.
+     * Card 8.13 hook: paying through Shopify's own checkout will also complete this step.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function payments(Tenant $tenant): array
+    {
+        $enabled = PaymentGateway::where('tenant_id', $tenant->id)->where('is_enabled', true);
+
+        if ((clone $enabled)->where('is_test_mode', false)->whereNotNull('connection_tested_at')->exists()) {
+            return [SetupStatus::Done, ''];
+        }
+
+        return $enabled->exists()
+            ? [SetupStatus::NeedsAttention, 'Your payment provider hasn\'t passed "Test connection" with live keys yet. Turn Test Mode off and press "Test connection".']
+            : [SetupStatus::ToDo, 'Add a payment provider\'s live keys, switch it on and press "Test connection".'];
+    }
+
+    /**
+     * Push notifications: the client's Firebase project is connected. Staff save its server key
+     * and the two app files (card 3.20) once the client has added YottoCode to the project.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function firebase(Tenant $tenant): array
+    {
+        $parts = [
+            'server key' => $tenant->hasFirebase(),
+            'Android file' => filled($tenant->firebase_android_config),
+            'iPhone file' => filled($tenant->firebase_ios_config),
+        ];
+
+        [$status] = self::partsStatus($parts, '');
+
+        return $status === SetupStatus::NeedsAttention
+            ? [$status, 'We\'re finishing the connection to your Firebase project. Nothing to do unless we ask.']
+            : [$status, 'Create a Firebase project and add YottoCode as Owner, as the guide shows. We connect it to your app.'];
+    }
+
+    /**
+     * Done when every part is there; needs attention when some are; to do when none are.
+     *
+     * @param  array<string, bool>  $parts  plain name => present
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private static function partsStatus(array $parts, string $whenNone): array
+    {
+        $missing = array_keys(array_filter($parts, fn (bool $present): bool => ! $present));
+
+        if ($missing === []) {
+            return [SetupStatus::Done, ''];
+        }
+
+        if (count($missing) === count($parts)) {
+            return [SetupStatus::ToDo, $whenNone];
+        }
+
+        return [SetupStatus::NeedsAttention, 'Still missing: '.implode(', ', $missing).'.'];
+    }
+
+    private static function filledText(array $config, string $path): bool
+    {
+        $value = Arr::get($config, $path);
+
+        return is_string($value) && trim($value) !== '';
+    }
+
+    /**
+     * @param  array<string, array{0: SetupStatus, 1: string}>  $statuses
+     * @param  list<string>  $keys
+     */
+    private function allDone(array $statuses, array $keys): bool
+    {
+        foreach ($keys as $key) {
+            if ($statuses[$key][0] !== SetupStatus::Done) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** What each step is, why it matters and about how long it takes, in the client's words. */
+    private const WORDS = [
+        'shopify' => [
+            'title' => 'Connect your store',
+            'what' => 'Link your Shopify store so your app shows your products, prices and stock.',
+            'why' => 'Every other step uses your store\'s products and collections.',
+            'minutes' => 2,
+        ],
+        'template' => [
+            'title' => 'Industry and template',
+            'what' => 'Pick the kind of store you run and a template for your Home screen.',
+            'why' => 'Your industry sets your app\'s fonts and layout, and the template fills your Home screen so you never start from a blank page.',
+            'minutes' => 3,
+        ],
+        'branding' => [
+            'title' => 'Branding',
+            'what' => 'Your app name, logo, colours, app icon and splash screen.',
+            'why' => 'This is how shoppers recognise your app, in the stores and on their phone.',
+            'minutes' => 10,
+        ],
+        'categories' => [
+            'title' => 'Top-level categories',
+            'what' => 'Pick and order the first groups shoppers browse, like Men, Women and Kids.',
+            'why' => 'They are how shoppers find their way around your app.',
+            'minutes' => 3,
+        ],
+        'store_details' => [
+            'title' => 'Store details',
+            'what' => 'Your contact email, phone number and a link to your privacy policy.',
+            'why' => 'Shoppers need a way to reach you, and Apple and Google require a privacy policy.',
+            'minutes' => 5,
+        ],
+        'payments' => [
+            'title' => 'Payments',
+            'what' => 'Switch on your payment provider with its live keys and pass "Test connection".',
+            'why' => 'So shoppers can pay in your app. We check the connection works before we publish.',
+            'minutes' => 10,
+        ],
+        'firebase' => [
+            'title' => 'Push notifications',
+            'what' => 'Create a Firebase project, or use one you have, and add YottoCode to it.',
+            'why' => 'Firebase delivers your push notifications. We need it before we build your app.',
+            'minutes' => 15,
+        ],
+        'home_screen' => [
+            'title' => 'Publish your Home screen',
+            'what' => 'Check the Home screen your template started and publish it.',
+            'why' => 'It is the first screen shoppers see when they open your app.',
+            'minutes' => 10,
+        ],
+    ];
+}

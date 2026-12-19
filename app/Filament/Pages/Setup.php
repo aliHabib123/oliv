@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Enums\AppStatus;
+use App\Filament\Guides\Guide;
+use App\Filament\Guides\GuideLink;
+use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Pages\Settings\Branding;
+use App\Filament\Pages\Settings\StoreDetails;
+use App\Filament\Resources\PaymentGatewayResource;
+use App\Filament\Resources\TenantResource;
+use App\Filament\Widgets\Concerns\OverviewAccess;
+use App\Models\AppConfiguration;
+use App\Models\Tenant;
+use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupStatus;
+use App\Support\Onboarding\OnboardingLink;
+use BackedEnum;
+use Filament\Pages\Page;
+
+/**
+ * Setup (card 8.2): the client's numbered list from a new account to an app we can publish
+ * (SetupChecklist), with one button per step. A client who hasn't done the critical steps lands
+ * here after signing in (PortalLoginResponse). While the onboarding wizard is open its steps are
+ * what the critical steps' buttons open, so the wizard links and emails keep working; afterwards
+ * the buttons open the portal pages. Client users only, until the app is live.
+ */
+class Setup extends Page
+{
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
+
+    protected static ?string $navigationLabel = 'Setup';
+
+    protected static ?string $title = 'Set up your app';
+
+    protected static ?string $slug = 'setup';
+
+    /** Above Overview (-2). */
+    protected static ?int $navigationSort = -3;
+
+    protected string $view = 'filament.pages.setup';
+
+    /** A client user whose app isn't live yet: the Setup page, its sidebar item and its Overview progress. */
+    public static function shownToClient(): bool
+    {
+        return OverviewAccess::canSeeLiveContent() && OverviewAccess::tenant()->appStatus() !== AppStatus::Live;
+    }
+
+    /** Staff open it too, to be sent to the Clients list (as on every client page); they never see it. */
+    public static function canAccess(): bool
+    {
+        return NavigationGroups::isStaff() || self::shownToClient();
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return self::shownToClient();
+    }
+
+    public function mount(): void
+    {
+        if (NavigationGroups::isStaff()) {
+            $this->redirect(TenantResource::getUrl());
+        }
+    }
+
+    public function getSubheading(): ?string
+    {
+        return 'Do these steps in order. The first five get your app ready to edit; the rest are needed before we publish it.';
+    }
+
+    /**
+     * The button that opens a step for the signed-in user, or null when their role can't open it.
+     *
+     * @return array{url: string, label: string, external: bool}|null
+     */
+    public static function action(string $key, Tenant $tenant, SetupStatus $status): ?array
+    {
+        $user = auth()->user();
+        // The wizard's steps are open until it is finished (and while the sign-up is paid for);
+        // owners and admins use them, as they use the settings pages.
+        $wizard = ! OnboardingLink::isCompleted($tenant) && $tenant->mayOnboard() && Branding::canAccess();
+        $done = $status === SetupStatus::Done;
+        $link = fn (string $url, string $label, bool $external = false): array => ['url' => $url, 'label' => $label, 'external' => $external];
+
+        return match ($key) {
+            // Once onboarding is finished only the owner may connect a different store.
+            'shopify' => $wizard || OnboardingLink::isOwner($user, $tenant)
+                ? $link(OnboardingLink::start($tenant), $status === SetupStatus::ToDo ? 'Connect your store' : 'Reconnect your store')
+                : null,
+            'template' => match (true) {
+                $wizard => $link(OnboardingLink::to('onboarding.template.show', $tenant), $done ? 'Change template' : 'Choose a template'),
+                Branding::canAccess() => $link(Branding::getUrl(), 'Change industry'),
+                default => null,
+            },
+            // The wizard's Branding step has the name, logo and colours; the icon and splash are on
+            // the Branding page, so a client with the first part done finishes there.
+            'branding' => match (true) {
+                $wizard && ! self::wizardBrandingSaved($tenant) => $link(OnboardingLink::to('onboarding.branding.show', $tenant), 'Add your branding'),
+                Branding::canAccess() => $link(Branding::getUrl(), $done ? 'Edit branding' : ($status === SetupStatus::NeedsAttention ? 'Finish branding' : 'Add your branding')),
+                default => null,
+            },
+            'categories' => match (true) {
+                $wizard => $link(OnboardingLink::to('onboarding.categories.show', $tenant), $done ? 'Change categories' : 'Choose categories'),
+                StoreDetails::canAccess() => $link(StoreDetails::getUrl(), $done ? 'Change categories' : 'Choose categories'),
+                default => null,
+            },
+            'store_details' => match (true) {
+                $wizard => $link(OnboardingLink::to('onboarding.store-info.show', $tenant), $done ? 'Edit store details' : 'Add store details'),
+                StoreDetails::canAccess() => $link(StoreDetails::getUrl(), $done ? 'Edit store details' : 'Add store details'),
+                default => null,
+            },
+            'payments' => PaymentGatewayResource::canViewAny()
+                ? $link(PaymentGatewayResource::getUrl('index'), $done ? 'View payments' : 'Set up payments')
+                : null,
+            'firebase' => Guide::Firebase->canRead() ? $link(Guide::Firebase->url(), 'Open the guide', true) : null,
+            'home_screen' => HomeScreen::canAccess()
+                ? $link(HomeScreen::getUrl(), $done ? 'Edit Home screen' : 'Open Home screen')
+                : null,
+            default => null,
+        };
+    }
+
+    /** The wizard's Branding step saves the app name and logo; until both are there it is the place to start. */
+    private static function wizardBrandingSaved(Tenant $tenant): bool
+    {
+        $basic = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['basic'] ?? [];
+
+        return filled($basic['app_name'] ?? null) && filled($basic['logo'] ?? null);
+    }
+
+    /**
+     * Every step with its button (none while locked) and its guide, for the signed-in client user.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function stepsFor(Tenant $tenant): array
+    {
+        return array_map(fn (array $step): array => [
+            ...$step,
+            'action' => $step['locked'] ? null : self::action($step['key'], $tenant, $step['status']),
+            // Guides can be read ahead, even for a locked step.
+            'guide' => GuideLink::forChecklistLine($step['key']),
+        ], app(SetupChecklist::class)->steps($tenant));
+    }
+
+    protected function getViewData(): array
+    {
+        if (NavigationGroups::isStaff()) {
+            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0];
+        }
+
+        $steps = self::stepsFor(OverviewAccess::tenant());
+        $done = count(array_filter($steps, fn (array $step): bool => $step['status'] === SetupStatus::Done));
+
+        return [
+            'steps' => $steps,
+            'done' => $done,
+            'total' => count($steps),
+            'criticalLeft' => count(array_filter($steps, fn (array $step): bool => $step['critical'] && $step['status'] !== SetupStatus::Done)),
+        ];
+    }
+}
