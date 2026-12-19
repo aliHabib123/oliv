@@ -645,6 +645,12 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] Pictures per language (optional) on banner and promo pictures: "Use a different picture for <language>"; without one the default picture is used; stored additively in the section/landing/welcome/in-app contracts (contract-keeper, backward compatible)
 - [ ] Tests: switch shows one language's inputs and saves all languages unchanged, missing counts, copy from default, per-language picture saved and served with the default as fallback
 
+**9.5 Payment providers per country `[Portal]` `[API]`** — Ali, 19 Dec ("each merchant is responsible for his setup"); needs 9.1, after 9.3
+- [ ] Each payment provider gets "Show in": All countries (default) / Only these countries / All except, picked from the client's offered countries (9.1); stored per gateway
+- [ ] `/v1/payment-settings` (and wallets, which follow their provider) only list providers allowed in the shopper's country; checkout session, wallet-pay and Tamara initialize refuse a provider not allowed there (422, clear code in the existing error contracts)
+- [ ] The PSP currency lists (9.1) become advice only: no automatic hiding by currency; the portal warns when a provider is shown in a country whose currency it usually doesn't support ("Tabby usually doesn't support EUR — check your Tabby account"); PayPal is no longer hidden for AED/SAR
+- [ ] Tests: show-in modes, serving per country, refusals, warning shown not blocking; existing 9.1 currency tests updated to the new rule
+
 ### Phase M9 · App follows `[Mobile]`
 
 **M9.1 Countries from the store** — needs 9.1
@@ -655,6 +661,9 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 
 **M9.4 Pictures per language** — needs 9.4
 - [ ] The app picks a section's, landing page's, welcome slide's and in-app message's picture for the shopper's language, falling back to the default picture (contract synced); goldens in two languages
+
+**M9.5 Payment providers per country** — needs 9.5
+- [ ] The app shows payment methods exactly as `/v1/payment-settings` lists them for the shopper's country, refreshes them on country change, and shows the new "not available in this country" refusal as a friendly message (contract synced)
 
 **M9.3 Country targeting** — needs 9.3
 - [ ] Device registration sends the shopper's country and re-registers on country change; content refreshes on country change (Home, landing pages, in-app messages); tests

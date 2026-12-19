@@ -118,7 +118,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.8 | Mobile | merged | main | yottocode-app | On main (19 Dec; b4d7f85, 38d8b18). QA PASS (1449 tests + 144 goldens, analyze 373). App shows everything 8.9 produces; Skip matches its button; product card heart mirrors in Arabic; 12 welcome goldens. Portal differences → 8.16. 🔑 Confirm Skip size; device checks in card-notes/M8.8.md |
 | 8.16 | Portal | merged | main | oliv | On main (19 Dec; 22f13d4, e62f11e, 9511534, 8a7ed49). QA FAIL (RTL arrows) → fixed. Welcome, landing and every Grocery Home section drawn like the app (hero, tiles, card, rows, promo, pair, grid), in-app Grocery pill, push/v1 unavailable-landing wording. Details: card-notes/8.16.md |
 | 8.17 | Portal | merged | main | oliv | On main (19 Dec; bc4f5ad, 84457f5, 4cb2efa). QA FAIL (phone outline stuck, from 8.8) → fixed (3026 pass). One-line schedule, visibility from the row eye only, compact fields and list rows in every section editor. Not deployed until Ali pushes main. Details: card-notes/8.17.md |
-| 9.1 | API | merged | main | oliv + yottocode-app | On main (19 Dec; f06d0f5, 1c54670, c0d30b3, 73846eb, 1c21796, a22fbd1). QA PASS + follow-up (3095 pass). Store markets → `/v1/catalog/countries`, Countries page, payment providers follow currency (session, wallet-pay, Tamara refuse unsupported). Deploy: migrate (country_settings). 🔑 Confirm PSP currency lists. Details: card-notes/9.1.md |
+| 9.1 | API | merged | main | oliv + yottocode-app | On main (19 Dec; f06d0f5, 1c54670, c0d30b3, 73846eb, 1c21796, a22fbd1). QA PASS + follow-up (3095 pass). Store markets → `/v1/catalog/countries`, Countries page, payment providers follow currency (session, wallet-pay, Tamara refuse unsupported). Deploy: migrate (country_settings). Currency lists become advice only in 9.5 (Ali). Details: card-notes/9.1.md |
 | M9.1 | Mobile | in-progress | main | yottocode-app | Needs 9.1. |
 | 9.2 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; f17cf0f, 14e76a2). QA FAIL (disallowed language reached Shopify) → fixed (3084 pass). Languages page, en/ar/fr/es/it supported, store asked only in an allowed language. Deploy: migrate (store_languages). Details: card-notes/9.2.md |
 | M9.2 | Mobile | in-progress | main | yottocode-app | Needs 9.2. French, Spanish, Italian. |
@@ -126,6 +126,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M9.3 | Mobile | todo | main | yottocode-app | Needs 9.3. |
 | 9.4 | Portal | in-progress | main | oliv + yottocode-app | Needs 9.2. Editing language switch, missing-translation counts, copy from default, pictures per language. |
 | M9.4 | Mobile | todo | main | yottocode-app | Needs 9.4. Picture per language. |
+| 9.5 | Portal | todo | main | oliv + yottocode-app | After 9.3. Ali, 19 Dec: per-provider Show in (all / only / except countries); currency lists become warnings only. |
+| M9.5 | Mobile | todo | main | yottocode-app | Needs 9.5. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
