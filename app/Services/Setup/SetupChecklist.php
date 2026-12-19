@@ -11,6 +11,7 @@ use App\Models\PaymentGateway;
 use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Rules\AppImage;
+use App\Services\Apps\SetupProgress;
 use App\Services\Home\HomeLayoutChoice;
 use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\TopLevelTabs;
@@ -186,6 +187,8 @@ class SetupChecklist
     public static function forget(int $tenantId): void
     {
         app(SetupStatusMemo::class)->forget($tenantId);
+        // Card 10.5: the staff Apps page's cached progress.
+        SetupProgress::forget($tenantId);
     }
 
     /**
