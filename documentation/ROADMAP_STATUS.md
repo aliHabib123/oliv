@@ -132,7 +132,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 10.2 | Portal | merged | main | oliv | On main (20 Dec; c9addca, 95e14d4). QA PASS + follow-ups (aria labels, send back only while waiting). Deploy: migrate (store invites). 🔑 Setup page is English only (portal not translated). Browser check /admin/setup store rows. |
 | 10.3 | Portal | merged | main | oliv | On main (20 Dec; 1df51b8). QA PASS (1 medium: new-version notice before any submission → follow-up with 10.4). Submit my app replaces auto Ready to publish; Submitted status. Deploy: migrate (app_submissions, ready_to_publish → submitted). |
 | 10.4 | Portal | in-progress | main | oliv | eb70596, c3f949d; QA FAIL (reset with one platform live, migration down, lock, approval rule) → fixing. |
-| 10.5 | Portal | in-progress | main | oliv | Needs 10.4. Staff apps dashboard + bell notifications. |
+| 10.5 | Portal | in-progress | main | oliv | 93fa0b1; QA PASS; follow-ups (per-state stuck rule, index). Reply bell lands with 10.6. Browser check /admin/apps. |
 | 10.6 | Portal | in-progress | main | oliv | Needs 10.4. Messages and information requests. |
 | 10.7 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ade8c3e, 98757ae, ea3ee36; app b978b2c). QA PASS + follow-ups (expired session, amount errors, webhook secret required, Stripe guide). PaymentIntent initialize, verify, webhook, reconciler. 🔑 Real Stripe test-mode payment; register the webhook per client. |
 | 10.8 | API | in-progress | main | oliv + yottocode-app | ea78e84, 2910d3b; re-QA FAIL on the new switch-method logic → second fix round. |
