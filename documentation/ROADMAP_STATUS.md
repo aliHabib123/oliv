@@ -123,7 +123,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 9.2 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; f17cf0f, 14e76a2). QA FAIL (disallowed language reached Shopify) → fixed (3084 pass). Languages page, en/ar/fr/es/it supported, store asked only in an allowed language. Deploy: migrate (store_languages). Details: card-notes/9.2.md |
 | M9.2 | Mobile | merged | main | yottocode-app | On main (19 Dec; 961e290, 1560744). QA PASS. fr/es/it app strings (1,704), dates/prices per locale, allowed-languages picker. 🔑 Native-speaker review of fr/es/it; first launch in fr/es/it on a device. |
 | 9.3 | Portal | in-progress | main | oliv + yottocode-app | Needs 9.1. Country targeting for sections, landing pages, welcome, in-app, push. |
-| M9.3 | Mobile | todo | main | yottocode-app | Needs 9.3. |
+| M9.3 | Mobile | in-progress | main | yottocode-app | Needs 9.3. |
 | 9.4 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 250e5da, fcdb4de, a1a5a76). QA PASS + follow-up. Editing-language switch on every editor, missing counts + dots, copy from default, pictures per language (contracts additive), push title/message per language. Deploy: migrate (2027_01_11). 🔑 Confirm push written per language. Details: card-notes/9.4.md |
 | M9.4 | Mobile | in-progress | main | yottocode-app | Needs 9.4. Picture per language. |
 | 9.5 | Portal | in-progress | main | oliv + yottocode-app | After 9.3. Ali, 19 Dec: per-provider Show in (all / only / except countries); currency lists become warnings only. |
