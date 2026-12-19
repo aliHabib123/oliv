@@ -177,7 +177,6 @@ class CartService
             'device_id' => $request->header('X-Device-ID'),
             'shopify_token' => $session?->platform_token,
             'customer_id' => $session?->customer_id,
-            'token_refreshed' => (bool) $session?->platformTokenRefreshed,
             'context' => $request->attributes->get(ResolveCommerceContext::ATTRIBUTE),
         ];
     }
@@ -228,18 +227,25 @@ class CartService
     }
 
     /**
-     * Card 8.12: a guest's cart gets the shopper who signs in put on it, so the store's checkout opens
-     * signed in; again after their store session was refreshed (the cart holds the old token).
+     * Card 8.12: the signed-in shopper's current store session goes on the cart: when a guest's cart
+     * is adopted at sign-in, and whenever the session changed since it was last put there (e.g. the
+     * store's token was refreshed on another request), so the store's checkout opens signed in.
      *
      * @throws NotFoundException when the store cart is gone
      */
     private function identifyBuyer(CommerceProvider $provider, ?Cart $cart, array $customerInfo): void
     {
-        $customerId = $customerInfo['customer_id'] ?? null;
+        $token = $customerInfo['shopify_token'] ?? null;
 
-        if ($cart && $customerId !== null && ($cart->customer_id === null || ! empty($customerInfo['token_refreshed']))) {
-            $provider->identifyCartBuyer($cart->shopify_cart_id, $customerInfo['shopify_token'] ?? null);
+        if ($cart && ($customerInfo['customer_id'] ?? null) !== null && $cart->buyer_session_hash !== self::sessionHash($token)) {
+            $provider->identifyCartBuyer($cart->shopify_cart_id, $token);
         }
+    }
+
+    /** Fingerprint of the store session on the cart; the session itself is never stored there. */
+    private static function sessionHash(?string $token): ?string
+    {
+        return $token === null ? null : hash('sha256', $token);
     }
 
     private function call(callable $callback): StoreCart
@@ -259,6 +265,7 @@ class CartService
             'shopify_cart_id' => $storeCart->id,
             'cart_data' => $storeCart->toArray(),
             'customer_id' => $customerInfo['customer_id'] ?? null,
+            'buyer_session_hash' => self::sessionHash($customerInfo['shopify_token'] ?? null),
             'last_activity_at' => now(),
         ];
 

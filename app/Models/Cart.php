@@ -11,6 +11,7 @@ class Cart extends Model
         'tenant_id',
         'shopify_customer_id',
         'customer_id',
+        'buyer_session_hash',
         'device_id',
         'shopify_cart_id',
         'cart_data',

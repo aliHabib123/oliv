@@ -141,7 +141,6 @@ class CustomerSessions
 
             if ($fresh !== null) {
                 $current->forceFill(['platform_token' => $fresh])->saveQuietly();
-                $current->platformTokenRefreshed = true;
             }
 
             return $current;

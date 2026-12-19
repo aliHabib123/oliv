@@ -133,11 +133,16 @@ class StoreSignInApiTest extends CustomerApiTestCase
         $this->assertArrayHasKey($after, $this->store->hostedSessions);
         $this->assertArrayNotHasKey($before, $this->store->sessions);
 
-        // The cart gets the refreshed token on the next call after a refresh.
-        $this->travel(2)->hours();
+        // The refresh happened on a non-cart request: the next cart call still puts the new token on the cart.
+        $this->assertSame($before, $this->store->cartBuyers[$cartId]);
         $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers)->assertOk();
-        $this->assertSame(CustomerToken::sole()->platform_token, $this->store->cartBuyers[$cartId]);
-        $this->assertNotSame($after, $this->store->cartBuyers[$cartId]);
+        $this->assertSame($after, $this->store->cartBuyers[$cartId]);
+        $this->assertSame(hash('sha256', $after), Cart::sole()->buyer_session_hash);
+
+        // Once is enough while the session doesn't change.
+        $this->store->cartBuyers[$cartId] = 'marker';
+        $this->getJson('/api/v1/cart', $headers)->assertOk();
+        $this->assertSame('marker', $this->store->cartBuyers[$cartId]);
     }
 
     public function test_the_refresh_lock_is_only_taken_when_due_and_a_busy_lock_keeps_the_session(): void
