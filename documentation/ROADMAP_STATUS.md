@@ -103,7 +103,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.8 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; eed3ce5, 812fb36, 9b1595f, eb61df8, 3b6f6d5; app 7aba2f1). QA FAIL ×2 → fixed (2774 pass; Home suites 235 pass after the last fix). Editor follows one Home / tabs (names from categories, gid-first matching), switching keeps drafts, `published_home_layout_mode` pins what shoppers get until the new layout has content; builder rows + gallery + Move up/down; empty state. Deploy: migrate (2027_01_01). Details: card-notes/8.8.md |
 | M8.1 | Mobile | merged | main | yottocode-app | On main (19 Dec; f4011c9, d788b37, f2bec76). QA PASS (1443 tests + 138 goldens, analyze unchanged). single: no tab row, no ?category; per_category: tabs in catalog order; unknown → single; Grocery tabs under the search bar. 🔑 Device checks: both themes × both layouts, switch while open, first launch, Grocery header height on small phones. Details: card-notes/M8.1.md |
 | 8.9 | Portal | merged | main | oliv | On main (19 Dec; ad541f6, 19e8add, 0b5a3c3, 11ffa8e; 3 view moves landed in docs commit 8bd6087). QA FAIL (accessibility) → fixed (8.9 suites 116 pass). Shared BuildsSections for Home + landing pages, welcome slides as sortable panels, landing settings panel, app-accurate phones with real products. Details: card-notes/8.9.md |
-| 8.10 | Portal | in-progress | main | oliv | Needs 8.5. Pulls in B6. |
+| 8.10 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 72465d3, b7704da, 28c1835 + notes). QA PASS + follow-up. Push page (audience incl. By language, counters, link picker → `data.link` per push/v1, staff-only JSON, schedule, test send, iOS/Android preview, history); in-app messages stored + `GET /v1/in-app-messages` (contract). Deploy: migrate, swagger, schedule:run every minute. Details: card-notes/8.10.md |
 | 8.11 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 9647a6d, 686e410). QA PASS. Analytics page (GA4 via Firebase), on by default once Firebase is connected, Setup step, `/v1/app-config` `analytics.enabled` (contract), `analytics.json` in the build export, GA4 event spec for M8.2. Details: card-notes/8.11.md |
 | M8.2 | Mobile | in-progress | main | yottocode-app | Needs 8.11. |
 | 8.12 | API | in-progress | main | oliv + yottocode-app | Items 1–2 done (71e9bcd, f835cf7, d298c17, 2056cde). Ali, 19 Dec: new-account stores sign in through Shopify's own login (Customer Account API) instead of email/password; owner guided to switch on Google/Apple in Shopify; own Google/Apple buttons only for classic stores. Item 3 in progress. |
@@ -113,10 +113,10 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.14 | API | blocked 🔑 | main | oliv | On hold (Ali, 19 Dec: not now). The app's own wishlist keeps working; Swym sync and guest wishlist wait. 8.15's back-in-stock / price-drop pushes use the existing wishlist. |
 | 8.15 | Portal | blocked 🔑 | main | oliv + yottocode-app | On hold (Ali, 19 Dec: not now). Manual push sending is unchanged. Included in every plan when it resumes. |
 | M8.5 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.15 (Ali, 19 Dec). |
-| M8.6 | Mobile | todo | main | yottocode-app | Needs 8.10. |
+| M8.6 | Mobile | in-progress | main | yottocode-app | Needs 8.10. |
 | M8.7 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.14 (Ali, 19 Dec). |
 | M8.8 | Mobile | merged | main | yottocode-app | On main (19 Dec; b4d7f85, 38d8b18). QA PASS (1449 tests + 144 goldens, analyze 373). App shows everything 8.9 produces; Skip matches its button; product card heart mirrors in Arabic; 12 welcome goldens. Portal differences → 8.16. 🔑 Confirm Skip size; device checks in card-notes/M8.8.md |
-| 8.16 | Portal | todo | main | oliv | Needs 8.9, M8.8. Portal welcome/landing previews follow the app (6 differences found in M8.8). |
+| 8.16 | Portal | in-progress | main | oliv | Needs 8.9, M8.8. Portal welcome/landing previews follow the app (6 differences found in M8.8). |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
@@ -423,3 +423,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 15:25 · M8.8 · app honours 8.9 editor output (order, hidden, cap), Skip size, RTL heart, welcome goldens; QA PASS → merged · b4d7f85, 38d8b18
 2026-12-19 15:35 · tooling · 16 low-value tests removed, 8 slimmed; every test process gets its own storage folder (two parallel runs both green) · 88e0c4d..1b6bf7c
 2026-12-19 16:00 · 8.11 · Analytics page, Setup step, app-config analytics, build export, event spec; QA PASS (spec corrected) → merged · 9647a6d, 686e410
+2026-12-19 16:25 · 8.10 · push page + in-app messages (stored, served, branded preview), contracts push/v1 + in-app-messages/v1; QA PASS + follow-up (chunkById, http(s) links, picture shape, file cleanup, languages) → merged · 72465d3, b7704da, 28c1835
