@@ -12,6 +12,7 @@ use App\Services\StaffAlerts;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
 /**
@@ -78,24 +79,21 @@ class MessageThread
 
         $side = self::side($author);
 
-        $message = DB::transaction(function () use ($tenant, $author, $body, $files, $request, $side): ClientMessage {
-            $message = ClientMessage::create([
-                'tenant_id' => $tenant->id,
-                'user_id' => $author->id,
-                'from_staff' => $side === ClientThread::STAFF,
-                'body' => $body === '' ? null : $body,
-                'client_request_id' => $request?->id,
-            ]);
+        // Files written for a message that is then rolled back go too: here, or in the caller's
+        // transaction (ClientRequests::answer()) after this one is done.
+        $stored = [];
+        $cleanUp = function () use (&$stored): void {
+            Storage::disk(MessageAttachments::DISK)->delete($stored);
+        };
+        DB::afterRollBack($cleanUp);
 
-            foreach ($files as $file) {
-                MessageAttachments::store($message, $file);
-            }
+        try {
+            $message = $this->save($tenant, $author, $body, $files, $request, $side, $stored);
+        } catch (\Throwable $e) {
+            $cleanUp();
 
-            // Writing means having read what came before.
-            ClientThread::for($tenant->id)->markRead($side);
-
-            return $message;
-        });
+            throw $e;
+        }
 
         $this->scheduleDigest($tenant, $side === ClientThread::STAFF ? ClientThread::CLIENT : ClientThread::STAFF);
 
@@ -106,11 +104,41 @@ class MessageThread
         return $message;
     }
 
+    /**
+     * @param  list<UploadedFile>  $files
+     * @param  list<string>  $stored  paths written so far
+     */
+    private function save(Tenant $tenant, User $author, string $body, array $files, ?ClientRequest $request, string $side, array &$stored): ClientMessage
+    {
+        return DB::transaction(function () use ($tenant, $author, $body, $files, $request, $side, &$stored): ClientMessage {
+
+            $message = ClientMessage::create([
+                'tenant_id' => $tenant->id,
+                'user_id' => $author->id,
+                'from_staff' => $side === ClientThread::STAFF,
+                'body' => $body === '' ? null : $body,
+                'client_request_id' => $request?->id,
+            ]);
+
+            foreach ($files as $file) {
+                $stored[] = MessageAttachments::store($message, $file)->path;
+            }
+
+            // Writing means having read what came before.
+            ClientThread::for($tenant->id)->markRead($side);
+
+            return $message;
+        });
+    }
+
     /** One pending digest per client and side: later messages in the window go into the same email. */
     private function scheduleDigest(Tenant $tenant, string $to): void
     {
-        if (Cache::add(SendMessageDigest::pendingKey($tenant->id, $to), true, now()->addMinutes(self::DIGEST_DELAY_MINUTES + 5))) {
-            SendMessageDigest::dispatch($tenant->id, $to)->delay(now()->addMinutes(self::DIGEST_DELAY_MINUTES))->afterCommit();
-        }
+        // Only once the message is saved: a rolled-back message must not hold the slot.
+        DB::afterCommit(function () use ($tenant, $to): void {
+            if (Cache::add(SendMessageDigest::pendingKey($tenant->id, $to), true, now()->addMinutes(self::DIGEST_DELAY_MINUTES + 5))) {
+                SendMessageDigest::dispatch($tenant->id, $to)->delay(now()->addMinutes(self::DIGEST_DELAY_MINUTES));
+            }
+        });
     }
 }

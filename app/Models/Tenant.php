@@ -12,6 +12,7 @@ use App\Services\ClientLanguages;
 use App\Services\ClientStoreReset;
 use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
+use App\Services\Messages\MessageAttachments;
 use App\Services\Overview\ClientOverview;
 use App\Services\Overview\StaffOverview;
 use App\Services\Welcome\WelcomeScreens;
@@ -212,6 +213,11 @@ class Tenant extends Model
         // Card 5.1: a deleted client's app icon and splash go with it.
         static::deleted(function (Tenant $tenant): void {
             DB::afterCommit(fn () => Storage::disk(StoredImage::DISK)->deleteDirectory($tenant->appAssetsFolder()));
+        });
+
+        // Card 10.6: and its message attachments (the rows go with the client's foreign keys).
+        static::deleted(function (Tenant $tenant): void {
+            DB::afterCommit(fn () => Storage::disk(MessageAttachments::DISK)->deleteDirectory(MessageAttachments::DIRECTORY.'/'.$tenant->id));
         });
     }
 

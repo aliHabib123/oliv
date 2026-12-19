@@ -120,8 +120,9 @@ class StaffAlerts
         }
 
         $this->notifyStaff("client-message:{$tenant->id}", Notification::make()
-            ->title("New message from {$tenant->name}")
-            ->body(sprintf('%s: "%s"', $by->name, Str::limit((string) $message->body ?: 'Sent a file', 200)))
+            // Client-written words are escaped: the bell renders HTML.
+            ->title(e("New message from {$tenant->name}"))
+            ->body(e(sprintf('%s: "%s"', $by->name, Str::limit((string) $message->body ?: 'Sent a file', 200))))
             ->info()
             ->actions([
                 Action::make('openMessages')
@@ -180,8 +181,10 @@ class StaffAlerts
         $url ??= TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin');
 
         $this->notifyStaff($key, Notification::make()
-            ->title($title)
-            ->body($body)
+            // Titles and bodies carry client names and words: escaped for the bell, which renders HTML
+            // (the email escapes them itself).
+            ->title(e($title))
+            ->body(e($body))
             ->status($status)
             ->actions([
                 Action::make('openClient')
@@ -208,7 +211,7 @@ class StaffAlerts
 
         $this->notifyStaff("firebase-invited:{$tenant->id}", Notification::make()
             ->title('Firebase invite from a client')
-            ->body(sprintf('Client "%s" added YottoCode to their Firebase project. Save the server key and both app files in the Firebase section of the client.', $tenant->name))
+            ->body(e(sprintf('Client "%s" added YottoCode to their Firebase project. Save the server key and both app files in the Firebase section of the client.', $tenant->name)))
             ->info()
             ->actions([
                 Action::make('openClient')
@@ -229,7 +232,7 @@ class StaffAlerts
 
         $this->notifyStaff("store-invited:{$store->value}:{$tenant->id}", Notification::make()
             ->title($store->label().' invite from a client')
-            ->body(sprintf('Client "%s" invited YottoCode to their %s account (%s). Accept it, then press "Invite accepted" in the App store accounts section of the client, or "Not received" with a reason.', $tenant->name, $store->label(), $store->inviteHow()))
+            ->body(e(sprintf('Client "%s" invited YottoCode to their %s account (%s). Accept it, then press "Invite accepted" in the App store accounts section of the client, or "Not received" with a reason.', $tenant->name, $store->label(), $store->inviteHow())))
             ->info()
             ->actions([
                 Action::make('openClient')

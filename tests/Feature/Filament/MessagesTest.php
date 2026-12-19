@@ -10,6 +10,7 @@ use App\Filament\Resources\TenantResource;
 use App\Filament\Resources\TenantResource\Pages\ClientMessages;
 use App\Filament\Widgets\ClientAppStatus;
 use App\Jobs\SendMessageDigest;
+use App\Models\AppStatusEvent;
 use App\Models\ClientMessage;
 use App\Models\ClientMessageAttachment;
 use App\Models\ClientRequest;
@@ -27,6 +28,8 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -476,5 +479,123 @@ class MessagesTest extends TestCase
         $record = AppsBoard::query()->whereKey($this->tenant->id)->sole();
 
         $this->assertTrue(AppsBoard::lastActivity($record)->equalTo($message->created_at));
+    }
+
+    // ---- QA follow-ups ----
+
+    public function test_closing_a_request_leaves_a_platform_staff_moved_meanwhile_and_hands_the_rest_on(): void
+    {
+        Queue::fake();
+        $changer = app(AppStatusChanger::class);
+        $changer->change($this->tenant, AppStatus::Building);
+
+        $a = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question A');
+        $b = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question B');
+        $changer->change($this->tenant->fresh(), AppStatus::Reviewing, platforms: [AppPlatform::Ios]);
+
+        $this->requests()->cancel($a->fresh(), $this->staff);
+
+        $this->assertSame(AppStatus::Reviewing, $this->platform(AppPlatform::Ios), 'staff moved it: not handed to B');
+        $this->assertSame(AppStatus::NeedsAction, $this->platform(AppPlatform::Android));
+        $this->assertSame('Question B', $this->tenant->fresh()->platforms()['android']->reason);
+        $this->assertArrayNotHasKey('ios', $b->fresh()->previous);
+
+        $this->requests()->cancel($b->fresh(), $this->staff);
+        $this->assertSame(AppStatus::Building, $this->platform(AppPlatform::Android));
+        $this->assertSame(AppStatus::Reviewing, $this->platform(AppPlatform::Ios));
+    }
+
+    public function test_a_new_request_takes_a_platform_another_request_no_longer_holds(): void
+    {
+        Queue::fake();
+        $changer = app(AppStatusChanger::class);
+        $changer->change($this->tenant, AppStatus::Building);
+
+        $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question A');
+        $changer->change($this->tenant->fresh(), AppStatus::Reviewing, platforms: [AppPlatform::Ios]);
+
+        $b = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question B');
+
+        $this->assertSame(['ios'], array_keys($b->previous), 'Android is still held by A');
+        $this->assertSame('reviewing', $b->previous['ios']['status']);
+        $this->assertSame('Question B', $this->tenant->fresh()->platforms()['ios']->reason);
+        $this->assertSame('Question A', $this->tenant->fresh()->platforms()['android']->reason);
+    }
+
+    public function test_a_store_reset_with_open_requests_stays_reset(): void
+    {
+        Queue::fake();
+        app(AppStatusChanger::class)->change($this->tenant, AppStatus::Building);
+        $a = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question A');
+        $b = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question B');
+
+        app(AppStatusChanger::class)->restart($this->tenant->fresh());
+        $this->requests()->cancel($a->fresh(), $this->staff);
+        $this->requests()->answer($b->fresh(), $this->owner, 'Done');
+
+        foreach (AppPlatform::cases() as $platform) {
+            $this->assertSame(AppStatus::SettingUp, $this->platform($platform));
+        }
+    }
+
+    public function test_the_thanks_note_is_in_the_clients_language(): void
+    {
+        Queue::fake();
+        $this->tenant->update(['languages' => [['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'ar']);
+        app(AppStatusChanger::class)->change($this->tenant, AppStatus::Building);
+        $request = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question');
+
+        $this->requests()->answer($request, $this->owner, 'Answer');
+
+        $this->assertSame('شكرًا على إجابتك.', AppStatusEvent::latest('id')->first()->note);
+    }
+
+    public function test_client_words_are_escaped_in_the_staff_bell(): void
+    {
+        Queue::fake();
+        Notification::fake();
+        $this->tenant->update(['name' => 'Acme <img src=x onerror=alert(1)>']);
+        $this->owner->update(['name' => '<b>Owner</b>']);
+
+        $this->thread()->post($this->tenant->fresh(), $this->owner->fresh(), '<a href="https://evil.test">Click</a>');
+        $request = $this->requests()->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Question');
+        $this->requests()->answer($request, $this->owner->fresh(), 'Answer');
+
+        Notification::assertSentTo($this->staff, DatabaseNotification::class, function (DatabaseNotification $notification): bool {
+            $text = $notification->data['title'].' '.$notification->data['body'];
+
+            return ! str_contains($text, '<img') && ! str_contains($text, '<a ') && ! str_contains($text, '<b>');
+        });
+        Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 2);
+    }
+
+    public function test_files_and_the_email_slot_go_when_the_message_is_rolled_back(): void
+    {
+        Queue::fake();
+
+        try {
+            DB::transaction(function (): void {
+                $this->thread()->post($this->tenant, $this->owner, 'Logo', [self::png()]);
+                throw new \RuntimeException('Something later failed');
+            });
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertSame(0, ClientMessage::count());
+        $this->assertSame([], Storage::disk(MessageAttachments::DISK)->allFiles());
+        Queue::assertNotPushed(SendMessageDigest::class);
+        $this->assertFalse(Cache::has(SendMessageDigest::pendingKey($this->tenant->id, ClientThread::STAFF)));
+    }
+
+    public function test_a_deleted_clients_message_files_are_deleted(): void
+    {
+        Queue::fake();
+        $this->thread()->post($this->tenant, $this->owner, 'Logo', [self::png()]);
+        $path = ClientMessageAttachment::sole()->path;
+        Storage::disk(MessageAttachments::DISK)->assertExists($path);
+
+        $this->tenant->delete();
+
+        Storage::disk(MessageAttachments::DISK)->assertMissing($path);
     }
 }

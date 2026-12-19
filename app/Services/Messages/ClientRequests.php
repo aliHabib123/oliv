@@ -61,8 +61,8 @@ class ClientRequests
 
             $this->thread->post($tenant, $staff, $question, request: $request);
 
-            // Platforms on their way to the stores; one already held by an open request stays held by it.
-            $held = $this->heldPlatforms($tenant, except: $request->id);
+            // Platforms on their way to the stores. One that another open request holds right now
+            // (Needs your action with its question) stays with that request.
             $platforms = [];
             $previous = [];
 
@@ -73,7 +73,7 @@ class ClientRequests
 
                 $platforms[] = $value;
 
-                if (! in_array($value, $held, true)) {
+                if ($this->holder($tenant, $value, except: $request->id) === null) {
                     $previous[$value] = self::snapshot($row);
                 }
             }
@@ -154,6 +154,13 @@ class ClientRequests
         $tenant = Tenant::findOrFail($request->tenant_id);
 
         foreach ($request->previous ?? [] as $value => $before) {
+            $row = $tenant->platforms()[$value];
+
+            // Staff moved it on meanwhile (or the store was reset): leave it where it is.
+            if (! self::heldBy($row, $request)) {
+                continue;
+            }
+
             $next = ClientRequest::open()->where('tenant_id', $tenant->id)->orderBy('id')->get()
                 ->first(fn (ClientRequest $other): bool => in_array($value, $other->platforms ?? [], true));
 
@@ -165,31 +172,34 @@ class ClientRequests
                 continue;
             }
 
-            $row = $tenant->platforms()[$value];
-
-            // Staff moved it on meanwhile: leave it where they put it.
-            if ($row->status !== AppStatus::NeedsAction || $row->reason !== $request->question) {
-                continue;
-            }
-
             $this->changer->change(
                 $tenant,
                 AppStatus::from($before['status']),
                 $before['reason'] ?? null,
                 platforms: [AppPlatform::from($value)],
-                note: $status === ClientRequest::ANSWERED ? 'Thanks for your answer.' : null,
+                // In the client's language: it is on their timeline and in their email.
+                note: $status === ClientRequest::ANSWERED ? __('messages.request_answered_note', [], AppStatusChanger::emailLocale($tenant)) : null,
                 testLink: $before['test_link'] ?? null,
                 by: $by,
             );
         }
     }
 
-    /** @return list<string> platforms an open request (other than $except) holds */
-    private function heldPlatforms(Tenant $tenant, int $except): array
+    /** The open request (other than $except) holding the platform right now, if any. */
+    private function holder(Tenant $tenant, string $platform, int $except): ?ClientRequest
     {
+        $row = $tenant->platforms()[$platform];
+
         return ClientRequest::open()->where('tenant_id', $tenant->id)->whereKeyNot($except)->get()
-            ->flatMap(fn (ClientRequest $request): array => array_keys($request->previous ?? []))
-            ->unique()->values()->all();
+            ->first(fn (ClientRequest $request): bool => self::heldBy($row, $request));
+    }
+
+    /** The request put the platform at Needs your action, and it is still there with its question. */
+    private static function heldBy(AppPlatformStatus $row, ClientRequest $request): bool
+    {
+        return array_key_exists($row->platform->value, $request->previous ?? [])
+            && $row->status === AppStatus::NeedsAction
+            && $row->reason === $request->question;
     }
 
     /** @return array{status: string, reason: ?string, test_link: ?string} */
