@@ -4,6 +4,7 @@ namespace Tests\Feature\Countries;
 
 use App\Jobs\CheckStoreMarkets;
 use App\Models\CountrySettings;
+use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Services\ClientStoreReset;
 use App\Services\Commerce\CommerceManager;
@@ -200,5 +201,22 @@ class StoreMarketsTest extends TestCase
         ClientCountries::offer($this->tenant, ['SA'], 'SA');
         $this->assertSame(1, CountrySettings::where('tenant_id', $this->tenant->id)->count());
         $this->assertSame(['SA'], ClientCountries::codesOf($this->tenant));
+    }
+
+    public function test_only_clients_with_a_connected_store_are_checked(): void
+    {
+        $noToken = Tenant::create(['name' => 'No token', 'status' => 'active', 'commerce_platform' => 'fake', 'shopify_shop_domain' => 'no-token.myshopify.com']);
+        $noStore = Tenant::create(['name' => 'No store', 'status' => 'active', 'commerce_platform' => 'fake', 'shopify_shop_domain' => '']);
+
+        $this->assertTrue($this->tenant->hasConnectedStore());
+        $this->assertFalse($noToken->hasConnectedStore());
+        $this->assertFalse($noStore->hasConnectedStore());
+        $this->assertSame([$this->tenant->id], Tenant::withConnectedStore()->pluck('id')->all());
+        $this->assertNull(app(StoreMarketsCheck::class)->check($noToken));
+
+        $this->artisan('commerce:check-markets')->assertSuccessful();
+        $this->artisan('commerce:check-sign-in')->assertSuccessful();
+        $this->assertFalse(CountrySettings::where('tenant_id', $noToken->id)->exists());
+        $this->assertSame(1, SignInSettings::count());
     }
 }

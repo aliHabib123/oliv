@@ -31,7 +31,7 @@ class StoreMarketsCheck
      */
     public function check(Tenant $tenant): ?StoreMarkets
     {
-        if (blank($tenant->shopify_shop_domain) || blank($tenant->shopify_admin_token)) {
+        if (! $tenant->hasConnectedStore()) {
             return null;
         }
 

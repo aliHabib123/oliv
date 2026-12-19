@@ -14,6 +14,7 @@ use App\Services\Overview\ClientOverview;
 use App\Services\Overview\StaffOverview;
 use App\Services\Welcome\WelcomeScreens;
 use App\Support\StoredImage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -287,6 +288,22 @@ class Tenant extends Model
     public function commercePlatform(): string
     {
         return $this->commerce_platform ?: 'shopify';
+    }
+
+    /**
+     * Card 9.1: a store has been connected (its address and admin access are stored), whether or not
+     * it still answers. The store checks (sign-in, countries) run only for these clients.
+     */
+    public function hasConnectedStore(): bool
+    {
+        return filled($this->shopify_shop_domain) && filled($this->shopify_admin_token);
+    }
+
+    /** Clients with a connected store, as hasConnectedStore(). */
+    public function scopeWithConnectedStore(Builder $query): void
+    {
+        $query->whereNotNull('shopify_shop_domain')->where('shopify_shop_domain', '!=', '')
+            ->whereNotNull('shopify_admin_token');
     }
 
     /**

@@ -30,7 +30,7 @@ class CheckStoreMarkets implements ShouldQueue
     {
         $tenant = Tenant::find($this->tenantId);
 
-        if ($tenant && $check->check($tenant) === null && filled($tenant->shopify_admin_token) && $this->attempts() < $this->tries) {
+        if ($tenant && $check->check($tenant) === null && $tenant->hasConnectedStore() && $this->attempts() < $this->tries) {
             $this->release($this->backoff[$this->attempts() - 1] ?? 300);
         }
     }

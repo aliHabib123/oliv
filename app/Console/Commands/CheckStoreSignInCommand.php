@@ -16,8 +16,7 @@ class CheckStoreSignInCommand extends Command
     {
         $tenants = Tenant::query()
             ->when($this->option('client'), fn ($query, $id) => $query->whereKey($id))
-            ->whereNotNull('shopify_shop_domain')
-            ->whereNotNull('shopify_admin_token')
+            ->withConnectedStore()
             ->orderBy('id')
             ->get();
 

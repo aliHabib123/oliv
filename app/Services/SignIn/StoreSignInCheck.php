@@ -23,7 +23,7 @@ class StoreSignInCheck
     /** The store's answer, or null when it couldn't be asked (nothing stored). */
     public function check(Tenant $tenant): ?StoreSignIn
     {
-        if (blank($tenant->shopify_shop_domain) || blank($tenant->shopify_admin_token)) {
+        if (! $tenant->hasConnectedStore()) {
             return null;
         }
 
