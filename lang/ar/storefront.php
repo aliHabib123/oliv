@@ -61,5 +61,6 @@ return [
         // Card 8.9: the landing page phone (landing_page_screen.dart) when the page's categories and brands hold no products.
         'landing_no_products_title' => 'لا توجد منتجات هنا بعد',
         'landing_no_products_subtitle' => 'عُد قريباً.',
+        'percent_off' => '% خصم',
     ],
 ];

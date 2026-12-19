@@ -1167,14 +1167,15 @@
     flex-direction: column;
 }
 
-/* Chip rows (categories, then brands): 48 pt rows of 36 pt pills, none picked as the page opens. */
+/* Chip rows (categories, then brands): rows of 36 pt pills with sm above and below (52 pt, at least the 48 pt tap
+   target), none picked as the page opens. */
 .yc-landing-chip-rows {
     padding: var(--yc-app-space-lg, 24px) 0 var(--yc-app-space-sm, 8px);
 }
 
 .yc-landing-chips {
     display: flex;
-    height: 48px;
+    height: max(48px, calc(36px + 2 * var(--yc-app-space-sm, 8px)));
     align-items: center;
     gap: var(--yc-app-space-sm, 8px);
     overflow: hidden;
@@ -1200,9 +1201,11 @@
 
 .yc-landing-grocery .yc-landing-chip {
     border-radius: 9999px;
+    background-color: var(--yc-app-surface);
+    font-size: var(--yc-app-label-size, 12px);
 }
 
-/* Two columns with the large spacing around and between (Grocery: small spacing, the gutter at the sides). */
+/* Two columns with the large spacing around and between (Grocery: small spacing, the gutter at the sides only). */
 .yc-landing-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1212,10 +1215,11 @@
 
 .yc-landing-grocery .yc-landing-grid {
     gap: var(--yc-app-space-sm, 8px);
-    padding-block: var(--yc-app-space-sm, 8px);
+    padding-block: 0;
 }
 
-/* The app's product card: picture with rounded corners and the heart, then the title, brand and prices centred. */
+/* The app's product card (product_card.dart): picture with rounded corners, the heart and the "% off" pill, then the
+   brand and name (or the name alone) and the prices, centred. */
 .yc-landing-card {
     display: flex;
     min-width: 0;
@@ -1228,7 +1232,6 @@
     position: relative;
     width: 100%;
     aspect-ratio: 2 / 3;
-    overflow: hidden;
     margin-bottom: 18px;
     border-radius: var(--yc-app-radius-lg);
     background-color: var(--yc-app-surface);
@@ -1236,8 +1239,27 @@
     & img {
         width: 100%;
         height: 100%;
+        border-radius: inherit;
         object-fit: cover;
     }
+}
+
+/* "24% off": a surface pill centred on the picture's bottom edge, the sale colour at caption − 1. */
+.yc-landing-off {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    padding: 2px 10px;
+    border-radius: var(--yc-app-radius-lg);
+    background-color: var(--yc-app-surface);
+    color: var(--yc-app-sale, #d32f2f);
+    font-size: calc(var(--yc-app-caption-size, 11px) - 1px);
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transform: translate(-50%, 50%);
 }
 
 .yc-landing-grocery .yc-landing-card {
@@ -1287,41 +1309,76 @@
     line-height: 1;
 }
 
-.yc-landing-card-title {
+.yc-landing-card-title,
+.yc-landing-card-brand,
+.yc-landing-card-name {
     display: -webkit-box;
     max-width: 100%;
     overflow: hidden;
-    font-size: calc(var(--yc-app-body-size, 14px) + 1px);
-    font-weight: 500;
     -webkit-line-clamp: 1;
     -webkit-box-orient: vertical;
 }
 
+/* Fashion: the brand (or, without brands, the name on up to two lines) at body + 2, 500; the name under the
+   brand at the label size, 300. An empty brand keeps its line, as in the app. */
+.yc-landing-card-title,
 .yc-landing-card-brand {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: var(--yc-app-label-size, 12px);
-    font-weight: 300;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    font-size: calc(var(--yc-app-body-size, 14px) + 2px);
+    font-weight: 500;
 }
 
+.yc-landing-card-title-2 {
+    -webkit-line-clamp: 2;
+}
+
+.yc-landing-card-brand:empty::before {
+    content: "\200b";
+}
+
+.yc-landing-card-name {
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: 300;
+}
+
+/* The old price at caption − 1 (600, muted), then the price at the label size in the price weight and colour. */
 .yc-landing-card-prices {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     justify-content: center;
-    gap: 0 6px;
+    gap: 0 8px;
     margin-top: 4px;
-    font-size: var(--yc-app-caption-size, 11px);
-    font-weight: 600;
 
     & s {
-        color: color-mix(in srgb, var(--yc-app-text-primary) 45%, transparent);
+        font-size: calc(var(--yc-app-caption-size, 11px) - 1px);
+        font-weight: 600;
+        color: color-mix(in srgb, var(--yc-app-text-primary) 40%, transparent);
     }
 }
 
 .yc-landing-card-price {
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: var(--yc-app-weight-price, 600);
     color: var(--yc-app-role-price, var(--yc-app-text-primary));
+}
+
+/* Grocery's card keeps its own sizes (the title at body + 1, both prices at the caption size). */
+.yc-landing-grocery {
+    & .yc-landing-card-title {
+        font-size: calc(var(--yc-app-body-size, 14px) + 1px);
+    }
+
+    & .yc-landing-card-prices {
+        gap: 0 6px;
+        font-size: var(--yc-app-caption-size, 11px);
+        font-weight: 600;
+
+        & s,
+        & .yc-landing-card-price {
+            font-size: inherit;
+            font-weight: inherit;
+        }
+    }
 }
 
 /* The app's "No products here yet" under the chips. */
@@ -1521,6 +1578,12 @@ button.yc-welcome-button {
 
 .yc-welcome-skip-hidden {
     visibility: hidden;
+}
+
+/* Card 8.16: Grocery's Skip takes the button's text style (the theme's button size, 14 in Grocery, in the button
+   weight), so the two read as one row; the button itself is .yc-grocery-button. */
+.yc-welcome-grocery .yc-welcome-skip {
+    font-size: var(--yc-app-button-size, var(--yc-app-label-size, 12px));
 }
 
 /* Benefits: the copy and a row per benefit scroll above the button. */
@@ -2911,6 +2974,12 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
     padding-bottom: calc(var(--yc-app-space-md, 16px) + 34px);
 }
 
+/*
+ * Grocery's pill button (grocery_buttons.dart GroceryButton): the button role, the theme's button text style
+ * (--yc-app-button-size, the label size when the theme has none) in the button weight. Large (48 pt, xl at the
+ * sides) by default; .yc-grocery-button-md is the 40 pt one with lg at the sides (card 8.16: welcome screens and the
+ * landing page banner use these too).
+ */
 .yc-grocery-button,
 .yc-grocery-cta {
     display: flex;
@@ -2919,12 +2988,25 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding-inline: var(--yc-app-space-md, 16px);
+    padding: 0 var(--yc-app-space-md, 16px);
+    border: 0;
     border-radius: 9999px;
     background-color: var(--yc-app-role-button, var(--yc-app-primary));
     color: var(--yc-app-on-role-button, var(--yc-app-on-primary));
-    font-size: var(--yc-app-body-size, 14px);
+    font-family: inherit;
+    font-size: var(--yc-app-button-size, var(--yc-app-label-size, 12px));
     font-weight: var(--yc-app-weight-button, 600);
+    line-height: 1.29;
+    white-space: nowrap;
+}
+
+.yc-grocery-button {
+    padding-inline: var(--yc-app-space-xl, 24px);
+}
+
+.yc-grocery-button-md {
+    height: 40px;
+    padding-inline: var(--yc-app-space-lg, 16px);
 }
 
 .yc-grocery-cta {

@@ -363,8 +363,8 @@ class BrandingPreview
         };
     }
 
-    /** The product page's "20% OFF", when the product is on sale. */
-    private static function percentOff(?array $product): ?int
+    /** The product's discount in whole percent ("20% OFF" on the product page, "20% off" on the cards), when it is on sale. */
+    public static function percentOff(?array $product): ?int
     {
         $price = $product['amount'] ?? null;
         $compare = $product['compare_amount'] ?? null;

@@ -18,7 +18,7 @@ class WelcomePreview
 
     /**
      * @param  array<string, mixed>  $welcome
-     * @return array{locale: string, dir: string, style: string, font_url: ?string, preset: ?string, enabled: bool, controls: array<string, string>, screens: list<array<string, mixed>>}
+     * @return array{locale: string, dir: string, grocery: bool, style: string, font_url: ?string, preset: ?string, enabled: bool, controls: array<string, string>, screens: list<array<string, mixed>>}
      */
     public function build(Tenant $tenant, array $welcome, ?string $locale = null): array
     {

@@ -47,7 +47,7 @@ class HomePreview
     /**
      * @param  list<array<string, mixed>>  $sections  section envelopes (contracts/sections/v1)
      * @param  string|null  $locale  one of the client's languages; their default language otherwise
-     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>, sections: list<array<string, mixed>>}
+     * @return array{locale: string, dir: string, grocery: bool, style: string, font_url: ?string, words: array<string, string>, sections: list<array<string, mixed>>}
      */
     public function build(Tenant $tenant, array $sections, ?string $locale = null, ?Carbon $now = null, ?array $brand = null): array
     {
@@ -82,7 +82,7 @@ class HomePreview
      * default language when $locale isn't one): direction, theme tokens as CSS custom properties and the theme
      * font. Shared with the Welcome screens preview.
      *
-     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
+     * @return array{locale: string, dir: string, grocery: bool, style: string, font_url: ?string, words: array<string, string>}
      */
     public function screen(Tenant $tenant, ?string $locale = null): array
     {
@@ -100,7 +100,7 @@ class HomePreview
      * client's brand colours over it when given, as the app draws it.
      *
      * @param  array{primary_color?: string, secondary_color?: string}  $brand  ThemeBranding::brandColors()
-     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
+     * @return array{locale: string, dir: string, grocery: bool, style: string, font_url: ?string, words: array<string, string>}
      */
     public function themeScreen(?Theme $theme, string $locale = 'en', array $brand = []): array
     {
@@ -111,7 +111,7 @@ class HomePreview
 
     /**
      * @param  array<string, mixed>|null  $theme  themes/v1 contract shape
-     * @return array{locale: string, dir: string, style: string, font_url: ?string, words: array<string, string>}
+     * @return array{locale: string, dir: string, grocery: bool, style: string, font_url: ?string, words: array<string, string>}
      */
     private function contractScreen(?array $theme, string $locale): array
     {
@@ -120,6 +120,8 @@ class HomePreview
         return [
             'locale' => $locale,
             'dir' => ClientLanguages::direction($locale),
+            // Grocery draws its own buttons, chips and cards (yottocode-app lib/Themes/grocery); the previews follow.
+            'grocery' => ($theme['key'] ?? null) === 'grocery',
             'words' => self::words($locale),
             'style' => $this->style($theme, $font),
             'font_url' => $font ? 'https://fonts.bunny.net/css?family='.str_replace(' ', '-', strtolower($font)).':400,500,600,700&display=swap' : null,
@@ -407,6 +409,16 @@ class HomePreview
 
             if (is_int($weight)) {
                 $vars["--yc-app-{$name}-weight"] = (string) min(900, max(100, $weight));
+            }
+        }
+
+        // Card 8.16: the button text styles (theme v1.1, Grocery 14 and 12). Only the size: the app draws buttons
+        // in the button weight (--yc-app-weight-button). Without them the app uses the label size.
+        foreach (['button', 'button_small'] as $name) {
+            $size = $tokens['typography']['scale'][$name]['size'] ?? null;
+
+            if (is_int($size) || is_float($size)) {
+                $vars['--yc-app-'.str_replace('_', '-', $name).'-size'] = min(48, max(8, $size)).'px';
             }
         }
 

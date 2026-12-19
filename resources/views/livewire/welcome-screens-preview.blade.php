@@ -6,6 +6,8 @@
     edge to edge under the status bar (no top safe area) and is at most 62% (one screen), 68%
     (slides) or 34% (benefits) of the screen high; title and text centred; the Theme's full-width
     48 pt button; the slides' pill dots and Skip, which keeps its place (invisible) on the last slide.
+    Card 8.16: Grocery's button is its 48 pt pill (.yc-grocery-button, GroceryButton) and Skip takes the theme's
+    button text style (.yc-welcome-grocery); Fashion's is the theme button with Skip at body + 2.
 --}}
 <div class="yc-preview">
     @if ($preview)
@@ -14,7 +16,7 @@
         @endif
 
         <x-phone-frame
-                class="yc-welcome"
+                class="yc-welcome{{ $preview['grocery'] ? ' yc-welcome-grocery' : '' }}"
                 dir="{{ $preview['dir'] }}"
                 lang="{{ $preview['locale'] }}"
                 data-preview-locale="{{ $preview['locale'] }}"
@@ -40,7 +42,7 @@
                                     <p class="yc-welcome-body">{{ $screen['text'] }}</p>
                                 </div>
                                 <div class="yc-welcome-actions">
-                                    <span class="yc-welcome-button">{{ $screen['button'] }}</span>
+                                    <span @class(['yc-welcome-button', 'yc-grocery-button' => $preview['grocery']])>{{ $screen['button'] }}</span>
                                 </div>
                             </div>
                         @endif
@@ -69,7 +71,7 @@
                                 @endif
                                 <div class="yc-welcome-controls">
                                     <button type="button" wire:click="skipSlides" @class(['yc-welcome-skip', 'yc-welcome-skip-hidden' => $last]) @if ($last) tabindex="-1" aria-hidden="true" @endif>{{ $preview['controls']['skip'] }}</button>
-                                    <button type="button" wire:click="nextSlide" class="yc-welcome-button">{{ $last ? $preview['controls']['start'] : $preview['controls']['next'] }}</button>
+                                    <button type="button" wire:click="nextSlide" @class(['yc-welcome-button', 'yc-grocery-button' => $preview['grocery']])>{{ $last ? $preview['controls']['start'] : $preview['controls']['next'] }}</button>
                                 </div>
                             </div>
                         @endif
@@ -106,7 +108,7 @@
                                     </ul>
                                 </div>
                                 <div class="yc-welcome-actions">
-                                    <span class="yc-welcome-button">{{ $preview['controls']['start'] }}</span>
+                                    <span @class(['yc-welcome-button', 'yc-grocery-button' => $preview['grocery']])>{{ $preview['controls']['start'] }}</span>
                                 </div>
                             </div>
                         @endif

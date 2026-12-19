@@ -2,9 +2,9 @@
 
 namespace App\Livewire;
 
+use App\Models\AppConfiguration;
 use App\Models\LandingPage;
 use App\Models\Tenant;
-use App\Models\Theme;
 use App\Services\Branding\BrandingPreview;
 use App\Services\ClientLanguages;
 use App\Services\Commerce\Data\CommerceContext;
@@ -16,6 +16,7 @@ use App\Services\Home\HomeStoreHealth;
 use App\Services\LandingPages\LandingPageService;
 use App\Services\LandingPages\LandingPageValidator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -134,17 +135,44 @@ class LandingPagePreview extends Component
 
         return [
             ...$preview,
-            // Grocery draws its own dark title bar, chips and cards (lib/Themes/grocery), as on the Home.
-            'grocery' => ($tenant->theme ?? Theme::default())?->key === 'grocery',
             'title' => $t($this->content['title'] ?? null),
             'banner' => array_filter($banner) === [] ? null : $banner,
             'chips' => $this->chips($tenant, $scope),
             'has_scope' => $scope['categories'] !== [] || $scope['brands'] !== [],
-            'products' => $products,
+            // Card 8.16: the Fashion card shows the brand first when the client shows brands (product_card.dart).
+            'show_brands' => self::showsBrands($tenant),
+            'products' => array_map(fn (array $product): array => [
+                ...$product,
+                'name' => self::nameWithoutBrand($product),
+                'off' => BrandingPreview::percentOff($product),
+            ], $products),
             'from' => $from,
             'placeholder' => $from === self::FROM_SAMPLES,
             'empty' => ['title' => $word('landing_no_products_title'), 'text' => $word('landing_no_products_subtitle')],
+            'percent_off' => $word('percent_off'),
         ];
+    }
+
+    /** Whether the app shows brands on product cards: the client's "Show brands" setting (off when never saved, as in the app). */
+    private static function showsBrands(Tenant $tenant): bool
+    {
+        $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config');
+
+        return is_array($config) && ($config['basic']['show_brands'] ?? false) === true;
+    }
+
+    /**
+     * The card's second line under the brand: the product's name with the brand's first mention taken out
+     * (the app's productSubtitleWithoutBrand).
+     *
+     * @param  array<string, mixed>  $product
+     */
+    private static function nameWithoutBrand(array $product): string
+    {
+        $title = (string) ($product['title'] ?? '');
+        $brand = (string) ($product['brand'] ?? '');
+
+        return trim($brand === '' ? $title : Str::replaceFirst($brand, '', $title));
     }
 
     /**
