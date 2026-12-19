@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
 use App\Enums\HomeLayoutMode;
 use App\Enums\ShopifyConnectionState;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -261,10 +263,43 @@ class Tenant extends Model
             && array_intersect(explode('/', $path), ['', '.', '..']) === [];
     }
 
-    /** Card 5.3: the app's status, "Setting up" when unknown. */
+    /**
+     * Card 5.3: the app's overall status, "Setting up" when unknown. Card 10.4: worked out from both
+     * platforms (AppStatus::overall()) and stored by AppStatusChanger whenever a platform moves.
+     */
     public function appStatus(): AppStatus
     {
         return $this->app_status instanceof AppStatus ? $this->app_status : AppStatus::DEFAULT;
+    }
+
+    /** Card 10.4: each platform's status row. */
+    public function platformStatuses(): HasMany
+    {
+        return $this->hasMany(AppPlatformStatus::class);
+    }
+
+    /**
+     * Card 10.4: every platform's status, in platform order. A platform without a row yet stands
+     * where the client's overall status does (a new client: Setting up).
+     *
+     * @return array<string, AppPlatformStatus> platform value => status
+     */
+    public function platforms(): array
+    {
+        $rows = AppPlatformStatus::where('tenant_id', $this->id)->get()->keyBy(fn (AppPlatformStatus $row): string => $row->platform->value);
+        $platforms = [];
+
+        foreach (AppPlatform::cases() as $platform) {
+            $platforms[$platform->value] = $rows->get($platform->value) ?? (new AppPlatformStatus)->forceFill([
+                'tenant_id' => $this->id,
+                'platform' => $platform,
+                'status' => $this->appStatus(),
+                'reason' => $this->appStatus()->needsReason() ? $this->app_status_reason : null,
+                'changed_at' => $this->app_status_changed_at,
+            ]);
+        }
+
+        return $platforms;
     }
 
     /**

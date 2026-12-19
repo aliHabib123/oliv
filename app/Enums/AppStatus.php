@@ -3,9 +3,14 @@
 namespace App\Enums;
 
 /**
- * Where a client's app is on its way to the stores (card 5.3). The client moves it from Setting up to
- * Submitted ("Submit my app", card 10.3); staff set the rest on the Client form. The client sees it on their Overview and their owner gets an email on every change
- * (App\Services\AppStatusChanger, the one place that changes it).
+ * Where a client's app is on its way to the stores, per platform (card 10.4, was one status for
+ * both in card 5.3). The client moves a platform from Setting up to Submitted to YottoCode
+ * ("Submit my app", card 10.3) and from Test version ready to Approved by you; staff move the rest
+ * on the Client form. Every change goes through App\Services\AppStatusChanger, which keeps a
+ * timeline and emails the owner.
+ *
+ * The client's overall status (tenants.app_status: Setup lock, Overview, staff lists) is worked
+ * out from both platforms by overall(), the one place that rule lives.
  *
  * Words shown to the client (portal and email) live in lang/{en,ar}/app_status.php.
  */
@@ -14,19 +19,34 @@ enum AppStatus: string
     case SettingUp = 'setting_up';
     /** Card 10.3: the client finished Setup and pressed "Submit my app" (App\Services\AppSubmitter). */
     case Submitted = 'submitted';
+    case Reviewing = 'reviewing';
     case Building = 'building';
+    /** A test version is on TestFlight / a Play internal test; the client approves it or reports a problem. */
+    case TestReady = 'test_ready';
+    case Approved = 'approved';
+    case StoreSubmitted = 'store_submitted';
+    /** Apple or Google are reviewing the app ("in_review" before card 10.4 meant the same). */
     case InReview = 'in_review';
-    case NeedsAction = 'needs_action';
     case Live = 'live';
+    /** Side state: staff need something from the client (the reason says what). */
+    case NeedsAction = 'needs_action';
+    /** Side state: Apple or Google rejected the app (their reason in plain words, and what we do next). */
+    case Rejected = 'rejected';
 
     public const DEFAULT = self::SettingUp;
 
-    /** The usual order an app moves through; "Needs your action" can happen at any point. */
-    public const STEPS = [self::SettingUp, self::Submitted, self::Building, self::InReview, self::Live];
+    /** The usual order a platform moves through; the side states can happen at any point. */
+    public const STEPS = [
+        self::SettingUp, self::Submitted, self::Reviewing, self::Building, self::TestReady,
+        self::Approved, self::StoreSubmitted, self::InReview, self::Live,
+    ];
 
-    public function label(?string $locale = null): string
+    /** The label; with a platform, its own wording where it has one ("Submitted to the App Store"). */
+    public function label(?string $locale = null, ?AppPlatform $platform = null): string
     {
-        return (string) __("app_status.{$this->value}.label", [], $locale);
+        $key = "app_status.{$this->value}.label_{$platform?->value}";
+
+        return (string) ($platform !== null && __($key, [], $locale) !== $key ? __($key, [], $locale) : __("app_status.{$this->value}.label", [], $locale));
     }
 
     /** What the status means for the client, in plain words. */
@@ -40,22 +60,57 @@ enum AppStatus: string
     {
         return match ($this) {
             self::SettingUp => 'gray',
-            self::Submitted, self::Building, self::InReview => 'info',
-            self::NeedsAction => 'warning',
+            self::TestReady, self::NeedsAction => 'warning',
+            self::Rejected => 'danger',
             self::Live => 'success',
+            default => 'info',
         };
     }
 
+    /** Needs your action (what the client must do) and Rejected (the store's reason) need a reason. */
     public function needsReason(): bool
     {
-        return $this === self::NeedsAction;
+        return $this === self::NeedsAction || $this === self::Rejected;
+    }
+
+    /** Test version ready needs the TestFlight / Play internal test link. */
+    public function needsTestLink(): bool
+    {
+        return $this === self::TestReady;
+    }
+
+    /** Statuses staff may pick. Submitted to YottoCode only comes from the client's submit, unless it is the current one. */
+    public static function staffOptions(?self $current = null): array
+    {
+        $options = [];
+
+        foreach (self::cases() as $status) {
+            if ($status !== self::Submitted || $current === self::Submitted) {
+                $options[$status->value] = $status->label('en');
+            }
+        }
+
+        return $options;
     }
 
     /**
-     * @return array<string, string> value => English label, for staff's picker
+     * The client's overall status from its platforms' statuses: Needs your action wins (the client
+     * has something to do), then Rejected, then the platform furthest behind.
+     *
+     * @param  iterable<self>  $platforms
      */
-    public static function options(): array
+    public static function overall(iterable $platforms): self
     {
-        return array_column(array_map(fn (self $status) => ['value' => $status->value, 'label' => $status->label('en')], self::cases()), 'label', 'value');
+        $statuses = [...$platforms];
+
+        foreach ([self::NeedsAction, self::Rejected] as $side) {
+            if (in_array($side, $statuses, true)) {
+                return $side;
+            }
+        }
+
+        $positions = array_map(fn (self $status): int => (int) array_search($status, self::STEPS, true), $statuses);
+
+        return $positions === [] ? self::DEFAULT : self::STEPS[min($positions)];
     }
 }

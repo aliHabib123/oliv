@@ -36,12 +36,18 @@ final class NewBuildNotice
     }
 
     /**
-     * The client has submitted their app (now or before), or staff have it building, in review or
-     * live. "Needs your action" alone (staff may ask for something before any submission) is not enough.
+     * The client has submitted their app (now or before), or a platform is past it (in review by
+     * YottoCode, building, testing, in the store or live; card 10.4). "Needs your action" alone
+     * (staff may ask for something before any submission) is not enough.
      */
     public static function applies(Tenant $tenant): bool
     {
-        return in_array($tenant->appStatus(), [AppStatus::Building, AppStatus::InReview, AppStatus::Live], true)
-            || AppSubmission::where('tenant_id', $tenant->id)->exists();
+        foreach ($tenant->platforms() as $row) {
+            if (! in_array($row->status, [AppStatus::SettingUp, AppStatus::Submitted, AppStatus::NeedsAction], true)) {
+                return true;
+            }
+        }
+
+        return AppSubmission::where('tenant_id', $tenant->id)->exists();
     }
 }

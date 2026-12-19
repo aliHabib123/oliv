@@ -13,7 +13,7 @@ use App\Models\AppSubmission;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\AppStatusChanged;
-use App\Notifications\AppSubmittedToStaff;
+use App\Notifications\StaffEmail;
 use App\Services\AppStatusChanger;
 use App\Services\AppSubmitter;
 use App\Services\Overview\StaffOverview;
@@ -112,7 +112,7 @@ class SubmitAppTest extends TestCase
         Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
         Notification::assertSentTo($this->staff, DatabaseNotification::class, fn (DatabaseNotification $notification): bool => $notification->data['title'] === 'App submitted'
             && str_contains($notification->data['body'], 'Acme'));
-        Notification::assertSentTo($this->staff, AppSubmittedToStaff::class, function (AppSubmittedToStaff $mail): bool {
+        Notification::assertSentTo($this->staff, StaffEmail::class, function (StaffEmail $mail): bool {
             $message = $mail->toMail($this->staff);
 
             return $message->subject === 'App submitted: Acme' && str_contains($message->introLines[0], 'iOS and Android');
@@ -209,7 +209,7 @@ class SubmitAppTest extends TestCase
         $page->callMountedAction();
         $this->assertSame(1, AppSubmission::count());
         Notification::assertSentToTimes($this->owner, AppStatusChanged::class, 1);
-        Notification::assertSentToTimes($this->staff, AppSubmittedToStaff::class, 1);
+        Notification::assertSentToTimes($this->staff, StaffEmail::class, 1);
     }
 
     public function test_only_the_owner_and_admins_submit(): void

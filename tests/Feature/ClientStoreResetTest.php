@@ -34,10 +34,11 @@ class ClientStoreResetTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * Tables with a tenant_id that a reset keeps: the team's logins, the plan, and (card 10.3) the
-     * history of app submissions, whose open one the reset closes.
+     * Tables with a tenant_id that a reset keeps: the team's logins, the plan, (card 10.3) the
+     * history of app submissions, whose open one the reset closes, and (card 10.4) each platform's
+     * status, which the reset puts back to Setting up, with its timeline.
      */
-    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases', 'app_submissions'];
+    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases', 'app_submissions', 'app_platform_statuses', 'app_status_events'];
 
     private FakeCommerceProvider $store;
 

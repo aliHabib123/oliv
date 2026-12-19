@@ -2,21 +2,18 @@
 
 namespace App\Filament\Resources\TenantResource\Pages;
 
-use App\Enums\AppStatus;
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Pages\SendNotification;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\StoreReset;
 use App\Models\Tenant;
-use App\Services\AppStatusChanger;
 use App\Services\Billing\ClientStatus;
 use App\Services\ClientLanguages;
 use App\Support\Onboarding\OnboardingLink;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
-use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Locked;
 
 class EditTenant extends EditRecord
@@ -56,10 +53,6 @@ class EditTenant extends EditRecord
     /** Card 6.9: the client status the form opened with (staff only). */
     #[Locked]
     public ?string $statusOnOpen = null;
-
-    /** Card 5.4: [status, reason] the App status section opened with (staff only). */
-    #[Locked]
-    public ?array $appStatusOnOpen = null;
 
     protected function getHeaderActions(): array
     {
@@ -105,8 +98,6 @@ class EditTenant extends EditRecord
         $data['languages'] = ClientLanguages::codesOf($this->record);
         $data['default_language'] = $this->record->defaultLanguage();
         $this->statusOnOpen = $this->record->status;
-        $data['app_status'] = $this->record->appStatus()->value;
-        $this->appStatusOnOpen = [$data['app_status'], $this->record->app_status_reason];
 
         return $data;
     }
@@ -119,6 +110,9 @@ class EditTenant extends EditRecord
                 ->body('This client\'s store is being reset. Reload the page once it has finished.')->send();
             $this->halt();
         }
+
+        // Card 10.4: the app status changes only through the App status actions (AppStatusChanger).
+        unset($data['app_status'], $data['app_status_reason']);
 
         // Defence in depth: never trust posted state for staff-only fields.
         if (! TenantResource::isStaff()) {
@@ -155,34 +149,5 @@ class EditTenant extends EditRecord
         }
 
         return $data;
-    }
-
-    /**
-     * Card 5.3: the app status goes through AppStatusChanger (never mass assigned), which emails the
-     * client's owner when it changes. Staff only: mutateFormDataBeforeSave() drops it for clients.
-     */
-    protected function handleRecordUpdate(Model $record, array $data): Model
-    {
-        $status = array_key_exists('app_status', $data) ? AppStatus::tryFrom((string) $data['app_status']) : null;
-        $reason = $data['app_status_reason'] ?? null;
-        unset($data['app_status'], $data['app_status_reason']);
-
-        // Left as the form opened: the status may have moved since (card 10.3: e.g. the client
-        // submitted their app while this form was open), and an untouched picker must not move it back.
-        $untouched = $status !== null && $this->appStatusOnOpen !== null
-            && $this->appStatusOnOpen[0] === $status->value
-            && (! $status->needsReason() || $this->appStatusOnOpen[1] === $reason);
-
-        $record = parent::handleRecordUpdate($record, $data);
-
-        if ($status !== null && ! $untouched && TenantResource::isStaff()) {
-            app(AppStatusChanger::class)->change($record, $status, is_string($reason) ? $reason : null);
-        }
-
-        if ($status !== null) {
-            $this->appStatusOnOpen = [$status->value, $status->needsReason() ? $reason : null];
-        }
-
-        return $record;
     }
 }

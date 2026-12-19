@@ -7,17 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Card 10.3: a client pressed "Submit my app" (App\Services\AppSubmitter). Open until staff move the
- * app back to Setting up or to Live, or the store is reset; a client has at most one open submission.
+ * Card 10.3: a client pressed "Submit my app" (App\Services\AppSubmitter), for the platforms that were
+ * Setting up (card 10.4). Open until the overall status is back to Setting up (staff sent a platform
+ * back) or Live on both platforms, or the store is reset; a client has at most one open submission.
  */
 class AppSubmission extends Model
 {
     public const STATUS_OPEN = 'open';
 
     public const STATUS_CLOSED = 'closed';
-
-    /** The platforms a submission is for until the client can choose (card 10.4 tracks each one). */
-    public const PLATFORMS = ['ios', 'android'];
 
     protected $fillable = ['tenant_id', 'submitted_by', 'submitted_at', 'platforms', 'status', 'closed_at'];
 

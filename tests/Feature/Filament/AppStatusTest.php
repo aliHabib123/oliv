@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\AppStatusChanged;
 use App\Services\AppStatusChanger;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\SendQueuedNotifications;
@@ -51,6 +52,11 @@ class AppStatusTest extends TestCase
         return Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()]);
     }
 
+    private static function change(): TestAction
+    {
+        return TestAction::make('changeAppStatus')->schemaComponent('app-status.app-status-actions', 'form');
+    }
+
     private function arabicClient(): void
     {
         $this->tenant->update([
@@ -85,10 +91,9 @@ class AppStatusTest extends TestCase
 
         $this->asStaff()
             ->assertSee('App status')
-            ->assertSet('data.app_status', 'setting_up')
-            ->set('data.app_status', 'building')
-            ->call('save')
-            ->assertHasNoFormErrors();
+            ->callAction(self::change(), ['platform' => 'both', 'status' => 'building'])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Status saved');
 
         $this->tenant->refresh();
         $this->assertSame(AppStatus::Building, $this->tenant->app_status);
@@ -134,18 +139,14 @@ class AppStatusTest extends TestCase
         Notification::fake();
 
         $this->asStaff()
-            ->set('data.app_status', 'needs_action')
-            ->assertSee('What the client needs to do')
-            ->call('save')
-            ->assertHasFormErrors(['app_status_reason' => 'required']);
+            ->callAction(self::change(), ['platform' => 'both', 'status' => 'needs_action'])
+            ->assertHasFormErrors(['reason' => 'required']);
 
         Notification::assertNothingSent();
         $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
 
         $this->asStaff()
-            ->set('data.app_status', 'needs_action')
-            ->set('data.app_status_reason', 'Send us your Apple developer account invite.')
-            ->call('save')
+            ->callAction(self::change(), ['platform' => 'both', 'status' => 'needs_action', 'reason' => 'Send us your Apple developer account invite.'])
             ->assertHasNoFormErrors();
 
         $this->assertSame('Send us your Apple developer account invite.', $this->tenant->fresh()->app_status_reason);
@@ -300,7 +301,7 @@ class AppStatusTest extends TestCase
             ->assertSee('Needs your action')
             ->assertSee('What we need from you')
             ->assertSee('Send us your Apple developer account invite.')
-            ->assertSee('Apple and Google are reviewing your app.');
+            ->assertSee('In store review');
 
         // The owner's own Client page has no status control, and posted state is dropped.
         $this->get(TenantResource::getUrl('edit', ['record' => $this->tenant]))
@@ -335,7 +336,8 @@ class AppStatusTest extends TestCase
         $this->get(TenantResource::getUrl('edit', ['record' => $this->tenant]))
             ->assertOk()
             ->assertSee('App status')
-            ->assertSee('Their owner gets an email');
+            ->assertSee('Change status')
+            ->assertSee('their owner gets an email');
         $this->get(TenantResource::getUrl('index'))
             ->assertOk()
             ->assertSee('Setting up');

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
+use App\Models\AppPlatformStatus;
 use App\Models\AppSubmission;
 use App\Models\Tenant;
 use App\Models\User;
@@ -74,15 +76,21 @@ class AppSubmitter
                 throw new SubmitRefused(self::stepsLeftMessage($this->stepsLeft($tenant)));
             }
 
+            // Card 10.4: the platforms still Setting up (both, unless staff sent just one back).
+            $platforms = array_values(array_map(
+                fn (AppPlatformStatus $row): AppPlatform => $row->platform,
+                array_filter($tenant->platforms(), fn (AppPlatformStatus $row): bool => $row->status === AppStatus::SettingUp),
+            ));
+
             $submission = AppSubmission::create([
                 'tenant_id' => $tenant->id,
                 'submitted_by' => $user->id,
                 'submitted_at' => now(),
-                'platforms' => AppSubmission::PLATFORMS,
+                'platforms' => array_map(fn (AppPlatform $platform): string => $platform->value, $platforms),
                 'status' => AppSubmission::STATUS_OPEN,
             ]);
 
-            $this->changer->change($tenant, AppStatus::Submitted);
+            $this->changer->change($tenant, AppStatus::Submitted, platforms: $platforms, by: $user);
 
             return $submission->setRelation('submitter', $user)->setRelation('tenant', $tenant);
         });

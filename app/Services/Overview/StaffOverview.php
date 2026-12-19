@@ -213,6 +213,11 @@ class StaffOverview
                     $reasons[] = ['key' => 'needs_action', 'text' => 'App waiting on the client'.$waitingSince.($client['app_status_reason'] ? ': '.Str::limit($client['app_status_reason'], 80) : '')];
                 }
 
+                // Card 10.4: Apple or Google rejected the app; staff fix it and send it again.
+                if ($client['app_status'] === AppStatus::Rejected->value) {
+                    $reasons[] = ['key' => 'rejected', 'text' => 'App rejected by the store'.($client['app_status_reason'] ? ': '.Str::limit($client['app_status_reason'], 80) : '')];
+                }
+
                 if ($client['status'] === 'past_due' || isset($pastDue[$client['id']])) {
                     $reasons[] = ['key' => 'past_due', 'text' => 'Subscription payment past due'.self::graceLeft($client, $now)];
                 }

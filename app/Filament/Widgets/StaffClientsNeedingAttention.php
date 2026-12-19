@@ -34,7 +34,7 @@ class StaffClientsNeedingAttention extends Widget
     public static function reasonColor(string $key): string
     {
         return match ($key) {
-            'orders', 'checkout', 'past_due', 'shopify' => 'danger',
+            'orders', 'checkout', 'past_due', 'shopify', 'rejected' => 'danger',
             'submitted' => 'info',
             default => 'warning',
         };

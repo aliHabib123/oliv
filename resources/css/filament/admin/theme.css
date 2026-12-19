@@ -1972,6 +1972,111 @@
 
     /* ---------- App status on the client's Overview (card 5.3: App\Filament\Widgets\ClientAppStatus) ---------- */
 
+    /* Card 10.4: one card per platform, side by side on wide screens. */
+    .yc-app-status-platforms {
+        display: grid;
+        gap: 1rem;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .yc-app-status-platform {
+        display: grid;
+        align-content: start;
+        gap: 0.75rem;
+        padding: 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: var(--radius-xl);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+    }
+
+    .yc-app-status-platform-name,
+    .yc-app-status-timeline-heading {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-app-status-platform-name {
+        font-size: 1rem;
+    }
+
+    .yc-app-status-timeline-heading {
+        font-size: 0.8125rem;
+    }
+
+    .yc-app-status-platform-test {
+        display: grid;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        border-radius: var(--radius-lg);
+        background-color: var(--color-primary-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(91 195 245 / 0.08);
+        }
+    }
+
+    .yc-app-status-platform-test-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .yc-app-status-timeline {
+        display: grid;
+        gap: 0.5rem;
+        padding-inline-start: 0.75rem;
+        border-inline-start: 2px solid var(--color-gray-200);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+    }
+
+    .yc-app-status-timeline-head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.5rem;
+        font-size: 0.8125rem;
+    }
+
+    .yc-app-status-timeline-label {
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+
+        [data-kind='problem'] & {
+            color: var(--color-warning-700);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-warning-400);
+            }
+        }
+    }
+
+    .yc-app-status-timeline-text {
+        font-size: 0.8125rem;
+        white-space: pre-line;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
     .yc-app-status-current {
         display: grid;
         gap: 0.5rem;
@@ -2029,23 +2134,19 @@
         }
     }
 
-    /* Setting up → Submitted → Building → In review → Live */
+    /* Card 10.4: the usual steps of one platform, as a compact list. */
     .yc-app-status-steps {
-        display: grid;
-        gap: 0.75rem;
-
-        @media (min-width: 64rem) {
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-        }
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
     }
 
     .yc-app-status-step {
-        display: grid;
-        grid-template-columns: auto 1fr;
+        display: inline-flex;
         align-items: center;
-        gap: 0.25rem 0.5rem;
-        padding: 0.75rem;
-        border-radius: var(--radius-lg);
+        gap: 0.375rem;
+        padding: 0.25rem 0.625rem;
+        border-radius: 9999px;
         background-color: var(--color-gray-50);
 
         &:where(.dark, .dark *) {
@@ -2086,7 +2187,7 @@
 
     .yc-app-status-step-label {
         font-family: var(--font-heading);
-        font-size: 0.875rem;
+        font-size: 0.75rem;
         font-weight: 700;
         color: var(--color-gray-950);
 
@@ -2096,16 +2197,6 @@
 
         [data-state='upcoming'] > & {
             color: var(--color-gray-500);
-        }
-    }
-
-    .yc-app-status-step-text {
-        grid-column: 2;
-        font-size: 0.75rem;
-        color: var(--color-gray-500);
-
-        &:where(.dark, .dark *) {
-            color: var(--color-gray-400);
         }
     }
 

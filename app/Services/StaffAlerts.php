@@ -2,18 +2,20 @@
 
 namespace App\Services;
 
+use App\Enums\AppPlatform;
 use App\Enums\StoreAccount;
 use App\Filament\Resources\TenantResource;
 use App\Models\AppSubmission;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Notifications\AppSubmittedToStaff;
+use App\Notifications\StaffEmail;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
+use Illuminate\Support\Str;
 
 /**
  * Problems staff must act on: logged as critical and sent to every staff user (super_admin)
@@ -53,13 +55,63 @@ class StaffAlerts
     {
         Log::info('Client submitted their app', ['tenant_id' => $tenant->id, 'submission_id' => $submission->id]);
 
-        $url = TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin');
         $by = $submission->submitter?->email;
+        $platforms = implode(' and ', array_map(fn (string $platform): string => AppPlatform::from($platform)->label('en'), $submission->platforms));
 
-        $this->notifyStaff("app-submitted:{$submission->id}", Notification::make()
-            ->title('App submitted')
-            ->body(sprintf('Client "%s" submitted their app%s. Review their setup and start the build, then move its status on the client.', $tenant->name, $by ? " ({$by})" : ''))
-            ->success()
+        $this->tellStaff(
+            "app-submitted:{$submission->id}",
+            $tenant,
+            'App submitted',
+            sprintf('Client "%s" submitted their app for %s%s. Review their setup and start the build, then move each platform on the client.', $tenant->name, $platforms, $by ? " ({$by})" : ''),
+            'success',
+            "App submitted: {$tenant->name}",
+        );
+    }
+
+    /**
+     * Card 10.4: the client approved the test version of one platform. Staff submit it to the store next.
+     */
+    public function clientApprovedTestVersion(Tenant $tenant, AppPlatform $platform, User $by): void
+    {
+        Log::info('Client approved a test version', ['tenant_id' => $tenant->id, 'platform' => $platform->value]);
+
+        $this->tellStaff(
+            "test-approved:{$tenant->id}:{$platform->value}:".now()->timestamp,
+            $tenant,
+            "{$platform->label('en')} test version approved",
+            sprintf('Client "%s" approved the %s test version (%s). Submit it to %s, then move the platform on the client.', $tenant->name, $platform->label('en'), $by->email, $platform === AppPlatform::Ios ? 'the App Store' : 'Google Play'),
+            'success',
+            "{$platform->label('en')} test version approved: {$tenant->name}",
+        );
+    }
+
+    /**
+     * Card 10.4: the client reported a problem with the test version of one platform. It stays at
+     * Test version ready; staff fix it and send a new test link, or reply.
+     */
+    public function clientReportedTestProblem(Tenant $tenant, AppPlatform $platform, User $by, string $problem): void
+    {
+        Log::info('Client reported a problem with a test version', ['tenant_id' => $tenant->id, 'platform' => $platform->value]);
+
+        $this->tellStaff(
+            "test-problem:{$tenant->id}:{$platform->value}:".now()->timestamp,
+            $tenant,
+            "Problem with the {$platform->label('en')} test version",
+            sprintf('Client "%s" (%s) reported a problem with the %s test version: "%s"', $tenant->name, $by->email, $platform->label('en'), Str::limit($problem, 500)),
+            'warning',
+            "Problem with the {$platform->label('en')} test version: {$tenant->name}",
+        );
+    }
+
+    /** A bell notification for every staff user, with "Open client", and the same as a queued email. */
+    private function tellStaff(string $key, Tenant $tenant, string $title, string $body, string $status, string $subject): void
+    {
+        $url = TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin');
+
+        $this->notifyStaff($key, Notification::make()
+            ->title($title)
+            ->body($body)
+            ->status($status)
             ->actions([
                 Action::make('openClient')
                     ->label('Open client')
@@ -68,9 +120,9 @@ class StaffAlerts
             ]));
 
         try {
-            NotificationFacade::send($this->staff(), new AppSubmittedToStaff($tenant->name, $by, $submission->platforms, $url));
+            NotificationFacade::send($this->staff(), new StaffEmail($subject, [$body], $url));
         } catch (\Throwable $e) {
-            Log::error('Staff alert: could not email staff about a submitted app', ['tenant_id' => $tenant->id, 'error' => $e->getMessage()]);
+            Log::error('Staff alert: could not email staff', ['key' => $key, 'tenant_id' => $tenant->id, 'error' => $e->getMessage()]);
         }
     }
 
