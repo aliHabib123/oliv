@@ -7,17 +7,21 @@ use App\Enums\AppStatus;
 use App\Models\AppStatusEvent;
 use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Card 10.5: where every client's app stands, per platform, for the staff Apps page and the daily
- * stuck check. One query: each platform's state and since when are read in SQL (correlated
- * subqueries), so the page, its tiles and its filters never load a client's rows one by one.
+ * stuck check. One query: each platform's state and since when are joined in SQL (its status row,
+ * and where its current run of that status started, runStarts()), so the page, its tiles and its
+ * filters never load a client's rows one by one.
  *
  * A platform's state is its app_platform_statuses row, or the client's overall status while it has
- * no row yet (as Tenant::platforms()). Since when: its latest status entry on the timeline
- * (app_status_events), else the row's changed_at (statuses migrated in card 10.4 have no entry),
- * else when the overall status last changed, else when the client signed up.
+ * no row yet (as Tenant::platforms()). Since when: the timeline entry (app_status_events) that
+ * started its current run of that status, so a new reason, test link or note in the same status
+ * keeps the date; else the row's changed_at (statuses migrated in card 10.4 have no entry), else
+ * when the overall status last changed, else when the client signed up.
  *
  * Counting: a tile counts clients with at least one platform in its states, so a client whose
  * platforms are in the same state counts once, and a client whose platforms differ counts in both
@@ -59,8 +63,9 @@ class AppsBoard
     }
 
     /**
-     * Every client with an app on its way, with `{platform}_state` and `{platform}_since` per
-     * platform and the dates last activity is read from.
+     * Every client with an app on its way, with `{platform}_state`, `{platform}_since` and
+     * `{platform}_run` (the timeline entry that started the current run of the state, 0 before the
+     * timeline) per platform, and the dates last activity is read from.
      */
     public static function query(): Builder
     {
@@ -69,17 +74,23 @@ class AppsBoard
             ->select('tenants.*');
 
         foreach (AppPlatform::cases() as $platform) {
-            $query->selectRaw(self::stateSql($platform).' as '.$platform->value.'_state')
-                ->selectRaw(self::sinceSql($platform).' as '.$platform->value.'_since');
+            $p = $platform->value;
+
+            $query->leftJoin("app_platform_statuses as {$p}_ps", fn ($join) => $join->on("{$p}_ps.tenant_id", '=', 'tenants.id')->where("{$p}_ps.platform", '=', $p))
+                ->leftJoinSub(self::runStarts(), "{$p}_run", fn ($join) => $join->on("{$p}_run.tenant_id", '=', 'tenants.id')->where("{$p}_run.platform", '=', $p))
+                ->selectRaw(self::stateSql($platform)." as {$p}_state")
+                ->selectRaw(self::sinceSql($platform)." as {$p}_since")
+                ->selectRaw(self::runSql($platform)." as {$p}_run");
         }
 
         // Last activity: a timeline entry (a move, or a problem the client reported), a submission,
-        // the app settings or a Home screen tab saved. Card 10.6 adds the last message here.
+        // the app settings or a Home screen tab saved, or (card 10.6) a message from either side.
         return $query
             ->selectRaw('(select max(e.created_at) from app_status_events e where e.tenant_id = tenants.id) as last_timeline_at')
             ->selectRaw('(select max(s.submitted_at) from app_submissions s where s.tenant_id = tenants.id) as last_submission_at')
             ->selectRaw('(select max(c.updated_at) from app_configurations c where c.tenant_id = tenants.id) as last_settings_at')
-            ->selectRaw('(select max(h.updated_at) from home_tabs h where h.tenant_id = tenants.id) as last_home_at');
+            ->selectRaw('(select max(h.updated_at) from home_tabs h where h.tenant_id = tenants.id) as last_home_at')
+            ->selectRaw('(select max(m.created_at) from client_messages m where m.tenant_id = tenants.id) as last_message_at');
     }
 
     /** @param  list<AppStatus>  $states  clients with at least one platform in one of them */
@@ -147,7 +158,7 @@ class AppsBoard
     /**
      * Where one platform of a row from query() (a Tenant, or a plain row) stands.
      *
-     * @return array{status: AppStatus, since: Carbon, days: int, stuck: bool}
+     * @return array{status: AppStatus, since: Carbon, days: int, stuck: bool, run: int}
      */
     public static function platform(object $row, AppPlatform $platform, ?Carbon $now = null): array
     {
@@ -160,13 +171,14 @@ class AppsBoard
             'since' => $since,
             'days' => max(0, (int) $since->diffInDays($now)),
             'stuck' => in_array($status, self::stuckStates(), true) && $since->lt(self::cutoff($now)),
+            'run' => (int) ($row->{$platform->value.'_run'} ?? 0),
         ];
     }
 
     /** The latest of the dates query() reads for last activity; null when there is none. */
     public static function lastActivity(object $row): ?Carbon
     {
-        $dates = array_filter([$row->last_timeline_at ?? null, $row->last_submission_at ?? null, $row->last_settings_at ?? null, $row->last_home_at ?? null]);
+        $dates = array_filter([$row->last_timeline_at ?? null, $row->last_submission_at ?? null, $row->last_settings_at ?? null, $row->last_home_at ?? null, $row->last_message_at ?? null]);
 
         return $dates === [] ? null : Carbon::parse(max(array_map(fn ($date): string => Carbon::parse($date)->format('Y-m-d H:i:s'), $dates)));
     }
@@ -174,7 +186,7 @@ class AppsBoard
     /**
      * Every platform stuck right now, for the daily check: client, platform, state and since when.
      *
-     * @return list<array{tenant_id: int, name: string, platform: AppPlatform, status: AppStatus, since: Carbon, days: int}>
+     * @return list<array{tenant_id: int, name: string, platform: AppPlatform, status: AppStatus, since: Carbon, days: int, run: int}>
      */
     public function stuck(?Carbon $now = null): array
     {
@@ -185,7 +197,7 @@ class AppsBoard
                 $state = self::platform($row, $platform, $now);
 
                 if ($state['stuck']) {
-                    $stuck[] = ['tenant_id' => (int) $row->id, 'name' => (string) $row->name, 'platform' => $platform, 'status' => $state['status'], 'since' => $state['since'], 'days' => $state['days']];
+                    $stuck[] = ['tenant_id' => (int) $row->id, 'name' => (string) $row->name, 'platform' => $platform, 'status' => $state['status'], 'since' => $state['since'], 'days' => $state['days'], 'run' => $state['run']];
                 }
             }
         }
@@ -198,28 +210,49 @@ class AppsBoard
         return ($now ?? Carbon::now())->copy()->subDays(self::STUCK_AFTER_DAYS);
     }
 
+    /**
+     * Per client and platform, the timeline entry that started the latest run of one status: the
+     * newest status entry whose status differs from the entry before it (window functions: SQLite
+     * 3.25+, MySQL 8+). One pass over app_status_events, index (tenant_id, platform, kind, id).
+     */
+    private static function runStarts(): QueryBuilder
+    {
+        $entries = DB::table('app_status_events')
+            ->where('kind', AppStatusEvent::KIND_STATUS)
+            ->select(['id', 'tenant_id', 'platform', 'status', 'created_at'])
+            ->selectRaw('lag(status) over (partition by tenant_id, platform order by id) as previous_status');
+
+        $starts = DB::query()->fromSub($entries, 'e')
+            ->where(fn (QueryBuilder $query) => $query->whereNull('previous_status')->orWhereColumn('previous_status', '<>', 'status'))
+            ->select(['id', 'tenant_id', 'platform', 'status', 'created_at'])
+            ->selectRaw('row_number() over (partition by tenant_id, platform order by id desc) as newest');
+
+        return DB::query()->fromSub($starts, 's')
+            ->where('newest', 1)
+            ->select(['id', 'tenant_id', 'platform', 'status', 'created_at']);
+    }
+
     /** SQL: the platform's state (its row, else the client's overall status). */
     private static function stateSql(AppPlatform $platform): string
     {
-        $value = self::quoted($platform);
+        $p = $platform->value;
 
-        return "coalesce((select ps.status from app_platform_statuses ps where ps.tenant_id = tenants.id and ps.platform = {$value}), tenants.app_status, '".AppStatus::DEFAULT->value."')";
+        return "coalesce({$p}_ps.status, tenants.app_status, '".AppStatus::DEFAULT->value."')";
     }
 
     /** SQL: since when the platform is in its state (see the class note). */
     private static function sinceSql(AppPlatform $platform): string
     {
-        $value = self::quoted($platform);
-        $kind = "'".AppStatusEvent::KIND_STATUS."'";
+        $p = $platform->value;
 
-        return "coalesce((select max(e.created_at) from app_status_events e where e.tenant_id = tenants.id and e.platform = {$value} and e.kind = {$kind}),"
-            ." (select ps.changed_at from app_platform_statuses ps where ps.tenant_id = tenants.id and ps.platform = {$value}),"
-            .' tenants.app_status_changed_at, tenants.created_at)';
+        return "coalesce(case when {$p}_run.status = ".self::stateSql($platform)." then {$p}_run.created_at end, {$p}_ps.changed_at, tenants.app_status_changed_at, tenants.created_at)";
     }
 
-    /** The platform value as an SQL string (one of AppPlatform's own values, never input). */
-    private static function quoted(AppPlatform $platform): string
+    /** SQL: the timeline entry that started the current run of the state; 0 when the run started before the timeline. */
+    private static function runSql(AppPlatform $platform): string
     {
-        return "'".$platform->value."'";
+        $p = $platform->value;
+
+        return "coalesce(case when {$p}_run.status = ".self::stateSql($platform)." then {$p}_run.id end, 0)";
     }
 }

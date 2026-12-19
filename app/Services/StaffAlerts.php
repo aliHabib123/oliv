@@ -6,6 +6,8 @@ use App\Enums\AppPlatform;
 use App\Enums\StoreAccount;
 use App\Filament\Resources\TenantResource;
 use App\Models\AppSubmission;
+use App\Models\ClientMessage;
+use App\Models\ClientRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\StaffEmail;
@@ -27,6 +29,9 @@ class StaffAlerts
      * Credentials stay broken until someone fixes them: one reminder per gateway per window.
      */
     public const CREDENTIALS_WINDOW_SECONDS = 6 * 3600;
+
+    /** Card 10.6: at most one "New message" bell per client in this many minutes. */
+    public const MESSAGE_BELL_MINUTES = 10;
 
     /**
      * @param  string  $key  Includes the client (tenant_id) so one client's alert never silences another's.
@@ -103,10 +108,48 @@ class StaffAlerts
         );
     }
 
-    /** A bell notification for every staff user, with "Open client", and the same as a queued email. */
-    private function tellStaff(string $key, Tenant $tenant, string $title, string $body, string $status, string $subject): void
+    /**
+     * Card 10.6: a client wrote in their Messages thread. A bell notification at most once per
+     * client per MESSAGE_BELL_MINUTES (the email comes batched, SendMessageDigest); it opens the thread.
+     */
+    public function clientSentMessage(Tenant $tenant, User $by, ClientMessage $message): void
     {
-        $url = TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin');
+        if (! Cache::add("staff-alert:client-message:{$tenant->id}", true, now()->addMinutes(self::MESSAGE_BELL_MINUTES))) {
+            return;
+        }
+
+        $this->notifyStaff("client-message:{$tenant->id}", Notification::make()
+            ->title("New message from {$tenant->name}")
+            ->body(sprintf('%s: "%s"', $by->name, Str::limit((string) $message->body ?: 'Sent a file', 200)))
+            ->info()
+            ->actions([
+                Action::make('openMessages')
+                    ->label('Open messages')
+                    ->url(TenantResource::getUrl('messages', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
+    /** Card 10.6: the client answered a request for information (bell + email). */
+    public function clientAnsweredRequest(Tenant $tenant, User $by, ClientRequest $request): void
+    {
+        Log::info('Client answered a request', ['tenant_id' => $tenant->id, 'request_id' => $request->id]);
+
+        $this->tellStaff(
+            "request-answered:{$request->id}",
+            $tenant,
+            "{$tenant->name} answered a request",
+            sprintf('%s (%s) answered "%s". Read the answer in their messages.', $by->name, $by->email, Str::limit($request->question, 200)),
+            'success',
+            "Request answered: {$tenant->name}",
+            TenantResource::getUrl('messages', ['record' => $tenant], panel: 'admin'),
+        );
+    }
+
+    /** A bell notification for every staff user, with "Open client", and the same as a queued email. */
+    private function tellStaff(string $key, Tenant $tenant, string $title, string $body, string $status, string $subject, ?string $url = null): void
+    {
+        $url ??= TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin');
 
         $this->notifyStaff($key, Notification::make()
             ->title($title)

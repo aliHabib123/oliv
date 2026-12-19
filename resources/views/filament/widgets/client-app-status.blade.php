@@ -1,5 +1,7 @@
 <x-filament-widgets::widget class="yc-app-status">
     <x-filament::section heading="Your app" description="Where your app is on its way to the App Store and Google Play.">
+        @include('filament.partials.open-requests', ['requests' => $requests])
+
         {{-- Card 10.4: each platform with its own status and timeline. --}}
         @include('filament.partials.app-platforms', ['platforms' => $platforms, 'interactive' => $interactive])
 

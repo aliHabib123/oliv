@@ -22,6 +22,9 @@ class EditTenant extends EditRecord
 
     protected static string $resource = TenantResource::class;
 
+    /** Card 10.6: the tab next to Messages (staff). */
+    protected static ?string $navigationLabel = 'Client';
+
     /** Fields only staff may change; the form hides them from everyone else. */
     public const STAFF_ONLY_FIELDS = [
         'status',

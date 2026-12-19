@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MessageAttachmentController;
 use App\Http\Controllers\Onboarding\BrandingController;
 use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\FinishController;
@@ -57,6 +58,11 @@ Route::match(['get', 'post'], '/payments/test-runs/{run}/{outcome}', [PaymentTes
 Route::get('/payments/test-runs/{run}/open', [PaymentTestRunController::class, 'open'])
     ->middleware('auth')
     ->name('payments.test-run.open');
+
+// Card 10.6: message attachments (private disk), to staff and the client's own team only; the
+// controller answers 404 to anyone else, signed in or not.
+Route::get('/admin/messages/attachments/{attachment}', MessageAttachmentController::class)
+    ->name('client-messages.attachment');
 
 // Onboarding wizard (post-payment, no auth yet). Every step and form action is a temporary
 // signed link bound to one client (OnboardingLink); completed onboarding is locked. The OAuth

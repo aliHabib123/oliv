@@ -13,7 +13,7 @@ use App\Filament\Widgets\Concerns\OverviewAccess;
 /**
  * Card 8.2: until the client's critical setup steps are done (SetupChecklist::criticalComplete()),
  * the rest of the portal waits. Open while locked: Setup, the pages Setup's buttons open (Branding,
- * Store details with the categories, the setup guides), Extras (billing), sign-in and sign-out. The onboarding wizard,
+ * Store details with the categories, the setup guides), Extras (billing), Messages, sign-in and sign-out. The onboarding wizard,
  * Shopify reconnect and billing live outside the panel and are never locked. Staff never are.
  *
  * Enforced on the server by RequireSetupFirst; the sidebar shows the other items disabled
@@ -31,6 +31,8 @@ final class SetupLock
         'filament.admin.pages.guides',
         // Billing: buying extras is never held back by setup.
         'filament.admin.pages.extras',
+        // Card 10.6: the client can always write to us, and answer our requests.
+        'filament.admin.pages.messages',
         'filament.admin.auth.*',
     ];
 

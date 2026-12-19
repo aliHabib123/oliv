@@ -19,6 +19,8 @@
 
         @include('filament.partials.submit-app')
 
+        @include('filament.partials.open-requests', ['requests' => $requests])
+
         @if ($notices !== [])
             <div class="yc-setup-attention" role="alert">
                 <x-filament::icon icon="heroicon-o-exclamation-triangle" class="yc-setup-attention-icon" />

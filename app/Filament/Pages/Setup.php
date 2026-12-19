@@ -15,6 +15,7 @@ use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Widgets\Concerns\OverviewAccess;
+use App\Models\ClientRequest;
 use App\Models\Tenant;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
@@ -293,7 +294,7 @@ class Setup extends Page
     protected function getViewData(): array
     {
         if (NavigationGroups::isStaff()) {
-            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0, 'notices' => []];
+            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0, 'notices' => [], 'requests' => collect()];
         }
 
         $steps = self::stepsFor(OverviewAccess::tenant());
@@ -305,6 +306,8 @@ class Setup extends Page
             'total' => count($steps),
             'criticalLeft' => count(array_filter($steps, fn (array $step): bool => $step['critical'] && $step['status'] !== SetupStatus::Done)),
             'notices' => PaymentGatewayResource::countryNotices(OverviewAccess::tenant()),
+            // Card 10.6: staff's open requests, answered on Messages.
+            'requests' => ClientRequest::open()->where('tenant_id', OverviewAccess::tenant()->id)->orderBy('id')->get(),
         ];
     }
 }

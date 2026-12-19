@@ -7,6 +7,7 @@ use App\Enums\AppStatus;
 use App\Filament\Guides\Guide;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
 use App\Filament\Widgets\Concerns\OverviewAccess;
+use App\Models\ClientRequest;
 use App\Services\AppTimeline;
 use App\Services\TestFeedbackRefused;
 use App\Services\TestVersionFeedback;
@@ -122,6 +123,8 @@ class ClientAppStatus extends Widget implements HasActions, HasSchemas
 
         return [
             'platforms' => app(AppTimeline::class)->forClient($tenant),
+            // Card 10.6: what staff asked for and the client hasn't answered yet.
+            'requests' => ClientRequest::open()->where('tenant_id', $tenant->id)->orderBy('id')->get(),
             'interactive' => true,
             // Card 5.5: what the client sets up outside YottoCode before we can publish, until the app is live.
             'guides' => $tenant->appStatus() === AppStatus::Live ? [] : array_values(array_filter(

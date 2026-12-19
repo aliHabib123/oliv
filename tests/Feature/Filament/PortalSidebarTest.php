@@ -18,6 +18,7 @@ class PortalSidebarTest extends TestCase
     private const CLIENT_SIDEBAR = [
         'Setup', // card 8.2, until the app is live
         'Overview',
+        'Messages', // card 10.6
         '# Storefront',
         'Home screen',
         'Welcome screens',
@@ -43,6 +44,7 @@ class PortalSidebarTest extends TestCase
     private const STAFF_SIDEBAR = [
         'Overview',
         'Clients',
+        'Apps',
         '# Content library',
         'Industries',
         'Presets',
@@ -123,7 +125,7 @@ class PortalSidebarTest extends TestCase
         $this->actingAs($this->makeClient());
 
         // /admin/clients stays open to owners: it lists only their own Client record (unchanged).
-        foreach (['/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/presets', '/admin/design-system', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
+        foreach (['/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/presets', '/admin/design-system', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs', '/admin/apps'] as $url) {
             $this->get($url)->assertForbidden();
         }
     }
@@ -141,7 +143,7 @@ class PortalSidebarTest extends TestCase
     {
         $this->actingAs($this->makeStaff());
 
-        foreach (['/admin', '/admin/clients', '/admin/presets', '/admin/design-system', '/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/users', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs'] as $url) {
+        foreach (['/admin', '/admin/clients', '/admin/presets', '/admin/design-system', '/admin/plans', '/admin/addons', '/admin/plan-pricing', '/admin/addon-pricings', '/admin/users', '/admin/privacy-requests', '/admin/reset-clients', '/admin/aps-logs', '/admin/apps'] as $url) {
             $this->get($url)->assertOk();
         }
     }

@@ -36,9 +36,12 @@ class ClientStoreResetTest extends TestCase
     /**
      * Tables with a tenant_id that a reset keeps: the team's logins, the plan, (card 10.3) the
      * history of app submissions, whose open one the reset closes, and (card 10.4) each platform's
-     * status, which the reset puts back to Setting up, with its timeline.
+     * status, which the reset puts back to Setting up, with its timeline, and (card 10.6) the
+     * client's messages with YottoCode: the conversation outlives a fresh start, and (card 10.5)
+     * the stuck notices sent to staff, which belong to that timeline.
      */
-    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases', 'app_submissions', 'app_platform_statuses', 'app_status_events'];
+    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases', 'app_submissions', 'app_platform_statuses', 'app_status_events',
+        'client_threads', 'client_messages', 'client_message_attachments', 'client_requests', 'app_stuck_notices'];
 
     private FakeCommerceProvider $store;
 

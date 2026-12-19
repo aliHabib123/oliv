@@ -19,6 +19,7 @@ use Closure;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
@@ -28,6 +29,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class TenantResource extends Resource
 {
@@ -273,7 +275,51 @@ class TenantResource extends Resource
             'index' => Pages\ListTenants::route('/'),
             'create' => Pages\CreateTenant::route('/create'),
             'edit' => Pages\EditTenant::route('/{record}/edit'),
+            // Card 10.6: the client's message thread, staff only.
+            'messages' => Pages\ClientMessages::route('/{record}/messages'),
         ];
+    }
+
+    /** Card 10.6: staff switch between the client and its messages; clients see no tabs. */
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        if (! static::isStaff()) {
+            return [];
+        }
+
+        $items = $page->generateNavigationItems([Pages\EditTenant::class, Pages\ClientMessages::class]);
+        $unread = $page instanceof Pages\EditTenant || $page instanceof Pages\ClientMessages
+            ? Pages\ClientMessages::unreadFor($page->getRecord())
+            : 0;
+
+        return array_map(fn ($item) => $item->getLabel() === 'Messages' && $unread > 0 ? $item->badge((string) $unread, 'warning') : $item, $items);
+    }
+
+    /** Card 10.6: clients with messages staff haven't read. */
+    public static function getNavigationBadge(): ?string
+    {
+        if (! static::isStaff()) {
+            return null;
+        }
+
+        $count = DB::table('client_messages as m')
+            ->join('client_threads as t', 't.tenant_id', '=', 'm.tenant_id')
+            ->where('m.from_staff', false)
+            ->whereColumn('m.id', '>', 't.staff_read_up_to')
+            ->distinct()
+            ->count('m.tenant_id');
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Clients with unread messages';
     }
 
     /**
