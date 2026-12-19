@@ -96,8 +96,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.1 | API | merged | main | oliv | On main (19 Dec, 93a2694). QA PASS (2541 pass). Starter templates ship by migration (adds only missing, by theme + name). 🔑 Prod: next deploy's migrate adds them; sooner: `php artisan db:seed --class=StarterPresetSeeder --force`. A starter template deleted on purpose comes back once. Details: card-notes/8.1.md |
 | 8.2 | Portal | merged | main | oliv | On main (19 Dec, 6a0a4e4, 3f3238d, 3a15fec, 88e3c83). QA PASS twice (2602 pass). Setup page + one SetupChecklist; portal locked only while Setting up; wizard uploads icon/splash; Firebase "I've invited YottoCode". Deploy: migrate (`tenants.firebase_invited_at`). 🔑 Confirm: wizard requires icon + splash; Extras open while locked. Details: card-notes/8.2.md |
 | 8.3 | Portal | merged | main | oliv | On main (19 Dec, a58c900, 7b09dff, aa44d9b). QA PASS (2624 pass). Before-you-connect checks, guide renamed "Connecting your Shopify store" with the [TFA] fix, every failed return lands back with Try again; a connect is refused only when Shopify confirms access is missing. 🔑 Watch the first real connect's log; guide needs a screenshot of Shopify's approval screen. Details: card-notes/8.3.md |
-| 8.5 | Portal | in-progress | main | oliv | Base layout for 8.4, 8.6–8.10. |
-| 8.4 | Portal | todo | main | oliv | Needs 8.1, 8.5. |
+| 8.5 | Portal | merged | main | oliv | On main (19 Dec, c6ac60b, b5ddd27, a3ab71b, 8c0eaad + notes). QA FAIL → fixes → PASS (2645 pass). Shared `<x-editor-layout>` + iPhone 15 frame fitted to the window (≥307px at 1280×800), compact form, linked editing (`data-yc-part`), narrow-screen sheet (inert background). Later cards: a page-level action inside the sheet must re-apply `inert` after a Livewire morph. Details: card-notes/8.5.md |
+| 8.4 | Portal | in-progress | main | oliv | Needs 8.1, 8.5. |
 | 8.6 | Portal | todo | main | oliv | Needs 8.5. |
 | 8.7 | Portal | todo | main | oliv + yottocode-app | Needs 8.5. Named "Top-level categories" with a description (Ali, 19 Dec). |
 | 8.8 | Portal | todo | main | oliv + yottocode-app | Needs 8.5, 8.7. |
@@ -408,3 +408,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 04:10 · 8.1 · starter templates shipped by migration, empty-state message + staff alert, tests; QA PASS → merged · 93a2694
 2026-12-19 05:45 · 8.2 · Setup page first, one checklist, portal lock while Setting up, wizard icon/splash, Firebase invite step; QA PASS + 2 follow-ups (memo, PNG check, queries) → merged · 6a0a4e4, 3f3238d, 3a15fec, 88e3c83
 2026-12-19 06:40 · 8.3 · Shopify connect explains checks and errors, Try again on every failed return, scope check confirmed with Shopify; QA PASS + canonical-shop fix → merged · a58c900, 7b09dff, aa44d9b
+2026-12-19 07:50 · 8.5 · shared editor layout, real phone frame fitted to the window, compact form, linked editing, preview sheet on small screens; QA FAIL (preset editor, focus trap, step names, empty preview) → fixed → PASS → merged · c6ac60b, b5ddd27, a3ab71b, 8c0eaad

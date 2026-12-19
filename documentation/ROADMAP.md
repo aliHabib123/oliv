@@ -504,12 +504,12 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [ ] Tests: industries listed in staff order, 3-template limit, choice saved, change-later confirm
 
 **8.5 One editor layout: compact form left, fixed real phone right `[Portal]`** — Ali, 19 Dec; base for 8.6–8.10
-- [ ] A shared editor layout used by every page that has a preview: the phone preview is fixed (sticky) on the right and always fully visible, scaled to fit the window height; the form scrolls on the left
-- [ ] The phone uses a real device frame and ratio (iPhone 15 class, 393 × 852 points, Dynamic Island, rounded screen, home indicator), replacing 6.14's frame that is cut off at the bottom; screen content is drawn at the real point size and scaled, so text and spacing match the app
-- [ ] Left panel is compact: narrower column, smaller section headers, collapsible groups (one open at a time by default), helper text on hover/focus instead of long paragraphs, sticky Save/Publish bar at the top of the form
-- [ ] Linked editing: focusing a field highlights the part of the phone it changes; clicking a part of the phone opens its fields
-- [ ] Narrow screens: preview becomes a "Preview" button that opens it in a drawer
-- [ ] Tests for the layout component; screenshots at 1280, 1440 and 1920 wide
+- [x] A shared editor layout used by every page that has a preview: the phone preview is fixed (sticky) on the right and always fully visible, scaled to fit the window height; the form scrolls on the left
+- [x] The phone uses a real device frame and ratio (iPhone 15 class, 393 × 852 points, Dynamic Island, rounded screen, home indicator), replacing 6.14's frame that is cut off at the bottom; screen content is drawn at the real point size and scaled, so text and spacing match the app
+- [x] Left panel is compact: narrower column, smaller section headers, collapsible groups (one open at a time by default), helper text on hover/focus instead of long paragraphs, sticky Save/Publish bar at the top of the form
+- [x] Linked editing: focusing a field highlights the part of the phone it changes; clicking a part of the phone opens its fields
+- [x] Narrow screens: preview becomes a "Preview" button that opens it in a drawer
+- [x] Tests for the layout component; screenshots at 1280, 1440 and 1920 wide
 
 **8.6 Branding with a live phone `[Portal]`** — Ali, 19 Dec; needs 8.5
 - [ ] Wizard Branding step and the Branding page use 8.5: the phone shows the client's Home (from their template) with their app name, logo, colours and fonts as they change; hovering a colour shows where it's used (buttons, prices, selected tab)
