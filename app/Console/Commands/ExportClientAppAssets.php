@@ -6,6 +6,7 @@ use App\Console\Commands\Concerns\ExportsClientFiles;
 use App\Rules\AppImage;
 use App\Services\Analytics\AppAnalytics;
 use App\Services\Home\ThemeBranding;
+use App\Services\SignIn\SignInBuild;
 use App\Support\StoredImage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +30,10 @@ use Illuminate\Support\Facades\Storage;
  * Card 8.11: <folder>/analytics.json is `{"enabled": bool}`, the same object /v1/app-config serves
  * as `config.analytics`: whether the build includes Firebase Analytics and logs the GA4 events.
  *
+ * Card 8.12: <folder>/sign-in.json is the client config `sign_in` (SignInBuild): the store sign-in
+ * callback scheme, the Google iOS client id and whether Sign in with Apple is on. Written only when
+ * the client has something there (the app's build tool refuses an empty `sign_in`).
+ *
  * A client build needs the client's own icon, splash and theme, so a client without a valid one
  * of each (uploaded, on the disk and passing the upload checks) is an error: nothing is written
  * and files from an earlier export are removed, so a build can't pick up stale ones. The same goes
@@ -49,14 +54,16 @@ class ExportClientAppAssets extends Command
 
     public const ANALYTICS_FILE = 'analytics.json';
 
+    public const SIGN_IN_FILE = 'sign-in.json';
+
     /** Splash background when the client set none. */
     public const DEFAULT_COLOR = '#FFFFFF';
 
     protected $signature = 'client:app-assets
         {client : The client\'s id or app key}
-        {folder : Folder to write icon.png, splash.png, app-assets.json, theme.json and analytics.json to}';
+        {folder : Folder to write icon.png, splash.png, app-assets.json, theme.json, analytics.json and sign-in.json to}';
 
-    protected $description = 'Export a client\'s app icon and splash (with their colours), theme (theme.json: /v1/home\'s theme, contracts/themes/v1) and analytics switch (analytics.json: /v1/app-config\'s analytics) for its app build';
+    protected $description = 'Export a client\'s app icon and splash (with their colours), theme (theme.json: /v1/home\'s theme, contracts/themes/v1) analytics switch (analytics.json: /v1/app-config\'s analytics) and sign-in build settings (sign-in.json) for its app build';
 
     public function handle(): int
     {
@@ -121,10 +128,17 @@ class ExportClientAppAssets extends Command
         $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $themeJson = json_encode($theme, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $analytics = AppAnalytics::forApp($tenant);
+        $signIn = SignInBuild::config($tenant);
+        $signInPath = $out.DIRECTORY_SEPARATOR.self::SIGN_IN_FILE;
+
+        if (is_file($signInPath)) {
+            unlink($signInPath);
+        }
 
         if ($splash === null
             || @file_put_contents($out.DIRECTORY_SEPARATOR.self::THEME_FILE, $themeJson."\n") === false
             || @file_put_contents($out.DIRECTORY_SEPARATOR.self::ANALYTICS_FILE, json_encode($analytics, JSON_PRETTY_PRINT)."\n") === false
+            || ($signIn !== [] && @file_put_contents($signInPath, json_encode($signIn, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n") === false)
             || @file_put_contents($out.DIRECTORY_SEPARATOR.self::CONFIG_FILE, $json."\n") === false) {
             self::removeEarlierExport($out);
             $this->error("Could not write to {$out}.");
@@ -137,6 +151,9 @@ class ExportClientAppAssets extends Command
         $this->line($json);
         $this->info('Wrote '.$out.DIRECTORY_SEPARATOR.self::THEME_FILE." (the client's {$theme['key']} theme as /v1/home serves it)");
         $this->info('Wrote '.$out.DIRECTORY_SEPARATOR.self::ANALYTICS_FILE.' (analytics '.($analytics['enabled'] ? 'on: include Firebase Analytics' : 'off').')');
+        $signIn === []
+            ? $this->line('No sign-in build settings (no store sign-in scheme, Google or Apple): no '.self::SIGN_IN_FILE.'.')
+            : $this->info('Wrote '.$signInPath.' (the client config "sign_in")');
 
         return self::SUCCESS;
     }
@@ -155,10 +172,10 @@ class ExportClientAppAssets extends Command
         return realpath($path) ?: $path;
     }
 
-    /** Files from an earlier export of this folder, so a failed export leaves nothing to build with. Only these five names, only in $out. */
+    /** Files from an earlier export of this folder, so a failed export leaves nothing to build with. Only these six names, only in $out. */
     private static function removeEarlierExport(string $out): void
     {
-        foreach ([self::ICON_FILE, self::SPLASH_FILE, self::CONFIG_FILE, self::THEME_FILE, self::ANALYTICS_FILE] as $name) {
+        foreach ([self::ICON_FILE, self::SPLASH_FILE, self::CONFIG_FILE, self::THEME_FILE, self::ANALYTICS_FILE, self::SIGN_IN_FILE] as $name) {
             $path = $out.DIRECTORY_SEPARATOR.$name;
 
             if (is_file($path)) {

@@ -3,6 +3,7 @@
 namespace Tests\Feature\AppAssets;
 
 use App\Models\AppConfiguration;
+use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Models\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -142,7 +143,7 @@ class AppAssetsExportTest extends TestCase
         $setUp($this);
         File::makeDirectory($this->out, 0755, true);
 
-        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json', 'sign-in.json'] as $name) {
             file_put_contents($this->out.'/'.$name, 'from an earlier export');
         }
 
@@ -194,7 +195,7 @@ class AppAssetsExportTest extends TestCase
         File::makeDirectory($this->out.'/keep', 0755, true);
         File::makeDirectory(dirname($this->out).'/other', 0755, true);
 
-        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json', 'sign-in.json'] as $name) {
             file_put_contents($this->out.'/'.$name, 'from an earlier export');
             file_put_contents($this->out.'/keep/'.$name, 'not ours to delete');
             file_put_contents(dirname($this->out).'/other/'.$name, 'not ours to delete');
@@ -206,7 +207,7 @@ class AppAssetsExportTest extends TestCase
 
     private function assertOnlyTheEarlierExportIsGone(): void
     {
-        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json', 'sign-in.json'] as $name) {
             $this->assertFileDoesNotExist($this->out.'/'.$name);
             $this->assertFileExists($this->out.'/keep/'.$name);
             $this->assertFileExists(dirname($this->out).'/other/'.$name);
@@ -382,6 +383,45 @@ class AppAssetsExportTest extends TestCase
     }
 
     /** @return array<string, array{bool, ?bool, bool}> Firebase connected, the client's switch (null: never saved), exported */
+    /**
+     * Card 8.12: sign-in.json is the app repo's client config `sign_in` (tool/src/client_config.dart:
+     * store_scheme, google_ios_client_id, apple), only what the client uses, and none when nothing.
+     */
+    public function test_sign_in_json_is_the_build_tools_sign_in_config(): void
+    {
+        $this->withAssets();
+        $settings = SignInSettings::for($this->tenant);
+
+        // Nothing set up: no file (the build tool refuses an empty "sign_in"), and an earlier one goes.
+        file_put_contents(tap($this->out, fn ($dir) => File::ensureDirectoryExists($dir)).'/sign-in.json', 'from an earlier export');
+        [$code, $output] = $this->export();
+        $this->assertSame(0, $code);
+        $this->assertFileDoesNotExist($this->out.'/sign-in.json');
+        $this->assertStringContainsString('no sign-in.json', $output);
+
+        // A store with its own sign-in page: its callback scheme.
+        $settings->forceFill(['store_hosted_sign_in' => true, 'store_callback_scheme' => 'shop.548380009.yottocode', 'store_client_id' => 'shp_1', 'saved_at' => now()])->save();
+        $this->export();
+        $this->assertSame(['store_scheme' => 'shop.548380009.yottocode'], json_decode(file_get_contents($this->out.'/sign-in.json'), true));
+
+        // Our Google and Apple on a classic store.
+        $settings->forceFill([
+            'store_hosted_sign_in' => false, 'google_enabled' => true, 'apple_enabled' => true,
+            'google_ios_client_id' => '123456789012-ios1abc.apps.googleusercontent.com', 'google_android_client_id' => '123456789012-and1abc.apps.googleusercontent.com', 'google_web_client_id' => '123456789012-web1abc.apps.googleusercontent.com',
+            'apple_services_id' => 'com.acme.app.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0',
+        ]);
+        $settings->apple_private_key = 'key';
+        $settings->save();
+        [, $output] = $this->export();
+        $this->assertSame("{\n    \"google_ios_client_id\": \"123456789012-ios1abc.apps.googleusercontent.com\",\n    \"apple\": true\n}\n", file_get_contents($this->out.'/sign-in.json'));
+        $this->assertStringContainsString("Wrote {$this->out}/sign-in.json", $output);
+
+        // Apple only.
+        $settings->forceFill(['google_enabled' => false])->save();
+        $this->export();
+        $this->assertSame(['apple' => true], json_decode(file_get_contents($this->out.'/sign-in.json'), true));
+    }
+
     public static function analyticsCases(): array
     {
         return [
