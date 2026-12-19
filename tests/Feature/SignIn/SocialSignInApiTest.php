@@ -225,6 +225,16 @@ class SocialSignInApiTest extends CustomerApiTestCase
 
         $this->google($this->googleToken([], 'google-rotated'))->assertUnauthorized();
         $this->assertSame(2, $this->keyFetches);
+
+        // Unknown key ids don't fetch again within a minute.
+        $this->google($this->googleToken([], 'google-rotated-2'))->assertUnauthorized();
+        $this->assertSame(2, $this->keyFetches);
+
+        // The keys are the same for every client: one fetch serves them all.
+        $this->travel(61)->seconds();
+        $this->google($this->googleToken([], 'google-rotated-3'))->assertUnauthorized();
+        $this->assertSame(3, $this->keyFetches);
+        $this->assertTrue(cache()->has('sign-in:jwks:google'));
     }
 
     public function test_a_store_with_its_own_sign_in_never_takes_our_buttons(): void

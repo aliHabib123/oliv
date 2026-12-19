@@ -43,6 +43,9 @@ class SocialTokenVerifier
 
     private const JWKS_TTL = 3600;
 
+    /** An unknown key id fetches the keys again at most this often, so bad tokens can't hammer the provider. */
+    private const REFETCH_COOLDOWN = 60;
+
     /** Clock skew allowed on exp, iat and nbf, in seconds. */
     private const LEEWAY = 60;
 
@@ -53,7 +56,7 @@ class SocialTokenVerifier
      */
     public function verify(Tenant $tenant, SignInSettings $settings, string $provider, string $idToken, ?string $nonce, ?string $firstName = null, ?string $lastName = null): VerifiedEmail
     {
-        $claims = $this->claims($tenant, $provider, $idToken);
+        $claims = $this->claims($provider, $idToken);
 
         if (! in_array($claims['iss'] ?? null, self::PROVIDERS[$provider]['issuers'], true)) {
             throw new InvalidSocialTokenException('issuer');
@@ -99,25 +102,25 @@ class SocialTokenVerifier
     }
 
     /**
-     * The verified claims. A key id the cached key set doesn't know fetches it again once (the
-     * provider rotated its keys).
+     * The verified claims. A key id the cached key set doesn't know fetches it again (the provider
+     * rotated its keys), at most once a minute.
      *
      * @return array<string, mixed>
      */
-    private function claims(Tenant $tenant, string $provider, string $idToken): array
+    private function claims(string $provider, string $idToken): array
     {
         $previousLeeway = JWT::$leeway;
         JWT::$leeway = self::LEEWAY;
 
         try {
             try {
-                return (array) JWT::decode($idToken, JWK::parseKeySet($this->keys($tenant, $provider)));
+                return (array) JWT::decode($idToken, JWK::parseKeySet($this->keys($provider)));
             } catch (UnexpectedValueException $exception) {
-                if (! str_contains($exception->getMessage(), '"kid"')) {
+                if (! str_contains($exception->getMessage(), '"kid"') || ! Cache::add("sign-in:jwks:{$provider}:refetched", true, self::REFETCH_COOLDOWN)) {
                     throw $exception;
                 }
 
-                return (array) JWT::decode($idToken, JWK::parseKeySet($this->keys($tenant, $provider, fresh: true)));
+                return (array) JWT::decode($idToken, JWK::parseKeySet($this->keys($provider, fresh: true)));
             }
         } catch (UnavailableException $exception) {
             throw $exception;
@@ -129,13 +132,13 @@ class SocialTokenVerifier
     }
 
     /**
-     * The provider's public keys (no secret), cached per client like everything else.
+     * The provider's public keys: the same for every client (no client data), so one cache entry each.
      *
      * @return array{keys: list<array<string, mixed>>}
      */
-    private function keys(Tenant $tenant, string $provider, bool $fresh = false): array
+    private function keys(string $provider, bool $fresh = false): array
     {
-        $key = "sign-in:{$tenant->id}:jwks:{$provider}";
+        $key = "sign-in:jwks:{$provider}";
 
         if ($fresh) {
             Cache::forget($key);
