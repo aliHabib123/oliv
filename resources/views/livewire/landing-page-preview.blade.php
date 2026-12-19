@@ -4,12 +4,6 @@
     look live in the admin theme (.yc-preview / x-phone-frame / .yc-app-* / .yc-landing-*).
 --}}
 <div class="yc-preview yc-landing-preview">
-    <div class="yc-preview-toolbar">
-        <span class="yc-preview-caption">{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
-
-        @include('livewire.partials.preview-languages')
-    </div>
-
     @if ($preview)
         @if ($preview['font_url'])
             <link rel="stylesheet" href="{{ $preview['font_url'] }}">
@@ -21,12 +15,12 @@
                 data-preview-locale="{{ $preview['locale'] }}"
                 style="{{ $preview['style'] }}"
         >
-                <div class="yc-landing-appbar">
+                <div class="yc-landing-appbar" data-yc-part="page">
                     <span class="yc-app-title yc-landing-appbar-title">{{ $preview['title'] ?? '' }}</span>
                 </div>
 
                 @if ($preview['banner'])
-                    <section class="yc-app-section yc-landing-banner" data-landing-part="banner">
+                    <section class="yc-app-section yc-landing-banner" data-landing-part="banner" data-yc-part="banner">
                         <div class="yc-app-media yc-app-ratio-banner">
                             @if ($preview['banner']['image'])
                                 <img src="{{ $preview['banner']['image'] }}" alt="" loading="lazy">
@@ -53,7 +47,7 @@
                     @include('livewire.partials.preview-section', ['section' => $section, 'index' => $loop->index, 'preview' => $preview])
                 @endforeach
 
-                <section class="yc-app-section yc-landing-products" data-landing-part="products">
+                <section class="yc-app-section yc-landing-products" data-landing-part="products" data-yc-part="products">
                     @if ($preview['chips'] !== [])
                         <div class="yc-app-row yc-landing-chips">
                             @foreach ($preview['chips'] as $chip)
@@ -98,4 +92,11 @@
                 </section>
         </x-phone-frame>
     @endif
+
+    {{-- Card 8.5: the controls sit under the phone, so the phone starts at the top of its column. --}}
+    <div class="yc-preview-toolbar">
+        <span class="yc-preview-caption">{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
+
+        @include('livewire.partials.preview-languages')
+    </div>
 </div>

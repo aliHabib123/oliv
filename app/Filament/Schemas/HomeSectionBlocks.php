@@ -94,7 +94,10 @@ class HomeSectionBlocks
                 ->icon(self::ICONS[$allowed['type']] ?? 'heroicon-o-square-3-stack-3d')
                 ->maxItems($allowed['max'])
                 ->schema([
-                    Hidden::make('id')->default(fn (): string => self::newId()),
+                    Hidden::make('id')
+                        ->default(fn (): string => self::newId())
+                        // Card 8.5 linked editing: this section's fields and its part of the phone share the key.
+                        ->extraAttributes(fn (?string $state): array => filled($state) ? ['data-yc-part' => 'section-'.$state] : []),
                     Toggle::make('visible')
                         ->label("Show on {$where}")
                         ->helperText('Turn off to hide this section from shoppers without deleting it.')

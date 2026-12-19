@@ -15,15 +15,7 @@
     </header>
 
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
-        <div class="max-w-4xl mx-auto">
-
-            @include('onboarding.partials.steps', ['current' => 2])
-
-            <div class="text-center mb-6">
-                <h1 class="text-2xl font-bold text-gray-900">Make it yours</h1>
-                <p class="text-gray-500 mt-1" data-step-description>We pulled these from your store, so change anything you like. Your name, logo and colours show in the app's header, on its start screen and on every button; the icon and splash image are what shoppers see on their phone before the app opens.</p>
-            </div>
-
+        <div class="max-w-5xl mx-auto">
             @php
                 $initialLogo = $logoPath ? \App\Support\StoredImage::url($logoPath) : $suggestedLogoUrl;
             @endphp
@@ -34,6 +26,14 @@
                 @endif
 
                 <x-editor-layout label="Preview">
+                {{-- Card 8.5: steps and intro in the form column, so the phone starts at the top of its column. --}}
+                @include('onboarding.partials.steps', ['current' => 2, 'compact' => true])
+
+                <div class="text-center">
+                    <h1 class="text-2xl font-bold text-gray-900">Make it yours</h1>
+                    <p class="text-gray-500 mt-1" data-step-description>We pulled these from your store, so change anything you like. Your name, logo and colours show in the app's header, on its start screen and on every button; the icon and splash image are what shoppers see on their phone before the app opens.</p>
+                </div>
+
                     {{-- Form card --}}
                     <div class="bg-white rounded-2xl shadow-lg p-8">
                         {{-- App name --}}

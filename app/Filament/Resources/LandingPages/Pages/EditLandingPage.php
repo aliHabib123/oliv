@@ -204,6 +204,8 @@ class EditLandingPage extends Page
             // Card 8.5: the groups open one at a time, Page first.
             Section::make('Page')
                 ->collapsible()
+                // data-yc-part: linked editing with the phone (card 8.5).
+                ->extraAttributes(['data-yc-part' => 'page'])
                 ->schema([
                     LocalizedTextInput::make('title')
                         ->label('Title')
@@ -241,6 +243,7 @@ class EditLandingPage extends Page
 
             Section::make('Banner')
                 ->description('The image at the top of the page, with an optional title, text and button.')
+                ->extraAttributes(['data-yc-part' => 'banner'])
                 ->collapsible()
                 ->collapsed()
                 ->schema([
@@ -287,6 +290,7 @@ class EditLandingPage extends Page
 
             Section::make('Products')
                 ->description('The products listed under the sections. Shoppers can narrow them with a chip per category and brand.')
+                ->extraAttributes(['data-yc-part' => 'products'])
                 ->collapsible()
                 ->collapsed()
                 ->schema([
@@ -419,17 +423,8 @@ class EditLandingPage extends Page
                 ->color('gray')
                 ->submit('save')
                 ->keyBindings(['mod+s']),
-            Action::make('preview')
-                ->label('Preview')
-                ->icon('heroicon-o-device-phone-mobile')
-                ->color('gray')
-                ->slideOver()
-                ->modalWidth('md')
-                ->modalHeading('Preview')
-                ->modalDescription('What shoppers see with your current changes, saved or not.')
-                ->modalContent(fn () => view('filament.resources.landing-pages.preview-modal', ['content' => $this->previewContent]))
-                ->modalSubmitAction(false)
-                ->modalCancelActionLabel('Close'),
+            // Card 8.5: on small screens the phone opens in a sheet; on wider ones it is always beside the form.
+            EditorLayout::previewAction(),
             Action::make('publish')
                 ->label('Publish')
                 ->icon('heroicon-o-arrow-up-tray')

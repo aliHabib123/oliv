@@ -4,12 +4,6 @@
     the welcome layouts are .yc-welcome-*.
 --}}
 <div class="yc-preview">
-    <div class="yc-preview-toolbar">
-        <span class="yc-preview-caption">Preview of your draft</span>
-
-        @include('livewire.partials.preview-languages')
-    </div>
-
     @if ($preview)
         @if ($preview['font_url'])
             <link rel="stylesheet" href="{{ $preview['font_url'] }}">
@@ -31,7 +25,7 @@
                     @case('single_hero')
                         @php($screen = $preview['screens'][0] ?? null)
                         @if ($screen)
-                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']])>
+                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-yc-part="slide-0">
                                 <div class="yc-welcome-body">
                                     <div class="yc-app-media yc-app-ratio-welcome">
                                         @if ($screen['image'])
@@ -51,7 +45,7 @@
                     @case('carousel')
                         @php($screen = $preview['screens'][$slide] ?? $preview['screens'][0] ?? null)
                         @if ($screen)
-                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-slide="{{ $slide + 1 }}">
+                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-slide="{{ $slide + 1 }}" data-yc-part="slide-{{ $slide }}">
                                 <div class="yc-welcome-body">
                                     <div class="yc-app-media yc-app-ratio-welcome">
                                         @if ($screen['image'])
@@ -79,7 +73,7 @@
                     @case('benefits')
                         @php($screen = $preview['screens'][0] ?? null)
                         @if ($screen)
-                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']])>
+                            <div @class(['yc-welcome-screen', 'yc-app-section-muted' => ! $preview['enabled']]) data-yc-part="slide-0">
                                 <div class="yc-welcome-body">
                                     @if ($screen['image'])
                                         <div class="yc-app-media yc-app-ratio-welcome yc-welcome-banner">
@@ -114,4 +108,11 @@
                 @endswitch
         </x-phone-frame>
     @endif
+
+    {{-- Card 8.5: the controls sit under the phone, so the phone starts at the top of its column. --}}
+    <div class="yc-preview-toolbar">
+        <span class="yc-preview-caption">Preview of your draft</span>
+
+        @include('livewire.partials.preview-languages')
+    </div>
 </div>

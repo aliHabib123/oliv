@@ -513,7 +513,8 @@ class WelcomeScreens extends Page
         $follow = "window.Livewire.dispatch('".WelcomeScreensPreview::SLIDE_EVENT."', { slide: {$index} })";
 
         return Section::make($heading)
-            ->extraAttributes(['x-on:focusin' => $follow, 'x-on:click' => $follow, 'data-welcome-slide' => $index])
+            // data-yc-part: linked editing with the phone (card 8.5).
+            ->extraAttributes(['x-on:focusin' => $follow, 'x-on:click' => $follow, 'data-welcome-slide' => $index, 'data-yc-part' => "slide-{$index}"])
             ->key("screen-{$index}")
             // Card 8.5: one slide open at a time, the first to start with.
             ->collapsible()
@@ -589,6 +590,7 @@ class WelcomeScreens extends Page
                 ->color('gray')
                 ->submit('save')
                 ->keyBindings(['mod+s']),
+            EditorLayout::previewAction(),
             Action::make('publish')
                 ->label('Publish')
                 ->icon('heroicon-o-arrow-up-tray')

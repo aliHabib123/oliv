@@ -2,12 +2,20 @@
  * The shared editor layout (resources/views/components/editor-layout.blade.php), card 8.5.
  *
  * 1. Fit the phone: the preview column sticks under the top bar, and the phone is scaled so the
- *    whole device is always visible: --yc-editor-top and --yc-editor-phone-scale on <html>
- *    (outside every Livewire component, so a re-render never drops them). Recomputed on resize,
- *    when the preview column changes size and after each Livewire update.
+ *    whole device is always visible. Variables on <html> (outside every Livewire component, so a
+ *    re-render never drops them): --yc-editor-top, --yc-editor-phone-scale, and for a layout that is
+ *    the page's main content ([data-yc-editor-lift]) --yc-editor-lift and --yc-editor-form-w, which
+ *    move the preview column up level with the page title and narrow the title to the form column.
+ *    Recomputed on resize, when the preview column changes size and after each Livewire update.
  * 2. One group open at a time: in the form column ([data-yc-accordion]), opening a collapsible
  *    section, builder item or repeater item closes its siblings; an item just added opens and
  *    closes the others.
+ * 3. Linked editing: a form group and the part of the phone it changes share data-yc-part="key".
+ *    Focusing a field outlines its part of the phone (and scrolls the phone to it); clicking a part
+ *    of the phone opens its group in the form and scrolls to it.
+ * 4. Small screens (below 1024px): the preview is a sheet. [data-yc-editor-open] (or
+ *    ycEditorLayout.open(button)) opens it; the Close button, Esc or a click on the backdrop closes
+ *    it and focus goes back to the button that opened it.
  *
  * Plain script, no build step: the portal loads it with a head hook (AdminPanelProvider) and the
  * sign-up pages through partials/yottocode-head.
@@ -22,10 +30,17 @@
     // The device in CSS px at scale 1 (phone-frame.css: 393 x 852 screen, 12 px bezel).
     var DEVICE_W = 417;
     var DEVICE_H = 876;
+    var STATUS_BAR = 54;
     var GAP = 16;
     var MIN_SCALE = 0.4;
+    var SHEET_OPEN = 'yc-editor-sheet-open';
 
     var root = document.documentElement;
+    var narrow = window.matchMedia('(max-width: 1023.98px)');
+
+    function column() {
+        return document.querySelector('[data-yc-editor-preview]');
+    }
 
     function stickyTop() {
         var bar = document.querySelector('.fi-topbar-ctn');
@@ -39,45 +54,84 @@
         return (position === 'sticky' || position === 'fixed' ? bar.getBoundingClientRect().height : 0) + GAP;
     }
 
-    // Horizontal padding and borders between the phone and the preview column.
-    function horizontalChrome(box, column) {
+    // Horizontal padding and borders between the phone and the edge of the preview column.
+    function horizontalChrome(box, col) {
         var total = 0;
 
-        for (var el = box.parentElement; el && el !== column; el = el.parentElement) {
+        for (var el = box.parentElement; el; el = el.parentElement) {
             var style = getComputedStyle(el);
             total += parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
                 + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+
+            if (el === col) {
+                break;
+            }
         }
 
         return total;
     }
 
+    function setVar(name, value) {
+        if (root.style.getPropertyValue(name) !== value) {
+            root.style.setProperty(name, value);
+        }
+    }
+
+    // ---------- 1. Fit ----------
+
     function fit() {
-        var column = document.querySelector('[data-yc-editor-preview]');
+        var col = column();
         var top = stickyTop();
 
-        root.style.setProperty('--yc-editor-top', top + 'px');
+        setVar('--yc-editor-top', top + 'px');
 
-        if (!column) {
+        if (!col) {
             return;
         }
 
-        var box = column.querySelector('.yc-phone-box');
+        var editor = col.closest('[data-yc-editor]') || col;
+        var inner = col.querySelector('.yc-editor-preview-inner') || col;
+        var box = col.querySelector('.yc-phone-box');
+        var lift = 0;
+
+        // Level with the page title: the title narrows to the form column, the preview column moves up.
+        if (editor.hasAttribute('data-yc-editor-lift') && !narrow.matches) {
+            var form = editor.querySelector('.yc-editor-form');
+            var header = editor.closest('.fi-page-header-main-ctn');
+            header = header ? header.querySelector(':scope > .fi-header') : null;
+
+            if (form) {
+                setVar('--yc-editor-form-w', Math.round(form.getBoundingClientRect().width) + 'px');
+            }
+
+            if (header) {
+                lift = Math.max(0, Math.round(editor.getBoundingClientRect().top - header.getBoundingClientRect().top));
+            }
+        }
+
+        setVar('--yc-editor-lift', lift + 'px');
 
         if (!box) {
             return;
         }
 
-        // Everything in the column that isn't the phone (toolbar, "Preview at", card padding).
-        var chrome = column.getBoundingClientRect().height - box.getBoundingClientRect().height;
-        // Fit where the column starts before the page is scrolled (under the page title), so the phone is
-        // whole on arrival as well as once it sticks under the top bar. A layout that starts low on a long
-        // page (below half the window) fits the stuck position instead.
-        var editor = column.closest('[data-yc-editor]') || column;
-        var start = editor.getBoundingClientRect().top + window.scrollY;
-        var from = start < window.innerHeight / 2 ? Math.max(top, start) : top;
-        var height = window.innerHeight - from - GAP - chrome;
-        var width = column.clientWidth - horizontalChrome(box, column);
+        // Everything in the column that isn't the phone (the row under it, a label).
+        var chrome = inner.getBoundingClientRect().height - box.getBoundingClientRect().height;
+        var height;
+
+        if (narrow.matches) {
+            // The sheet: the whole window, less its padding.
+            height = window.innerHeight - 2 * GAP - chrome;
+        } else {
+            // Fit where the column starts before the page is scrolled, so the phone is whole on arrival
+            // as well as once it sticks under the top bar. A layout that starts low on a long page
+            // (below half the window) fits the stuck position instead.
+            var start = editor.getBoundingClientRect().top + window.scrollY - lift;
+            var from = start < window.innerHeight / 2 ? Math.max(top, start) : top;
+            height = window.innerHeight - from - GAP - chrome;
+        }
+
+        var width = col.clientWidth - horizontalChrome(box, col);
         var scale = Math.max(MIN_SCALE, Math.min(1, height / DEVICE_H, width / DEVICE_W));
         var current = parseFloat(root.style.getPropertyValue('--yc-editor-phone-scale')) || 0;
 
@@ -108,15 +162,15 @@
             return;
         }
 
-        document.querySelectorAll('[data-yc-editor-preview]').forEach(function (column) {
-            if (!observed.has(column)) {
-                observed.add(column);
-                resizeObserver.observe(column);
+        document.querySelectorAll('[data-yc-editor-preview], [data-yc-editor-preview] .yc-editor-preview-inner, [data-yc-editor] > .yc-editor-form').forEach(function (el) {
+            if (!observed.has(el)) {
+                observed.add(el);
+                resizeObserver.observe(el);
             }
         });
     }
 
-    // ---------- One group open at a time ----------
+    // ---------- 2. One group open at a time ----------
 
     var ITEM = '.fi-section.fi-collapsible, .fi-fo-builder-item, .fi-fo-repeater-item';
     var seen = new WeakSet();
@@ -153,12 +207,240 @@
         });
     }
 
+    function openItem(item) {
+        var data = alpineData(item);
+
+        if (data) {
+            data.isCollapsed = false;
+        }
+
+        closeSiblings(item);
+    }
+
     function markSeen(scope) {
         scope.querySelectorAll('[data-yc-accordion] :is(' + ITEM + ')').forEach(function (item) {
             seen.add(item);
         });
     }
 
+    // ---------- 3. Linked editing ----------
+
+    var highlightStyle = document.createElement('style');
+    highlightStyle.setAttribute('data-yc-editor-highlight', '');
+    var highlighted = null;
+
+    function escapeKey(key) {
+        return window.CSS && CSS.escape ? CSS.escape(key) : key.replace(/["\\]/g, '\\$&');
+    }
+
+    // The key of the group a form element is in: the nearest marked ancestor, or the marker inside the
+    // nearest collapsible item (a builder item carries its key on a hidden field).
+    function partOf(el) {
+        for (var node = el; node && !node.matches('[data-yc-accordion]'); node = node.parentElement) {
+            if (node.hasAttribute('data-yc-part')) {
+                return node.getAttribute('data-yc-part');
+            }
+
+            if (node.matches(ITEM)) {
+                var markers = node.querySelectorAll('[data-yc-part]');
+
+                for (var i = 0; i < markers.length; i++) {
+                    if (markers[i].closest(ITEM) === node) {
+                        return markers[i].getAttribute('data-yc-part');
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    function phonePart(key) {
+        var col = column();
+
+        return col ? col.querySelector('[data-yc-part="' + escapeKey(key) + '"]') : null;
+    }
+
+    function highlight(key) {
+        if (key === highlighted) {
+            return;
+        }
+
+        highlighted = key;
+        highlightStyle.textContent = key
+            ? '[data-yc-editor-preview] [data-yc-part="' + escapeKey(key) + '"] { outline-color: var(--yc-blue-strong, #2aabee); }'
+            : '';
+
+        if (!highlightStyle.isConnected) {
+            document.head.appendChild(highlightStyle);
+        }
+
+        var part = key ? phonePart(key) : null;
+        var screen = part ? part.closest('.yc-phone-screen') : null;
+
+        if (!screen) {
+            return;
+        }
+
+        // Scroll the phone (not the page) so the part shows under the status bar.
+        var scale = screen.getBoundingClientRect().width / screen.offsetWidth || 1;
+        var offset = (part.getBoundingClientRect().top - screen.getBoundingClientRect().top) / scale;
+        var bottom = offset + part.getBoundingClientRect().height / scale;
+
+        if (offset < STATUS_BAR || bottom > screen.clientHeight) {
+            screen.scrollTo({ top: Math.max(0, screen.scrollTop + offset - STATUS_BAR - 8), behavior: 'smooth' });
+        }
+    }
+
+    // The form group for a key: the marked element, then the collapsible item it is or holds.
+    function formItem(key) {
+        var form = document.querySelector('[data-yc-editor] .yc-editor-form');
+        var marker = form ? form.querySelector('[data-yc-part="' + escapeKey(key) + '"]') : null;
+
+        if (!marker) {
+            return null;
+        }
+
+        return marker.matches(ITEM) ? marker : (marker.querySelector(ITEM) || marker.closest(ITEM) || marker);
+    }
+
+    function openPart(key) {
+        var target = formItem(key);
+
+        if (!target) {
+            return;
+        }
+
+        // Open the group and every group around it, one open per list.
+        for (var item = target.matches(ITEM) ? target : target.closest(ITEM); item; item = item.parentElement ? item.parentElement.closest(ITEM) : null) {
+            openItem(item);
+        }
+
+        highlight(key);
+
+        window.setTimeout(function () {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+    }
+
+    document.addEventListener('focusin', function (event) {
+        var form = event.target instanceof Element ? event.target.closest('[data-yc-editor] .yc-editor-form') : null;
+
+        if (form) {
+            highlight(partOf(event.target));
+        }
+    });
+
+    // ---------- 4. Preview sheet on small screens ----------
+
+    var opener = null;
+
+    function sheetOpen() {
+        return root.classList.contains(SHEET_OPEN);
+    }
+
+    function open(button) {
+        var col = column();
+
+        if (!col) {
+            return;
+        }
+
+        opener = button || document.activeElement;
+        root.classList.add(SHEET_OPEN);
+        col.setAttribute('role', 'dialog');
+        col.setAttribute('aria-modal', 'true');
+        queueFit();
+
+        var close = col.querySelector('[data-yc-editor-close]');
+
+        if (close) {
+            window.setTimeout(function () {
+                close.focus();
+            }, 20);
+        }
+    }
+
+    function close() {
+        var col = column();
+
+        root.classList.remove(SHEET_OPEN);
+
+        if (col) {
+            col.removeAttribute('role');
+            col.removeAttribute('aria-modal');
+        }
+
+        if (opener && opener.isConnected) {
+            opener.focus();
+        }
+
+        opener = null;
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && sheetOpen()) {
+            event.preventDefault();
+            close();
+        }
+    });
+
+    // Leaving the small-screen layout closes the sheet.
+    if (narrow.addEventListener) {
+        narrow.addEventListener('change', function () {
+            if (!narrow.matches && sheetOpen()) {
+                close();
+            }
+
+            queueFit();
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        var target = event.target instanceof Element ? event.target : null;
+
+        if (!target) {
+            return;
+        }
+
+        if (target.closest('[data-yc-editor-open]')) {
+            open(target.closest('[data-yc-editor-open]'));
+
+            return;
+        }
+
+        if (target.closest('[data-yc-editor-close]')) {
+            close();
+
+            return;
+        }
+
+        var col = target.closest('[data-yc-editor-preview]');
+
+        if (!col) {
+            return;
+        }
+
+        // The sheet's backdrop: around the phone, not on it.
+        if (sheetOpen() && (target === col || target.classList.contains('yc-editor-preview-inner'))) {
+            close();
+
+            return;
+        }
+
+        // A part of the phone: open its fields (the phone's own buttons, like Next, keep their job).
+        var part = target.closest('[data-yc-part]');
+
+        if (part && !target.closest('button, a, input, select, textarea, .yc-phone-inert')) {
+            if (sheetOpen()) {
+                close();
+            }
+
+            openPart(part.getAttribute('data-yc-part'));
+        }
+    });
+
+    // One group open at a time (capture: builder headers stop the click from bubbling).
     document.addEventListener('click', function (event) {
         var item = event.target instanceof Element ? event.target.closest(ITEM) : null;
 
@@ -201,13 +483,7 @@
         added.forEach(function (item) {
             seen.add(item);
             window.setTimeout(function () {
-                var data = alpineData(item);
-
-                if (data) {
-                    data.isCollapsed = false;
-                }
-
-                closeSiblings(item);
+                openItem(item);
             }, 50);
         });
 
@@ -225,7 +501,7 @@
     window.addEventListener('resize', queueFit);
     document.addEventListener('livewire:navigated', queueFit);
     window.addEventListener('load', queueFit);
-    // Web fonts change the toolbar height.
+    // Web fonts change the height of the rows around the phone.
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(queueFit);
     }
@@ -236,5 +512,5 @@
         start();
     }
 
-    window.ycEditorLayout = { fit: fit };
+    window.ycEditorLayout = { fit: fit, open: open, close: close, highlight: highlight, openPart: openPart };
 })();

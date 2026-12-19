@@ -7,6 +7,7 @@
 <section
     wire:key="preview-{{ $section['id'] ?? $index }}"
     data-section-type="{{ $section['type'] }}"
+    @if ($section['id'] ?? null) data-yc-part="section-{{ $section['id'] }}" @endif
     @class([
         'yc-app-section',
         'yc-app-' . str_replace('_', '-', $section['type']),

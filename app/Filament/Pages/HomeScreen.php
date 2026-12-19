@@ -432,12 +432,19 @@ class HomeScreen extends Page
     {
         return $schema
             ->components([
+                // A category without a tab yet: the tab bar and its setup panel, no editor.
                 ViewComponent::make('filament.pages.home-screen.tabs')
+                    ->key('home-tabs-alone')
+                    ->visible(fn (): bool => ! $this->editorShown())
                     ->viewData(fn (): array => $this->tabsViewData()),
 
                 // Card 8.5: the shared editor layout, the section list on the left and the phone on the right.
                 EditorLayout::make(
                     form: [
+                        // Card 8.5: the tabs sit in the form column, so the phone starts level with the title.
+                        ViewComponent::make('filament.pages.home-screen.tabs')
+                            ->key('home-tabs')
+                            ->viewData(fn (): array => $this->tabsViewData()),
                         ViewComponent::make('filament.pages.home-screen.editor-intro')
                             ->viewData(fn (): array => [
                                 'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
@@ -452,8 +459,14 @@ class HomeScreen extends Page
                             ->data(fn (): array => ['sections' => $this->previewSections]),
                     ],
                 )
-                    ->visible(fn (): bool => $this->activeTab === null || $this->selectedTabId !== null),
+                    ->visible(fn (): bool => $this->editorShown()),
             ]);
+    }
+
+    /** The editor shows for the default tab and for a category tab that is set up. */
+    private function editorShown(): bool
+    {
+        return $this->activeTab === null || $this->selectedTabId !== null;
     }
 
     public function getFormContentComponent(): Component
@@ -476,6 +489,7 @@ class HomeScreen extends Page
     {
         return [
             $this->getSaveFormAction(),
+            EditorLayout::previewAction(),
             Action::make('publish')
                 ->label('Publish')
                 ->icon('heroicon-o-arrow-up-tray')

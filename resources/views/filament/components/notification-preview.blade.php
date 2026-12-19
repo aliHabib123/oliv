@@ -30,8 +30,8 @@
         }
     </style>
 
-    <x-filament::section>
-        <div class="yc-preview">
+    {{-- Card 8.5: no card around the phone, so it gets the whole preview column. --}}
+    <div class="yc-preview">
             <x-phone-frame :plain="true">
                     <div class="notification-scroll" :style="isUpdating ? 'opacity: 0.6' : ''">
                         @php
@@ -76,7 +76,7 @@
                         {{-- Notification Container --}}
                         <div style="display: flex; flex-direction: column; min-height: 100%; {{ $containerStyle }}">
                             {{-- Notification Card --}}
-                            <div style="background: {{ $bgColor }}; padding: 1.5rem; {{ $notificationStyle }} box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
+                            <div data-yc-part="message" style="background: {{ $bgColor }}; padding: 1.5rem; {{ $notificationStyle }} box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
                                 {{-- Close Button --}}
                                 <div style="display: flex; justify-content: flex-end; margin-bottom: 0.5rem;">
                                     <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center;">
@@ -129,6 +129,5 @@
                         </div>
                     </div>
             </x-phone-frame>
-        </div>
-    </x-filament::section>
+    </div>
 </div>

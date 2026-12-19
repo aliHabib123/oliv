@@ -10,8 +10,8 @@
     <link rel="stylesheet" href="{{ $screen['font_url'] }}">
 @endif
 <div class="yc-wizard-preview">
-    <p class="yc-wizard-preview-label">{{ $label }}</p>
     <x-phone-frame size="sm" :inert="true" data-wizard-preview="{{ $kind }}" :data-live="json_encode($screen['live'])" dir="{{ $screen['dir'] }}" style="{{ $screen['style'] }}">
         {{ $slot }}
     </x-phone-frame>
+    <p class="yc-wizard-preview-label">{{ $label }}</p>
 </div>

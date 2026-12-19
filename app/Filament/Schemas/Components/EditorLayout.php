@@ -3,6 +3,7 @@
 namespace App\Filament\Schemas\Components;
 
 use Closure;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Builder;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
@@ -25,6 +26,8 @@ class EditorLayout extends Component
     protected string $view = 'filament.schemas.editor-layout';
 
     protected string|Closure $previewLabel = 'Preview';
+
+    protected bool|Closure $lift = true;
 
     /**
      * @param  array<Component>  $form
@@ -58,6 +61,34 @@ class EditorLayout extends Component
     public function getPreviewLabel(): string
     {
         return (string) $this->evaluate($this->previewLabel);
+    }
+
+    /** The layout is the page's main content: the preview column starts level with the page title. */
+    public function lift(bool|Closure $condition = true): static
+    {
+        $this->lift = $condition;
+
+        return $this;
+    }
+
+    public function isLifted(): bool
+    {
+        return (bool) $this->evaluate($this->lift);
+    }
+
+    /**
+     * The Preview button for a page's Save bar: on screens below 1024px it opens the phone in a
+     * sheet (public/js/editor-layout.js); on wider screens the phone is always beside the form,
+     * so the button is hidden.
+     */
+    public static function previewAction(): Action
+    {
+        return Action::make('openPreview')
+            ->label('Preview')
+            ->icon('heroicon-o-device-phone-mobile')
+            ->color('gray')
+            ->alpineClickHandler('window.ycEditorLayout && window.ycEditorLayout.open($el)')
+            ->extraAttributes(['class' => 'yc-editor-preview-action', 'aria-haspopup' => 'dialog']);
     }
 
     /**

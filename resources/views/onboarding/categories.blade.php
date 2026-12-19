@@ -15,34 +15,34 @@
     </header>
 
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
-        <div class="max-w-4xl mx-auto">
-
-            @include('onboarding.partials.steps', ['current' => 3])
-
-            <div class="text-center mb-6">
-                <div class="inline-flex items-center gap-2">
-                    <h1 class="text-2xl font-bold text-gray-900">Choose your categories</h1>
-                    <x-info-tip id="categories-help" label="About categories">
-                        Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles. Pick at least one. They show in the order of this list, so use the arrows to move them. Later, change them in the portal under Settings &rsaquo; Store details.
-                    </x-info-tip>
-                </div>
-                <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show in your app in the order of this list. Later, you change them in the portal under Store details.</p>
-            </div>
-
-            @if ($loadError)
-                <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                    {{ $loadError }}
-                </div>
-            @endif
-
-            @error('selected_ids')
-                <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</div>
-            @enderror
-
+        <div class="max-w-5xl mx-auto">
             <form method="POST" action="{{ $saveUrl }}" data-wizard-form>
                 @csrf
 
                 <x-editor-layout label="Preview">
+                {{-- Card 8.5: steps and intro in the form column, so the phone starts at the top of its column. --}}
+                @include('onboarding.partials.steps', ['current' => 3, 'compact' => true])
+
+                <div class="text-center">
+                    <div class="inline-flex items-center gap-2">
+                        <h1 class="text-2xl font-bold text-gray-900">Choose your categories</h1>
+                        <x-info-tip id="categories-help" label="About categories">
+                            Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles. Pick at least one. They show in the order of this list, so use the arrows to move them. Later, change them in the portal under Settings &rsaquo; Store details.
+                        </x-info-tip>
+                    </div>
+                    <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show in your app in the order of this list. Later, you change them in the portal under Store details.</p>
+                </div>
+
+                @if ($loadError)
+                    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        {{ $loadError }}
+                    </div>
+                @endif
+
+                @error('selected_ids')
+                    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</div>
+                @enderror
+
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
                     @if (empty($collections))
                         <div class="text-center py-10">

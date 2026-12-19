@@ -106,6 +106,8 @@ class Notifications extends Page implements HasForms
             EditorLayout::make(
                 form: [
                     Section::make()
+                        // data-yc-part: linked editing with the phone (card 8.5).
+                        ->extraAttributes(['data-yc-part' => 'message'])
                         ->schema([
                             Forms\Components\Placeholder::make('message_type_selector')
                                 ->content(fn () => view('filament.components.message-type-selector'))

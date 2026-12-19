@@ -4,32 +4,6 @@
     as CSS custom properties on the screen element only.
 --}}
 <div class="yc-preview">
-    <div class="yc-preview-toolbar">
-        <span class="yc-preview-caption">{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
-
-        @include('livewire.partials.preview-languages')
-    </div>
-
-    @if ($followsEditor)
-        <div class="yc-preview-at">
-            <label class="yc-preview-at-label" for="yc-preview-at">Preview at</label>
-            <input
-                id="yc-preview-at"
-                type="datetime-local"
-                class="yc-preview-at-input"
-                wire:model.live.debounce.400ms="previewAt"
-                aria-describedby="yc-preview-at-hint"
-            >
-            @if ($previewingLater)
-                <button type="button" class="yc-preview-at-now" wire:click="previewNow">Back to now</button>
-            @endif
-            <p class="yc-preview-at-hint" id="yc-preview-at-hint">
-                {{ $previewingLater ? 'Showing what shoppers see on '.$previewAtLabel.'.' : 'Showing what shoppers see now.' }}
-                Times in {{ $timezoneLabel }}.
-            </p>
-        </div>
-    @endif
-
     @if ($preview)
         @if ($preview['font_url'])
             <link rel="stylesheet" href="{{ $preview['font_url'] }}">
@@ -48,4 +22,31 @@
                 @endforelse
         </x-phone-frame>
     @endif
+
+    {{-- Card 8.5: the controls sit under the phone, so the phone starts at the top of its column. --}}
+    <div class="yc-preview-toolbar">
+        <span @class(['yc-preview-caption', 'yc-sr-only' => $followsEditor])>{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
+
+        @include('livewire.partials.preview-languages')
+
+        @if ($followsEditor)
+            <div class="yc-preview-at" title="{{ $previewingLater ? 'Showing what shoppers see on '.$previewAtLabel.'.' : 'Showing what shoppers see now.' }} Times in {{ $timezoneLabel }}.">
+                <label class="yc-preview-at-label" for="yc-preview-at">Preview at</label>
+                <input
+                    id="yc-preview-at"
+                    type="datetime-local"
+                    class="yc-preview-at-input"
+                    wire:model.live.debounce.400ms="previewAt"
+                    aria-describedby="yc-preview-at-hint"
+                >
+                @if ($previewingLater)
+                    <button type="button" class="yc-preview-at-now" wire:click="previewNow">Back to now</button>
+                @endif
+                <p class="yc-preview-at-hint yc-sr-only" id="yc-preview-at-hint">
+                    {{ $previewingLater ? 'Showing what shoppers see on '.$previewAtLabel.'.' : 'Showing what shoppers see now.' }}
+                    Times in {{ $timezoneLabel }}.
+                </p>
+            </div>
+        @endif
+    </div>
 </div>

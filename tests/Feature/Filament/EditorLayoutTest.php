@@ -153,17 +153,41 @@ class EditorLayoutTest extends TestCase
         $html = Blade::render('<x-editor-layout label="Your app" data-x="1"><p>Form</p><x-slot:preview><x-phone-frame>Phone</x-phone-frame></x-slot:preview></x-editor-layout>');
 
         $this->assertStringContainsString('class="yc-editor" data-x="1" data-yc-editor', $html);
-        $this->assertMatchesRegularExpression('/class="yc-editor-form" data-yc-accordion>\s*<p>Form<\/p>/', $html);
-        $this->assertMatchesRegularExpression('/<aside class="yc-editor-preview" data-yc-editor-preview aria-label="Your app">\s*<div class="yc-phone-wrap/', $html);
+        $this->assertStringNotContainsString('data-yc-editor-lift', $html, 'only a page\'s main layout moves up to the title');
+        $this->assertMatchesRegularExpression('/class="yc-editor-form" data-yc-accordion>\s*<button type="button" class="yc-editor-toggle" data-yc-editor-open aria-haspopup="dialog">.*?Preview\s*<\/button>\s*<p>Form<\/p>/s', $html);
+        $this->assertMatchesRegularExpression('/<aside class="yc-editor-preview" data-yc-editor-preview aria-label="Your app">\s*<div class="yc-editor-preview-inner">\s*<div class="yc-phone-wrap/', $html);
         $this->assertLessThan(strpos($html, 'yc-editor-preview'), strpos($html, 'yc-editor-form'));
+
+        // The sheet's title and Close button (small screens) come after the phone, shown above it with CSS.
+        $this->assertGreaterThan(strpos($html, 'class="yc-phone-box"'), strpos($html, 'class="yc-editor-sheet-bar"'));
+        $this->assertMatchesRegularExpression('/<span class="yc-editor-sheet-title">Your app<\/span>\s*<button type="button" class="yc-editor-sheet-close" data-yc-editor-close>Close<\/button>/', $html);
+        $this->assertNothingBeforeThePhone($html);
+
+        $lifted = Blade::render('<x-editor-layout :lift="true"><x-slot:preview><x-phone-frame>Phone</x-phone-frame></x-slot:preview></x-editor-layout>');
+        $this->assertStringContainsString('data-yc-editor data-yc-editor-lift', $lifted);
     }
 
     public function test_the_layout_css_keeps_the_preview_sticky_beside_a_narrow_form(): void
     {
         $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+        $wide = substr($css, strpos($css, '@media (min-width: 1024px)'));
+        $small = substr($css, strpos($css, '@media (max-width: 1023.98px)'));
 
-        $this->assertStringContainsString('grid-template-columns: minmax(20rem, 32rem) minmax(0, 1fr);', $css);
-        $this->assertMatchesRegularExpression('/\.yc-editor-preview \{\s*position: sticky;\s*top: var\(--yc-editor-top, 1rem\);/', $css);
+        $this->assertStringContainsString('grid-template-columns: minmax(18rem, 32rem) minmax(20rem, 1fr);', $wide);
+        $this->assertMatchesRegularExpression('/\.yc-editor-preview \{\s*position: sticky;\s*top: var\(--yc-editor-top, 1rem\);/', $wide);
+
+        // Level with the page title: the preview column moves up, the title narrows to the form column.
+        $this->assertMatchesRegularExpression('/\.yc-editor\[data-yc-editor-lift\] > \.yc-editor-preview \{\s*margin-top: calc\(-1 \* var\(--yc-editor-lift, 0px\)\);/', $wide);
+        $this->assertMatchesRegularExpression('/\.fi-page-header-main-ctn:has\(\.yc-editor\[data-yc-editor-lift\]\) > \.fi-header \{\s*max-width: var\(--yc-editor-form-w, 32rem\);/', $wide);
+
+        // Small screens: the preview is a hidden sheet over the page until opened.
+        $this->assertMatchesRegularExpression('/\.yc-editor-preview \{\s*position: fixed;\s*inset: 0;/', $small);
+        $this->assertMatchesRegularExpression('/\.yc-editor-sheet-open \.yc-editor-preview \{\s*visibility: visible;/', $small);
+        $this->assertMatchesRegularExpression('/\.yc-editor-sheet-bar \{\s*display: flex;\s*order: -1;/', $small);
+
+        // The bar's Preview button only shows on small screens.
+        $theme = (string) file_get_contents(resource_path('css/filament/admin/theme.css'));
+        $this->assertMatchesRegularExpression('/@media \(min-width: 1024px\) \{\s*\.fi-btn\.yc-editor-preview-action \{\s*display: none;/', $theme);
     }
 
     /**
@@ -187,8 +211,12 @@ class EditorLayoutTest extends TestCase
         $html = $this->get(str_replace('{page}', (string) $this->page->id, $url))->assertOk()->getContent();
 
         $this->assertSharedLayout($html);
+        $this->assertStringContainsString('data-yc-editor data-yc-editor-lift', $html, 'the phone starts level with the page title');
 
         $bar = strpos($html, 'yc-editor-bar');
+        $preview = strpos($html, 'yc-editor-preview-action');
+        $this->assertNotFalse($preview, 'Preview button for small screens');
+        $this->assertGreaterThan($bar, $preview, 'in the Save bar');
         $this->assertNotFalse($bar, 'Save / Publish bar');
         $this->assertLessThan(strpos($html, $formPart), $bar, 'the bar sits at the top of the form');
         $this->assertGreaterThan(strpos($html, 'yc-editor-form'), $bar, 'the bar is in the form column');
@@ -296,6 +324,76 @@ class EditorLayoutTest extends TestCase
         return array_column(array_map(fn (array $m): array => [$m[2], $m[1]], $matches), 1, 0);
     }
 
+    // ---------- Linked editing: form groups and phone parts share data-yc-part ----------
+
+    public function test_form_groups_and_phone_parts_share_their_keys(): void
+    {
+        $this->signIn();
+
+        $home = $this->get('/admin/home-screen')->assertOk()->getContent();
+        $this->assertSame(['section-sec_one', 'section-sec_two'], $this->parts($home, 'form'));
+        $this->assertSame(['section-sec_one', 'section-sec_two'], $this->parts($home, 'phone'));
+
+        $welcome = $this->get('/admin/welcome-screens')->assertOk()->getContent();
+        $this->assertSame(['slide-0', 'slide-1', 'slide-2'], $this->parts($welcome, 'form'));
+        $this->assertSame(['slide-0'], $this->parts($welcome, 'phone'), 'the slide being shown');
+
+        $landing = $this->get("/admin/landing-pages/{$this->page->id}/edit")->assertOk()->getContent();
+        $this->assertSame(['page', 'banner', 'products'], $this->parts($landing, 'form'));
+        $this->assertSame(['page', 'products'], $this->parts($landing, 'phone'), 'no banner on this page yet');
+
+        $messages = $this->get('/admin/notifications')->assertOk()->getContent();
+        $this->assertSame(['message'], $this->parts($messages, 'form'));
+        $this->assertSame(['message'], $this->parts($messages, 'phone'));
+    }
+
+    public function test_a_new_section_gets_its_key_on_both_sides(): void
+    {
+        $this->signIn();
+
+        $page = Livewire::test(HomeScreen::class);
+        $first = array_keys($page->get('data.sections'))[0];
+        $page->set("data.sections.{$first}.data.id", 'sec_new');
+
+        $this->assertStringContainsString('data-yc-part="section-sec_new"', $page->html());
+    }
+
+    public function test_the_script_wires_linked_editing_and_the_sheet(): void
+    {
+        $js = (string) file_get_contents(public_path('js/editor-layout.js'));
+
+        foreach ([
+            "addEventListener('focusin'",          // focusing a field outlines its part of the phone
+            '[data-yc-editor-preview] [data-yc-part="',
+            'openPart(part.getAttribute(\'data-yc-part\'))', // clicking a part opens its fields
+            'scrollIntoView',
+            "event.key === 'Escape'",              // the sheet closes with Esc,
+            '[data-yc-editor-close]',              // its Close button
+            'target === col',                      // or the backdrop,
+            'opener.focus()',                      // and focus goes back to the button
+            "col.setAttribute('role', 'dialog')",
+            '--yc-editor-lift',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $js, $needle);
+        }
+    }
+
+    /**
+     * The data-yc-part keys on one side of the layout, in page order.
+     *
+     * @return list<string>
+     */
+    private function parts(string $html, string $side): array
+    {
+        $form = strpos($html, 'class="yc-editor-form"');
+        $phone = strpos($html, 'data-yc-editor-preview');
+        $chunk = $side === 'form' ? substr($html, $form, $phone - $form) : substr($html, $phone);
+
+        preg_match_all('/data-yc-part="([^"]+)"/', $chunk, $matches);
+
+        return array_values(array_unique($matches[1]));
+    }
+
     // ---------- Saving still works from the top bar ----------
 
     public function test_saving_works_on_each_editor_page(): void
@@ -343,5 +441,19 @@ class EditorLayoutTest extends TestCase
         $this->assertNotFalse($phone);
         $this->assertGreaterThan($preview, $phone, 'the phone is in the preview column');
         $this->assertSame(1, substr_count($html, 'class="yc-phone-box"'), 'one phone');
+        $this->assertNothingBeforeThePhone($html);
+    }
+
+    /** Inside the preview column the phone comes first: only wrappers (and style or font links) before it. */
+    private function assertNothingBeforeThePhone(string $html): void
+    {
+        $column = strpos($html, 'data-yc-editor-preview');
+        $phone = strrpos(substr($html, 0, strpos($html, 'class="yc-phone-box"')), '<');
+        $before = substr($html, $column, $phone - $column);
+        $before = substr($before, strpos($before, '>') + 1);
+        $before = preg_replace(['/<style\b.*?<\/style>/s', '/<!--.*?-->/s', '/<link\b(?:[^>"\']|"[^"]*")*>/', '/<\/?div\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/'], '', $before);
+
+        $this->assertDoesNotMatchRegularExpression('/<[a-z]/i', $before, 'no element before the phone');
+        $this->assertSame('', trim(html_entity_decode(strip_tags($before))), 'no text before the phone');
     }
 }

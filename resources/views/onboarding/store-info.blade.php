@@ -19,19 +19,19 @@
     </header>
 
     <main class="flex-1 px-4 sm:px-6 lg:px-8 py-10">
-        <div class="max-w-4xl mx-auto">
-
-            @include('onboarding.partials.steps', ['current' => 4])
-
-            <div class="text-center mb-6">
-                <h1 class="text-2xl font-bold text-gray-900">Add your store info</h1>
-                <p class="text-gray-500 mt-1" data-step-description>Your contact details, social links and policy pages show on the app's More tab, under Help and support, Follow us on and Privacy policy. Everything is optional and you can add it later in the portal.</p>
-            </div>
-
+        <div class="max-w-5xl mx-auto">
             <form method="POST" action="{{ $saveUrl }}" id="storeInfoForm" data-wizard-form>
                 @csrf
 
                 <x-editor-layout label="Preview">
+                {{-- Card 8.5: steps and intro in the form column, so the phone starts at the top of its column. --}}
+                @include('onboarding.partials.steps', ['current' => 4, 'compact' => true])
+
+                <div class="text-center">
+                    <h1 class="text-2xl font-bold text-gray-900">Add your store info</h1>
+                    <p class="text-gray-500 mt-1" data-step-description>Your contact details, social links and policy pages show on the app's More tab, under Help and support, Follow us on and Privacy policy. Everything is optional and you can add it later in the portal.</p>
+                </div>
+
                 <div>
                 {{-- Contact --}}
                 <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8 mb-5">
