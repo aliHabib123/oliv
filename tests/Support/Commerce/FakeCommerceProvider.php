@@ -18,11 +18,11 @@ use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\CustomerSignup;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\CustomerUpdateResult;
-use App\Services\Commerce\Data\HostedSignIn;
-use App\Services\Commerce\Data\HostedSignInCode;
 use App\Services\Commerce\Data\Facet;
 use App\Services\Commerce\Data\FacetValue;
 use App\Services\Commerce\Data\FulfillmentStatus;
+use App\Services\Commerce\Data\HostedSignIn;
+use App\Services\Commerce\Data\HostedSignInCode;
 use App\Services\Commerce\Data\Money;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\OrderLine;
@@ -38,6 +38,7 @@ use App\Services\Commerce\Data\StoreLanguage;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Data\Variant;
+use App\Services\Commerce\Data\VerifiedEmail;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
@@ -134,6 +135,9 @@ class FakeCommerceProvider implements CommerceProvider
 
     /** @var array<string, true> platform sessions from logInWithHostedCode() */
     public array $hostedSessions = [];
+
+    /** @var list<VerifiedEmail> identities passed to logInWithVerifiedEmail() */
+    public array $verifiedLogins = [];
 
     /** @var array<string, ?string> cart id => the customer token put on it (createCart, identifyCartBuyer) */
     public array $cartBuyers = [];
@@ -526,6 +530,17 @@ class FakeCommerceProvider implements CommerceProvider
         }
 
         return $this->hostedAccess($issued['customer_id']);
+    }
+
+    /** Like Shopify: the customer with that email, or a new one without a password. */
+    public function logInWithVerifiedEmail(VerifiedEmail $identity): CustomerAccess
+    {
+        $this->assertUp();
+        $this->verifiedLogins[] = $identity;
+        $id = $this->customerIdByEmail($identity->email)
+            ?? $this->seedCustomer($identity->email, '', ['first_name' => $identity->firstName, 'last_name' => $identity->lastName]);
+
+        return new CustomerAccess($this->sessionFor($id), CarbonImmutable::now()->addDays(30)->startOfSecond());
     }
 
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess

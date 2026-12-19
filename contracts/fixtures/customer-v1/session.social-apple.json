@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "token": "U2lnbmVkSW5XaXRoQXBwbGVPbkFDbGFzc2ljU3RvcmU",
+  "expires_at": "2026-12-09T11:02:41Z",
+  "sign_in": "apple",
+  "customer": {
+    "id": "gid://shopify/Customer/7712345679999",
+    "email": "x7k2m9p4q1@privaterelay.appleid.com",
+    "first_name": "Sara",
+    "last_name": "Ali",
+    "phone": null,
+    "accepts_marketing": false,
+    "default_address": null
+  }
+}

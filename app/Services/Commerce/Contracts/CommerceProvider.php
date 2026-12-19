@@ -28,6 +28,7 @@ use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
+use App\Services\Commerce\Data\VerifiedEmail;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
@@ -219,6 +220,16 @@ interface CommerceProvider
      * Null when the store refuses the code (wrong, used, expired, or another verifier or nonce).
      */
     public function logInWithHostedCode(HostedSignInCode $code): ?CustomerAccess;
+
+    /**
+     * Card 8.12 path 2: sign in a shopper whose email Google or Apple verified, on a store without
+     * its own sign-in page. The store's customer with that email (case-insensitive) is used, or one
+     * is created with the names given. The session needs no password and works with every customer
+     * method; it can't change the email or password.
+     *
+     * @throws InvalidInputException when the store refuses to create the customer
+     */
+    public function logInWithVerifiedEmail(VerifiedEmail $identity): CustomerAccess;
 
     /**
      * Extend the session. Null when the platform no longer accepts the token.

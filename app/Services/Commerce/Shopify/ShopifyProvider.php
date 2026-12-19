@@ -31,6 +31,7 @@ use App\Services\Commerce\Data\ProductSort;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
+use App\Services\Commerce\Data\VerifiedEmail;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
@@ -608,6 +609,20 @@ class ShopifyProvider implements CommerceProvider
         }
 
         return $this->hostedAccess($tokens, $code->clientId);
+    }
+
+    /**
+     * Shopify can't issue a customer session without the password on every plan (Multipass is
+     * Plus only), so the session is ours: the customer, found or created through the Admin API.
+     */
+    public function logInWithVerifiedEmail(VerifiedEmail $identity): CustomerAccess
+    {
+        $customerId = $this->accounts->findOrCreate($identity);
+
+        return new CustomerAccess(
+            AccountSession::linked($customerId, $identity->email)->encode(),
+            CarbonImmutable::now()->addDays(self::LINKED_SESSION_DAYS)->startOfSecond(),
+        );
     }
 
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess

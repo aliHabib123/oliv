@@ -25,6 +25,7 @@ use App\Services\Commerce\Data\ProductQuery;
 use App\Services\Commerce\Data\StoreBranding;
 use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
+use App\Services\Commerce\Data\VerifiedEmail;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 
@@ -226,6 +227,11 @@ class CachingCommerceProvider implements CommerceProvider
     public function logInWithHostedCode(HostedSignInCode $code): ?CustomerAccess
     {
         return $this->inner->logInWithHostedCode($code);
+    }
+
+    public function logInWithVerifiedEmail(VerifiedEmail $identity): CustomerAccess
+    {
+        return $this->inner->logInWithVerifiedEmail($identity);
     }
 
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess

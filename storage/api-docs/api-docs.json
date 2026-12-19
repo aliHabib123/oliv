@@ -2128,6 +2128,114 @@
                 ]
             }
         },
+        "/v1/customer/social-login": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Sign in with Google or Apple",
+                "description": "Only for a provider that sign-in-options lists in social (else 409 sign_in_not_offered). The server checks the ID token (provider keys, issuer, this app as audience, expiry, nonce) and signs the shopper in as the store customer with that verified email, creating one when there is none. Apple: send the raw nonce (Apple got its SHA-256) and, the first time only, the name Apple gave. 401 invalid_credentials for a token we don't accept; 403 email_unverified when the provider did not verify the email.",
+                "operationId": "1996f828f379a008b8e3e652b99ca6ae",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "provider",
+                                    "id_token"
+                                ],
+                                "properties": {
+                                    "provider": {
+                                        "type": "string",
+                                        "enum": [
+                                            "google",
+                                            "apple"
+                                        ]
+                                    },
+                                    "id_token": {
+                                        "type": "string"
+                                    },
+                                    "nonce": {
+                                        "description": "Required for apple",
+                                        "type": "string"
+                                    },
+                                    "first_name": {
+                                        "type": "string"
+                                    },
+                                    "last_name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerSession"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "invalid_credentials",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "email_unverified",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "sign_in_not_offered",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/social-login/apple/callback": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Apple's return URL for Sign in with Apple on Android",
+                "description": "Called by Apple (form post), not by the app. Redirects to the Android app with the result; 404 when no client uses that Services ID.",
+                "operationId": "c6d5fbc9b08eebcbd4c340f4962c0149",
+                "responses": {
+                    "307": {
+                        "description": "To the Android app"
+                    }
+                }
+            }
+        },
         "/v1/customer/password/reset": {
             "post": {
                 "tags": [

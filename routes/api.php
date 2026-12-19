@@ -104,6 +104,9 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
         // Card 8.12: the store's own sign-in page (path 1).
         Route::get('sign-in-options', [CustomerController::class, 'signInOptions']);
         Route::post('store-login', [CustomerController::class, 'storeLogin'])->middleware('throttle:customer-login');
+        // Card 8.12: our own Google and Apple sign-in (path 2, stores without their own sign-in).
+        Route::post('social-login', [CustomerController::class, 'socialLogin'])->middleware('throttle:customer-login');
+        Route::post('social-login/apple/callback', [CustomerController::class, 'appleCallback'])->middleware('throttle:customer-login');
         Route::post('logout', [CustomerController::class, 'logout'])->middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::LENIENT);
 
         Route::middleware(ResolveCustomerToken::class)->group(function () {

@@ -4,6 +4,25 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — customer v1: Google and Apple sign-in on classic stores (card 8.12)
+
+Additive, customer stays v1. App side: card M8.3.
+
+- New `POST /v1/customer/social-login` (`requests/social_login.schema.json`: `provider` `google` | `apple`,
+  `id_token`, `nonce` (required for apple: the raw nonce, Apple got its SHA-256), optional `first_name`/`last_name`
+  (Apple gives the name the first time only)) → `session` with `sign_in` `google` or `apple`. Only for a provider
+  `sign-in-options` lists in `social`; never on a store with its own sign-in page (409 `sign_in_not_offered`).
+- The server checks the ID token against the provider's keys, issuer, this app as audience (Google: the client's iOS,
+  Android or web client id; Apple: the app's bundle id or the Services ID), expiry and nonce, then signs the shopper
+  in as the store customer with that verified email (case-insensitive), created when there is none. An Apple private
+  relay address is its own customer. New error `403 email_unverified`; refused tokens are `401 invalid_credentials`.
+- `POST /v1/customer/social-login/apple/callback` is Apple's return URL for Sign in with Apple on Android (form post
+  from Apple, not called by the app): it redirects to the client's Android app as
+  `intent://callback?…#Intent;package=<package>;scheme=signinwithapple;end` (the `sign_in_with_apple` plugin's
+  convention); the app then calls social-login.
+- Fixtures: `requests/social_login.google.json`, `requests/social_login.apple-first-time.json`,
+  `session.social-apple.json`, `error.email-unverified.json`.
+
 ## 2026-12-19 — customer v1: the store's own sign-in, `sign_in` (card 8.12)
 
 Additive, so customer stays v1 (the product is not launched). App side: card M8.3 (sync first).

@@ -9,6 +9,7 @@ use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
+use App\Services\Commerce\Data\VerifiedEmail;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
@@ -52,6 +53,32 @@ final class AdminCustomerAccounts
         private ShopifyMapper $mapper,
         private Closure $guard,
     ) {}
+
+    /**
+     * The customer with this email (Shopify search, then an exact, case-insensitive match), or a new
+     * one with the names given. Returns the customer id.
+     */
+    public function findOrCreate(VerifiedEmail $identity): string
+    {
+        $email = mb_strtolower(trim($identity->email));
+        $nodes = $this->query(AdminCustomerQueries::FIND_BY_EMAIL, ['query' => 'email:"'.addcslashes($email, '"\\').'"'])['customers']['nodes'] ?? [];
+
+        foreach ($nodes as $node) {
+            if (is_array($node) && ! empty($node['id']) && mb_strtolower((string) Arr::get($node, 'defaultEmailAddress.emailAddress')) === $email) {
+                return $node['id'];
+            }
+        }
+
+        $payload = $this->query(AdminCustomerQueries::CREATE, ['input' => array_filter([
+            'email' => $email,
+            'firstName' => $identity->firstName,
+            'lastName' => $identity->lastName,
+        ], fn ($value) => $value !== null && $value !== '')])['customerCreate'] ?? [];
+
+        $this->throwErrors($payload['userErrors'] ?? [], 'email');
+
+        return $payload['customer']['id'] ?? throw new CommerceException('The store did not create the customer.');
+    }
 
     /** Null when the customer no longer exists. */
     public function customer(string $customerId): ?Customer

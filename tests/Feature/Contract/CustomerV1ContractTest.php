@@ -34,7 +34,7 @@ class CustomerV1ContractTest extends TestCase
 
     private const RESPONSES = ['session', 'sign_in_options', 'profile', 'addresses', 'orders', 'order', 'wishlist', 'ack', 'error'];
 
-    private const REQUESTS = ['signup', 'login', 'password_reset', 'profile_update', 'address_create', 'address_update', 'address_ref', 'wishlist_change', 'account_delete', 'store_login'];
+    private const REQUESTS = ['signup', 'login', 'password_reset', 'profile_update', 'address_create', 'address_update', 'address_ref', 'wishlist_change', 'account_delete', 'store_login', 'social_login'];
 
     /**
      * Saved-address fields that POST /v1/checkout/session does not keep. Checkout validates
@@ -47,7 +47,7 @@ class CustomerV1ContractTest extends TestCase
      */
     private const ENDPOINTS = [
         'POST signup', 'POST login', 'POST token/renew', 'POST logout', 'POST password/reset', 'POST delete',
-        'GET sign-in-options', 'POST store-login',
+        'GET sign-in-options', 'POST store-login', 'POST social-login', 'POST social-login/apple/callback',
         'GET profile', 'POST profile/update',
         'GET addresses', 'POST addresses/create', 'POST addresses/update', 'POST addresses/delete', 'POST addresses/set-default',
         'GET orders', 'GET order',
@@ -142,7 +142,7 @@ class CustomerV1ContractTest extends TestCase
             ->map(fn ($f) => self::read('fixtures/customer-v1/'.basename($f))->error)->unique()->values()->all();
 
         $this->assertEqualsCanonicalizing(
-            ['token_missing', 'token_invalid', 'invalid_credentials', 'validation_failed', 'rate_limited', 'not_found', 'wishlist_full', 'sign_in_not_offered'],
+            ['token_missing', 'token_invalid', 'invalid_credentials', 'validation_failed', 'rate_limited', 'not_found', 'wishlist_full', 'sign_in_not_offered', 'email_unverified'],
             $codes,
         );
     }
@@ -328,6 +328,12 @@ class CustomerV1ContractTest extends TestCase
             'store login with a short verifier' => ['requests/store_login', function (stdClass $p) {
                 $p->code_verifier = 'too-short';
             }, 'does not match'],
+            'apple sign-in without a nonce' => ['requests/social_login.apple-first-time', function (stdClass $p) {
+                unset($p->nonce);
+            }, "missing required 'nonce'"],
+            'social sign-in with another provider' => ['requests/social_login.google', function (stdClass $p) {
+                $p->provider = 'facebook';
+            }, 'must be one of'],
             'session without sign_in' => ['session.login', function (stdClass $p) {
                 unset($p->sign_in);
             }, "missing required 'sign_in'"],

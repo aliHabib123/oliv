@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "email_unverified",
+  "message": "Your email address isn't verified. Verify it with your account provider, or sign in another way."
+}

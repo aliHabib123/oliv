@@ -27,12 +27,19 @@ use App\Services\Commerce\IdCodec;
 use App\Services\Customer\CustomerSessions;
 use App\Services\Customer\LoginThrottle;
 use App\Services\Customer\Wishlist;
+use App\Services\Push\Firebase\FirebaseFiles;
+use App\Services\SignIn\InvalidSocialTokenException;
 use App\Services\SignIn\OwnSignIn;
+use App\Services\SignIn\SocialTokenVerifier;
+use App\Services\SignIn\UnverifiedEmailException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
+use Throwable;
 
 /**
  * Shopper accounts (contracts/customer/v1, card 2.4). The app gets a YottoCode token;
@@ -232,6 +239,85 @@ class CustomerController extends Controller
         return $access === null
             ? CustomerError::make($request, 'invalid_credentials', 401)
             : $this->session($tenant, $access, signIn: CustomerToken::SIGN_IN_STORE);
+    }
+
+    #[OA\Post(path: '/v1/customer/social-login', tags: ['Customer'], summary: 'Sign in with Google or Apple', description: 'Only for a provider that sign-in-options lists in social (else 409 sign_in_not_offered). The server checks the ID token (provider keys, issuer, this app as audience, expiry, nonce) and signs the shopper in as the store customer with that verified email, creating one when there is none. Apple: send the raw nonce (Apple got its SHA-256) and, the first time only, the name Apple gave. 401 invalid_credentials for a token we don\'t accept; 403 email_unverified when the provider did not verify the email.', security: [['XAppKey' => []]])]
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['provider', 'id_token'], properties: [
+        new OA\Property(property: 'provider', type: 'string', enum: ['google', 'apple']),
+        new OA\Property(property: 'id_token', type: 'string'),
+        new OA\Property(property: 'nonce', type: 'string', description: 'Required for apple'),
+        new OA\Property(property: 'first_name', type: 'string'),
+        new OA\Property(property: 'last_name', type: 'string'),
+    ]))]
+    #[OA\Response(response: 200, description: 'Signed in', content: new OA\JsonContent(ref: '#/components/schemas/CustomerSession'))]
+    #[OA\Response(response: 401, description: 'invalid_credentials', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
+    #[OA\Response(response: 403, description: 'email_unverified', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
+    #[OA\Response(response: 409, description: 'sign_in_not_offered', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
+    public function socialLogin(Request $request, SocialTokenVerifier $verifier): JsonResponse
+    {
+        $tenant = $this->tenant($request);
+        $validated = $request->validate([
+            'provider' => ['required', 'string', Rule::in([SocialTokenVerifier::GOOGLE, SocialTokenVerifier::APPLE])],
+            'id_token' => 'required|string|max:8192',
+            'nonce' => 'required_if:provider,apple|string|max:255',
+            'first_name' => 'sometimes|nullable|string|max:255',
+            'last_name' => 'sometimes|nullable|string|max:255',
+        ]);
+        $provider = $validated['provider'];
+        $settings = SignInSettings::for($tenant);
+
+        // Card 8.12: our own buttons are for stores without their own sign-in page, once set up.
+        if ($settings->path() === SignInSettings::PATH_STORE || OwnSignIn::offered($settings)[$provider] === null) {
+            return CustomerError::make($request, 'sign_in_not_offered', 409);
+        }
+
+        try {
+            $identity = $verifier->verify($tenant, $settings, $provider, $validated['id_token'], $validated['nonce'] ?? null, $validated['first_name'] ?? null, $validated['last_name'] ?? null);
+        } catch (InvalidSocialTokenException $exception) {
+            Log::info('Social sign-in refused', ['tenant_id' => $tenant->id, 'provider' => $provider, 'reason' => $exception->reason]);
+
+            return CustomerError::make($request, 'invalid_credentials', 401);
+        } catch (UnverifiedEmailException) {
+            return CustomerError::make($request, 'email_unverified', 403);
+        }
+
+        return $this->session($tenant, $this->provider()->logInWithVerifiedEmail($identity), signIn: $provider);
+    }
+
+    /**
+     * Card 8.12: where Apple's web sign-in (Android) returns, as a form post. Hands it to the client's
+     * Android app (Sign in with Apple's `signinwithapple` intent); the app then calls social-login.
+     * The client is the one whose Services ID the ID token is for; the token is checked by
+     * social-login, not here.
+     */
+    #[OA\Post(path: '/v1/customer/social-login/apple/callback', tags: ['Customer'], summary: 'Apple\'s return URL for Sign in with Apple on Android', description: 'Called by Apple (form post), not by the app. Redirects to the Android app with the result; 404 when no client uses that Services ID.')]
+    #[OA\Response(response: 307, description: 'To the Android app')]
+    public function appleCallback(Request $request): RedirectResponse|JsonResponse
+    {
+        $idToken = (string) $request->input('id_token', '');
+        $parts = explode('.', $idToken);
+        $claims = count($parts) === 3 ? json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true) : null;
+        $audience = is_array($claims) && is_string($claims['aud'] ?? null) ? $claims['aud'] : null;
+
+        $settings = $audience === null ? null : SignInSettings::query()
+            ->where('apple_enabled', true)
+            ->where('apple_services_id', $audience)
+            ->with('tenant')
+            ->first();
+
+        try {
+            $package = $settings?->tenant?->firebase_android_config ? FirebaseFiles::android($settings->tenant->firebase_android_config)['packages'][0] ?? null : null;
+        } catch (Throwable) {
+            $package = null;
+        }
+
+        if ($package === null) {
+            return CustomerError::make($request, 'not_found', 404);
+        }
+
+        $query = http_build_query(array_filter($request->only(['code', 'id_token', 'state', 'user', 'error']), 'is_string'));
+
+        return new RedirectResponse("intent://callback?{$query}#Intent;package={$package};scheme=signinwithapple;end", 307);
     }
 
     #[OA\Post(path: '/v1/customer/password/reset', tags: ['Customer'], summary: 'Email the shopper a password reset link', description: 'Same answer whether or not an account exists. 3 an hour per email and IP, 10 an hour per email.', security: [['XAppKey' => []]])]
