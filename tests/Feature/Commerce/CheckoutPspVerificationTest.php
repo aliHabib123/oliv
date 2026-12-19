@@ -354,11 +354,34 @@ class CheckoutPspVerificationTest extends TestCase
         $session = $this->pspSession('tamara');
         Http::fake(['*' => Http::response(PspAnswer::with(['status' => $status]))]);
 
-        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending']);
+        // Card 10.8: Tamara is working on it, so money may be taken.
+        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending', 'waiting_for' => 'provider']);
 
         $this->travel(31)->minutes();
 
         $this->confirm($session)->assertStatus(402)->assertJson(['error' => 'payment_expired']);
+    }
+
+    /** Card 10.8: a checkout the shopper has not completed at the provider waits for the shopper; nothing taken. */
+    public static function notCompletedByTheShopper(): array
+    {
+        return [
+            'tamara new' => ['tamara', 'new'],
+            'tabby created' => ['tabby', 'CREATED'],
+            'tabby new' => ['tabby', 'NEW'],
+        ];
+    }
+
+    #[DataProvider('notCompletedByTheShopper')]
+    public function test_a_payment_the_shopper_has_not_completed_waits_for_the_shopper(string $psp, string $status): void
+    {
+        $session = $this->pspSession($psp);
+        Http::fake(['*' => Http::response(PspAnswer::with(['status' => $status]))]);
+
+        $this->confirm($session)
+            ->assertStatus(409)
+            ->assertJson(['ok' => false, 'error' => 'payment_pending', 'retry_after' => 5, 'waiting_for' => 'shopper']);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, $session->paymentTransactions()->sole()->status);
     }
 
     public function test_aps_purchase_success_creates_the_order(): void

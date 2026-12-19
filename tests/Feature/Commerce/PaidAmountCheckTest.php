@@ -358,7 +358,7 @@ class PaidAmountCheckTest extends TestCase
 
         $this->postJson('/api/v1/payments/tap/verify/chg_TS01A1', [], ['X-App-Key' => $this->tenant->app_key])
             ->assertStatus(409)
-            ->assertJson(['error' => 'payment_pending']);
+            ->assertJson(['error' => 'payment_pending', 'waiting_for' => 'provider']);
 
         $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
         $this->assertSame(PaymentTransaction::STATUS_PENDING, $session->paymentTransactions()->sole()->status);
