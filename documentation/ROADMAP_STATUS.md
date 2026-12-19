@@ -94,8 +94,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 7.3 | Portal | merged | main | oliv | On main (14 Dec, 4a9b4c2, 43707a7, b03f801; with the 7.2 follow-up beb63da). QA PASS after one fix pass (2524 pass). Three-plan page matched to the Figma frames; ?plan=<slug>&billing= preselects; subscribe() refuses inactive/unpriced plans; prices show "AED" (the fonts lack the dirham sign). New packages.slug + is_popular. 🔑 Local MySQL has 16 pending migrations (/subscriptions 500s locally until `php artisan migrate`). Details: card-notes/7.3.md |
 | 7.4 | API | merged | main | oliv | On main (14 Dec, 1997cbd, 2e74315, aa05152, df67553). QA PASS (2534 pass; seeder run twice on scratch MySQL, second run all unchanged). Prod: `migrate --force`, then `db:seed --class=PlansSeeder --force` (LAUNCH_CHECKLIST). Deletes placeholder plans/add-ons with their test subscriptions; only AE active. 🔑 Check YOTTOCODE_PRICING_COUNTRY is AE or unset on prod first. Details: card-notes/7.4.md |
 | 8.1 | API | merged | main | oliv | On main (19 Dec, 93a2694). QA PASS (2541 pass). Starter templates ship by migration (adds only missing, by theme + name). 🔑 Prod: next deploy's migrate adds them; sooner: `php artisan db:seed --class=StarterPresetSeeder --force`. A starter template deleted on purpose comes back once. Details: card-notes/8.1.md |
-| 8.2 | Portal | todo | main | oliv | Needs 8.1. Payment provider is not a locking step (Ali: clients already have accounts). |
-| 8.3 | Portal | todo | main | oliv | |
+| 8.2 | Portal | merged | main | oliv | On main (19 Dec, 6a0a4e4, 3f3238d, 3a15fec, 88e3c83). QA PASS twice (2602 pass). Setup page + one SetupChecklist; portal locked only while Setting up; wizard uploads icon/splash; Firebase "I've invited YottoCode". Deploy: migrate (`tenants.firebase_invited_at`). 🔑 Confirm: wizard requires icon + splash; Extras open while locked. Details: card-notes/8.2.md |
+| 8.3 | Portal | in-progress | main | oliv | |
 | 8.5 | Portal | todo | main | oliv | Base layout for 8.4, 8.6–8.10. |
 | 8.4 | Portal | todo | main | oliv | Needs 8.1, 8.5. |
 | 8.6 | Portal | todo | main | oliv | Needs 8.5. |
@@ -406,3 +406,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-14 21:30 · 7.3 · three-plan sign-up page from Figma, slug links, plan checks; QA FAIL (stored د.إ shown as currency) → one currency label + backfill fixes; re-review PASS (also 7.2 follow-up) → merged · 4a9b4c2, 43707a7, b03f801, beb63da
 2026-12-14 22:15 · 7.4 · PlansSeeder for prod (3 plans, extras, on-request add-ons, AE only), dropped unused packages.price and Stripe price ids, add-on sort order; QA PASS + 3 small fixes verified → merged · 1997cbd, 2e74315, aa05152, df67553
 2026-12-19 04:10 · 8.1 · starter templates shipped by migration, empty-state message + staff alert, tests; QA PASS → merged · 93a2694
+2026-12-19 05:45 · 8.2 · Setup page first, one checklist, portal lock while Setting up, wizard icon/splash, Firebase invite step; QA PASS + 2 follow-ups (memo, PNG check, queries) → merged · 6a0a4e4, 3f3238d, 3a15fec, 88e3c83
