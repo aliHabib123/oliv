@@ -24,7 +24,7 @@
                 </svg>
                 Back
             </a>
-            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-8">
+            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-[22px] w-auto">
         </div>
     </header>
 
@@ -61,6 +61,10 @@
             @endif
 
             @if($package)
+            {{-- Large screens: plans and extras on the left, the order summary and sign-up form on the right, kept in view while scrolling.
+                 Smaller screens: one column, the sign-up form after the plans and extras. --}}
+            <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-8">
+            <div class="min-w-0">
             <!-- Billing period: Pay Monthly [switch] Pay Yearly, with the yearly saving handwritten above, as on the website -->
             <div class="flex justify-center pt-12 pb-8">
                 <div class="relative flex items-center gap-3.5 h-11">
@@ -142,9 +146,8 @@
                 @endforeach
             </fieldset>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <!-- Left Column: Extras and Add-ons -->
-                <div class="lg:col-span-2 space-y-6">
+                <!-- Extras and Add-ons -->
+                <div class="space-y-6">
                     @php
                         // Extras are paid once; add-ons are paid with the plan every month (or year).
                         $extras = $addons->filter(fn ($addon) => $addon->isOneTime() && ! $addon->priced_on_request);
@@ -192,10 +195,11 @@
                         </div>
                     @endif
                 </div>
+            </div>
 
-                <!-- Right Column: Order Summary & Registration Form -->
-                <div class="lg:col-span-1">
-                    <div class="bg-white rounded-lg shadow-lg p-6 sticky top-24">
+                <!-- Right column on large screens: Order Summary & Registration Form, sticky; scrolls inside itself when taller than the window -->
+                <aside id="signup-panel" class="xl:sticky xl:top-20 xl:self-start xl:mt-12">
+                    <div class="bg-white rounded-lg shadow-lg p-6 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
                         <h2 class="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
 
                         <div class="space-y-3 mb-6">
@@ -307,7 +311,7 @@
                             </div>
                         </form>
                     </div>
-                </div>
+                </aside>
             </div>
             @else
                 <div class="bg-white rounded-lg shadow-lg p-6 text-center">

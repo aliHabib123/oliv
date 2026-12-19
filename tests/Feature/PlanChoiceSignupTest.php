@@ -140,6 +140,30 @@ class PlanChoiceSignupTest extends TestCase
             ->assertSeeInOrder(['<header', 'id="back-link"', 'Back', 'yottocode-logo.svg', '</header>'], false);
     }
 
+    /**
+     * Card 10.1: plans on the left, the sign-up panel on the right and sticky on large screens; one column (plans, then sign-up) below that. The preselection holds.
+     */
+    public function test_the_plans_sit_left_of_a_sticky_sign_up_panel_and_the_query_still_preselects(): void
+    {
+        $this->get('/subscriptions?plan=scale&billing=monthly')
+            ->assertOk()
+            ->assertSee('alt="YottoCode" class="h-[22px] w-auto"', false)
+            ->assertSee($this->billingInput('monthly'), false)
+            ->assertSeeInOrder([
+                '<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-8">',
+                'id="billing-toggle" role="switch" aria-checked="false"',
+                $this->planRadio('starter').' >',
+                $this->planRadio('scale').' checked>',
+                '</fieldset>',
+                '<aside id="signup-panel" class="xl:sticky xl:top-20 xl:self-start xl:mt-12">',
+                'Order Summary',
+                '<span id="total-amount">AED 3,950</span><span class="text-base text-gray-600" id="billing-period">/month</span>',
+                'id="registration-form"',
+                'Complete Registration',
+                '</aside>',
+            ], false);
+    }
+
     public function test_the_popular_plan_paid_yearly_is_chosen_when_none_is_asked_for(): void
     {
         $this->get(route('subscriptions.index'))
