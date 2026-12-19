@@ -54,7 +54,7 @@ class SocialTokenVerifier
      * @throws UnverifiedEmailException when the provider didn't verify the email
      * @throws UnavailableException when the provider's keys can't be fetched
      */
-    public function verify(Tenant $tenant, SignInSettings $settings, string $provider, string $idToken, ?string $nonce, ?string $firstName = null, ?string $lastName = null): VerifiedEmail
+    public function verify(Tenant $tenant, SignInSettings $settings, string $provider, string $idToken, string $nonce, ?string $firstName = null, ?string $lastName = null): VerifiedEmail
     {
         $claims = $this->claims($provider, $idToken);
 
@@ -66,9 +66,7 @@ class SocialTokenVerifier
             throw new InvalidSocialTokenException('audience');
         }
 
-        $expected = $nonce === null ? null : ($provider === self::APPLE ? hash('sha256', $nonce) : $nonce);
-
-        if (($claims['nonce'] ?? null) !== $expected || ($provider === self::APPLE && $expected === null)) {
+        if (($claims['nonce'] ?? null) !== ($provider === self::APPLE ? hash('sha256', $nonce) : $nonce)) {
             throw new InvalidSocialTokenException('nonce');
         }
 

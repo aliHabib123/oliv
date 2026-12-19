@@ -611,7 +611,7 @@ class ShopifyProvider implements CommerceProvider
         $claims = CustomerAccountApi::idTokenClaims($tokens['id_token']);
         $audience = (array) ($claims['aud'] ?? []);
 
-        if (($audience !== [] && ! in_array($code->clientId, $audience, true)) || ($code->nonce !== null && ($claims['nonce'] ?? null) !== $code->nonce)) {
+        if (($audience !== [] && ! in_array($code->clientId, $audience, true)) || ($claims['nonce'] ?? null) !== $code->nonce) {
             return null;
         }
 

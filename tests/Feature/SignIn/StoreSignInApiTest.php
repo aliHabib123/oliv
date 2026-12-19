@@ -161,6 +161,7 @@ class StoreSignInApiTest extends CustomerApiTestCase
 
     public function test_the_body_is_checked(): void
     {
+        $this->assertError($this->customerApi('POST', 'store-login', array_diff_key($this->code(), ['nonce' => 1])), 422, 'validation_failed');
         $this->assertError($this->customerApi('POST', 'store-login', ['redirect_uri' => 'https://evil.example/callback'] + $this->code()), 422, 'validation_failed');
         $this->assertError($this->customerApi('POST', 'store-login', ['code_verifier' => 'short'] + $this->code()), 422, 'validation_failed');
         $this->assertError($this->customerApi('POST', 'store-login', ['code' => 'code-1']), 422, 'validation_failed');

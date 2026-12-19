@@ -97,7 +97,7 @@ class ShopifyHostedSignInTest extends TestCase
         return array_values(array_filter($this->requests, fn (Request $request) => str_contains($request->url(), $part) || str_contains((string) ($request['query'] ?? ''), $part)));
     }
 
-    private function signIn(?string $nonce = 'nonce-1'): string
+    private function signIn(string $nonce = 'nonce-1'): string
     {
         return $this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', 'verifier-'.str_repeat('a', 40), 'shop.548380009.yottocode://callback', $nonce))->token;
     }
@@ -135,8 +135,13 @@ class ShopifyHostedSignInTest extends TestCase
     {
         $this->assertNull($this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', str_repeat('v', 43), 'shop.1.yottocode://callback', 'another-nonce')));
 
+        // An ID token without the nonce is never accepted.
+        $claims = rtrim(strtr(base64_encode(json_encode(['aud' => 'shp_client_1'])), '+/', '-_'), '=');
+        $this->answers['token'] = fn () => [200, ['access_token' => 'access-1', 'expires_in' => 3600, 'id_token' => "e30.{$claims}.sig", 'refresh_token' => 'refresh-1']];
+        $this->assertNull($this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', str_repeat('v', 43), 'shop.1.yottocode://callback', 'nonce-1')));
+
         $this->answers['token'] = fn () => [400, ['error' => 'invalid_grant']];
-        $this->assertNull($this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', str_repeat('v', 43), 'shop.1.yottocode://callback')));
+        $this->assertNull($this->provider()->logInWithHostedCode(new HostedSignInCode('shp_client_1', 'code-1', str_repeat('v', 43), 'shop.1.yottocode://callback', 'nonce-1')));
     }
 
     public function test_the_account_is_read_and_written_through_the_admin_api_by_customer_id(): void

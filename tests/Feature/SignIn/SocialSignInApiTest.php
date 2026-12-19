@@ -80,6 +80,7 @@ class SocialSignInApiTest extends CustomerApiTestCase
             'email_verified' => true,
             'given_name' => 'Sara',
             'family_name' => 'Ali',
+            'nonce' => 'google-nonce-1',
             'iat' => time(),
             'exp' => time() + 3600,
         ], $this->keys['google'][0], 'RS256', $kid);
@@ -100,9 +101,9 @@ class SocialSignInApiTest extends CustomerApiTestCase
         ], $this->keys['apple'][0], 'RS256', 'apple-1');
     }
 
-    private function google(string $token): TestResponse
+    private function google(string $token, string $nonce = 'google-nonce-1'): TestResponse
     {
-        return $this->customerApi('POST', 'social-login', ['provider' => 'google', 'id_token' => $token]);
+        return $this->customerApi('POST', 'social-login', ['provider' => 'google', 'id_token' => $token, 'nonce' => $nonce]);
     }
 
     public function test_sign_in_options_offer_google_and_apple_on_a_classic_store(): void
@@ -188,7 +189,8 @@ class SocialSignInApiTest extends CustomerApiTestCase
             'wrong issuer' => $this->googleToken(['iss' => 'https://evil.example']),
             'expired' => $this->googleToken(['exp' => time() - 3600, 'iat' => time() - 7200]),
             'unknown key' => $this->googleToken([], 'google-unknown'),
-            'nonce not sent' => $this->googleToken(['nonce' => 'abc']),
+            'another nonce' => $this->googleToken(['nonce' => 'abc']),
+            'no nonce in the token' => $this->googleToken(['nonce' => null]),
             'signed by apple' => $this->appleToken(['iss' => 'https://accounts.google.com', 'aud' => self::GOOGLE_WEB]),
             'garbage' => 'not-a-jwt',
         ];
@@ -203,7 +205,10 @@ class SocialSignInApiTest extends CustomerApiTestCase
         $other = SignInSettings::for($this->otherTenant)->forceFill(['store_hosted_sign_in' => false, 'google_enabled' => true, 'apple_enabled' => true, 'google_ios_client_id' => '5-a.apps.googleusercontent.com', 'google_android_client_id' => '5-b.apps.googleusercontent.com', 'google_web_client_id' => '5-c.apps.googleusercontent.com', 'apple_services_id' => 'com.other.signin', 'apple_team_id' => 'A1B2C3D4E5', 'apple_key_id' => 'F6G7H8J9K0', 'saved_at' => now()]);
         $other->apple_private_key = 'key';
         $other->save();
-        $this->assertError($this->customerApi('POST', 'social-login', ['provider' => 'google', 'id_token' => $this->googleToken()], tenant: $this->otherTenant), 401, 'invalid_credentials');
+        $this->assertError($this->customerApi('POST', 'social-login', ['provider' => 'google', 'id_token' => $this->googleToken(), 'nonce' => 'google-nonce-1'], tenant: $this->otherTenant), 401, 'invalid_credentials');
+
+        // A nonce is always required.
+        $this->assertError($this->customerApi('POST', 'social-login', ['provider' => 'google', 'id_token' => $this->googleToken()]), 422, 'validation_failed');
 
         $this->assertSame(0, CustomerToken::count());
     }

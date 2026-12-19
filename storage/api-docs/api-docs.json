@@ -2064,7 +2064,8 @@
                                 "required": [
                                     "code",
                                     "code_verifier",
-                                    "redirect_uri"
+                                    "redirect_uri",
+                                    "nonce"
                                 ],
                                 "properties": {
                                     "code": {
@@ -2143,7 +2144,8 @@
                             "schema": {
                                 "required": [
                                     "provider",
-                                    "id_token"
+                                    "id_token",
+                                    "nonce"
                                 ],
                                 "properties": {
                                     "provider": {
@@ -2157,7 +2159,7 @@
                                         "type": "string"
                                     },
                                     "nonce": {
-                                        "description": "Required for apple",
+                                        "description": "The raw nonce the app generated (Apple got its SHA-256)",
                                         "type": "string"
                                     },
                                     "first_name": {

@@ -526,7 +526,7 @@ class FakeCommerceProvider implements CommerceProvider
 
         if ($issued === null || $this->hosted === null
             || [$issued['client_id'], $issued['verifier'], $issued['redirect_uri']] !== [$code->clientId, $code->codeVerifier, $code->redirectUri]
-            || ($code->nonce !== null && $issued['nonce'] !== $code->nonce)) {
+            || $issued['nonce'] !== $code->nonce) {
             return null;
         }
 

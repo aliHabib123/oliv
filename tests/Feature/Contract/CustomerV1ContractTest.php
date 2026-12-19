@@ -334,6 +334,12 @@ class CustomerV1ContractTest extends TestCase
             'social sign-in with another provider' => ['requests/social_login.google', function (stdClass $p) {
                 $p->provider = 'facebook';
             }, 'must be one of'],
+            'google sign-in without a nonce' => ['requests/social_login.google', function (stdClass $p) {
+                unset($p->nonce);
+            }, "missing required 'nonce'"],
+            'store login without a nonce' => ['requests/store_login', function (stdClass $p) {
+                unset($p->nonce);
+            }, "missing required 'nonce'"],
             'session without sign_in' => ['session.login', function (stdClass $p) {
                 unset($p->sign_in);
             }, "missing required 'sign_in'"],

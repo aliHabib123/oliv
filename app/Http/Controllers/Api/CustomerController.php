@@ -209,7 +209,7 @@ class CustomerController extends Controller
     }
 
     #[OA\Post(path: '/v1/customer/store-login', tags: ['Customer'], summary: 'Sign in with the code from the store\'s own sign-in page', description: 'Only when sign-in-options says method store (else 409 sign_in_not_offered). The server swaps the code for the store\'s tokens, which never reach the app, and answers with the usual session; renew and logout work as for email sign-in. 401 invalid_credentials when the store refuses the code (wrong, used, expired, or another verifier or nonce).', security: [['XAppKey' => []]])]
-    #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['code', 'code_verifier', 'redirect_uri'], properties: [
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['code', 'code_verifier', 'redirect_uri', 'nonce'], properties: [
         new OA\Property(property: 'code', type: 'string'),
         new OA\Property(property: 'code_verifier', type: 'string', minLength: 43, maxLength: 128),
         new OA\Property(property: 'redirect_uri', type: 'string', description: 'The redirect_uri from sign-in-options, as sent to the sign-in page'),
@@ -231,7 +231,7 @@ class CustomerController extends Controller
             'code' => 'required|string|max:2048',
             'code_verifier' => ['required', 'string', 'regex:/^[A-Za-z0-9._~-]{43,128}$/'],
             'redirect_uri' => ['required', 'string', Rule::in([self::storeRedirectUri($settings)])],
-            'nonce' => 'sometimes|required|string|max:255',
+            'nonce' => 'required|string|max:255',
         ]);
 
         $access = $this->provider()->logInWithHostedCode(new HostedSignInCode(
@@ -239,7 +239,7 @@ class CustomerController extends Controller
             code: $validated['code'],
             codeVerifier: $validated['code_verifier'],
             redirectUri: $validated['redirect_uri'],
-            nonce: $validated['nonce'] ?? null,
+            nonce: $validated['nonce'],
         ));
 
         return $access === null
@@ -248,10 +248,10 @@ class CustomerController extends Controller
     }
 
     #[OA\Post(path: '/v1/customer/social-login', tags: ['Customer'], summary: 'Sign in with Google or Apple', description: 'Only for a provider that sign-in-options lists in social (else 409 sign_in_not_offered). The server checks the ID token (provider keys, issuer, this app as audience, expiry, nonce) and signs the shopper in as the store customer with that verified email, creating one when there is none. Apple: send the raw nonce (Apple got its SHA-256) and, the first time only, the name Apple gave. 401 invalid_credentials for a token we don\'t accept; 403 email_unverified when the provider did not verify the email.', security: [['XAppKey' => []]])]
-    #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['provider', 'id_token'], properties: [
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['provider', 'id_token', 'nonce'], properties: [
         new OA\Property(property: 'provider', type: 'string', enum: ['google', 'apple']),
         new OA\Property(property: 'id_token', type: 'string'),
-        new OA\Property(property: 'nonce', type: 'string', description: 'Required for apple'),
+        new OA\Property(property: 'nonce', type: 'string', description: 'The raw nonce the app generated (Apple got its SHA-256)'),
         new OA\Property(property: 'first_name', type: 'string'),
         new OA\Property(property: 'last_name', type: 'string'),
     ]))]
@@ -265,7 +265,7 @@ class CustomerController extends Controller
         $validated = $request->validate([
             'provider' => ['required', 'string', Rule::in([SocialTokenVerifier::GOOGLE, SocialTokenVerifier::APPLE])],
             'id_token' => 'required|string|max:8192',
-            'nonce' => 'required_if:provider,apple|string|max:255',
+            'nonce' => 'required|string|max:255',
             'first_name' => 'sometimes|nullable|string|max:255',
             'last_name' => 'sometimes|nullable|string|max:255',
         ]);
@@ -278,7 +278,7 @@ class CustomerController extends Controller
         }
 
         try {
-            $identity = $verifier->verify($tenant, $settings, $provider, $validated['id_token'], $validated['nonce'] ?? null, $validated['first_name'] ?? null, $validated['last_name'] ?? null);
+            $identity = $verifier->verify($tenant, $settings, $provider, $validated['id_token'], $validated['nonce'], $validated['first_name'] ?? null, $validated['last_name'] ?? null);
         } catch (InvalidSocialTokenException $exception) {
             Log::info('Social sign-in refused', ['tenant_id' => $tenant->id, 'provider' => $provider, 'reason' => $exception->reason]);
 
