@@ -241,7 +241,17 @@ Return path: `return_url` / `cancel_url` are YottoCode pages (`/payments/paypal/
 `approval_url` in a secure in-app browser session (ASWebAuthenticationSession / Custom Tabs, as store sign-in) and
 passes its own URL scheme as `return_scheme`: the return page then redirects to `<scheme>://payments/paypal/<outcome>`,
 which closes the session (only an app scheme, never http/https or a system scheme; nothing from PayPal's query string
-is passed on). Without `return_scheme` the pages just show a neutral message and the app matches them by prefix.
+is passed on). Without `return_scheme` the pages just show a neutral message and the app matches them by prefix. With a scheme the URLs are signed
+(`URL::signedRoute`, PayPal's `token` and `PayerID` outside the signature): an unsigned or altered `?app=` only gets the
+neutral page.
+
+Changing method (`OpenPayments`): an open payment on a session blocks another method. Before any other method starts
+(Tabby, Tamara, Stripe initialize, Tap hash/initialize, APS sdk-token, wallet-pay, record-payment) an open PayPal order
+is read from PayPal: not approved (`CREATED`, `SAVED`, `PAYER_ACTION_REQUIRED`) → the PayPal payment is failed
+("Abandoned") and never captured afterwards; approved → captured and settled, so the new method is refused; PayPal
+unreachable → left open (still blocks). A session in `payment_initiated` whose payments are all closed can start any
+method. A 401 from PayPal's API drops the cached token and asks once more; a second 401 is a credentials problem
+(staff alert).
 
 Nothing is charged until the server captures. Confirm / record-payment / the reconciler read the order: `APPROVED` is
 captured (`PayPal-Request-Id` per order; `ORDER_ALREADY_CAPTURED` is read again) only while the session still takes

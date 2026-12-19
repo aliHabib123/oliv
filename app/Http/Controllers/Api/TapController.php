@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\OpenPayments;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TapService;
 use App\Services\Payment\WebhookVerificationService;
@@ -27,6 +28,7 @@ class TapController extends Controller
         private TapService $tapService,
         private CheckoutSessionService $sessionService,
         private WebhookVerificationService $webhookVerifier,
+        private OpenPayments $openPayments,
     ) {}
 
     #[OA\Post(
@@ -73,6 +75,10 @@ class TapController extends Controller
         if (! $session) {
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
+
+        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
+        $this->openPayments->releaseAbandoned($session, 'tap');
+        $session->refresh();
 
         $payable = $session->isInState(CheckoutSession::STATUS_PENDING) || $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED);
         if (! $payable || $session->expires_at?->isPast()) {
@@ -213,6 +219,10 @@ class TapController extends Controller
         if (! $session) {
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
+
+        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
+        $this->openPayments->releaseAbandoned($session, 'tap');
+        $session->refresh();
 
         if (! $session->isInState(CheckoutSession::STATUS_PENDING)) {
             return response()->json([

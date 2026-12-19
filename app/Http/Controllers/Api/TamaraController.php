@@ -11,6 +11,7 @@ use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\OpenPayments;
 use App\Services\Payment\PaymentTestRunner;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TamaraService;
@@ -35,6 +36,7 @@ class TamaraController extends Controller
         private TamaraService $tamaraService,
         private CheckoutSessionService $sessionService,
         private WebhookVerificationService $webhookVerifier,
+        private OpenPayments $openPayments,
     ) {}
 
     #[OA\Post(
@@ -105,6 +107,8 @@ class TamaraController extends Controller
         }
 
         try {
+            $this->openPayments->releaseAbandoned($session, 'tamara');
+
             return $this->checkoutFor($session->fresh(), $tenant, $request->input('language'));
         } finally {
             $lock->release();
@@ -113,6 +117,8 @@ class TamaraController extends Controller
 
     private function checkoutFor(CheckoutSession $session, Tenant $tenant, ?string $language): JsonResponse
     {
+        $expired = $session->expires_at?->isPast();
+
         if ($session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED)) {
             $open = $session->paymentTransactions()
                 ->where('psp_type', 'tamara')
@@ -120,18 +126,21 @@ class TamaraController extends Controller
                 ->latest('id')
                 ->first();
 
-            if (! $open || ! isset($open->psp_session_data['checkout_url'])) {
-                return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
+            if ($open && isset($open->psp_session_data['checkout_url'])) {
+                return $this->checkoutResponse($open);
             }
 
-            return $this->checkoutResponse($open);
+            // Card 10.8: no payment open any more (failed, or an abandoned PayPal order): Tamara may start.
+            if ($open || $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists()) {
+                return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
+            }
         }
 
-        $expired = $session->expires_at?->isPast();
+        $payable = $session->isInState(CheckoutSession::STATUS_PENDING) || $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED);
 
-        if (! $session->isInState(CheckoutSession::STATUS_PENDING) || $expired) {
+        if (! $payable || $expired) {
             return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, [
-                'current_status' => $expired && $session->isInState(CheckoutSession::STATUS_PENDING) ? CheckoutSession::STATUS_EXPIRED : $session->status,
+                'current_status' => $expired && $payable ? CheckoutSession::STATUS_EXPIRED : $session->status,
             ]);
         }
 
@@ -175,7 +184,9 @@ class TamaraController extends Controller
                 'idempotency_key' => Str::uuid()->toString(),
             ]);
 
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            if ($session->isInState(CheckoutSession::STATUS_PENDING)) {
+                $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            }
             $session->update(['psp_type' => 'tamara']);
 
             return $transaction;

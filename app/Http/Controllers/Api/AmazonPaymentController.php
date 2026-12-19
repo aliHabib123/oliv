@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\OpenPayments;
 use App\Services\Payment\AmazonPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class AmazonPaymentController extends Controller
     public function __construct(
         private AmazonPaymentService $apsService,
         private CheckoutSessionService $sessionService,
+        private OpenPayments $openPayments,
     ) {}
 
     #[OA\Post(
@@ -72,6 +74,10 @@ class AmazonPaymentController extends Controller
         if (! $session) {
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
+
+        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
+        $this->openPayments->releaseAbandoned($session, 'aps');
+        $session->refresh();
 
         if (! $session->isInState(CheckoutSession::STATUS_PENDING) && ! $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED)) {
             return response()->json([

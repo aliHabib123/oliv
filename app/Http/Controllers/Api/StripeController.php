@@ -11,6 +11,7 @@ use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\OpenPayments;
 use App\Services\Payment\StripeService;
 use App\Services\Payment\WebhookVerificationService;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,7 @@ class StripeController extends Controller
         private StripeService $stripeService,
         private CheckoutSessionService $sessionService,
         private WebhookVerificationService $webhookVerifier,
+        private OpenPayments $openPayments,
     ) {}
 
     #[OA\Post(
@@ -114,6 +116,8 @@ class StripeController extends Controller
         }
 
         try {
+            $this->openPayments->releaseAbandoned($session, 'stripe');
+
             return $this->paymentIntentFor($session->fresh(), $tenant);
         } finally {
             $lock->release();
@@ -131,7 +135,7 @@ class StripeController extends Controller
                 ->latest('id')
                 ->first();
 
-            if (! $open) {
+            if (! $open && $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists()) {
                 return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
             }
 
@@ -199,7 +203,9 @@ class StripeController extends Controller
                 'idempotency_key' => Str::uuid()->toString(),
             ]);
 
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            if ($session->isInState(CheckoutSession::STATUS_PENDING)) {
+                $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            }
             $session->update(['psp_type' => 'stripe']);
 
             return $transaction;

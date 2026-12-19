@@ -168,6 +168,19 @@ class PayPalService
     }
 
     /**
+     * Whether the shopper never approved the order (CREATED, SAVED, PAYER_ACTION_REQUIRED): nothing
+     * can be charged on it without their approval and our capture.
+     *
+     * @throws PspApiException
+     */
+    public function isUnapproved(string $orderId, PaymentGateway $gateway): bool
+    {
+        $order = $this->send($gateway, 'get', '/v2/checkout/orders/'.rawurlencode($orderId));
+
+        return in_array($order['status'] ?? null, self::UNAPPROVED, true);
+    }
+
+    /**
      * A captured (COMPLETED) or VOIDED order as a PspPaymentStatus, from its first capture.
      *
      * @throws PspApiException on a status we don't know, or a capture refunded since
@@ -216,17 +229,15 @@ class PayPalService
             'transmission_sig' => $request->header('PAYPAL-TRANSMISSION-SIG'),
             'transmission_time' => $request->header('PAYPAL-TRANSMISSION-TIME'),
         ];
-        $event = json_decode($request->getContent());
+        $raw = trim($request->getContent());
 
-        if ($webhookId === '' || in_array(null, $headers, true) || ! is_object($event)) {
+        if ($webhookId === '' || in_array(null, $headers, true) || ! is_object(json_decode($raw))) {
             return false;
         }
 
-        $answer = $this->send($gateway, 'post', '/v1/notifications/verify-webhook-signature', [
-            ...$headers,
-            'webhook_id' => $webhookId,
-            'webhook_event' => $event,
-        ]);
+        // PayPal checks the event byte for byte: the raw body goes in as received, never re-encoded.
+        $fields = json_encode([...$headers, 'webhook_id' => $webhookId], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $answer = $this->send($gateway, 'post', '/v1/notifications/verify-webhook-signature', rawJson: substr($fields, 0, -1).',"webhook_event":'.$raw.'}');
 
         return ($answer['verification_status'] ?? null) === 'SUCCESS';
     }
@@ -347,7 +358,7 @@ class PayPalService
             throw new PspApiException('paypal', 'Missing client_id or client_secret in gateway config');
         }
 
-        $key = sprintf('paypal:token:%d:%s:%s', $gateway->tenant_id, $gateway->is_test_mode ? 'sandbox' : 'live', sha1(trim((string) $config['client_id']).'|'.trim((string) $config['client_secret'])));
+        $key = $this->tokenKey($gateway);
 
         if (is_string($token = Cache::get($key))) {
             return $token;
@@ -376,27 +387,50 @@ class PayPalService
         return $token;
     }
 
+    private function tokenKey(PaymentGateway $gateway): string
+    {
+        $config = $gateway->getServerConfig();
+
+        return sprintf('paypal:token:%d:%s:%s', $gateway->tenant_id, $gateway->is_test_mode ? 'sandbox' : 'live', sha1(trim((string) $config['client_id']).'|'.trim((string) $config['client_secret'])));
+    }
+
     /**
-     * One call to PayPal's REST API with the client's token. Errors keep PayPal's error name and
-     * issues (for the capture outcomes), never the request.
+     * One call to PayPal's REST API with the client's token; $rawJson is sent as the body as is.
+     * A 401 drops the cached token and tries once more with a new one; a second 401 means the
+     * credentials are refused. Errors keep PayPal's error name and issues (for the capture
+     * outcomes), never the request.
      *
      * @throws PspApiException
      */
-    private function send(PaymentGateway $gateway, string $method, string $path, array|object $data = [], ?string $requestId = null): array
+    private function send(PaymentGateway $gateway, string $method, string $path, array|object $data = [], ?string $requestId = null, ?string $rawJson = null): array
     {
-        /** @var PendingRequest $request */
-        $request = Http::withToken($this->accessToken($gateway))
-            ->acceptJson()
-            ->timeout(30)
-            ->withHeaders(array_filter(['PayPal-Request-Id' => $requestId, 'Prefer' => $method === 'post' ? 'return=representation' : null]));
         $url = $this->baseUrl($gateway).$path;
 
-        try {
-            $response = $method === 'get' ? $request->get($url) : $request->asJson()->post($url, $data);
-        } catch (\Throwable $e) {
-            Log::error('PayPal API connection error', ['tenant_id' => $gateway->tenant_id, 'path' => $path, 'error' => $e->getMessage()]);
+        foreach ([1, 2] as $attempt) {
+            /** @var PendingRequest $request */
+            $request = Http::withToken($this->accessToken($gateway))
+                ->acceptJson()
+                ->timeout(30)
+                ->withHeaders(array_filter(['PayPal-Request-Id' => $requestId, 'Prefer' => $method === 'post' ? 'return=representation' : null]));
 
-            throw new PspApiException('paypal', 'Connection error', null, 0, $e);
+            try {
+                $response = match (true) {
+                    $method === 'get' => $request->get($url),
+                    $rawJson !== null => $request->withBody($rawJson, 'application/json')->post($url),
+                    default => $request->asJson()->post($url, $data),
+                };
+            } catch (\Throwable $e) {
+                Log::error('PayPal API connection error', ['tenant_id' => $gateway->tenant_id, 'path' => $path, 'error' => $e->getMessage()]);
+
+                throw new PspApiException('paypal', 'Connection error', null, 0, $e);
+            }
+
+            if ($response->status() !== 401 || $attempt === 2) {
+                break;
+            }
+
+            Cache::forget($this->tokenKey($gateway));
+            Log::info('PayPal token refused by the API, asking for a new one', ['tenant_id' => $gateway->tenant_id, 'path' => $path]);
         }
 
         if (! $response->successful()) {
@@ -404,7 +438,7 @@ class PayPalService
 
             Log::error('PayPal API error response', ['tenant_id' => $gateway->tenant_id, 'path' => $path, 'status' => $response->status(), ...$error]);
 
-            throw new PspApiException('paypal', 'API returned '.$response->status(), $error, $response->status());
+            throw new PspApiException('paypal', 'API returned '.$response->status(), $error, $response->status(), reason: $response->status() === 401 ? PspApiException::CREDENTIALS_REJECTED : null);
         }
 
         return $response->json() ?? [];

@@ -2,6 +2,8 @@
 
 namespace App\Services\Payment;
 
+use Illuminate\Support\Facades\URL;
+
 /**
  * Pages a PSP sends the shopper's browser (or the app's web view / SDK) back to after paying.
  * Built from APP_URL, served to the app in /v1/app-config (checkout.return_urls) and used by
@@ -26,14 +28,24 @@ class PaymentReturnUrls
         return [...self::OUTCOMES, 'paypal' => self::PAYPAL_OUTCOMES];
     }
 
+    /** Query parameters PayPal adds to its return pages; left out of the signature. */
+    public const PAYPAL_QUERY = ['token', 'PayerID'];
+
     /**
      * Card 10.8: PayPal's return page for an outcome. With $appScheme (the app's own URL scheme) the
-     * page sends the browser on to "<scheme>://payments/paypal/<outcome>", which closes the app's
-     * secure browser session (as store sign-in does).
+     * URL is signed and the page sends the browser on to "<scheme>://payments/paypal/<outcome>",
+     * which closes the app's secure browser session (as store sign-in does). An unsigned or altered
+     * ?app= is ignored, so nobody can craft a page that sends a browser to another scheme.
      */
     public static function payPal(string $outcome, ?string $appScheme = null): string
     {
-        return self::url('paypal', $outcome).($appScheme !== null ? '?'.http_build_query(['app' => $appScheme]) : '');
+        $url = self::url('paypal', $outcome);
+
+        if ($appScheme === null) {
+            return $url;
+        }
+
+        return self::base().URL::signedRoute('payments.return', ['psp' => 'paypal', 'outcome' => $outcome, 'app' => $appScheme], absolute: false);
     }
 
     /** Whether $scheme may be redirected to: an app's own URL scheme, never a web or system one. */

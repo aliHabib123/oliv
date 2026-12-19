@@ -46,6 +46,7 @@ class WalletPaymentService
         private CheckoutSessionService $sessionService,
         private TapService $tapService,
         private AmazonPaymentService $apsService,
+        private OpenPayments $openPayments,
     ) {}
 
     /**
@@ -63,6 +64,8 @@ class WalletPaymentService
         }
 
         try {
+            // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
+            $this->openPayments->releaseAbandoned($session, (string) PaymentGatewayType::tryFrom($gateway->gateway_type)?->checkoutPspType());
             $session->refresh();
 
             $existing = $this->existingPayment($session);

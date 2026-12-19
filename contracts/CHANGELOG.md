@@ -4,6 +4,14 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-20 — PayPal QA: changing method after a PayPal cancel (card 10.8)
+
+Wording only, payments stays v1. `payments/v1/paypal_order`: after a PayPal cancel the shopper can choose PayPal again
+or another method. Starting another method (any initialize, wallet-pay, record-payment) gives up a PayPal order PayPal
+reports not approved; an approved one is captured instead and the other method is refused as already paid
+(`current_status` captured: call confirm). `return_url` / `cancel_url` with a `return_scheme` are now signed URLs
+(match them by prefix as before).
+
 ## 2026-12-20 — PayPal for shoppers: paypal_order (card 10.8)
 
 Additive, payments stays v1. App side: M10.2 (sync first).

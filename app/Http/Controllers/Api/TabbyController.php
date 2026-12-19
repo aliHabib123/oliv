@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\OpenPayments;
 use App\Services\Payment\PaymentTestRunner;
 use App\Services\Payment\PspPaymentStatus;
 use App\Services\Payment\TabbyService;
@@ -25,6 +26,7 @@ class TabbyController extends Controller
         private TabbyService $tabbyService,
         private CheckoutSessionService $sessionService,
         private WebhookVerificationService $webhookVerifier,
+        private OpenPayments $openPayments,
     ) {}
 
     #[OA\Post(
@@ -62,7 +64,14 @@ class TabbyController extends Controller
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
-        if (! $session->isInState(CheckoutSession::STATUS_PENDING)) {
+        $this->openPayments->releaseAbandoned($session, 'tabby');
+        $session->refresh();
+
+        // Card 10.8: also a session whose earlier payment is no longer open (failed, or an abandoned PayPal order).
+        $startable = $session->isInState(CheckoutSession::STATUS_PENDING)
+            || ($session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED) && ! $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists());
+
+        if (! $startable) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Session is not in pending state',
@@ -103,7 +112,9 @@ class TabbyController extends Controller
                 'idempotency_key' => Str::uuid()->toString(),
             ]);
 
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            if ($session->isInState(CheckoutSession::STATUS_PENDING)) {
+                $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            }
             $session->update(['psp_type' => 'tabby']);
 
             return response()->json([

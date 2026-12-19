@@ -9,12 +9,14 @@ use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Checkout\CheckoutReconciler;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Payment\PaymentReturnUrls;
 use App\Services\Payment\PayPalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Commerce\FakeCommerceProvider;
@@ -113,8 +115,8 @@ class PayPalCheckoutTest extends TestCase
     private function fakePayPal(): void
     {
         Http::fake(function (Request $request) {
-            if ($this->answer) {
-                return ($this->answer)($request);
+            if ($this->answer && ($answer = ($this->answer)($request)) !== null) {
+                return $answer;
             }
 
             $url = $request->url();
@@ -209,10 +211,11 @@ class PayPalCheckoutTest extends TestCase
             'psp_type' => 'paypal',
             'order_id' => 'ORDER-MAISON-1',
             'approval_url' => 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER-MAISON-1',
-            'return_url' => 'https://portal.yottocode.com/payments/paypal/success?app=com.maisonnour.app',
-            'cancel_url' => 'https://portal.yottocode.com/payments/paypal/cancel?app=com.maisonnour.app',
+            'return_url' => PaymentReturnUrls::payPal('success', 'com.maisonnour.app'),
+            'cancel_url' => PaymentReturnUrls::payPal('cancel', 'com.maisonnour.app'),
             'is_test_mode' => true,
         ]);
+        $this->assertStringStartsWith('https://portal.yottocode.com/payments/paypal/success?app=com.maisonnour.app&signature=', $response->json('return_url'));
         $this->assertMatchesSchema('paypal_order', $response->getContent());
         $this->assertStringNotContainsString(self::CLIENT_SECRET, $response->getContent().json_encode($this->logged));
 
@@ -225,8 +228,8 @@ class PayPalCheckoutTest extends TestCase
             && $request['intent'] === 'CAPTURE'
             && $request['purchase_units'][0]['amount'] === ['currency_code' => 'USD', 'value' => '313.50']
             && $request['purchase_units'][0]['custom_id'] === "yc:{$this->tenant->id}:{$session->session_uuid}"
-            && $request['payment_source']['paypal']['experience_context']['return_url'] === 'https://portal.yottocode.com/payments/paypal/success?app=com.maisonnour.app'
-            && $request['payment_source']['paypal']['experience_context']['cancel_url'] === 'https://portal.yottocode.com/payments/paypal/cancel?app=com.maisonnour.app');
+            && $request['payment_source']['paypal']['experience_context']['return_url'] === PaymentReturnUrls::payPal('success', 'com.maisonnour.app')
+            && $request['payment_source']['paypal']['experience_context']['cancel_url'] === PaymentReturnUrls::payPal('cancel', 'com.maisonnour.app'));
         Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/capture'));
 
         $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
@@ -249,15 +252,24 @@ class PayPalCheckoutTest extends TestCase
         $this->initialize($this->checkoutSession(), ['return_scheme' => 'https'])->assertStatus(422)->assertJson(['error' => 'validation_failed']);
     }
 
-    public function test_the_return_page_sends_the_browser_on_to_the_apps_scheme_only(): void
+    public function test_the_signed_return_page_sends_the_browser_on_to_the_apps_scheme_only(): void
     {
-        $this->get('/payments/paypal/success?app=com.maisonnour.app&token=ORDER-1&PayerID=P1')
+        $path = fn (string $outcome, string $scheme) => Str::after(PaymentReturnUrls::payPal($outcome, $scheme), 'https://portal.yottocode.com');
+
+        // PayPal adds token and PayerID; they are outside the signature.
+        $this->get($path('success', 'com.maisonnour.app').'&token=ORDER-1&PayerID=P1')
             ->assertRedirect('com.maisonnour.app://payments/paypal/success');
-        $this->get('/payments/paypal/cancel?app=com.maisonnour.app')
+        $this->get($path('cancel', 'com.maisonnour.app').'&token=ORDER-1')
             ->assertRedirect('com.maisonnour.app://payments/paypal/cancel');
 
-        foreach (['https', 'javascript', 'Evil App'] as $scheme) {
-            $this->get('/payments/paypal/success?app='.urlencode($scheme))->assertOk();
+        // Crafted or altered: the neutral page, never a redirect.
+        $this->get('/payments/paypal/success?app=com.maisonnour.app')->assertOk();
+        $this->get(str_replace('app=com.maisonnour.app', 'app=evil.app', $path('success', 'com.maisonnour.app')))->assertOk();
+        $this->get(str_replace('/success?', '/cancel?', $path('success', 'com.maisonnour.app')))->assertOk();
+        $this->get($path('success', 'com.maisonnour.app').'&extra=1')->assertOk();
+
+        foreach (['https', 'javascript'] as $scheme) {
+            $this->get(URL::signedRoute('payments.return', ['psp' => 'paypal', 'outcome' => 'success', 'app' => $scheme], absolute: false))->assertOk();
         }
 
         $this->get('/payments/paypal/success')->assertOk();
@@ -457,6 +469,152 @@ class PayPalCheckoutTest extends TestCase
 
         Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/capture'));
         $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::sole()->status);
+    }
+
+    public function test_the_event_goes_to_paypal_byte_for_byte_as_received(): void
+    {
+        $session = $this->initializedSession();
+        $orderId = (string) PaymentTransaction::sole()->psp_transaction_id;
+        $this->reads = [$this->order('APPROVED')];
+        // Escaped slashes, \u escapes, raw unicode and 1.0 change if decoded and encoded again.
+        $raw = '{"id":"WH-EVT-1","event_version":"1.0","create_time":"2026-12-20T10:00:00Z","summary":"Order approved — متجر ✓","weight":1.0,'
+            .'"links":[{"href":"https:\/\/api.sandbox.paypal.com\/v1\/notifications\/webhooks-events\/WH-EVT-1"}],'
+            .'"event_type":"CHECKOUT.ORDER.APPROVED","resource":{"id":"'.$orderId.'","status":"APPROVED","purchase_units":[{"custom_id":"yc:'.$this->tenant->id.':'.$session->session_uuid.'"}]}}';
+
+        $this->call('POST', '/api/webhooks/paypal', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_PAYPAL_AUTH_ALGO' => 'SHA256withRSA',
+            'HTTP_PAYPAL_CERT_URL' => 'https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1',
+            'HTTP_PAYPAL_TRANSMISSION_ID' => 'tx-1',
+            'HTTP_PAYPAL_TRANSMISSION_SIG' => 'sig-1',
+            'HTTP_PAYPAL_TRANSMISSION_TIME' => '2026-12-20T10:00:01Z',
+        ], $raw)->assertOk();
+
+        $sent = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/verify-webhook-signature'))->first()[0];
+        $this->assertSame(
+            '{"auth_algo":"SHA256withRSA","cert_url":"https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1","transmission_id":"tx-1","transmission_sig":"sig-1","transmission_time":"2026-12-20T10:00:01Z","webhook_id":"'.self::WEBHOOK_ID.'","webhook_event":'.$raw.'}',
+            $sent->body(),
+        );
+        $this->assertTrue($sent->hasHeader('Content-Type', 'application/json'));
+        $this->assertNotNull(json_decode($sent->body()));
+        $this->assertSame(CheckoutSession::STATUS_CAPTURED, $session->fresh()->status);
+    }
+
+    public function test_a_refused_token_is_dropped_and_asked_for_once_more(): void
+    {
+        $session = $this->initializedSession();
+        $tokens = 0;
+        $orderReads = 0;
+        $this->answer = function (Request $request) use (&$tokens, &$orderReads) {
+            if (str_ends_with($request->url(), '/oauth2/token')) {
+                return Http::response(['access_token' => 'A21-token-'.(++$tokens), 'expires_in' => 32400]);
+            }
+
+            $orderReads++;
+
+            // The token cached at initialize has been revoked meanwhile.
+            return $request->hasHeader('Authorization', 'Bearer A21-token')
+                ? Http::response(['error' => 'invalid_token'], 401)
+                : Http::response($this->order('PAYER_ACTION_REQUIRED'));
+        };
+
+        $this->confirm($session)->assertStatus(409)->assertJson(['error' => 'payment_pending']);
+        $this->assertSame(1, $tokens);
+        $this->assertSame(2, $orderReads);
+
+        $this->confirm($session)->assertStatus(409);
+        $this->assertSame(1, $tokens, 'the new token is kept');
+    }
+
+    public function test_a_second_refusal_is_a_credentials_problem_for_staff(): void
+    {
+        $session = $this->initializedSession();
+        $this->answer = fn (Request $request) => str_ends_with($request->url(), '/oauth2/token')
+            ? Http::response(['access_token' => 'A21-token', 'expires_in' => 32400])
+            : Http::response(['error' => 'invalid_token'], 401);
+
+        $this->confirm($session)->assertStatus(502)->assertJson(['error' => 'psp_error']);
+        $this->assertCount(2, Http::recorded(fn (Request $request) => str_contains($request->url(), '/v2/checkout/orders/') && $request->method() === 'GET'));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function otherMethods(): array
+    {
+        return [
+            'stripe' => ['stripe', '/api/v1/payments/stripe/initialize'],
+            'tamara' => ['tamara', '/api/v1/payments/tamara/initialize'],
+            'tabby' => ['tabby', '/api/v1/payments/tabby/initialize'],
+        ];
+    }
+
+    #[DataProvider('otherMethods')]
+    public function test_an_order_left_unapproved_gives_way_to_another_method(string $type, string $path): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway($type);
+
+        $this->postJson($path, ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])->assertOk();
+
+        $paypal = PaymentTransaction::where('psp_type', 'paypal')->sole();
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, $paypal->status);
+        $this->assertStringStartsWith('Abandoned', $paypal->failure_reason);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::where('psp_type', $type)->sole()->status);
+        $this->assertSame($type, $session->fresh()->psp_type);
+
+        // Approved at PayPal afterwards: never captured.
+        $this->reads = [$this->order('APPROVED')];
+        $this->webhook('CHECKOUT.ORDER.APPROVED', $session)->assertOk();
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/capture'));
+    }
+
+    public function test_an_approved_order_still_blocks_and_is_captured(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('stripe');
+        $this->reads = [$this->order('APPROVED')];
+
+        $this->postJson('/api/v1/payments/stripe/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
+            ->assertStatus(409)
+            ->assertJson(['error' => 'session_not_payable', 'current_status' => CheckoutSession::STATUS_CAPTURED]);
+
+        $this->assertSame(PaymentTransaction::STATUS_CAPTURED, PaymentTransaction::sole()->status);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'stripe.com'));
+    }
+
+    public function test_paypal_unreachable_keeps_the_order_open_and_blocking(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('stripe');
+        $this->answer = fn () => Http::failedConnection();
+
+        $this->postJson('/api/v1/payments/stripe/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
+            ->assertStatus(409)
+            ->assertJson(['error' => 'payment_in_progress']);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::sole()->status);
+    }
+
+    private function otherGateway(string $type): void
+    {
+        PaymentGateway::create([
+            'tenant_id' => $this->tenant->id,
+            'gateway_type' => $type,
+            'is_enabled' => true,
+            'is_test_mode' => true,
+            'config' => match ($type) {
+                'stripe' => ['publishable_key' => 'pk_test_m', 'secret_key' => 'sk_test_m', 'webhook_secret' => 'whsec_m'],
+                'tamara' => ['api_token' => 'tamara-token', 'notification_webhook_id' => 'n'],
+                'tabby' => ['public_key' => 'pk_test_t', 'secret_key' => 'sk_test_t'],
+            },
+        ]);
+
+        $answer = $this->answer;
+        $this->answer = fn (Request $request) => match (true) {
+            str_contains($request->url(), 'api.stripe.com') => Http::response(['id' => 'pi_1', 'object' => 'payment_intent', 'client_secret' => 'pi_1_secret_x', 'status' => 'requires_payment_method', 'amount' => 31350, 'currency' => 'usd']),
+            str_contains($request->url(), 'tamara.co') => Http::response(['order_id' => 'tamara-1', 'checkout_id' => 'c1', 'checkout_url' => 'https://checkout-sandbox.tamara.co/c1', 'status' => 'new']),
+            str_contains($request->url(), 'tabby.ai') => Http::response(['id' => 'tabby-1', 'status' => 'created', 'configuration' => ['available_products' => ['installments' => [['web_url' => 'https://checkout.tabby.ai/1']]]], 'payment' => ['id' => 'tabby-pay-1']]),
+            $answer !== null => $answer($request),
+            default => null,
+        };
     }
 
     public function test_events_that_are_not_for_a_yottocode_checkout_are_ignored(): void

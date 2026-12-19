@@ -18,6 +18,7 @@ use App\Models\Tenant;
 use App\Rules\AmountFitsCurrency;
 use App\Services\Cart\CartService;
 use App\Services\Checkout\CheckoutSessionService;
+use App\Services\Checkout\OpenPayments;
 use App\Services\Checkout\PaymentVerifier;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\IdCodec;
@@ -38,6 +39,7 @@ class CheckoutSessionController extends Controller
         private CartService $cartService,
         private IdCodec $ids,
         private PaymentVerifier $verifier,
+        private OpenPayments $openPayments,
     ) {}
 
     #[OA\Post(
@@ -202,6 +204,10 @@ class CheckoutSessionController extends Controller
 
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
+
+        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
+        $this->openPayments->releaseAbandoned($session, $validated['psp_type']);
+        $session->refresh();
 
         Log::info('record-payment: incoming request', [
             'session_uuid' => $session->session_uuid,
