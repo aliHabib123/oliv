@@ -6,10 +6,13 @@
     key of the brand colour they follow, so hovering a colour field shows where it is used.
     Card 8.16: Grocery (lib/Themes/grocery/sections) draws its own Shop by category (small white tiles, the name
     under them; white cards in three columns), Shop by brand (white logo cards in three columns, no name) and
-    product rows (its product card, the "View All" pill), at its 16 pt gutter (.yc-app-grocery).
+    product rows (its product card or 64 pt thumbnails, the "View All" pill), hero (rounded slides inside the
+    gutter, the yellow pill button), promo banner (the picture only) and banner pair; tile rows and banner grids
+    are the shared widgets in Grocery's layout. Every Grocery section sits at its 16 pt gutter (.yc-app-grocery).
 --}}
 @php($data = $section['data'])
-@php($grocery = ($preview['grocery'] ?? false) && in_array($section['type'], ['shop_by_category', 'shop_by_brand', 'product_rail'], true))
+@php($grocery = $preview['grocery'] ?? false)
+@php($viewAll = fn (bool $outlined = false): array => ['yc-app-link' => ! $grocery, 'yc-grocery-view-all' => $grocery, 'yc-grocery-view-all-outlined' => $grocery && $outlined])
 @php($linkSections ??= true)
 @php($colorPart = fn (string $role): string => filled($colorParts[$role] ?? null) ? ' data-yc-part="'.e($colorParts[$role]).'"' : '')
 
@@ -36,6 +39,10 @@
             @break
 
         @case('hero')
+            @if ($grocery)
+                @include('livewire.partials.grocery-hero', ['colorPart' => $colorPart])
+                @break
+            @endif
             @php($slide = $data['slides'][0] ?? ['image' => null, 'badge' => null, 'title' => null, 'subtitle' => null, 'cta' => null])
             <div @class(['yc-app-hero', 'yc-app-hero-peek' => $data['style'] === 'peek'])>
                 <div class="yc-app-media yc-app-ratio-hero">
@@ -138,7 +145,7 @@
                 <div class="yc-app-rail-head yc-app-pad">
                     <h3 class="yc-app-title">{{ $data['title'] }}</h3>
                     @if ($data['see_all'])
-                        <span class="yc-app-link">{{ $preview['words']['view_all'] }}</span>
+                        <span @class($viewAll())>{{ $preview['words']['view_all'] }}</span>
                     @endif
                 </div>
             @endif
@@ -155,7 +162,7 @@
                             @endif
                         </div>
                         @if ($item['title'] && $data['label_style'] === 'below')
-                            <span class="yc-app-label">{{ $item['title'] }}</span>
+                            <span class="yc-app-label yc-app-tile-label">{{ $item['title'] }}</span>
                         @endif
                     </div>
                 @endforeach
@@ -167,7 +174,7 @@
                 <div class="yc-app-rail-head yc-app-pad">
                     <h3 class="yc-app-title">{{ $data['title'] }}</h3>
                     @if ($data['see_all'])
-                        <span class="yc-app-link">{{ $preview['words']['view_all'] }}</span>
+                        <span @class($viewAll())>{{ $preview['words']['view_all'] }}</span>
                     @endif
                 </div>
             @endif
@@ -202,7 +209,7 @@
                     @endif
                 </h3>
                 @if ($data['see_all'])
-                    <span @class(['yc-app-link' => ! $grocery, 'yc-grocery-view-all' => $grocery, 'yc-grocery-view-all-outlined' => $grocery && $data['background'] === 'sale_surface'])>{{ $preview['words']['view_all'] }}</span>
+                    <span @class($viewAll($data['background'] === 'sale_surface'))>{{ $preview['words']['view_all'] }}</span>
                 @endif
             </div>
 
@@ -210,6 +217,18 @@
                 @foreach ($data['products'] as $product)
                     @if ($grocery && $data['layout'] === 'card')
                         @include('livewire.partials.grocery-product-card', ['product' => $product, 'words' => $preview['words'], 'placeholder' => $data['placeholder'], 'colorPart' => $colorPart])
+                        @continue
+                    @endif
+                    @if ($grocery)
+                        {{-- Grocery's compact row: 64 pt thumbnails on a white card, the small "+" past the corner. --}}
+                        <div class="yc-grocery-thumb" data-grocery-thumb>
+                            <span class="yc-grocery-thumb-media">
+                                @if ($product['image'])
+                                    <img src="{{ $product['image'] }}" alt="" loading="lazy">
+                                @endif
+                            </span>
+                            <span class="yc-grocery-thumb-add" aria-hidden="true"{!! $colorPart('button') !!}><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span>
+                        </div>
                         @continue
                     @endif
                     <div @class(['yc-app-card', 'yc-app-card-compact' => $data['layout'] === 'compact', 'yc-app-card-placeholder' => $data['placeholder']])>
@@ -247,6 +266,17 @@
             @break
 
         @case('promo_banner')
+            @if ($grocery)
+                {{-- Grocery: the picture only (its text is in the artwork), medium radius, inside the gutter. --}}
+                <div class="yc-grocery-promo yc-app-pad">
+                    <div class="yc-app-media yc-app-ratio-banner">
+                        @if ($data['image'])
+                            <img src="{{ $data['image'] }}" alt="{{ $data['title'] }}" loading="lazy">
+                        @endif
+                    </div>
+                </div>
+                @break
+            @endif
             <div class="yc-app-promo"{!! $colorPart('primary') !!}>
                 <div class="yc-app-media yc-app-ratio-banner">
                     @if ($data['image'])

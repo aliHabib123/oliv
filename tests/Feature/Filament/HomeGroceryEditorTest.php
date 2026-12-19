@@ -247,13 +247,14 @@ class HomeGroceryEditorTest extends TestCase
         Livewire::test(HomeScreenPreview::class, ['sections' => $this->tab->fresh()->draft_sections])
             ->assertSeeHtml('data-section-type="tile_rail"')
             ->assertSeeHtml('data-section-type="banner_grid"')
-            ->assertSeeHtml('yc-app-hero-peek')
+            // Card 8.16: Grocery's own hero and compact thumbnails.
+            ->assertSeeHtml('yc-grocery-hero-peek')
             ->assertSeeHtml('yc-app-tile-bar')
             ->assertSeeHtml('yc-app-ratio-banner-strip')
             ->assertSeeHtml('yc-app-flex-3')
             ->assertSeeHtml('yc-app-gap-xs')
             ->assertSeeHtml('yc-app-rail-sale')
-            ->assertSeeHtml('yc-app-card-compact')
+            ->assertSeeHtml('data-grocery-thumb')
             ->assertSee('01:30:00')
             ->assertSeeHtml('data-layout="grid"')
             // Card 8.16: Grocery's three-column categories are its own cards.

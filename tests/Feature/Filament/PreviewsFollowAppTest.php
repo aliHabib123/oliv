@@ -287,6 +287,103 @@ class PreviewsFollowAppTest extends TestCase
         $this->assertMatchesRegularExpression('/class="yc-welcome-button yc-grocery-button yc-inapp-button"[^>]*>Shop now/', $grocery);
     }
 
+    private static function hero(string $style = 'full'): array
+    {
+        $slide = fn (string $title, ?string $cta) => array_filter([
+            'image' => ['url' => "https://cdn.example.com/{$title}.jpg", 'ratio' => 'hero'],
+            'badge' => ['en' => 'New'], 'title' => ['en' => $title], 'cta_label' => $cta ? ['en' => $cta] : null,
+            'link' => ['type' => 'collection', 'value' => LandingPageStore::BACKPACKS],
+        ]);
+
+        return ['id' => 'sec_hero', 'type' => 'hero', 'version' => 1, 'visible' => true, 'props' => [
+            'style' => $style, 'slides' => [$slide('Fresh from the farm', 'Order now'), $slide('Weekly offers', null)],
+        ]];
+    }
+
+    private static function promo(): array
+    {
+        return ['id' => 'sec_promo', 'type' => 'promo_banner', 'version' => 1, 'visible' => true, 'props' => [
+            'image' => ['url' => 'https://cdn.example.com/promo.jpg', 'ratio' => 'banner'], 'title' => ['en' => 'Ramadan essentials'],
+            'text' => ['en' => 'Stock up'], 'cta_label' => ['en' => 'Shop'], 'link' => ['type' => 'collection', 'value' => LandingPageStore::BACKPACKS],
+        ]];
+    }
+
+    private static function tiles(string $labels = 'below'): array
+    {
+        return ['id' => 'sec_tiles', 'type' => 'tile_rail', 'version' => 1, 'visible' => true, 'props' => [
+            'label_style' => $labels, 'items' => [
+                ['image' => ['url' => 'https://cdn.example.com/deals.jpg', 'ratio' => 'tile_portrait'], 'title' => ['en' => 'Deals'], 'link' => ['type' => 'collection', 'value' => LandingPageStore::BACKPACKS]],
+            ],
+        ]];
+    }
+
+    public function test_grocery_hero_is_a_rounded_slide_with_the_yellow_pill_and_dots_on_the_picture(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::hero()]])->html());
+
+        $this->assertMatchesRegularExpression('/class="yc-grocery-hero yc-app-pad" data-style="full"/', $html);
+        $this->assertSame(1, substr_count($html, 'class="yc-grocery-hero-slide'));
+        $this->assertMatchesRegularExpression('/<span class="yc-grocery-hero-badge">New<\/span>\s*<h3 class="yc-grocery-hero-title">Fresh from the farm<\/h3>\s*<span class="yc-grocery-button yc-grocery-button-xs yc-grocery-button-tertiary">Order now<\/span>/', $html);
+        $this->assertSame(2, preg_match_all('/class="yc-grocery-hero-dot( yc-grocery-hero-dot-on)?"/', $html));
+        $this->assertStringNotContainsString('yc-app-hero-text', $html);
+    }
+
+    public function test_grocery_peek_hero_shows_the_next_slide_without_dots(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::hero('peek')]])->html());
+
+        $this->assertMatchesRegularExpression('/class="yc-grocery-hero yc-grocery-hero-peek" data-style="peek"/', $html);
+        $this->assertSame(2, substr_count($html, 'class="yc-grocery-hero-slide'));
+        $this->assertStringNotContainsString('yc-grocery-hero-dot', $html);
+    }
+
+    public function test_grocery_promo_banner_is_the_picture_only(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::promo()]])->html());
+
+        $this->assertMatchesRegularExpression('/<div class="yc-grocery-promo yc-app-pad">\s*<div class="yc-app-media yc-app-ratio-banner">\s*<img src="https:\/\/cdn.example.com\/promo.jpg" alt="Ramadan essentials"/', $html);
+        $this->assertStringNotContainsString('yc-app-promo-text', $html);
+        $this->assertStringNotContainsString('>Stock up<', $html);
+    }
+
+    public function test_fashion_keeps_its_hero_and_promo_banner(): void
+    {
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::hero(), self::promo()]])->html());
+
+        $this->assertStringContainsString('class="yc-app-hero"', $html);
+        $this->assertStringContainsString('yc-app-promo-text', $html);
+        $this->assertStringNotContainsString('yc-grocery-', $html);
+    }
+
+    public function test_grocery_compact_rows_are_thumbnails_with_the_small_plus(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::rail('compact')]])->html());
+
+        $this->assertSame(3, substr_count($html, 'data-grocery-thumb'));
+        $this->assertMatchesRegularExpression('/<div class="yc-grocery-thumb" data-grocery-thumb>\s*<span class="yc-grocery-thumb-media">\s*<\/span>\s*<span class="yc-grocery-thumb-add"/', $html);
+        $this->assertStringNotContainsString('yc-app-card-compact', $html);
+        $this->assertStringNotContainsString('data-grocery-card', $html);
+    }
+
+    public function test_tile_labels_are_the_apps_label_and_grocery_sections_sit_in_its_layout(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::tiles(), self::promo()]])->html());
+
+        $this->assertMatchesRegularExpression('/<span class="yc-app-label yc-app-tile-label">Deals<\/span>/', $html);
+        // Every Grocery section takes Grocery's gutter and banner radius.
+        $this->assertSame(2, substr_count($html, 'yc-app-grocery"'));
+    }
+
     public function test_the_grocery_card_reads_the_theme_shadow_and_surface_variant(): void
     {
         $this->useTheme('grocery');

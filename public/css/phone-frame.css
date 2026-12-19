@@ -799,20 +799,40 @@
     border: 1px dashed var(--yc-app-border);
 }
 
+/* Tile rows as the app's TileRailSection (both themes): 140 pt tiles, the banner radius, the label (label size, 400)
+   sm under the picture on up to two lines, or on a surface-variant bar across the bottom on one line (card 8.16). */
 .yc-app-tile-rail {
-    flex-basis: 6.5rem;
+    flex-basis: 140px;
+    gap: var(--yc-app-space-sm, 8px);
+
+    & .yc-app-media {
+        border-radius: var(--yc-app-banner-radius, var(--yc-app-radius-lg));
+    }
+}
+
+.yc-app-tile-label {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: 400;
+    line-height: 1.33;
+    color: var(--yc-app-text-primary);
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
 }
 
 .yc-app-tile-bar {
     position: absolute;
     inset-inline: 0;
     bottom: 0;
-    padding: 0.25rem;
-    background-color: rgb(0 0 0 / 0.5);
-    color: #ffffff;
+    overflow: hidden;
+    padding: calc(var(--yc-app-space-xs, 4px) * 1.5) var(--yc-app-space-sm, 8px);
+    background-color: var(--yc-app-surface-variant, var(--yc-app-surface));
+    color: var(--yc-app-text-primary);
     font-size: var(--yc-app-label-size, 12px);
-    font-weight: 600;
+    font-weight: 400;
     text-align: center;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .yc-app-banner-grid,
@@ -836,11 +856,17 @@
     flex-direction: column;
 }
 
-/* Row height comes from the first banner; the others are cropped to it (as in the app). */
+/* Row height comes from the first banner; the others are cropped to it (as in the app). The picture is laid over
+   the cell, so a tall picture never sets the row height. */
 .yc-app-banner-cell:not(:first-child) .yc-app-media {
     flex: 1 1 auto;
     aspect-ratio: auto;
     min-height: 0;
+
+    & > img {
+        position: absolute;
+        inset: 0;
+    }
 }
 
 .yc-app-flex-1 { flex: 1 1 0; }
@@ -4059,11 +4085,12 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
 }
 
 /*
- * Card 8.16: Grocery's sections (lib/Themes/grocery/sections) sit at its 16 pt gutter (lg), the title in the title
- * style with md under it, and "View All" as a pill (surface variant; outlined on the sale band).
+ * Card 8.16: Grocery's sections (lib/Themes/grocery/sections) sit at its 16 pt gutter (lg) with medium-radius banners,
+ * the title in the title style with md under it, and "View All" as a pill (surface variant; outlined on the sale band).
  */
 .yc-app-grocery {
     --yc-app-gutter: var(--yc-app-space-lg, 16px);
+    --yc-app-banner-radius: var(--yc-app-radius-md, 8px);
 
     gap: var(--yc-app-space-md, 12px);
 
@@ -4225,4 +4252,202 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
     text-align: center;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+}
+
+/* Grocery's banner pair and banner grid: medium radius; pair labels are the plain label (800, on primary) at the start. */
+.yc-app-grocery {
+    & .yc-app-pair-item .yc-app-media,
+    & .yc-app-banner-cell .yc-app-media {
+        border-radius: var(--yc-app-banner-radius);
+    }
+
+    & .yc-app-pair-item .yc-app-banner-title {
+        text-align: start;
+        text-decoration: none;
+        text-transform: none;
+    }
+
+    & .yc-app-media:has(> .yc-app-banner-title)::after {
+        background-image: linear-gradient(to bottom, transparent 45%, color-mix(in srgb, var(--yc-app-text-primary) 50%, transparent));
+    }
+}
+
+/* Grocery's promo banner (GroceryPromoBannerSection): the picture only, medium radius, inside the gutter. */
+.yc-grocery-promo .yc-app-media {
+    border-radius: var(--yc-app-banner-radius, var(--yc-app-radius-md, 8px));
+}
+
+/*
+ * Grocery's hero (GroceryHeroSection): "full" is the slide inside the gutter, medium radius, at the hero ratio, with
+ * 12 x 4 pill dots (the current one 24) sm above the bottom of the picture; "peek" starts at the gutter and shows the
+ * next slide at the end, no dots. Text bottom start, lg from the sides and md from the bottom (another md with dots),
+ * over a scrim from the start edge (the text colour at 55%, clear from 30% of the way across).
+ */
+.yc-grocery-hero {
+    display: flex;
+    gap: var(--yc-app-space-sm, 8px);
+    overflow: hidden;
+}
+
+.yc-grocery-hero-peek {
+    padding-inline-start: var(--yc-app-gutter, 16px);
+
+    & > .yc-grocery-hero-slide {
+        flex: 0 0 calc(100% - 2 * var(--yc-app-gutter, 16px) - var(--yc-app-space-sm, 8px));
+    }
+}
+
+.yc-grocery-hero-slide {
+    position: relative;
+    flex: 1 0 100%;
+    overflow: hidden;
+    border-radius: var(--yc-app-banner-radius, var(--yc-app-radius-md, 8px));
+    background-color: var(--yc-app-surface);
+
+    & > img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    &:has(> .yc-grocery-hero-text)::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(to left, transparent 30%, color-mix(in srgb, var(--yc-app-text-primary) 55%, transparent));
+    }
+}
+
+[dir="rtl"] .yc-grocery-hero-slide:has(> .yc-grocery-hero-text)::after {
+    background-image: linear-gradient(to right, transparent 30%, color-mix(in srgb, var(--yc-app-text-primary) 55%, transparent));
+}
+
+.yc-grocery-hero-text {
+    position: absolute;
+    inset-inline: var(--yc-app-space-lg, 16px);
+    bottom: var(--yc-app-space-md, 12px);
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    color: var(--yc-app-on-primary);
+}
+
+.yc-grocery-hero-dotted .yc-grocery-hero-text {
+    bottom: calc(2 * var(--yc-app-space-md, 12px));
+}
+
+.yc-grocery-hero-badge {
+    font-size: var(--yc-app-caption-size, 10px);
+    font-weight: 800;
+    color: var(--yc-app-secondary);
+}
+
+.yc-grocery-hero-title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-family: inherit;
+    font-size: var(--yc-app-headline-size, 20px);
+    font-weight: var(--yc-app-headline-weight, 800);
+    line-height: 1.2;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.yc-grocery-hero-subtitle {
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: 400;
+}
+
+.yc-grocery-hero-text > .yc-grocery-button {
+    margin-top: var(--yc-app-space-sm, 8px);
+}
+
+.yc-grocery-hero-dots {
+    position: absolute;
+    inset-inline: 0;
+    bottom: var(--yc-app-space-sm, 8px);
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+}
+
+.yc-grocery-hero-dot {
+    width: 12px;
+    height: 4px;
+    margin-inline: calc(var(--yc-app-space-xs, 4px) / 2);
+    border-radius: 9999px;
+    background-color: var(--yc-app-surface);
+}
+
+.yc-grocery-hero-dot-on {
+    width: 24px;
+    background-color: color-mix(in srgb, var(--yc-app-text-primary) 70%, transparent);
+}
+
+/* GroceryButton xSmall (24 pt, sm at the sides, the small button text) and the tertiary (secondary-colour) fill. */
+.yc-grocery-button-xs {
+    height: 24px;
+    padding-inline: var(--yc-app-space-sm, 8px);
+    font-size: var(--yc-app-button-small-size, var(--yc-app-label-size, 12px));
+    line-height: 1.33;
+}
+
+.yc-grocery-button-tertiary {
+    background-color: var(--yc-app-secondary);
+    color: var(--yc-app-on-secondary);
+}
+
+/* Grocery's compact product row: 64 pt white thumbnails (medium radius, the card shadow, xs around the picture) md
+   apart, and the 24 pt "+" xs past the bottom-end corner. */
+.yc-app-row:has(> .yc-grocery-thumb) {
+    gap: var(--yc-app-space-md, 12px);
+}
+
+.yc-grocery-thumb {
+    position: relative;
+    flex: 0 0 calc(64px + var(--yc-app-space-xs, 4px));
+    height: calc(64px + var(--yc-app-space-xs, 4px));
+}
+
+.yc-grocery-thumb-media {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    display: flex;
+    width: 64px;
+    height: 64px;
+    box-sizing: border-box;
+    padding: var(--yc-app-space-xs, 4px);
+    border-radius: var(--yc-app-radius-md, 8px);
+    background-color: var(--yc-app-surface);
+    box-shadow: var(--yc-app-shadow-card, none);
+
+    & > img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.yc-grocery-thumb-add {
+    position: absolute;
+    bottom: 0;
+    inset-inline-end: 0;
+    display: flex;
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--yc-app-role-button, var(--yc-app-primary));
+    color: var(--yc-app-on-role-button, var(--yc-app-on-primary));
+
+    & svg {
+        width: 14px;
+        height: 14px;
+        fill: currentColor;
+    }
 }
