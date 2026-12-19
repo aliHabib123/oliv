@@ -5,8 +5,9 @@
 {{--
     Card 8.6: the Branding phone, shared by the sign-up Branding step and the Branding page. One phone,
     five views (Home, Product, Cart, Sign in, App icon) switched by the control under it, each drawn as the
-    app draws it: the logo only where the app shows it (Sign in, tinted in the text colour like the app's
-    DynamicLogo), the app name under the icon. The app's words come in the client's language ($w). Which view shows is kept
+    app draws it, in the theme's own version (Fashion, or Grocery's Home header, product page, basket and tab
+    bar): the logo only where the app shows it (Sign in, in its own colours like the app's DynamicLogo), the
+    app name under the icon. The app's words come in the client's language ($w). Which view shows is kept
     on <html> (public/js/branding-preview.js), outside every Livewire component, so a re-render of the
     form keeps it; without the script the phone shows Home. Parts carry the linked-editing keys of the
     fields that change them (card 8.5): app-name, logo, color-primary, color-secondary, app-icon, splash.
@@ -18,10 +19,8 @@
     $name = $preview['app_name'] ?? 'Your app';
     $part = fn (?string $key): string => filled($key) ? ' data-yc-part="'.e($key).'"' : '';
     $w = $preview['words'];
-    $tabs = ['home' => $w['tab_home'], 'categories' => $w['tab_categories'], 'favorites' => $w['tab_favorites'], 'bag' => $w['tab_bag'], 'more' => $w['tab_more']];
     $product = $preview['products'][0] ?? null;
-    // The logo is drawn as a mask filled with the text colour, as the app tints it (ColorFilter srcIn).
-    $logoMask = fn (?string $url): string => $url ? '--yc-brand-logo: url(\''.str_replace(["'", '(', ')', ' ', '\\'], ['%27', '%28', '%29', '%20', '%5C'], $url).'\')' : '';
+
     $generic = [
         ['Photos', 'photos'], ['Camera', 'camera'], ['Maps', 'maps'], ['Weather', 'weather'],
         ['Mail', 'mail'], null, ['Clock', 'clock'], ['Notes', 'notes'],
@@ -83,8 +82,10 @@
         </div>
 
         {{-- Product: a product page, from the client's newest product or a sample. --}}
-        <div class="yc-brand-view yc-brand-product" data-yc-brand-view="product">
-            @if ($product)
+        <div @class(['yc-brand-view', 'yc-brand-product', 'yc-grocery-product' => $preview['grocery']]) data-yc-brand-view="product">
+            @if ($product && $preview['grocery'])
+                @include('components.branding-preview.grocery-product')
+            @elseif ($product)
                 <div class="yc-brand-pdp-bar" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg>
                     <svg viewBox="0 0 24 24"><path d="M18 16.1c-.8 0-1.4.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7L16 7.2c.5.5 1.2.8 2 .8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7L8 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.2-2.9-2.8-2.9z"/></svg>
@@ -122,13 +123,16 @@
                 </div>
                 <div class="yc-brand-row yc-app-pad"><span class="yc-app-body">{{ $w['product_description'] }}</span><span aria-hidden="true">+</span></div>
             @endif
-            @if ($preview['sample'])
+            @if ($preview['sample'] && ! $preview['grocery'])
                 <p class="yc-app-note yc-app-note-quiet" dir="ltr" lang="en">Sample product: your own products show here once your store can be read.</p>
             @endif
         </div>
 
         {{-- Cart: the bag with two products and the checkout button. --}}
-        <div class="yc-brand-view yc-brand-cart" data-yc-brand-view="cart">
+        <div @class(['yc-brand-view', 'yc-brand-cart', 'yc-grocery-cart' => $preview['grocery']]) data-yc-brand-view="cart">
+            @if ($preview['grocery'])
+                @include('components.branding-preview.grocery-cart')
+            @else
             <h3 class="yc-app-title yc-brand-cart-title">{{ $w['your_bag'] }}</h3>
             <div class="yc-brand-cart-lines yc-app-pad">
                 @foreach ($preview['bag'] as $line)
@@ -158,6 +162,7 @@
                 </div>
                 <span class="yc-app-button yc-brand-button-block"{!! $part($parts['button']) !!}>{{ $w['proceed_to_checkout'] }}</span>
             </div>
+            @endif
             @if ($preview['sample'])
                 <p class="yc-app-note yc-app-note-quiet" dir="ltr" lang="en">Sample products: your own products show here once your store can be read.</p>
             @endif
@@ -173,7 +178,7 @@
                 <span></span>
             </div>
             <div class="yc-brand-auth">
-                <span class="yc-brand-logo" data-yc-brand="logo" data-yc-part="{{ \App\Services\Branding\BrandingPreview::PART_LOGO }}" style="{{ $logoMask($preview['logo']) }}" @if (! $preview['logo']) hidden @endif></span>
+                <img class="yc-brand-logo" data-yc-brand="logo" data-yc-part="{{ \App\Services\Branding\BrandingPreview::PART_LOGO }}" src="{{ $preview['logo'] }}" alt="" @if (! $preview['logo']) hidden @endif>
                 <span class="yc-app-headline yc-brand-auth-welcome">{{ $w['welcome'] }}</span>
                 <span class="yc-app-body">{{ $w['log_in_to_continue'] }}</span>
                 <div class="yc-brand-auth-tabs">

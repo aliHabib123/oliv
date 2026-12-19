@@ -1820,7 +1820,7 @@ html[data-yc-brand-view="icon"] .yc-brand-springboard {
 }
 
 /* Linked editing: small parts get their outline outside, so the text stays readable. */
-.yc-brand-screen :is(.yc-app-button, .yc-app-price, .yc-app-badge, .yc-app-add, .yc-brand-tab, .yc-brand-category-tab, .yc-brand-logo, .yc-brand-auth-tab, .yc-brand-auth-forgot, .yc-ios-icon, .yc-ios-label)[data-yc-part] {
+.yc-brand-screen :is(.yc-app-button, .yc-app-price, .yc-app-badge, .yc-app-add, .yc-brand-tab, .yc-brand-category-tab, .yc-brand-logo, .yc-brand-auth-tab, .yc-brand-auth-forgot, .yc-ios-icon, .yc-ios-label, .yc-grocery-button, .yc-grocery-cta, .yc-grocery-chip)[data-yc-part] {
     outline-offset: 2px;
 }
 
@@ -1950,7 +1950,7 @@ html[data-yc-brand-view="icon"] .yc-brand-springboard {
     background-color: var(--yc-app-surface);
 }
 
-/* Sign in (authentication_screen.dart): the logo at the top, tinted in the text colour like the app does. */
+/* Sign in (authentication_screen.dart): the logo at the top, in its own colours (DynamicLogo draws the image as it is). */
 .yc-brand-sign-in {
     background-color: color-mix(in srgb, var(--yc-app-text-primary) 4%, var(--yc-app-background));
 }
@@ -1985,12 +1985,10 @@ html[data-yc-brand-view="icon"] .yc-brand-springboard {
 
 .yc-brand-logo {
     display: block;
-    width: 200px;
+    max-width: 200px;
     height: 48px;
     margin-bottom: 12px;
-    background-color: var(--yc-app-text-primary);
-    -webkit-mask: var(--yc-brand-logo) center / contain no-repeat;
-    mask: var(--yc-brand-logo) center / contain no-repeat;
+    object-fit: contain;
 }
 
 .yc-brand-logo[hidden] {
@@ -2442,4 +2440,288 @@ html[data-yc-brand-view="icon"][data-yc-brand-splash="on"] .yc-brand-splash:not(
 
 html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
     display: inline-block;
+}
+
+/*
+ * Grocery's own product page, basket and tab bar (yottocode-app lib/Themes/grocery): pill buttons, the price with
+ * its currency small, "% Off" on the sale colours, the Place Order bar in the secondary colour.
+ */
+.yc-grocery-muted {
+    color: var(--yc-app-text-secondary);
+    font-weight: 400;
+}
+
+.yc-grocery-pdp-media {
+    position: relative;
+}
+
+.yc-grocery-pdp-media > .yc-app-media {
+    border-radius: 0;
+}
+
+.yc-grocery-pdp-buttons {
+    position: absolute;
+    top: 8px;
+    inset-inline: var(--yc-app-space-md, 16px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.yc-grocery-pdp-buttons svg {
+    width: 22px;
+    height: 22px;
+    fill: var(--yc-app-text-primary);
+}
+
+.yc-grocery-back {
+    margin-inline-end: auto;
+}
+
+[dir="rtl"] .yc-grocery-back {
+    transform: scaleX(-1);
+}
+
+.yc-grocery-round {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--yc-app-surface);
+}
+
+.yc-grocery-dots {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+}
+
+.yc-grocery-dot {
+    width: 16px;
+    height: 4px;
+    border-radius: 9999px;
+    background-color: var(--yc-app-border);
+}
+
+.yc-grocery-dot-on {
+    background-color: var(--yc-app-text-secondary);
+}
+
+.yc-grocery-pdp-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--yc-app-space-xs, 4px);
+}
+
+.yc-grocery-price {
+    display: flex;
+    align-items: baseline;
+    gap: var(--yc-app-space-sm, 8px);
+    margin: var(--yc-app-space-sm, 8px) 0 0;
+
+    & s {
+        color: var(--yc-app-text-secondary);
+        font-weight: 400;
+    }
+}
+
+.yc-grocery-price-now {
+    font-size: 32px;
+}
+
+.yc-grocery-price-currency {
+    font-size: var(--yc-app-title-size, 18px);
+    font-weight: 400;
+}
+
+.yc-grocery-off {
+    padding: 2px 8px;
+    border-radius: var(--yc-app-radius-sm);
+    background-color: var(--yc-app-sale-surface, var(--yc-app-surface));
+    color: var(--yc-app-sale);
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: 800;
+}
+
+.yc-grocery-link {
+    text-decoration: underline;
+}
+
+.yc-grocery-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--yc-app-space-sm, 8px);
+}
+
+.yc-grocery-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--yc-app-space-sm, 8px);
+}
+
+.yc-grocery-chip {
+    padding: 6px 14px;
+    border: 1px solid var(--yc-app-border);
+    border-radius: 9999px;
+    background-color: var(--yc-app-surface);
+    font-size: var(--yc-app-label-size, 12px);
+}
+
+.yc-grocery-chip-on {
+    border-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+    background-color: var(--yc-app-role-selected-tab, var(--yc-app-primary));
+    color: var(--yc-app-on-role-selected-tab, var(--yc-app-on-primary));
+}
+
+/* The sticky bar at the bottom of the product page and the basket. */
+.yc-grocery-bottom-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: auto;
+    padding: var(--yc-app-space-md, 16px);
+    background-color: var(--yc-app-surface);
+    box-shadow: 0 -2px 8px rgb(0 0 0 / 0.06);
+}
+
+.yc-grocery-product .yc-grocery-bottom-bar {
+    bottom: -34px;
+    margin-bottom: -34px;
+    padding-bottom: calc(var(--yc-app-space-md, 16px) + 34px);
+}
+
+.yc-grocery-button,
+.yc-grocery-cta {
+    display: flex;
+    height: 48px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-inline: var(--yc-app-space-md, 16px);
+    border-radius: 9999px;
+    background-color: var(--yc-app-role-button, var(--yc-app-primary));
+    color: var(--yc-app-on-role-button, var(--yc-app-on-primary));
+    font-size: var(--yc-app-body-size, 14px);
+    font-weight: var(--yc-app-weight-button, 600);
+}
+
+.yc-grocery-cta {
+    justify-content: flex-start;
+    background-color: var(--yc-app-secondary);
+    color: var(--yc-app-on-secondary);
+}
+
+.yc-grocery-cta svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+}
+
+.yc-grocery-cta-label {
+    flex: 1;
+}
+
+.yc-grocery-title {
+    margin: 0;
+}
+
+.yc-grocery-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.yc-grocery-line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: var(--yc-app-radius-lg);
+    background-color: var(--yc-app-surface);
+}
+
+.yc-grocery-line > .yc-app-media {
+    flex: none;
+    width: 72px;
+    border-radius: var(--yc-app-radius-md);
+    background-color: var(--yc-app-border);
+}
+
+.yc-grocery-line-text {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.yc-grocery-line-prices {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.yc-grocery-stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 10px;
+    border: 1px solid var(--yc-app-text-primary);
+    border-radius: 9999px;
+    font-size: var(--yc-app-label-size, 12px);
+}
+
+.yc-grocery-coupon {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.yc-grocery-coupon-field {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid var(--yc-app-border);
+    border-radius: var(--yc-app-radius-md);
+    color: var(--yc-app-text-secondary);
+}
+
+.yc-grocery-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.yc-grocery-summary-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* Grocery tab bar: the surface colour with a shadow above, heavy label on the selected tab. */
+.yc-brand-tabbar-grocery {
+    border-top: 0;
+    background-color: var(--yc-app-surface);
+    box-shadow: 0 -2px 8px rgb(0 0 0 / 0.06);
+
+    & .yc-brand-tab {
+        font-size: 12px;
+        opacity: 1;
+    }
+
+    & .yc-brand-tab-on {
+        font-weight: 800;
+    }
+}
+
+/* The basket: its Place Order bar sits just above the tab bar. */
+.yc-grocery-cart .yc-grocery-bottom-bar {
+    position: static;
+}
+
+.yc-grocery-cart .yc-brand-tabbar {
+    margin-top: 0;
 }

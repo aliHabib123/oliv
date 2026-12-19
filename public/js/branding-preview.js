@@ -195,14 +195,9 @@
 
         var url = URL.createObjectURL(file);
 
-        parts(name).forEach(function (el) {
-            // The logo is a mask filled with the text colour (as the app tints it); the others are images.
-            if (el.tagName === 'IMG') {
-                el.src = url;
-            } else {
-                el.style.setProperty('--yc-brand-logo', 'url("' + url + '")');
-            }
-            el.hidden = false;
+        parts(name).forEach(function (img) {
+            img.src = url;
+            img.hidden = false;
         });
     }
 

@@ -20,12 +20,13 @@ use Illuminate\Support\Carbon;
  * (one drawing, resources/views/components/branding-preview.blade.php). Five views, each drawn as the app
  * draws it (rule since card 6.14):
  *
- *  - Home: the app's Home header (Fashion: greeting, wishlist heart, search and the store's top-level
- *    category tabs; Grocery: the app-bar coloured search bar and the delivery line) over the client's own Home;
- *  - Product and Cart: a product page and a bag, from the client's newest products when the store can
- *    be read, otherwise sample products in the client's currency (never more than PRODUCTS, however big the store);
- *  - Sign in: the app's Log In / Register screen, the one screen that shows the logo at the top (the app
- *    tints it in the text colour); the More tab's app bar and first-launch intro show it the same way;
+ *  - Home: the app's Home header (Fashion: greeting, wishlist heart, search and every top-level category
+ *    as a tab; Grocery: the app-bar coloured search bar and the delivery line) over the client's own Home;
+ *  - Product and Cart: the theme's product page and bag (Fashion, or Grocery's own), from the client's newest
+ *    products when the store can be read, otherwise sample products in the client's currency (never more
+ *    than PRODUCTS, however big the store);
+ *  - Sign in: the app's Log In / Register screen, which shows the logo at the top in its own colours (the
+ *    More tab's app bar and the first-launch intro show it too);
  *  - App icon: the icon on a phone's home screen with the app name under it, and the splash screen.
  *
  * The app's own words are in the client's default language where the app has them (lang/<code>/storefront.php,
@@ -40,9 +41,6 @@ class BrandingPreview
 {
     /** The views under the phone, in order. */
     public const VIEWS = ['home' => 'Home', 'product' => 'Product', 'cart' => 'Cart', 'sign-in' => 'Sign in', 'icon' => 'App icon'];
-
-    /** Category tabs drawn in the Home header at most (the app fits them in one row). */
-    public const MAX_TABS = 4;
 
     /** Category tabs while the store can't be read, per industry and language. */
     private const SAMPLE_TABS = [
@@ -92,7 +90,9 @@ class BrandingPreview
         'tab_home', 'tab_categories', 'tab_favorites', 'tab_bag', 'tab_more', 'including_vat', 'off', 'available_options',
         'add_to_bag', 'product_description', 'your_bag', 'qty', 'grand_total', 'vat_inclusive', 'proceed_to_checkout',
         'log_in_register', 'welcome', 'log_in_to_continue', 'log_in', 'register', 'email_address', 'password',
-        'log_in_button', 'forgot_password',
+        'log_in_button', 'forgot_password', 'tab_basket', 'tab_wishlist', 'add_to_basket', 'grocery_percent_off',
+        'read_more', 'basket_title', 'coupon_code', 'enter_code', 'apply_code', 'order_summary', 'subtotal',
+        'delivery_fee', 'delivery_at_checkout', 'place_order',
     ];
 
     public function __construct(private HomePreview $home) {}
@@ -133,16 +133,19 @@ class BrandingPreview
         if ($grocery) {
             $tabs = [];
         } else {
-            $tabs = $lookup?->topCategories(self::MAX_TABS, $locale);
+            // Every top-level category, as the app splits one row between them all (main_category_selector.dart).
+            $tabs = $lookup?->topCategories($locale);
             $tabs = $tabs ?? (self::SAMPLE_TABS[$locale] ?? self::SAMPLE_TABS['en']);
         }
 
         return [
             'screen' => $home,
             'words' => self::words($locale),
+            // Grocery draws its own Home header, product page, basket and tab bar (lib/Themes/grocery).
             'header' => $grocery ? 'grocery' : 'fashion',
+            'grocery' => $grocery,
             'greeting' => self::greeting($tenant),
-            'tabs' => array_slice($tabs, 0, self::MAX_TABS),
+            'tabs' => $tabs,
             'eta' => is_string($config['store']['delivery_eta_text'] ?? null) && trim($config['store']['delivery_eta_text']) !== '' ? trim($config['store']['delivery_eta_text']) : null,
             'live' => [
                 'primary' => self::followers($home['style'], $brand['primary_color'] ?? null, 'primary'),
@@ -170,7 +173,7 @@ class BrandingPreview
      * ThemeBranding::apply(): primary drives primary (and the app bar), secondary drives secondary and
      * the accent when the theme ties the accent to its secondary colour.
      *
-     * @return array{primary: string, app_bar: ?string, button: ?string, price: ?string, selected_tab: ?string, accent: ?string}
+     * @return array{primary: string, app_bar: ?string, button: ?string, price: ?string, selected_tab: ?string, accent: ?string, secondary: string}
      */
     public static function colorParts(?Theme $theme): array
     {
@@ -197,6 +200,8 @@ class BrandingPreview
             'price' => $follows($roles['price'] ?? null),
             'selected_tab' => $follows($roles['selected_tab'] ?? 'primary'),
             'accent' => $follows('accent'),
+            // Grocery's Place Order bar is drawn in the secondary colour itself.
+            'secondary' => self::PART_SECONDARY,
         ];
     }
 

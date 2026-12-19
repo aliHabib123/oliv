@@ -63,7 +63,7 @@ class WizardStepPreviewTest extends TestCase
         $this->get(BrandingController::signedShowUrl($this->tenant))
             ->assertOk()
             ->assertSee('data-step-description', false)
-            ->assertSee("show in the app's header", false)
+            ->assertSee('your logo at the top of the sign-in screen and the account tab', false)
             ->assertSee('data-wizard-preview="branding"', false)
             ->assertSee('data-yc-brand-preview', false)
             ->assertSeeInOrder(['data-yc-brand="name"', 'Acme Shop'], false)

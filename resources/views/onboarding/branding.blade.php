@@ -31,7 +31,7 @@
 
                 <div class="text-center">
                     <h1 class="text-2xl font-bold text-gray-900">Make it yours</h1>
-                    <p class="text-gray-500 mt-1" data-step-description>We pulled these from your store, so change anything you like. Your name, logo and colours show in the app's header, on its start screen and on every button; the icon and splash image are what shoppers see on their phone before the app opens.</p>
+                    <p class="text-gray-500 mt-1" data-step-description>We pulled these from your store, so change anything you like. Your colours show on buttons, prices and the selected tab; your logo at the top of the sign-in screen and the account tab; your app name under the icon on shoppers' phones. The icon and splash image are what shoppers see before the app opens.</p>
                 </div>
 
                     {{-- Form card --}}

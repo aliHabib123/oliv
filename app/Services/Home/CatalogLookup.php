@@ -111,9 +111,11 @@ class CatalogLookup
      * Products a product row shows, for the editor's phone preview: the row's source
      * (contracts product_source) read from the store like the app would, in the given
      * language. Null when the store can't be read, so the preview can draw placeholders.
+     * Card 8.6 adds the prices in minor units (amount, compare_amount, currency) and the first option
+     * (option name and up to 5 values; none for Shopify's default "Title").
      *
      * @param  array<string, mixed>  $source
-     * @return list<array{title: string, brand: ?string, price: ?string, compare_at: ?string, image: ?string}>|null
+     * @return list<array{title: string, brand: ?string, price: ?string, compare_at: ?string, image: ?string, amount: ?int, compare_amount: ?int, currency: ?string, option: ?string, values: list<string>}>|null
      */
     public function railProducts(array $source, int $limit, ?string $language = null): ?array
     {
@@ -160,21 +162,21 @@ class CatalogLookup
     }
 
     /**
-     * Card 8.6: the store's top-level categories (the app's category tabs on Home), at most $limit, in the
-     * given language. Null when the store can't be read.
+     * Card 8.6: the store's top-level categories, all of them (the app's category tabs on Home split one
+     * row between them), in the given language. Null when the store can't be read.
      *
      * @return list<string>|null
      */
-    public function topCategories(int $limit, ?string $language = null): ?array
+    public function topCategories(?string $language = null): ?array
     {
-        return $this->guard(function () use ($limit, $language): array {
+        return $this->guard(function () use ($language): array {
             $provider = $this->provider();
 
             if ($language !== null && in_array($language, CommerceContext::languages(), true)) {
                 $provider = $provider->withContext(new CommerceContext($language));
             }
 
-            return array_values(array_map(fn (Category $category): string => $category->title, array_slice($provider->categories(), 0, max(1, $limit))));
+            return array_values(array_map(fn (Category $category): string => $category->title, $provider->categories()));
         }, null);
     }
 

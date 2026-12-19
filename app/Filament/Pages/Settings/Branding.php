@@ -55,8 +55,8 @@ class Branding extends AppConfigurationPage
         ];
     }
 
-    /** Card 8.6: the app draws the logo in one colour (its text colour), on the sign-in screen and the More tab. */
-    public const LOGO_HINT = 'Shown at the top of the sign-in screen and the account tab, in one colour (your text colour). Use a PNG with a transparent background.';
+    /** Card 8.6: where the app shows the logo (in its own colours), for the logo field on both Branding pages. */
+    public const LOGO_HINT = 'Shown at the top of the sign-in screen and the account tab. A PNG with a transparent background looks best.';
 
     /** Card 6.1: the icon and splash live on the client, not in the app config the app reads. */
     private const APP_ASSET_FIELDS = ['app_icon', 'app_splash', 'app_splash_color'];
