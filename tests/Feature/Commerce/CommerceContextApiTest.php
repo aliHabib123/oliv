@@ -107,6 +107,29 @@ class CommerceContextApiTest extends TestCase
         $this->assertSame('en', $this->store->context->language);
     }
 
+    /** Card 9.2: the store is asked only in a language the client allows. */
+    public function test_the_store_is_asked_only_in_a_language_the_client_allows(): void
+    {
+        $this->tenant->forceFill(['languages' => [['code' => 'en', 'name' => 'English']], 'default_language' => 'en'])->save();
+
+        $this->catalog('brands', ['Accept-Language' => 'fr'])->assertOk();
+        $this->assertSame('en', $this->store->context->language);
+
+        // No header: the client's default language.
+        $this->catalog('categories')->assertOk();
+        $this->assertSame('en', $this->store->context->language);
+
+        $this->tenant->forceFill(['languages' => [['code' => 'ar', 'name' => 'العربية'], ['code' => 'en-GB', 'name' => 'English (UK)']], 'default_language' => 'ar'])->save();
+
+        // Same base language: ar-AE is ar, en-US is the client's en-GB (asked as en).
+        $this->catalog('collections', ['Accept-Language' => 'ar-AE'])->assertOk();
+        $this->assertSame('ar', $this->store->context->language);
+        $this->catalog('collections', ['Accept-Language' => 'fr-FR, en-US;q=0.8'])->assertOk();
+        $this->assertSame('en', $this->store->context->language);
+        $this->catalog('brands', ['Accept-Language' => 'it'])->assertOk();
+        $this->assertSame('ar', $this->store->context->language);
+    }
+
     public function test_cart_without_a_language_header_has_no_language(): void
     {
         $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], [

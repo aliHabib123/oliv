@@ -84,6 +84,7 @@ class ClientStoreResetTest extends TestCase
 
         $tenant->forceFill([
             'shopify_connected_at' => now(),
+            'store_languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'fr', 'name' => 'Français']],
             'welcome_screens' => [['title' => 'Hi']],
             'intro_config' => ['enabled' => true],
             'firebase_service_account' => ['project_id' => 'p-'.$tenant->id],
@@ -187,6 +188,7 @@ class ClientStoreResetTest extends TestCase
         $this->assertNull($client->welcome_screens);
         $this->assertNull($client->intro_config);
         $this->assertNull($client->languages);
+        $this->assertNull($client->store_languages);
         $this->assertNull($client->firebase_service_account);
         $this->assertNull($client->firebase_android_config);
         $this->assertNull($client->firebase_ios_config);

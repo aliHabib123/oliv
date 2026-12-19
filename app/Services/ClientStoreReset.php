@@ -94,6 +94,7 @@ class ClientStoreReset
         'timezone' => Tenant::DEFAULT_TIMEZONE,
         'languages' => null,
         'default_language' => null,
+        'store_languages' => null,
         'firebase_service_account' => null,
         'firebase_android_config' => null,
         'firebase_ios_config' => null,
