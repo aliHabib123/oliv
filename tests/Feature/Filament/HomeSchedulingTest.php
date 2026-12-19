@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Widgets\ClientLiveContent;
@@ -51,6 +52,8 @@ class HomeSchedulingTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', 'fashion')->value('id'),
+            // Card 8.8: these tests edit the one Home screen.
+            'home_layout_mode' => HomeLayoutMode::Single,
         ]);
         $this->tenant->forceFill(['shopify_shop_domain' => 'acme.myshopify.com', 'shopify_storefront_token' => 'token'])->save();
     }
@@ -348,7 +351,7 @@ class HomeSchedulingTest extends TestCase
 
         Livewire::test(ClientLiveContent::class)
             ->assertSeeInOrder([
-                'Live now', 'Black Friday', 'Promo banner · Default tab', 'Ends 12 Dec, 18:00',
+                'Live now', 'Black Friday', 'Promo banner · Home', 'Ends 12 Dec, 18:00',
                 'Coming up', 'Gift guide', 'Starts 13 Dec, 09:00', 'Women week', 'Promo banner · Women', 'Starts 20 Dec, 00:00',
                 'Times in London (GMT+0).',
             ]);

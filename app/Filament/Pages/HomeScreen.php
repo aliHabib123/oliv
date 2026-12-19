@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Guides\Guide;
 use App\Filament\Guides\GuideLink;
@@ -16,6 +17,7 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\ClientLanguages;
+use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\HomeTabPublisher;
 use App\Services\Home\InvalidSectionsException;
 use App\Services\Home\LegacyBlockConverter;
@@ -37,11 +39,12 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
 /**
- * One page for the client's home screen: a tab bar (default tab + one per top
- * category) and the section editor with a live preview for the open tab.
+ * One page for the client's Home screen, following their Home layout (card 8.8, ManagesHomeTabs): the one
+ * Home, or a tab per top-level category; and the section editor with a live preview for the open one.
  *
- * Saving stores a draft (home_tabs.draft_sections); shoppers keep seeing the published
- * sections until the client publishes (HomeTabPublisher).
+ * Saving stores a draft (home_tabs.draft_sections); shoppers keep seeing the published sections until the
+ * client publishes (HomeTabPublisher). Publishing also publishes a layout switch once it is ready
+ * (HomeLayoutSwitch::publishLayout()).
  */
 class HomeScreen extends Page
 {
@@ -141,7 +144,7 @@ class HomeScreen extends Page
         // ?tab=<category handle> opens that tab (links from the Overview); unknown handles are ignored.
         $tab = request()->query('tab');
 
-        if (is_string($tab) && $tab !== '' && $this->category($tab) !== null) {
+        if ($this->showsTabs() && is_string($tab) && $tab !== '' && $this->category($tab) !== null) {
             $this->activeTab = $tab;
         }
 
@@ -194,8 +197,8 @@ class HomeScreen extends Page
             return $homeTab->editorSections() ?? [];
         }
 
-        // The default tab falls back to the pre-tabs tenants.home_layout; a category tab that
-        // is not set up yet has no sections (the setup panel is shown instead of the editor).
+        // The Home falls back to the pre-tabs tenants.home_layout; a category tab that is not
+        // started yet has no sections (the setup panel is shown instead of the editor).
         return $this->activeTab === null
             ? app(LegacyBlockConverter::class)->convert($tenant->home_layout ?? [], ['tenant_id' => $tenant->id], $tenant->defaultLanguage())
             : [];
@@ -238,7 +241,7 @@ class HomeScreen extends Page
             ->title($tab?->hasDraft() ? 'Draft saved' : 'No changes to publish')
             ->body($tab?->hasDraft()
                 ? 'Shoppers still see the published version. Publish when you’re ready.'
-                : 'This tab is the same as what shoppers see.')
+                : 'This is the same as what shoppers see.')
             ->send();
     }
 
@@ -259,22 +262,42 @@ class HomeScreen extends Page
             throw ValidationException::withMessages($this->fieldErrors($exception->errors));
         }
 
-        if (! $published) {
+        $tenant = $this->resolveTenant();
+        $switch = app(HomeLayoutSwitch::class);
+        $layoutPublished = $switch->publishLayout($tenant, $this->categoryHandles());
+        $chosen = HomeLayoutMode::from($this->layoutMode);
+
+        if ($published) {
+            $this->sectionsLeftOut = [];
+        }
+
+        // A switch still waiting for tabs: say what's left, so the client knows why shoppers don't see it yet.
+        $waiting = $switch->pending($tenant) && $chosen === HomeLayoutMode::PerCategory
+            ? sprintf(
+                'Shoppers see your tabs once every one is published: %d of %d done.',
+                $switch->publishedTabs($tenant, $this->categoryHandles()),
+                count($this->categories),
+            )
+            : null;
+
+        if (! $published && ! $layoutPublished) {
             Notification::make()
                 ->info()
                 ->title('Nothing to publish')
-                ->body('Shoppers already see this version of the tab.')
+                ->body($waiting ?? 'Shoppers already see this version.')
                 ->send();
 
             return;
         }
 
-        $this->sectionsLeftOut = [];
-
         Notification::make()
             ->success()
-            ->title('Home screen published')
-            ->body('Shoppers see the changes within a few minutes.')
+            ->title($layoutPublished ? 'Home screen published' : ($this->showsTabs() ? $this->activeTabTitle().' published' : 'Home screen published'))
+            ->body(match (true) {
+                $layoutPublished => 'Shoppers now see '.$chosen->label().', within a few minutes.',
+                $waiting !== null => $waiting,
+                default => 'Shoppers see the changes within a few minutes.',
+            })
             ->send();
     }
 
@@ -298,7 +321,7 @@ class HomeScreen extends Page
             ->success()
             ->title('Draft discarded')
             ->body($removed
-                ? 'This tab was never published, so it’s no longer set up.'
+                ? 'This was never published, so it’s back to not started.'
                 : 'The editor shows what shoppers see again.')
             ->send();
     }
@@ -432,7 +455,7 @@ class HomeScreen extends Page
     {
         return $schema
             ->components([
-                // A category without a tab yet: the tab bar and its setup panel, no editor.
+                // A category whose tab is not started: the tab bar and its setup panel, no editor.
                 ViewComponent::make('filament.pages.home-screen.tabs')
                     ->key('home-tabs-alone')
                     ->visible(fn (): bool => ! $this->editorShown())
@@ -450,6 +473,7 @@ class HomeScreen extends Page
                                 'languagesNote' => ClientLanguages::editorNote($this->resolveTenant()),
                                 'leftOut' => $this->sectionsLeftOut,
                                 'draft' => $this->draftStatus(),
+                                'name' => $this->showsTabs() ? 'this tab' : 'your Home screen',
                             ]),
                         $this->getFormContentComponent(),
                     ],
@@ -463,7 +487,7 @@ class HomeScreen extends Page
             ]);
     }
 
-    /** The editor shows for the default tab and for a category tab that is set up. */
+    /** The editor shows for the Home and for a category tab that is started. */
     private function editorShown(): bool
     {
         return $this->activeTab === null || $this->selectedTabId !== null;
@@ -504,7 +528,7 @@ class HomeScreen extends Page
                 ->requiresConfirmation()
                 ->modalHeading('Discard your unpublished changes?')
                 ->modalDescription(fn (): string => $this->openTab()?->isPublished() === false
-                    ? 'This tab was never published, so discarding removes it. You can set it up again.'
+                    ? 'This was never published, so discarding removes it. You can start it again.'
                     : 'The editor goes back to what shoppers see now. This can’t be undone.')
                 ->modalSubmitActionLabel('Discard draft')
                 ->action(fn () => $this->discardDraft()),

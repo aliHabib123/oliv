@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Pages\HomeScreen;
 use App\Livewire\HomeScreenPreview;
 use App\Models\HomeTab;
@@ -64,6 +65,8 @@ class HomeScreenDraftPublishTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', $themeKey)->value('id'),
+            // Card 8.8: these tests edit the one Home screen.
+            'home_layout_mode' => HomeLayoutMode::Single,
             'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en',
         ]);
         $tenant->forceFill(['shopify_shop_domain' => strtolower($name).'.myshopify.com', 'shopify_storefront_token' => 'token'])->save();
@@ -274,7 +277,7 @@ class HomeScreenDraftPublishTest extends TestCase
         $this->assertSame('Published picks', $this->home()[0]['props']['title']['en']);
 
         // The editor reopens the draft, flagged on the tab and above the editor.
-        $page->assertSee(['Unpublished changes', 'Shoppers still see the version published']);
+        $page->assertSee(['Draft changes', 'Shoppers still see the version published']);
         Livewire::test(HomeScreen::class)->assertSet('data.sections', fn (array $items) => array_values($items)[0]['data']['props']['title']['en'] === 'Draft picks');
     }
 
@@ -339,6 +342,8 @@ class HomeScreenDraftPublishTest extends TestCase
 
     public function test_a_new_tab_is_hidden_until_its_first_publish_and_discarding_it_removes_it(): void
     {
+        $this->tenant->update(['home_layout_mode' => HomeLayoutMode::PerCategory]);
+
         $page = Livewire::test(HomeScreen::class)
             ->call('selectTab', 'women')
             ->call('copyFromTab', $this->tab->id);
@@ -348,7 +353,7 @@ class HomeScreenDraftPublishTest extends TestCase
         $this->assertNull($women->published_at);
         $this->getJson('/api/v1/home?category=women', ['X-App-Key' => $this->tenant->app_key])->assertJsonPath('sections.0.id', 'sec_rail');
 
-        $page->call('discardDraft')->assertNotified('Draft discarded')->assertSet('selectedTabId', null)->assertSee('Set up the Women tab');
+        $page->call('discardDraft')->assertNotified('Draft discarded')->assertSet('selectedTabId', null)->assertSee('Start the Women Home screen');
         $this->assertNull($women->fresh());
 
         // Set up again and publish: now it is shown.
@@ -487,7 +492,7 @@ class HomeScreenDraftPublishTest extends TestCase
 
         $this->get('/admin/home-screen')
             ->assertOk()
-            ->assertSee(['Save draft', 'Publish', 'Discard draft', 'Unpublished changes'])
+            ->assertSee(['Save draft', 'Publish', 'Discard draft', 'Draft changes'])
             ->assertSee(['Preview of your draft', 'English', 'العربية', 'Draft picks'])
             ->assertSeeHtml('data-section-type="product_rail"');
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Pages\HomeScreen;
 use App\Livewire\HomeScreenPreview;
 use App\Models\HomeTab;
@@ -56,6 +57,8 @@ class HomeScreenHardeningTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', 'fashion')->value('id'),
+            // Card 8.8: these tests edit the one Home screen.
+            'home_layout_mode' => HomeLayoutMode::Single,
         ]);
         $this->seedConfig($this->tenant);
 

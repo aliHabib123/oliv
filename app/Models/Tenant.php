@@ -80,6 +80,8 @@ class Tenant extends Model
         'past_due_since' => 'datetime',
         'home_layout' => 'array',
         'home_layout_mode' => HomeLayoutMode::class,
+        // Card 8.8: not mass assignable; set and cleared only by App\Services\Home\HomeLayoutSwitch.
+        'published_home_layout_mode' => HomeLayoutMode::class,
         'intro_config' => 'array',
         'welcome_screens' => 'array',
         'welcome_screens_draft' => 'array',
@@ -152,7 +154,7 @@ class Tenant extends Model
                 DB::afterCommit(fn () => StaffOverview::forget());
             }
 
-            if ($tenant->wasChanged(['theme_id', 'home_layout', 'home_layout_mode'])) {
+            if ($tenant->wasChanged(['theme_id', 'home_layout', 'home_layout_mode', 'published_home_layout_mode'])) {
                 DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));
             }
 

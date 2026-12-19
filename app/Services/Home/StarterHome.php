@@ -7,6 +7,7 @@ use App\Models\HomeTab;
 use App\Models\Preset;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
+use App\Services\Commerce\IdCodec;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -33,13 +34,19 @@ class StarterHome
     public function __construct(private SectionValidator $validator) {}
 
     /**
-     * The template's sections for this client, ready to save.
+     * The template's sections for this client, ready to save. With $category (card 8.8, a Home screen for
+     * one top-level category) the template is drawn for that category: its first collection row shows the
+     * category's own products and its category grid the category's subcategories (left out when it has
+     * none); further collection rows are left out.
      *
+     * @param  array{handle: string, title: string, gid: string|null}|null  $category
      * @return list<array<string, mixed>>
      */
-    public function sectionsFor(Tenant $tenant, Preset $preset): array
+    public function sectionsFor(Tenant $tenant, Preset $preset, ?array $category = null): array
     {
-        $collections = $this->collections($tenant, $preset);
+        $collections = $category === null
+            ? $this->collections($tenant, $preset)
+            : (filled($category['gid'] ?? null) ? [app(IdCodec::class)->encode($tenant->commercePlatform(), $category['gid']) => $category['title']] : []);
         $default = $tenant->defaultLanguage();
         $sections = [];
 
@@ -57,6 +64,18 @@ class StarterHome
                 $props['title'] ??= [$default => (string) $collection[$id]];
                 $props['source'] = ['type' => 'collection', 'value' => $id];
                 $props['see_all'] = ['type' => 'collection', 'value' => $id];
+            }
+
+            // A category's Home lists that category's subcategories, not the top-level ones; without any
+            // (or when the store can't say), the grid is left out rather than shown empty.
+            if ($category !== null && $definition['type'] === 'shop_by_category' && ($props['source']['type'] ?? null) === 'menu') {
+                $parent = (string) array_key_first($collections);
+
+                if ($collections === [] || ! array_key_exists($parent, CatalogLookup::for($tenant)->parentCategories())) {
+                    continue;
+                }
+
+                $props['source']['parent'] = $parent;
             }
 
             $sections[] = [
@@ -127,6 +146,39 @@ class StarterHome
 
             return $mayFill;
         });
+    }
+
+    /**
+     * Card 8.8: "Start from the template" for a top-level category's Home: the template the client chose,
+     * else the first template of their industry, drawn for that category. Null when there is none.
+     *
+     * @param  array{handle: string, title: string, gid: string|null}  $category
+     * @return list<array<string, mixed>>|null
+     */
+    public function forCategory(Tenant $tenant, array $category): ?array
+    {
+        $preset = $this->templateFor($tenant);
+
+        if ($preset === null) {
+            return null;
+        }
+
+        // Templates staff built from blocks have no per-category form: they start as they are.
+        if ($preset->blocks() !== null || empty($preset->sections)) {
+            return $preset->startingSections($tenant);
+        }
+
+        return $this->sectionsFor($tenant, $preset, $category);
+    }
+
+    /** The client's chosen template when it is still available for their industry, else its first one. */
+    public function templateFor(Tenant $tenant): ?Preset
+    {
+        $available = Preset::query()->availableFor($tenant);
+        $chosen = $this->chosenPresetId($tenant);
+
+        return ($chosen !== null ? (clone $available)->whereKey($chosen)->first() : null)
+            ?? $available->orderBy('id')->first();
     }
 
     /** The template the client saved at sign-up, when it still exists. */

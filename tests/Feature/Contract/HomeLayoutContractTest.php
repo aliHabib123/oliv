@@ -15,7 +15,8 @@ use Tests\TestCase;
  * Card 8.7 (home v2.1): /v1/home serves home_layout, `single` (one Home, no tabs) or `per_category`
  * (a Home per top-level category, tabs at the top). The client's saved choice
  * (tenants.home_layout_mode) wins; until they choose, their industry's default
- * (themes.default_home_layout_mode: Fashion per_category, Grocery single).
+ * (themes.default_home_layout_mode: Fashion per_category, Grocery single). Card 8.8: while a switch made
+ * in the portal waits to be published, the layout shoppers had (tenants.published_home_layout_mode).
  */
 class HomeLayoutContractTest extends TestCase
 {
@@ -95,6 +96,20 @@ class HomeLayoutContractTest extends TestCase
 
         $tenant->update(['home_layout_mode' => null]);
         $this->assertSame('per_category', $this->home($tenant)['home_layout'], 'Clearing the choice brings back the industry default');
+    }
+
+    public function test_a_switch_waiting_to_be_published_keeps_serving_the_published_layout(): void
+    {
+        // Card 8.8: a switch made in the portal pins the layout shoppers had until the client publishes.
+        $tenant = $this->tenant('fashion', HomeLayoutMode::Single);
+        $tenant->forceFill(['published_home_layout_mode' => HomeLayoutMode::PerCategory])->save();
+
+        foreach (['', '?category=women'] as $query) {
+            $this->assertSame('per_category', $this->home($tenant, $query)['home_layout'], "query '{$query}'");
+        }
+
+        $tenant->forceFill(['published_home_layout_mode' => null])->save();
+        $this->assertSame('single', $this->home($tenant)['home_layout'], 'Publishing clears the pin: the choice is served');
     }
 
     public function test_a_changed_industry_default_reaches_clients_that_have_not_chosen(): void

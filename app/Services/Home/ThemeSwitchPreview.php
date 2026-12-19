@@ -94,14 +94,14 @@ class ThemeSwitchPreview
             ->get();
 
         foreach ($homeTabs as $homeTab) {
-            $name = $homeTab->is_default ? 'Default tab' : ($homeTab->category_title ?: ($homeTab->category_handle ?: $homeTab->name));
+            $name = $homeTab->label();
 
             $tabs[] = [$name, array_values($homeTab->sections ?? []), (bool) $homeTab->is_default];
         }
 
         // Same fallback as HomeScreenService: without a default tab, shoppers get the client's own banners.
         if (! $homeTabs->contains('is_default', true) && ! empty($tenant->home_layout)) {
-            $tabs[] = ['Default tab', array_values($this->converter->convert($tenant->home_layout, ['tenant_id' => $tenant->id], $tenant->defaultLanguage())), true];
+            $tabs[] = ['Home', array_values($this->converter->convert($tenant->home_layout, ['tenant_id' => $tenant->id], $tenant->defaultLanguage())), true];
         }
 
         return $tabs;

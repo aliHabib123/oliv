@@ -103,7 +103,7 @@ class ThemeSwitchTest extends TestCase
         $hidden = app(ThemeSwitchPreview::class)->hiddenSections($this->tenant, $this->grocery);
 
         $this->assertSame([[
-            'tab' => 'Default tab',
+            'tab' => 'Home',
             'section' => 'Banner pair: Summer',
             'reason' => 'The new industry shows up to 2 Banner pair sections per tab',
         ]], $hidden);
@@ -123,7 +123,7 @@ class ThemeSwitchTest extends TestCase
         $hidden = app(ThemeSwitchPreview::class)->hiddenSections($this->tenant, $minimal);
 
         $this->assertSame(array_map(fn (string $section) => [
-            'tab' => 'Default tab',
+            'tab' => 'Home',
             'section' => $section,
             'reason' => 'The new industry doesn\'t use Banner pair sections',
         ], ['Banner pair', 'Banner pair', 'Banner pair: Summer']), $hidden);

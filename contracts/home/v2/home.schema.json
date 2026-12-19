@@ -10,7 +10,7 @@
     "ok": { "const": true },
     "version": { "const": 2 },
     "home_layout": {
-      "description": "single: one Home screen for everyone; the app shows no tab bar and loads /v1/home without ?category. per_category: one Home screen per top-level category; the app shows a tab bar at the top with one tab per top-level category in the client's order and loads each tab with ?category=<handle>. The client's choice, else its industry's (theme's) default: Fashion per_category, Grocery single.",
+      "description": "single: one Home screen for everyone; the app shows no tab bar and loads /v1/home without ?category. per_category: one Home screen per top-level category; the app shows a tab bar at the top with one tab per top-level category in the client's order and loads each tab with ?category=<handle>. The layout the client last published: a switch made in the portal is served only once the client publishes it, and only when it has content (one Home: the Home is published; per_category: every top-level category has a published tab). Without a switch waiting, the client's choice, else its industry's (theme's) default: Fashion per_category, Grocery single.",
       "type": "string",
       "enum": ["single", "per_category"]
     },

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Pages\WelcomeScreens;
@@ -62,6 +63,8 @@ class ClientLanguageFieldsTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', 'fashion')->value('id'),
+            // Card 8.8: these tests edit the one Home screen.
+            'home_layout_mode' => HomeLayoutMode::Single,
             'languages' => $languages,
             'default_language' => $default ?? $languages[0]['code'] ?? null,
         ]);

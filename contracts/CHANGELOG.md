@@ -4,6 +4,20 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php` and `LandingPagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — home v2.1: when `home_layout` changes (card 8.8)
+
+No shape change: no new field, values and fixtures unchanged. Only which value is served while a switch waits:
+
+- A layout switch made in the portal (Home screen editor or Store details) is a draft. `/v1/home` keeps serving the
+  layout shoppers had, and the same sections, until the client publishes the new layout; it is published only when it
+  has content: `single` once the Home is published, `per_category` once every top-level category has a published tab.
+  So the app never gets `per_category` for tabs that have nothing published, and never loses its tabs before the Home
+  that replaces them is published.
+- Without a switch waiting, the value is as before: the client's choice, else their industry's default. The sign-up
+  step's answer applies straight away (no shopper has the app yet).
+- Kept on the server as `tenants.published_home_layout_mode` (null when nothing waits); see
+  `App\Services\Home\HomeLayoutSwitch`. `home/v2/home.schema.json` description updated.
+
 ## 2026-12-19 — home v2.1: `home_layout`, one Home or a Home per top-level category (card 8.7)
 
 Added in place, so `/v1/home` stays v2 (the product is not launched; no app build reads v2 without it). The app reads it

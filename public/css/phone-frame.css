@@ -27,6 +27,11 @@
     --yc-phone-scale: 0.6;
 }
 
+/* Thumbnail phone for choices in a dialog (card 8.8: which tab to keep as the Home). */
+.yc-phone-wrap-xs {
+    --yc-phone-scale: 0.3;
+}
+
 .yc-phone-box {
     position: relative;
     flex: none;

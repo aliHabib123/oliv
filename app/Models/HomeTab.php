@@ -88,6 +88,38 @@ class HomeTab extends Model
         return $sections === null ? null : array_values($sections);
     }
 
+    /** Card 8.8 badge states: what shoppers see now, unpublished changes, or nothing made yet. */
+    public const STATE_PUBLISHED = 'published';
+
+    public const STATE_DRAFT = 'draft';
+
+    public const STATE_NOT_STARTED = 'not_started';
+
+    /**
+     * The tab's badge state in the editor: Published (shoppers see it, no changes waiting), Draft changes
+     * (changes not published yet, or never published), Not started (nothing made yet).
+     */
+    public function editorState(): string
+    {
+        return match (true) {
+            $this->hasDraft() => self::STATE_DRAFT,
+            $this->isPublished() => self::STATE_PUBLISHED,
+            default => self::STATE_NOT_STARTED,
+        };
+    }
+
+    /** Whether the tab has anything to show or copy (its draft, else its published sections). */
+    public function hasContent(): bool
+    {
+        return ! empty($this->editorSections());
+    }
+
+    /** The name clients know it by: "Home" for the one Home screen, else the category's name. */
+    public function label(): string
+    {
+        return $this->category_handle === null ? 'Home' : ($this->category_title ?: 'Untitled category');
+    }
+
     public function editedInV2(): bool
     {
         return $this->sections_source === self::SOURCE_V2;

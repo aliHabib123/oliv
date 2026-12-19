@@ -8,7 +8,7 @@ use App\Support\LocalizedText;
 
 /**
  * Where a client links to one of their landing pages: home tabs and other landing pages (published
- * content and drafts), as names the client recognises ("Home screen: Default tab", "Landing page:
+ * content and drafts), as names the client recognises ("Home screen: Home", "Landing page:
  * Winter sale"). Shown before a page is deleted or its link changed. Push notifications already
  * sent are not stored with their link, so they can't be listed.
  */
@@ -25,7 +25,7 @@ class LandingPageReferences
 
         foreach ($tabs as $tab) {
             if (self::links([$tab->sections, $tab->draft_sections], $page->handle)) {
-                $places[] = 'Home screen: '.($tab->category_handle === null ? 'Default tab' : ($tab->category_title ?: $tab->category_handle));
+                $places[] = 'Home screen: '.$tab->label();
             }
         }
 

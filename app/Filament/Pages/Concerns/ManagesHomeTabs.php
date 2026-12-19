@@ -2,35 +2,55 @@
 
 namespace App\Filament\Pages\Concerns;
 
+use App\Enums\HomeLayoutMode;
+use App\Filament\Pages\Settings\StoreDetails;
 use App\Models\HomeTab;
 use App\Models\Preset;
 use App\Models\Tenant;
-use App\Services\CategorySyncService;
-use App\Services\Home\HomeStoreHealth;
+use App\Services\Home\HomeLayoutChoice;
+use App\Services\Home\HomeLayoutSwitch;
+use App\Services\Home\HomePreview;
+use App\Services\Home\StarterHome;
+use App\Services\Home\TopLevelTabs;
+use Filament\Actions\Action;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Forms\Components\ViewField;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Text;
 use Livewire\Attributes\Locked;
 
 /**
- * Tabs of the Home screen page: the default tab plus one per top category
- * (the store's category menu, which the client picks on Store details). A category without a tab is set up from a
- * preset of the client's theme, by copying another tab, or empty.
+ * Card 8.8: the Home screen page follows the client's Home layout (card 8.7).
  *
- * Setting a tab up (preset, copy, empty) fills its draft: a new tab stays hidden from
- * shoppers until its first publish. Presets are legacy blocks converted to sections, or starter sections (Preset::startingSections()).
+ * - One Home screen for everyone: no tab bar, the editor shows the Home (the default home_tabs row).
+ * - A Home screen for each top-level category: one tab per top-level category, in the client's order and
+ *   named as shoppers see it (TopLevelTabs), each with a badge (Published, Draft changes, Not started).
+ *   Tabs of categories that are no longer top-level aren't shown; their content is kept. Without any
+ *   top-level category yet, the editor shows the Home (what shoppers get until there are categories).
  *
- * Used by HomeScreen, which owns the section editor for the selected tab.
+ * The layout is changed from here with "Change" and a dialog (switchToSingle / switchToTabs), or on Store
+ * details; both go through HomeLayoutSwitch, and nothing reaches shoppers until the client publishes.
+ *
+ * A tab that is not started is set up from a template of the client's industry, by copying another tab,
+ * or empty; that fills its draft, and it stays hidden from shoppers until it is published.
+ *
+ * Used by HomeScreen, which owns the section editor for the open tab.
  */
 trait ManagesHomeTabs
 {
-    /** Category handle of the open tab; null = the default tab. Changed only through selectTab(). */
+    /** The client's chosen layout (HomeLayoutMode value), which the page follows. */
+    #[Locked]
+    public string $layoutMode = 'single';
+
+    /** Category handle of the open tab; null = the Home. Changed only through selectTab(). */
     #[Locked]
     public ?string $activeTab = null;
 
-    /** @var list<array{handle: string, title: string, gid: string|null}> */
+    /** @var list<array{handle: string, title: string, gid: string|null}> the client's top-level categories, in their order */
     #[Locked]
     public array $categories = [];
 
-    /** Whether the Shopify category menu exists and has items. */
+    /** Whether the store answered with top-level categories (or couldn't be read, so we don't nag). */
     #[Locked]
     public bool $categoryMenuReady = false;
 
@@ -47,40 +67,19 @@ trait ManagesHomeTabs
 
     protected function loadCategories(Tenant $tenant): void
     {
-        $categories = [];
+        $this->layoutMode = HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant))->value;
 
-        $menu = [];
-        $reachable = ! HomeStoreHealth::isDown($tenant->id);
+        $tabs = app(TopLevelTabs::class)->for($tenant);
 
-        if ($reachable) {
-            try {
-                $menu = HomeStoreHealth::read(fn () => app(CategorySyncService::class)->menuCategories($tenant));
-            } catch (\Throwable $exception) {
-                $reachable = ! HomeStoreHealth::failed($tenant->id, $exception, ['while' => 'loading home screen tabs']);
-            }
-        }
+        $this->categories = $tabs['categories'];
+        $this->categoryMenuReady = $tabs['categories'] !== [] || ! $tabs['store_read'];
+        $this->activeTab = $this->showsTabs() ? $this->categories[0]['handle'] : null;
+    }
 
-        // The "set up your category menu" hint only when the store answered with no categories.
-        $this->categoryMenuReady = $menu !== [] || ! $reachable;
-
-        foreach ($menu as $category) {
-            $categories[$category['handle']] = $category;
-        }
-
-        // Tabs already set up stay reachable even if the menu changed or Shopify is down.
-        HomeTab::where('tenant_id', $tenant->id)
-            ->whereNotNull('category_handle')
-            ->orderBy('category_title')
-            ->get(['category_handle', 'category_title', 'category_gid'])
-            ->each(function (HomeTab $tab) use (&$categories): void {
-                $categories[$tab->category_handle] ??= [
-                    'handle' => $tab->category_handle,
-                    'title' => $tab->category_title ?: $tab->category_handle,
-                    'gid' => $tab->category_gid,
-                ];
-            });
-
-        $this->categories = array_values($categories);
+    /** Whether the page shows a tab per top-level category (and no Home of its own). */
+    public function showsTabs(): bool
+    {
+        return $this->layoutMode === HomeLayoutMode::PerCategory->value && $this->categories !== [];
     }
 
     protected function tabFor(?string $handle): ?HomeTab
@@ -102,14 +101,13 @@ trait ManagesHomeTabs
 
     public function activeTabTitle(): string
     {
-        return $this->activeTab === null ? 'Default tab' : ($this->category($this->activeTab)['title'] ?? $this->activeTab);
+        return $this->activeTab === null ? 'Home' : ($this->category($this->activeTab)['title'] ?? 'Untitled category');
     }
 
     public function selectTab(?string $handle = null): void
     {
-        $handle = $handle === '' ? null : $handle;
-
-        if ($handle !== null && $this->category($handle) === null) {
+        // Tabs only exist for top-level categories, and only with a Home screen for each of them.
+        if (! $this->showsTabs() || $handle === null || $this->category($handle) === null) {
             return;
         }
 
@@ -118,7 +116,7 @@ trait ManagesHomeTabs
     }
 
     /**
-     * Points the editor at the active tab (or clears it when the tab is not set up yet).
+     * Points the editor at the active tab (or clears it when the tab is not started yet).
      */
     protected function openActiveTab(): void
     {
@@ -128,8 +126,14 @@ trait ManagesHomeTabs
         $this->fillForm();
     }
 
+    /** @return list<string> */
+    protected function categoryHandles(): array
+    {
+        return TopLevelTabs::handles($this->categories);
+    }
+
     /**
-     * Data for the tab bar and setup views.
+     * Data for the layout line, the tab bar and the setup panel.
      *
      * @return array<string, mixed>
      */
@@ -137,21 +141,21 @@ trait ManagesHomeTabs
     {
         $tenant = $this->resolveTenant();
         $tabs = HomeTab::where('tenant_id', $tenant->id)->get()->keyBy(fn (HomeTab $tab) => $tab->category_handle ?? '');
+        $theme = HomeLayoutChoice::theme($tenant);
+        $switch = app(HomeLayoutSwitch::class);
 
-        $items = [[
-            'handle' => null,
-            'title' => 'Default tab',
-            'state' => isset($tabs['']) ? $this->tabState($tabs['']) : 'empty',
-        ]];
+        $items = [];
 
-        foreach ($this->categories as $category) {
-            $tab = $tabs[$category['handle']] ?? null;
+        if ($this->showsTabs()) {
+            foreach ($this->categories as $category) {
+                $tab = $tabs[$category['handle']] ?? null;
 
-            $items[] = [
-                'handle' => $category['handle'],
-                'title' => $category['title'],
-                'state' => $tab ? $this->tabState($tab) : 'not_set_up',
-            ];
+                $items[] = [
+                    'handle' => $category['handle'],
+                    'title' => $category['title'],
+                    'state' => $tab?->editorState() ?? HomeTab::STATE_NOT_STARTED,
+                ];
+            }
         }
 
         $active = $tabs[$this->activeTab ?? ''] ?? null;
@@ -161,17 +165,17 @@ trait ManagesHomeTabs
             'activeTab' => $this->activeTab,
             'activeTitle' => $this->activeTabTitle(),
             'activeIsSetUp' => $active !== null || $this->activeTab === null,
-            'activeIsShown' => $active?->status === 'active',
-            'activeIsPublished' => (bool) $active?->isPublished(),
-            'activeIsCategory' => $this->activeTab !== null && $active !== null,
+            'layout' => [
+                'chosen' => HomeLayoutMode::from($this->layoutMode),
+                'served' => HomeLayoutMode::served($tenant, $theme),
+                'pending' => $switch->pending($tenant),
+                'published_tabs' => $switch->publishedTabs($tenant, $this->categoryHandles()),
+                'total_tabs' => count($this->categories),
+                'no_categories' => $this->layoutMode === HomeLayoutMode::PerCategory->value && $this->categories === [],
+            ],
             'categoryMenuReady' => $this->categoryMenuReady,
             'presets' => Preset::query()->availableFor($tenant)->orderBy('name')->get(['id', 'name', 'preview_image']),
-            'copySources' => $tabs
-                ->reject(fn (HomeTab $tab) => ($tab->category_handle ?? null) === $this->activeTab)
-                ->filter(fn (HomeTab $tab) => ! empty($tab->editorSections()))
-                ->map(fn (HomeTab $tab) => ['id' => $tab->id, 'title' => $tab->is_default ? 'Default tab' : ($tab->category_title ?: $tab->category_handle)])
-                ->values()
-                ->all(),
+            'copySources' => $this->copySources($tabs->all()),
             'previewOpen' => $this->previewOpen,
             'previewTitle' => $this->previewTitle,
             'previewSections' => $this->previewSectionsModal,
@@ -179,17 +183,190 @@ trait ManagesHomeTabs
     }
 
     /**
-     * Badge state of a tab: unpublished changes win over hidden, so drafts are never missed.
+     * Tabs the open one can copy: the Home and the other top-level categories' tabs, when they have content.
+     *
+     * @param  array<string, HomeTab>  $tabs  keyed by category handle ('' = the Home)
+     * @return list<array{id: int, title: string}>
      */
-    private function tabState(HomeTab $tab): string
+    private function copySources(array $tabs): array
     {
-        return match (true) {
-            ! $tab->isPublished() => 'not_published',
-            $tab->hasDraft() => 'draft',
-            $tab->status !== 'active' => 'hidden',
-            default => 'shown',
-        };
+        $sources = [];
+
+        foreach (['', ...$this->categoryHandles()] as $handle) {
+            $tab = $tabs[$handle] ?? null;
+
+            if ($tab !== null && $handle !== ($this->activeTab ?? '') && $tab->hasContent()) {
+                $sources[] = ['id' => $tab->id, 'title' => $handle === '' ? 'your one Home screen' : $this->tabTitle($tab)];
+            }
+        }
+
+        return $sources;
     }
+
+    // ---- Switching the layout (card 8.8) ----
+
+    /** Tabs → one Home: which tab to keep as the Home, with a small phone of each. */
+    public function switchToSingleAction(): Action
+    {
+        return Action::make('switchToSingle')
+            ->modalHeading('Switch to one Home screen for everyone')
+            ->modalDescription('Pick the tab to keep as your Home screen. Your other tabs are kept as drafts and come back if you switch to tabs again. Shoppers keep seeing your tabs until you publish.')
+            ->modalWidth('4xl')
+            ->modalSubmitActionLabel('Switch to one Home screen')
+            ->visible(fn (): bool => $this->layoutMode === HomeLayoutMode::PerCategory->value)
+            ->fillForm(fn (): array => ['keep' => $this->keepOptions()[0]['value'] ?? null])
+            ->schema(fn (): array => $this->keepOptions() === []
+                ? [Text::make('None of your tabs has sections yet, so your Home screen stays as it is.')]
+                : [
+                    ViewField::make('keep')
+                        ->hiddenLabel()
+                        ->view('filament.pages.home-screen.keep-picker')
+                        ->viewData(['options' => $this->keepOptions()])
+                        ->in(array_column($this->keepOptions(), 'value'))
+                        ->required(),
+                ])
+            ->action(function (array $data): void {
+                $keep = is_numeric($data['keep'] ?? null)
+                    ? HomeTab::where('tenant_id', $this->resolveTenant()->id)->whereNotNull('category_handle')->find((int) $data['keep'])
+                    : null;
+
+                app(HomeLayoutSwitch::class)->toSingle($this->resolveTenant(), $keep);
+
+                $this->afterLayoutSwitch(
+                    'Switched to one Home screen',
+                    $keep ? "Your Home screen starts as a copy of {$this->tabTitle($keep)}." : 'Your Home screen is as you left it.',
+                );
+            });
+    }
+
+    /** One Home → tabs: per new tab, copy the current Home or start from the template. */
+    public function switchToTabsAction(): Action
+    {
+        return Action::make('switchToTabs')
+            ->modalHeading('Switch to a Home screen for each top-level category')
+            ->modalDescription(fn (): string => $this->categories === []
+                ? 'Pick your top-level categories first. Each one gets its own Home screen, and shoppers switch between them with tabs at the top.'
+                : 'Choose how each tab starts. Everything stays a draft: shoppers keep seeing your one Home screen until every tab is published.')
+            ->modalWidth('2xl')
+            ->modalSubmitActionLabel('Switch to tabs')
+            ->modalSubmitAction(fn (Action $action) => $this->categories === [] ? false : $action)
+            ->extraModalFooterActions(fn (): array => $this->categories === [] ? [
+                Action::make('pickCategories')
+                    ->label('Pick top-level categories')
+                    ->url(StoreDetails::getUrl()),
+            ] : [])
+            ->visible(fn (): bool => $this->layoutMode === HomeLayoutMode::Single->value)
+            ->fillForm(fn (): array => ['starts' => $this->defaultStarts()])
+            ->schema(fn (): array => array_map(
+                fn (array $category): ToggleButtons => ToggleButtons::make('starts.'.$category['handle'])
+                    ->label($category['title'])
+                    ->options($this->startOptions($category))
+                    ->inline()
+                    ->required(),
+                $this->categories,
+            ))
+            ->action(function (array $data): void {
+                $starts = array_filter((array) ($data['starts'] ?? []), fn (mixed $start): bool => is_string($start));
+
+                app(HomeLayoutSwitch::class)->toPerCategory($this->resolveTenant(), $this->categories, $starts);
+
+                $this->afterLayoutSwitch('Switched to tabs', 'Each top-level category now has its own Home screen.');
+            });
+    }
+
+    /**
+     * The tabs the client can keep as their Home: top-level categories' tabs with sections, in order, then
+     * the Home they had before (when it has sections), each with its phone screen.
+     *
+     * @return list<array{value: string, title: string, note: string, screen: array<string, mixed>}>
+     */
+    protected function keepOptions(): array
+    {
+        if ($this->keepOptionsMemo !== null) {
+            return $this->keepOptionsMemo;
+        }
+
+        $tenant = $this->resolveTenant();
+        $tabs = HomeTab::where('tenant_id', $tenant->id)->get()->keyBy(fn (HomeTab $tab) => $tab->category_handle ?? '');
+        $preview = app(HomePreview::class);
+        $options = [];
+
+        foreach ([...$this->categoryHandles(), ''] as $handle) {
+            $tab = $tabs[$handle] ?? null;
+
+            if ($tab === null || ! $tab->hasContent()) {
+                continue;
+            }
+
+            $options[] = [
+                'value' => $handle === '' ? 'home' : (string) $tab->id,
+                'title' => $handle === '' ? 'Your one Home screen from before' : $this->tabTitle($tab),
+                'note' => match ($tab->editorState()) {
+                    HomeTab::STATE_PUBLISHED => 'Published',
+                    HomeTab::STATE_DRAFT => 'Draft changes',
+                    default => 'Not started',
+                },
+                'screen' => $preview->build($tenant, $tab->editorSections() ?? []),
+            ];
+        }
+
+        return $this->keepOptionsMemo = $options;
+    }
+
+    /** @var list<array<string, mixed>>|null keepOptions() for this request */
+    private ?array $keepOptionsMemo = null;
+
+    /** @return array<string, string> handle => what its tab starts with */
+    private function defaultStarts(): array
+    {
+        $tabs = HomeTab::where('tenant_id', $this->resolveTenant()->id)->whereNotNull('category_handle')->get()->keyBy('category_handle');
+        $starts = [];
+
+        foreach ($this->categories as $category) {
+            $starts[$category['handle']] = HomeLayoutSwitch::defaultStart($tabs->get($category['handle']));
+        }
+
+        return $starts;
+    }
+
+    /**
+     * @param  array{handle: string, title: string, gid: string|null}  $category
+     * @return array<string, string>
+     */
+    private function startOptions(array $category): array
+    {
+        $options = [];
+
+        if ($this->tabFor($category['handle'])?->hasContent()) {
+            $options[HomeLayoutSwitch::START_KEEP] = 'Keep the one you made before';
+        }
+
+        $options[HomeLayoutSwitch::START_COPY] = 'Copy your current Home';
+
+        if (app(StarterHome::class)->templateFor($this->resolveTenant()) !== null) {
+            $options[HomeLayoutSwitch::START_TEMPLATE] = 'Start from the template';
+        }
+
+        return $options;
+    }
+
+    private function afterLayoutSwitch(string $title, string $body): void
+    {
+        $tenant = $this->resolveTenant()->refresh();
+
+        $this->loadCategories($tenant);
+        $this->openActiveTab();
+
+        Notification::make()
+            ->success()
+            ->title($title)
+            ->body($body.(app(HomeLayoutSwitch::class)->pending($tenant)
+                ? ' It’s a draft: shoppers keep seeing '.HomeLayoutMode::served($tenant, HomeLayoutChoice::theme($tenant))->label().' until you publish.'
+                : ' Shoppers already see this layout; your changes stay drafts until you publish.'))
+            ->send();
+    }
+
+    // ---- Starting a tab ----
 
     public function startFromPreset(int $presetId): void
     {
@@ -197,7 +374,7 @@ trait ManagesHomeTabs
         $sections = $preset?->startingSections($this->resolveTenant());
 
         if ($sections === null) {
-            $this->notifyFailure('This preset isn’t available for your app.');
+            $this->notifyFailure('This template isn’t available for your app.');
 
             return;
         }
@@ -205,7 +382,7 @@ trait ManagesHomeTabs
         $this->fillActiveTab($sections);
 
         Notification::make()
-            ->title('Preset applied')
+            ->title('Template applied')
             ->body("{$this->activeTabTitle()} now starts from “{$preset->name}” as a draft. Shoppers see it once you publish.")
             ->success()
             ->send();
@@ -215,7 +392,7 @@ trait ManagesHomeTabs
     {
         $source = HomeTab::where('tenant_id', $this->resolveTenant()->id)->find($tabId);
 
-        if (! $source || empty($source->editorSections())) {
+        if (! $source || ! $source->hasContent()) {
             $this->notifyFailure('That tab has nothing to copy.');
 
             return;
@@ -234,32 +411,6 @@ trait ManagesHomeTabs
     public function startEmpty(): void
     {
         $this->fillActiveTab([]);
-    }
-
-    /**
-     * Shows or hides the active category tab in the app. Hidden tabs fall back to the default tab.
-     */
-    public function toggleShown(): void
-    {
-        if ($this->activeTab === null || ! ($tab = $this->tabFor($this->activeTab))) {
-            return;
-        }
-
-        if (! $tab->isPublished()) {
-            $this->notifyFailure('Publish this tab first. Shoppers see it once it’s published.');
-
-            return;
-        }
-
-        $tab->update(['status' => $tab->status === 'active' ? 'inactive' : 'active']);
-
-        Notification::make()
-            ->title($tab->status === 'active' ? 'Tab shown' : 'Tab hidden')
-            ->body($tab->status === 'active'
-                ? "Shoppers now see the {$this->tabTitle($tab)} tab."
-                : "Shoppers see the default tab for {$this->tabTitle($tab)} until you show it again.")
-            ->success()
-            ->send();
     }
 
     public function previewPreset(int $presetId): void
@@ -304,56 +455,22 @@ trait ManagesHomeTabs
     }
 
     /**
-     * Puts sections in the active tab's draft, then opens it in the editor. A tab created here
-     * is hidden from shoppers and unpublished until it is published.
+     * Puts sections in the active tab's draft, then opens it in the editor. A tab created here is
+     * hidden from shoppers and unpublished until it is published.
      *
      * @param  list<array<string, mixed>>  $sections
      */
     private function fillActiveTab(array $sections): void
     {
-        $tenant = $this->resolveTenant();
-        $tab = $this->tabFor($this->activeTab);
-        $content = [
-            'draft_sections' => array_values($sections),
-            'draft_updated_at' => now(),
-        ];
-        $unpublished = [
-            'sections' => [],
-            'sections_source' => HomeTab::SOURCE_V2,
-            'status' => 'inactive',
-            'published_at' => null,
-        ];
+        $category = $this->activeTab === null ? null : $this->category($this->activeTab);
 
-        if ($tab) {
-            $tab->update($content);
-        } elseif ($this->activeTab === null) {
-            HomeTab::create([
-                'tenant_id' => $tenant->id,
-                'is_default' => true,
-                ...$unpublished,
-                ...$content,
-                'name' => 'Default tab',
-            ]);
-        } else {
-            $category = $this->category($this->activeTab);
+        if ($this->activeTab !== null && $category === null) {
+            $this->notifyFailure('That category is no longer one of your top-level categories.');
 
-            if ($category === null) {
-                $this->notifyFailure('That category is no longer in your menu.');
-
-                return;
-            }
-
-            HomeTab::create([
-                'tenant_id' => $tenant->id,
-                'category_handle' => $category['handle'],
-                'category_gid' => $category['gid'],
-                'category_title' => $category['title'],
-                'is_default' => false,
-                ...$unpublished,
-                ...$content,
-                'name' => $category['title'],
-            ]);
+            return;
         }
+
+        app(HomeLayoutSwitch::class)->fillDraft($this->resolveTenant(), $category, $sections);
 
         $this->closePreview();
         $this->openActiveTab();
@@ -361,11 +478,17 @@ trait ManagesHomeTabs
 
     private function tabTitle(HomeTab $tab): string
     {
-        return $tab->is_default ? 'the default tab' : ($tab->category_title ?: (string) $tab->category_handle);
+        return $tab->category_handle === null ? 'your Home screen' : ($this->category($tab->category_handle)['title'] ?? $tab->label());
     }
 
     private function notifyFailure(string $message): void
     {
         Notification::make()->title('Couldn’t do that')->body($message)->danger()->send();
+    }
+
+    /** Where clients pick their top-level categories and answer the layout question (card 8.7). */
+    public function storeDetailsUrl(): string
+    {
+        return StoreDetails::getUrl();
     }
 }

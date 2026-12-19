@@ -258,6 +258,7 @@ class TenantResource extends Resource
     {
         return [
             TenantResource\RelationManagers\AddonPurchasesRelationManager::class,
+            TenantResource\RelationManagers\HomeTabsRelationManager::class,
         ];
     }
 

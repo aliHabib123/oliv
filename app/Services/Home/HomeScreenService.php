@@ -69,8 +69,9 @@ class HomeScreenService
             ?? HomeTab::where('tenant_id', $tenant->id)->default()->active()->first();
 
         return [
-            // The client's choice changes drop this cache (Tenant::booted), as does the theme default (Theme::booted).
-            'home_layout' => HomeLayoutMode::for($tenant, $theme)->value,
+            // The layout shoppers see: the published one while a switch is a draft (card 8.8), else the client's
+            // choice. Changes to either drop this cache (Tenant::booted), as does the theme default (Theme::booted).
+            'home_layout' => HomeLayoutMode::served($tenant, $theme)->value,
             // Brand colour changes drop this cache (AppConfiguration::booted).
             'theme' => ThemeBranding::themeFor($tenant),
             'layout_id' => $layout?->id,

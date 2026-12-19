@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Pages\HomeScreen;
 use App\Livewire\HomeScreenPreview;
 use App\Models\HomeTab;
@@ -43,6 +44,8 @@ class AnnouncementBarTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', $themeKey)->value('id'),
+            // Card 8.8: these tests edit the one Home screen.
+            'home_layout_mode' => HomeLayoutMode::Single,
             'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en',
         ]);
         $tenant->forceFill(['shopify_shop_domain' => "acme-{$themeKey}.myshopify.com", 'shopify_storefront_token' => 'token'])->save();

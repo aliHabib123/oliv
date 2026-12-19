@@ -1,77 +1,87 @@
 {{--
-    Home screen tab bar and, for a category without a tab yet, the setup panel.
-    Data comes from ManagesHomeTabs::tabsViewData().
+    Card 8.8: the Home layout line (with "Change", which opens the switch dialog), the tab bar when the
+    client has a Home screen for each top-level category, and the setup panel of a tab not started yet.
+    Data comes from ManagesHomeTabs::tabsViewData(). Styles: resources/css/filament/admin/theme.css (.yc-home-layout*).
 --}}
 @php
     $stateBadge = [
-        'hidden' => ['Hidden', 'gray'],
-        'not_set_up' => ['Not set up', 'warning'],
-        'not_published' => ['Not published', 'warning'],
-        'draft' => ['Unpublished changes', 'info'],
-        'empty' => ['Empty', 'gray'],
+        \App\Models\HomeTab::STATE_PUBLISHED => ['Published', 'success'],
+        \App\Models\HomeTab::STATE_DRAFT => ['Draft changes', 'info'],
+        \App\Models\HomeTab::STATE_NOT_STARTED => ['Not started', 'gray'],
     ];
+    $chosen = $layout['chosen'];
+    $tabsChosen = $chosen === \App\Enums\HomeLayoutMode::PerCategory;
 @endphp
 
 <div class="flex flex-col gap-4">
-    <x-filament::tabs label="Home screen tabs" class="overflow-x-auto">
-        @foreach ($tabs as $tab)
-            <x-filament::tabs.item
-                :active="$tab['handle'] === $activeTab"
-                :badge="$stateBadge[$tab['state']][0] ?? null"
-                :badge-color="$stateBadge[$tab['state']][1] ?? null"
-                wire:click="selectTab({{ $tab['handle'] === null ? 'null' : \Illuminate\Support\Js::from($tab['handle']) }})"
-                wire:key="home-tab-{{ $tab['handle'] ?? 'default' }}"
-            >
-                {{ $tab['title'] }}
-            </x-filament::tabs.item>
-        @endforeach
-    </x-filament::tabs>
+    <div class="yc-home-layout" data-home-layout="{{ $chosen->value }}">
+        <div class="yc-home-layout-text">
+            <span class="yc-home-layout-label">Home layout</span>
+            <span class="yc-home-layout-value">{{ \App\Services\Home\HomeLayoutChoice::titles()[$chosen->value] }}</span>
+        </div>
 
-    @if (! $categoryMenuReady && count($tabs) === 1)
+        <x-filament::link
+            tag="button"
+            size="sm"
+            icon="heroicon-m-arrows-right-left"
+            wire:click="mountAction('{{ $tabsChosen ? 'switchToSingle' : 'switchToTabs' }}')"
+            data-home-layout-change
+        >
+            Change<span class="sr-only"> Home layout</span>
+        </x-filament::link>
+
+        @if ($layout['pending'])
+            <p class="yc-home-layout-pending" data-home-layout-pending>
+                @svg('heroicon-m-clock', 'yc-home-layout-pending-icon', ['aria-hidden' => 'true'])
+                <span>
+                    Not published yet: shoppers still see {{ $layout['served']->label() }}.
+                    @if ($tabsChosen && $layout['total_tabs'] > 0)
+                        They see your tabs once every one is published ({{ $layout['published_tabs'] }} of {{ $layout['total_tabs'] }} done).
+                    @else
+                        Publish to switch.
+                    @endif
+                </span>
+            </p>
+        @endif
+    </div>
+
+    @if ($layout['no_categories'])
         <x-filament::callout icon="heroicon-o-information-circle" color="info">
-            <x-slot name="heading">Want a Home screen for each top-level category?</x-slot>
+            <x-slot name="heading">Pick your top-level categories</x-slot>
             <x-slot name="description">
-                Pick your top-level categories and choose "A Home screen for each top-level category" in
-                <x-filament::link :href="\App\Filament\Pages\Settings\StoreDetails::getUrl()">Store details</x-filament::link>,
-                and each one gets its own tab here.
-                Until then, shoppers see the default tab.
+                Each top-level category gets its own Home screen here, as a tab. Pick them in
+                <x-filament::link :href="\App\Filament\Pages\Settings\StoreDetails::getUrl()">Store details</x-filament::link>.
+                Until then, shoppers see this one Home screen.
             </x-slot>
         </x-filament::callout>
     @endif
 
-    @if ($activeIsCategory)
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-gray-600 dark:text-gray-300">
-                @if (! $activeIsPublished)
-                    This tab isn’t published yet; shoppers browsing {{ $activeTitle }} see the default tab until you publish it.
-                @elseif ($activeIsShown)
-                    Shoppers browsing {{ $activeTitle }} see this tab.
-                @else
-                    This tab is hidden; shoppers browsing {{ $activeTitle }} see the default tab.
-                @endif
-            </p>
-
-            @if ($activeIsPublished)
-                <x-filament::button
-                    size="sm"
-                    :color="$activeIsShown ? 'gray' : 'primary'"
-                    :icon="$activeIsShown ? 'heroicon-o-eye-slash' : 'heroicon-o-eye'"
-                    wire:click="toggleShown"
+    @if (count($tabs))
+        <x-filament::tabs label="Home screen for each top-level category" class="overflow-x-auto">
+            @foreach ($tabs as $tab)
+                <x-filament::tabs.item
+                    :active="$tab['handle'] === $activeTab"
+                    :badge="$stateBadge[$tab['state']][0] ?? null"
+                    :badge-color="$stateBadge[$tab['state']][1] ?? null"
+                    wire:click="selectTab({{ \Illuminate\Support\Js::from($tab['handle']) }})"
+                    wire:key="home-tab-{{ $tab['handle'] }}"
+                    data-home-tab="{{ $tab['handle'] }}"
+                    data-home-tab-state="{{ $tab['state'] }}"
                 >
-                    {{ $activeIsShown ? 'Hide tab' : 'Show tab' }}
-                </x-filament::button>
-            @endif
-        </div>
+                    {{ $tab['title'] }}
+                </x-filament::tabs.item>
+            @endforeach
+        </x-filament::tabs>
     @endif
 
     @if (! $activeIsSetUp)
         <x-filament::section>
-            <x-slot name="heading">Set up the {{ $activeTitle }} tab</x-slot>
-            <x-slot name="description">Start from a preset made for your app, copy another tab, or start empty. You can change every section afterwards.</x-slot>
+            <x-slot name="heading">Start the {{ $activeTitle }} Home screen</x-slot>
+            <x-slot name="description">Start from a template made for your industry, copy another Home screen, or start empty. You can change every section afterwards.</x-slot>
 
             <div class="flex flex-col gap-6">
                 <div class="flex flex-col gap-3">
-                    <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Presets</h3>
+                    <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Templates</h3>
 
                     @forelse ($presets as $preset)
                         @if ($loop->first)
@@ -99,13 +109,13 @@
                             </div>
                         @endif
                     @empty
-                        <p class="text-sm text-gray-500 dark:text-gray-400">There are no presets for your app yet.</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">There are no templates for your industry yet.</p>
                     @endforelse
                 </div>
 
                 @if (count($copySources))
                     <div class="flex flex-col gap-3">
-                        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Copy another tab</h3>
+                        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Copy another Home screen</h3>
 
                         <div class="flex flex-wrap gap-2">
                             @foreach ($copySources as $source)

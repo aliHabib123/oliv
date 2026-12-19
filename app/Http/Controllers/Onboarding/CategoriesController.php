@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Services\Categories\StoreCategories;
 use App\Services\Categories\StoreCategoriesException;
 use App\Services\Home\HomeLayoutChoice;
+use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
@@ -85,9 +86,10 @@ class CategoriesController extends Controller
         }
 
         // Saved only once the categories are: a refused save changes nothing. The industry's default is
-        // stored as null, so the client keeps following their industry.
+        // stored as null, so the client keeps following their industry. At sign-up no shopper has the app
+        // yet, so the choice is not a draft (card 8.8).
         if (($layout = HomeLayoutChoice::parse($validated['home_layout_mode'] ?? null)) !== null) {
-            $tenant->update(['home_layout_mode' => HomeLayoutChoice::toStore($tenant, $layout)]);
+            app(HomeLayoutSwitch::class)->choose($tenant, $layout, draft: false);
         }
 
         return redirect()->to(StoreInfoController::signedShowUrl($tenant))

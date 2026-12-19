@@ -13,6 +13,7 @@ use App\Services\Categories\StoreCategoriesException;
 use App\Services\CategorySyncService;
 use App\Services\ClientLanguages;
 use App\Services\Home\HomeLayoutChoice;
+use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Onboarding\WizardPreview;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
@@ -436,15 +437,23 @@ class StoreDetails extends AppConfigurationPage
             return;
         }
 
-        // The industry's default is stored as null, so the client keeps following their industry.
-        if ($layout !== null) {
-            $tenant->update(['home_layout_mode' => HomeLayoutChoice::toStore($tenant, $layout)]);
-        }
+        // The industry's default is stored as null, so the client keeps following their industry. A new
+        // layout is a draft until the client publishes it in the Home screen editor (card 8.8).
+        $switched = $layout !== null && app(HomeLayoutSwitch::class)->choose($tenant, $layout);
 
         $this->categoryIds = $ids;
 
-        Notification::make()->success()->title('Top-level categories saved')
-            ->body('Your app and your store now use these categories and this Home screen.')->send();
+        $notification = Notification::make()->success()->title('Top-level categories saved');
+
+        if ($switched) {
+            $notification
+                ->body('Your app and your store now use these categories. Shoppers keep seeing your current Home screen until you publish the new layout.')
+                ->actions([Action::make('openHome')->label('Open Home screen')->url(HomeScreen::getUrl())]);
+        } else {
+            $notification->body('Your app and your store now use these categories and this Home screen.');
+        }
+
+        $notification->send();
     }
 
     /** @return array<string, mixed> */

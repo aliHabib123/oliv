@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Resources\TenantResource;
 use App\Models\HomeTab;
@@ -68,6 +69,8 @@ class HomeScreenEditorTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', $themeKey)->value('id'),
+            // Card 8.8: these tests edit the one Home screen.
+            'home_layout_mode' => HomeLayoutMode::Single,
             'languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'en',
         ]);
         $tenant->forceFill(['shopify_shop_domain' => strtolower($name).'.myshopify.com', 'shopify_storefront_token' => 'token'])->save();
@@ -423,7 +426,9 @@ class HomeScreenEditorTest extends TestCase
             'sections_source' => HomeTab::SOURCE_V2,
         ]);
 
-        // Acme's Women tab isn't set up: the other client's tab is never opened.
+        // Acme's Women tab isn't started: the other client's tab is never opened.
+        $this->tenant->update(['home_layout_mode' => HomeLayoutMode::PerCategory]);
+
         Livewire::test(HomeScreen::class)
             ->call('selectTab', 'women')
             ->assertSet('activeTab', 'women')
@@ -431,7 +436,6 @@ class HomeScreenEditorTest extends TestCase
             ->assertDontSee('Other shop')
             ->call('copyFromTab', $otherTab->id)
             ->assertNotified('Couldn’t do that')
-            ->call('selectTab', null)
             ->call('publish')
             ->assertHasNoErrors();
 

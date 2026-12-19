@@ -246,7 +246,7 @@ class TopLevelCategoriesTest extends TestCase
         $this->assertNull($tenant->fresh()->home_layout_mode);
     }
 
-    public function test_store_details_saves_the_choice_with_the_categories_and_home_serves_it(): void
+    public function test_store_details_saves_the_choice_with_the_categories_and_home_serves_it_once_published(): void
     {
         $tenant = $this->portalClient('grocery');
         $this->assertSame('single', $this->servedLayout($tenant));
@@ -258,8 +258,22 @@ class TopLevelCategoriesTest extends TestCase
             ->call('saveCategories')
             ->assertNotified('Top-level categories saved');
 
+        // Card 8.8: the switch goes through HomeLayoutSwitch and is a draft: shoppers keep one Home until
+        // the client publishes the new layout in the Home screen editor (HomeLayoutSwitchTest).
         $this->assertSame(HomeLayoutMode::PerCategory, $tenant->fresh()->home_layout_mode);
-        $this->assertSame('per_category', $this->servedLayout($tenant));
+        $this->assertSame(HomeLayoutMode::Single, $tenant->fresh()->published_home_layout_mode);
+        $this->assertSame('single', $this->servedLayout($tenant));
+
+        // Answering back what shoppers see leaves nothing to publish.
+        Livewire::test(StoreDetails::class)
+            ->call('loadCategoryCollections')
+            ->set('categoryIds', ['c-women'])
+            ->set('homeLayoutMode', 'single')
+            ->call('saveCategories');
+
+        $this->assertNull($tenant->fresh()->home_layout_mode);
+        $this->assertNull($tenant->fresh()->published_home_layout_mode);
+        $this->assertSame('single', $this->servedLayout($tenant));
     }
 
     public function test_store_details_keeps_the_choice_when_the_categories_are_refused(): void

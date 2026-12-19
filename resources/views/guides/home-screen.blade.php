@@ -1,29 +1,30 @@
 {{-- Card 5.5: how the Home screen editor works. --}}
 <p class="yc-guide-lead">The home screen is the first thing shoppers see in your app. You build it from sections, like banners and product rows, and nothing changes in the app until you publish.</p>
 
-<h2 id="tabs">Tabs</h2>
+<h2 id="tabs">One Home screen or tabs</h2>
 <ol>
-    <li>Open <strong>Storefront &rsaquo; Home screen</strong>. The first tab is the default home screen every shopper sees.</li>
-    <li>You can also have a Home screen for each top-level category, so shoppers switch between them with tabs at the top. To get these tabs, open <strong>Settings &rsaquo; Store details &rsaquo; Top-level categories</strong>, pick your top-level categories, choose <strong>A Home screen for each top-level category</strong> and press <strong>Save top-level categories</strong>.</li>
-    <li>A top-level category's tab starts empty. Start it from a preset, copy another tab, or start from nothing.</li>
+    <li>Open <strong>Storefront &rsaquo; Home screen</strong>. The line at the top says how your Home screen works: <strong>One Home screen for everyone</strong>, or <strong>A Home screen for each top-level category</strong>, where shoppers switch between them with tabs at the top.</li>
+    <li>With one Home screen there are no tabs: you edit the one Home every shopper sees.</li>
+    <li>With a Home screen for each top-level category, there is a tab for each of your top-level categories, in your order. Each tab says whether it is <strong>Published</strong>, has <strong>Draft changes</strong>, or is <strong>Not started</strong>. Start a tab from a template, copy another Home screen, or start empty. You pick your top-level categories in <strong>Settings &rsaquo; Store details &rsaquo; Top-level categories</strong>.</li>
+    <li>To switch, press <strong>Change</strong>. Going to one Home screen, you pick the tab to keep as your Home; your other tabs are kept and come back if you switch to tabs again. Going to tabs, you choose for each tab to copy your current Home or start from the template.</li>
+    <li>A switch is a draft. Shoppers keep seeing your current layout until you publish: your one Home screen once it is published, or your tabs once every tab is published.</li>
 </ol>
-<x-guide.screenshot label="The Home screen tab bar with the default tab and category tabs" />
+<x-guide.screenshot label="The Home layout line and the tabs, one for each top-level category" />
 
 <h2 id="sections">Sections</h2>
 <ol>
     <li>Add a section from the list. It only shows the kinds of sections your app’s design can use.</li>
     <li>Fill in the section: pictures, titles, and the products or collection it shows.</li>
     <li>Drag sections to change their order. Hide a section to keep it without showing it.</li>
-    <li>The phone preview next to the editor shows how the tab will look.</li>
+    <li>The phone preview next to the editor shows how your Home screen will look.</li>
 </ol>
 <x-guide.screenshot label="The section editor with the phone preview" />
 
 <h2 id="publish">Save and publish</h2>
 <ol>
     <li><strong>Save draft</strong> keeps your changes without showing them to shoppers.</li>
-    <li><strong>Publish</strong> puts this tab’s changes in your app. Shoppers see them the next time they open the app.</li>
+    <li><strong>Publish</strong> puts these changes in your app. With tabs, each tab is published on its own. Shoppers see them the next time they open the app.</li>
     <li><strong>Discard draft</strong> throws away changes you haven’t published.</li>
-    <li>On a category tab, <strong>Hide tab</strong> sends shoppers browsing that category back to the default tab.</li>
 </ol>
 <x-guide.screenshot label="The Save draft, Publish and Discard draft buttons" />
-<p class="yc-guide-note">Your default tab must be published before your app is ready to publish.</p>
+<p class="yc-guide-note">Your Home screen must be published before your app is ready to publish.</p>

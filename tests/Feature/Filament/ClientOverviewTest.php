@@ -19,15 +19,16 @@ use App\Models\ShopifyOrderMapping;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Commerce\CommerceManager;
 use App\Services\Overview\ClientOverview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
 
 /**
@@ -379,7 +380,7 @@ class ClientOverviewTest extends TestCase
         $this->assertSame(['Black Friday', 'Women week', 'Winter sale'], array_column($content['live'], 'name'));
         $this->assertSame(['Gift guide'], array_column($content['coming_up'], 'name'));
         $this->assertSame('2026-12-12T18:00:00Z', $content['live'][0]['ends_at']);
-        $this->assertSame(['Default tab', 'Women', 'Default tab'], array_column($content['live'], 'tab'));
+        $this->assertSame(['Home', 'Women', 'Home'], array_column($content['live'], 'tab'));
         $this->assertSame('Promo banner', $content['live'][0]['type']);
         $this->assertSame('live', $content['announcement']['status']);
         $this->assertSame('Free delivery this week', $content['announcement']['text']);
@@ -457,14 +458,14 @@ class ClientOverviewTest extends TestCase
 
     public function test_home_screen_link_opens_the_tab(): void
     {
-        Http::fake(['*/graphql.json' => Http::response(['data' => ['menu' => ['items' => [
-            ['id' => 'gid://shopify/MenuItem/1', 'title' => 'Women', 'type' => 'COLLECTION', 'url' => 'https://shop.example.com/collections/women', 'resource' => ['id' => 'gid://shopify/Collection/1', 'handle' => 'women', 'title' => 'Women']],
-        ]]]])]);
-        $this->tenant->forceFill(['shopify_shop_domain' => 'acme.myshopify.com', 'shopify_storefront_token' => 'token'])->save();
+        // Card 8.8: the tabs are the store's top-level categories; the sample store has Women.
+        app(CommerceManager::class)->extend('fake', fn () => FakeCommerceProvider::withSampleCatalog());
+        $this->tenant->forceFill(['commerce_platform' => 'fake'])->save();
         $this->tab([], 'women');
 
         Livewire::withQueryParams(['tab' => 'women'])->test(HomeScreen::class)->assertSet('activeTab', 'women');
-        Livewire::withQueryParams(['tab' => 'unknown'])->test(HomeScreen::class)->assertSet('activeTab', null);
+        // Card 8.8: an unknown tab opens the first top-level category's tab (Fashion: a Home per category).
+        Livewire::withQueryParams(['tab' => 'unknown'])->test(HomeScreen::class)->assertSet('activeTab', 'women');
     }
 
     // ---------- Scoping and roles ----------

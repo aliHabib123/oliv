@@ -282,7 +282,7 @@ class LandingPagesPortalTest extends TestCase
             ->set('data.handle', 'school-2027')
             ->assertSee('Old links will stop working')
             ->assertSee('Links to “back-to-school” stop working')
-            ->assertSee('Home screen: Default tab');
+            ->assertSee('Home screen: Home');
 
         $editor->call('save')->assertHasNoErrors();
         $this->assertSame('school-2027', $page->refresh()->handle);

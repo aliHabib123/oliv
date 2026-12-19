@@ -371,7 +371,7 @@ class ClientOverview
         foreach ($tabs as $tab) {
             $sections = $tab->sections ?? [];
             $result[] = [
-                $tab->is_default ? 'Default tab' : ($tab->category_title ?: $tab->category_handle),
+                $tab->label(),
                 $tab->is_default ? null : $tab->category_handle,
                 array_values(array_filter($sections, 'is_array')),
             ];

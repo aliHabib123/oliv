@@ -1,5 +1,5 @@
 @props([
-    // 'md' (preview panes, modals) or 'sm' (template samples): the same device drawn smaller.
+    // 'md' (preview panes, modals), 'sm' (template samples) or 'xs' (thumbnails in a dialog): the same device drawn smaller.
     // Inside the shared editor layout the phone is scaled to fit the window instead.
     'size' => 'md',
     // Extra class on the device element (e.g. a page's own hook).

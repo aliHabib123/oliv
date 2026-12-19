@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Forms\Components\MissingUpload;
 use App\Filament\Pages\HomeScreen;
 use App\Filament\Pages\PresetEditor;
@@ -47,6 +48,8 @@ class MissingImageFieldTest extends TestCase
             'status' => 'active',
             'commerce_platform' => 'fake',
             'theme_id' => Theme::where('key', 'fashion')->value('id'),
+            // Card 8.8: these tests edit the one Home screen.
+            'home_layout_mode' => HomeLayoutMode::Single,
             'languages' => [['code' => 'en', 'name' => 'English']],
             'default_language' => 'en',
         ]);

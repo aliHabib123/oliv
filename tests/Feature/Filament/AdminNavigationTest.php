@@ -121,7 +121,7 @@ class AdminNavigationTest extends TestCase
 
         $this->get('/admin/home-screen')->assertOk()->assertSee('Home screen');
         $this->get('/admin/welcome-screens')->assertOk()->assertSee('Welcome screens');
-        $this->get('/admin/home-screen')->assertSee('Default tab');
+        $this->get('/admin/home-screen')->assertSee('Home layout')->assertDontSee('Default tab');
     }
 
     public function test_staff_pages_render_with_new_titles(): void
