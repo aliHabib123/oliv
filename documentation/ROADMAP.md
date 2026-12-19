@@ -605,7 +605,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] Guests can save items (kept on the device); on sign-in they are merged into the account wishlist; the wishlist shows the same items as the web store when the client uses Swym (through our API, no Swym SDK in the app)
 
 **M8.8 Welcome screens and landing pages match the editor** — needs 8.9
-- [ ] Any field, order or layout change from 8.9 (sortable slides, landing page sections) is read and shown by the app; goldens compared with the portal preview for each welcome layout and a landing page
+- [x] Any field, order or layout change from 8.9 (sortable slides, landing page sections) is read and shown by the app; goldens compared with the portal preview for each welcome layout and a landing page
 
 ---
 

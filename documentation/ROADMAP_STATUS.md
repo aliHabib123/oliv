@@ -115,7 +115,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.5 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.15 (Ali, 19 Dec). |
 | M8.6 | Mobile | todo | main | yottocode-app | Needs 8.10. |
 | M8.7 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.14 (Ali, 19 Dec). |
-| M8.8 | Mobile | in-progress | main | yottocode-app | Needs 8.9. |
+| M8.8 | Mobile | merged | main | yottocode-app | On main (19 Dec; b4d7f85, 38d8b18). QA PASS (1449 tests + 144 goldens, analyze 373). App shows everything 8.9 produces; Skip matches its button; product card heart mirrors in Arabic; 12 welcome goldens. Portal differences → 8.16. 🔑 Confirm Skip size; device checks in card-notes/M8.8.md |
 | 8.16 | Portal | todo | main | oliv | Needs 8.9, M8.8. Portal welcome/landing previews follow the app (6 differences found in M8.8). |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -420,3 +420,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 14:30 · 8.15, M8.5 · put on hold by Ali (automated pushes); manual pushes unchanged
 2026-12-19 15:00 · 8.9 · welcome screens + landing pages on the new layout, shared section builder, app-accurate phones; QA FAIL (hover-only help) → fixed → merged · ad541f6, 19e8add, 11ffa8e
 2026-12-19 15:00 · tooling · ParaTest added (suite ~1 min), agents use --parallel; test cleanup + per-process test storage in progress · e71efc6, edabf2b
+2026-12-19 15:25 · M8.8 · app honours 8.9 editor output (order, hidden, cap), Skip size, RTL heart, welcome goldens; QA PASS → merged · b4d7f85, 38d8b18
