@@ -143,6 +143,9 @@
                     "409": {
                         "description": "Session not in valid state"
                     },
+                    "422": {
+                        "description": "Error \"provider_not_available_in_country\" with country (card 9.5): the client does not show Amazon Payment Services in the session's country; hide it."
+                    },
                     "502": {
                         "description": "APS API error"
                     }
@@ -4001,6 +4004,9 @@
                     },
                     "409": {
                         "description": "Session not in pending state"
+                    },
+                    "422": {
+                        "description": "Error \"provider_not_available_in_country\" with country (card 9.5): the client does not show Tap in the session's country; hide Tap."
                     },
                     "502": {
                         "description": "Tap API error"

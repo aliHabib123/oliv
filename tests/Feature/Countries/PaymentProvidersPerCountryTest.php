@@ -22,7 +22,7 @@ use Tests\TestCase;
 /**
  * Card 9.5: "Show in" on each payment provider. /v1/payment-settings lists only the providers shown in
  * the shopper's country (wallets follow their provider), and a checkout session, wallet-pay, Tamara and
- * Tabby initialize refuse a provider not shown in the session's country (provider_not_available_in_country).
+ * Tabby initialize, Tap initialize and the APS SDK token refuse a provider not shown in the session's country (provider_not_available_in_country).
  * Ali's example: a client selling in Lebanon, the UAE, Saudi Arabia and Germany shows Tabby only in the UAE
  * and Saudi Arabia.
  */
@@ -250,6 +250,32 @@ class PaymentProvidersPerCountryTest extends TestCase
             ->assertUnprocessable()
             ->assertExactJson(['ok' => false, 'error' => 'provider_not_available_in_country', 'message' => 'Tabby is not available in LB.', 'country' => 'LB']);
         Http::assertNothingSent();
+    }
+
+    public function test_tap_initialize_refuses_a_session_in_a_country_tap_isnt_shown_in(): void
+    {
+        PaymentGateway::where('gateway_type', 'tap')->update(['show_in' => PaymentGateway::SHOW_IN_ONLY, 'show_in_countries' => ['AE']]);
+        $session = $this->checkoutSession('DE');
+
+        $this->postJson('/api/v1/payments/tap/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
+            ->assertUnprocessable()
+            ->assertExactJson(['ok' => false, 'error' => 'provider_not_available_in_country', 'message' => 'Tap Payments is not available in DE.', 'country' => 'DE']);
+        Http::assertNothingSent();
+        $this->assertSame(CheckoutSession::STATUS_PENDING, $session->fresh()->status);
+        $this->assertSame(0, $session->paymentTransactions()->count());
+    }
+
+    public function test_aps_sdk_token_refuses_a_session_in_a_country_aps_isnt_shown_in(): void
+    {
+        $this->gateway('amazon_payment_services', 4, ['merchant_identifier' => 'MID1', 'access_code' => 'aps-access', 'sha_request_phrase' => 'aps-phrase', 'sha_type' => 'sha256'], PaymentGateway::SHOW_IN_EXCEPT, ['DE']);
+        $session = $this->checkoutSession('DE');
+
+        $this->postJson('/api/v1/payments/aps/sdk-token', ['session_id' => $session->session_uuid, 'device_id' => 'device-1'], ['X-App-Key' => $this->tenant->app_key])
+            ->assertUnprocessable()
+            ->assertExactJson(['ok' => false, 'error' => 'provider_not_available_in_country', 'message' => 'Amazon Payment Services is not available in DE.', 'country' => 'DE']);
+        Http::assertNothingSent();
+        $this->assertSame(CheckoutSession::STATUS_PENDING, $session->fresh()->status);
+        $this->assertSame(0, $session->paymentTransactions()->count());
     }
 
     public function test_a_session_without_a_country_is_not_refused(): void

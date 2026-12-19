@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PaymentGatewayType;
+use App\Exceptions\ProviderNotAvailableInCountryException;
 use App\Exceptions\PspApiException;
 use App\Http\Controllers\Controller;
 use App\Models\CheckoutSession;
@@ -52,6 +54,7 @@ class AmazonPaymentController extends Controller
     )]
     #[OA\Response(response: 404, description: 'Session not found')]
     #[OA\Response(response: 409, description: 'Session not in valid state')]
+    #[OA\Response(response: 422, description: 'Error "provider_not_available_in_country" with country (card 9.5): the client does not show Amazon Payment Services in the session\'s country; hide it.')]
     #[OA\Response(response: 502, description: 'APS API error')]
     public function sdkToken(Request $request): JsonResponse
     {
@@ -89,6 +92,11 @@ class AmazonPaymentController extends Controller
                 'error' => 'Amazon Payment Services not configured for this tenant',
                 'fallback_checkout_url' => $session->fallback_url,
             ], 400);
+        }
+
+        // Card 9.5: the client must show APS in the session's country.
+        if (! $gateway->isShownIn($session->country)) {
+            return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getLabel()))->toResponse(), 422);
         }
 
         try {
