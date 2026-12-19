@@ -19,8 +19,11 @@ use App\Models\ClientRequest;
 use App\Models\Tenant;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupLock;
 use App\Services\Setup\SetupStatus;
 use App\Services\StaffAlerts;
+use App\Services\StoreListing\StoreListings;
+use App\Support\ClientTime;
 use App\Support\Onboarding\OnboardingLink;
 use BackedEnum;
 use Filament\Navigation\NavigationItem;
@@ -294,7 +297,7 @@ class Setup extends Page
     protected function getViewData(): array
     {
         if (NavigationGroups::isStaff()) {
-            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0, 'notices' => [], 'requests' => collect()];
+            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0, 'notices' => [], 'requests' => collect(), 'storeListing' => null];
         }
 
         $steps = self::stepsFor(OverviewAccess::tenant());
@@ -308,6 +311,29 @@ class Setup extends Page
             'notices' => PaymentGatewayResource::countryNotices(OverviewAccess::tenant()),
             // Card 10.6: staff's open requests, answered on Messages.
             'requests' => ClientRequest::open()->where('tenant_id', OverviewAccess::tenant()->id)->orderBy('id')->get(),
+            'storeListing' => self::storeListing(OverviewAccess::tenant()),
+        ];
+    }
+
+    /**
+     * Card 10.9: the optional Store listing, shown under the steps with an "Optional" badge. It is not
+     * a step: never counted in steps left or readiness and never in the way of "Submit my app". Like
+     * the before-publish steps it opens once the first steps are done.
+     *
+     * @return array{updated: ?string, locked: bool, action: ?array{url: string, label: string}, guide: ?string}
+     */
+    public static function storeListing(Tenant $tenant): array
+    {
+        $listing = StoreListings::of($tenant);
+        $locked = SetupLock::isLocked();
+
+        return [
+            'updated' => $listing?->updated_at ? ClientTime::format($listing->updated_at, $tenant->timezoneName()) : null,
+            'locked' => $locked,
+            'action' => ! $locked && StoreListings::mayEdit(auth()->user(), $tenant)
+                ? ['url' => StoreListing::getUrl(), 'label' => $listing ? 'Edit store listing' : 'Open store listing']
+                : null,
+            'guide' => Guide::StoreListing->canRead() ? Guide::StoreListing->url() : null,
         ];
     }
 }

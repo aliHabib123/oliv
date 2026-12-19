@@ -3661,4 +3661,142 @@
         background-color: var(--color-gray-100);
         color: var(--color-gray-600);
     }
+    /* Card 10.9: the optional Store listing under the Setup steps: no number, a dashed marker. */
+    .yc-setup-optional {
+        margin-top: 2rem;
+    }
+
+    .yc-setup-step[data-state='optional'] .yc-setup-step-marker {
+        border: 1px dashed var(--color-gray-300);
+        background-color: transparent;
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.2);
+        }
+    }
+
+    /* Card 10.9: Store listing ("Last updated", pictures per device size, the staff summary). */
+    .yc-store-listing-updated {
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-store-assets-group {
+        display: grid;
+        gap: 1.25rem;
+    }
+
+    .yc-store-assets {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    .yc-store-assets-heading {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-store-assets-count,
+    .yc-store-assets-empty,
+    .yc-store-asset-size,
+    .yc-store-listing-max {
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-store-assets-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        list-style: none;
+        padding: 0;
+    }
+
+    .yc-store-asset {
+        display: grid;
+        justify-items: start;
+        gap: 0.25rem;
+    }
+
+    .yc-store-asset-link {
+        display: block;
+        border: 1px solid var(--color-gray-200);
+        border-radius: 0.5rem;
+        overflow: hidden;
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+            background-color: rgb(255 255 255 / 0.03);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--yc-blue-strong);
+            outline-offset: 2px;
+        }
+    }
+
+    .yc-store-asset-image {
+        display: block;
+        height: 8rem;
+        width: auto;
+        max-width: 16rem;
+        object-fit: contain;
+    }
+
+    .yc-store-listing-summary {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    .yc-store-listing-row {
+        display: grid;
+        gap: 0.125rem;
+
+        @media (min-width: 48rem) {
+            grid-template-columns: 16rem 1fr;
+            gap: 1rem;
+        }
+
+        & dt {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--color-gray-700);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-300);
+            }
+        }
+
+        & dd {
+            font-size: 0.875rem;
+            color: var(--color-gray-950);
+            overflow-wrap: anywhere;
+
+            &:where(.dark, .dark *) {
+                color: var(--color-white);
+            }
+        }
+    }
+
+    .yc-store-listing-text {
+        white-space: pre-line;
+    }
 }

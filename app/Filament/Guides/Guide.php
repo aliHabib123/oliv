@@ -28,6 +28,7 @@ enum Guide: string
     case Shopify = 'shopify';
     case Firebase = 'firebase';
     case DeveloperAccounts = 'developer-accounts';
+    case StoreListing = 'store-listing';
 
     /** Roles that set up the client's accounts (Shopify, Firebase, Apple, Google). */
     public const ACCOUNT_ROLES = ['super_admin', 'owner', 'admin'];
@@ -48,6 +49,7 @@ enum Guide: string
             self::Shopify => 'Connecting your Shopify store',
             self::Firebase => 'Create a Firebase project for push notifications',
             self::DeveloperAccounts => 'Open your Apple and Google developer accounts',
+            self::StoreListing => 'Your store listing (optional)',
         };
     }
 
@@ -59,6 +61,7 @@ enum Guide: string
             self::Shopify => 'Connecting your store, what to do when Shopify shows an error (like two-step authentication), and why products might not show in your app.',
             self::Firebase => 'Create a Firebase project, or use one you have, and add YottoCode as Owner.',
             self::DeveloperAccounts => 'Organization accounts, your D-U-N-S number, and inviting YottoCode as Admin.',
+            self::StoreListing => 'What your App Store and Google Play pages show, the screenshot sizes, and what we write for you.',
         };
     }
 
@@ -67,7 +70,7 @@ enum Guide: string
         return match ($this) {
             self::Shopify, self::HomeScreen => 'Your store',
             self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices, self::Stripe, self::PayPal => 'Payments',
-            self::Firebase, self::DeveloperAccounts => 'Your app in the stores',
+            self::Firebase, self::DeveloperAccounts, self::StoreListing => 'Your app in the stores',
         };
     }
 
@@ -116,7 +119,7 @@ enum Guide: string
         return match ($this) {
             self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices, self::Stripe, self::PayPal => PaymentGatewayResource::canViewAny(),
             self::HomeScreen => HomeScreen::canAccess(),
-            self::Shopify, self::Firebase, self::DeveloperAccounts => $user->hasAnyRole(self::ACCOUNT_ROLES),
+            self::Shopify, self::Firebase, self::DeveloperAccounts, self::StoreListing => $user->hasAnyRole(self::ACCOUNT_ROLES),
         };
     }
 

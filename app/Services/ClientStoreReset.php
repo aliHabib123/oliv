@@ -36,7 +36,8 @@ use Illuminate\Support\Facades\Storage;
  * status) so the client starts again at step 1 of onboarding.
  *
  * Kept: the client itself (name, app key, contact details, template), its plan and add-ons, and
- * its users (the owner's login and the team).
+ * its users (the owner's login and the team), and (card 10.9) its store listing and pictures,
+ * which belong to the business.
  *
  * The client's owner asks for it on Store details while the app isn't live in a store; staff may at any
  * time from the Client form. It runs as one queued job (ResetClientStore) and staff are told.

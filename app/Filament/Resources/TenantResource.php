@@ -277,18 +277,20 @@ class TenantResource extends Resource
             'edit' => Pages\EditTenant::route('/{record}/edit'),
             // Card 10.6: the client's message thread, staff only.
             'messages' => Pages\ClientMessages::route('/{record}/messages'),
+            // Card 10.9: the client's optional store listing, staff only.
+            'store-listing' => Pages\ClientStoreListing::route('/{record}/store-listing'),
         ];
     }
 
-    /** Card 10.6: staff switch between the client and its messages; clients see no tabs. */
+    /** Card 10.6: staff switch between the client, its messages and (card 10.9) its store listing; clients see no tabs. */
     public static function getRecordSubNavigation(Page $page): array
     {
         if (! static::isStaff()) {
             return [];
         }
 
-        $items = $page->generateNavigationItems([Pages\EditTenant::class, Pages\ClientMessages::class]);
-        $unread = $page instanceof Pages\EditTenant || $page instanceof Pages\ClientMessages
+        $items = $page->generateNavigationItems([Pages\EditTenant::class, Pages\ClientMessages::class, Pages\ClientStoreListing::class]);
+        $unread = $page instanceof Pages\EditTenant || $page instanceof Pages\ClientMessages || $page instanceof Pages\ClientStoreListing
             ? Pages\ClientMessages::unreadFor($page->getRecord())
             : 0;
 

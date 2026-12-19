@@ -33,5 +33,9 @@
         @endif
 
         @include('filament.partials.setup-checklist', ['steps' => $steps, 'interactive' => true])
+
+        @if ($storeListing)
+            @include('filament.partials.setup-optional', ['storeListing' => $storeListing])
+        @endif
     </x-filament::section>
 </x-filament-panels::page>

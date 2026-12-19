@@ -38,6 +38,7 @@ class PortalSidebarTest extends TestCase
         'Extras',
         'Sign-in options',
         'Languages',
+        'Store listing', // card 10.9, optional
         'Team',
     ];
 

@@ -551,7 +551,8 @@ class SetupChecklistTest extends TestCase
         $html = $response->getContent();
         $this->assertSame(1, substr_count($html, '/onboarding/'.$this->tenant->id.'/'));
         $this->assertStringContainsString('/onboarding/'.$this->tenant->id.'/shopify?expires=', $html);
-        $this->assertSame(10, substr_count($html, 'Opens when'));
+        // Ten locked steps, and (card 10.9) the optional Store listing, which waits with them but isn't a step.
+        $this->assertSame(11, substr_count($html, 'Opens when'));
     }
 
     public function test_critical_step_buttons_open_the_wizard_steps_while_onboarding_is_open(): void

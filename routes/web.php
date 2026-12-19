@@ -9,6 +9,7 @@ use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Http\Controllers\Onboarding\TemplateController;
 use App\Http\Controllers\PaymentReturnController;
 use App\Http\Controllers\PaymentTestRunController;
+use App\Http\Controllers\StoreListingFileController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Middleware\EnsureOnboardingOpen;
 use App\Http\Middleware\EnsureTemplateChosen;
@@ -63,6 +64,17 @@ Route::get('/payments/test-runs/{run}/open', [PaymentTestRunController::class, '
 // controller answers 404 to anyone else, signed in or not.
 Route::get('/admin/messages/attachments/{attachment}', MessageAttachmentController::class)
     ->name('client-messages.attachment');
+
+// Card 10.9: store listing pictures (private disk), to staff and the client's owner and admins; staff
+// download every picture as a zip and the text per store. Anyone else gets 404.
+Route::get('/admin/store-listing/assets/{asset}', [StoreListingFileController::class, 'asset'])
+    ->name('store-listing.asset');
+Route::get('/admin/clients/{tenant}/store-listing/pictures.zip', [StoreListingFileController::class, 'zip'])
+    ->name('store-listing.zip');
+Route::get('/admin/clients/{tenant}/store-listing/{store}.{format}', [StoreListingFileController::class, 'export'])
+    ->whereIn('store', ['app-store', 'google-play'])
+    ->whereIn('format', ['txt', 'json'])
+    ->name('store-listing.export');
 
 // Onboarding wizard (post-payment, no auth yet). Every step and form action is a temporary
 // signed link bound to one client (OnboardingLink); completed onboarding is locked. The OAuth

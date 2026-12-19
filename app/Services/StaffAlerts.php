@@ -34,6 +34,9 @@ class StaffAlerts
     /** Card 10.6: at most one "New message" bell per client in this many minutes. */
     public const MESSAGE_BELL_MINUTES = 10;
 
+    /** Card 10.9: at most one "Store listing changed" bell per client in this many minutes. */
+    public const STORE_LISTING_BELL_MINUTES = 60;
+
     /**
      * @param  string  $key  Includes the client (tenant_id) so one client's alert never silences another's.
      * @return bool False when the same alert was already sent within the window.
@@ -127,6 +130,31 @@ class StaffAlerts
                 Action::make('openMessages')
                     ->label('Open messages')
                     ->url(TenantResource::getUrl('messages', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
+    }
+
+    /**
+     * Card 10.9: a client who already submitted their app filled in or changed their store listing.
+     * One bell (no email) per client per STORE_LISTING_BELL_MINUTES, so a burst of saves is one
+     * notice; it opens the client's Store listing tab.
+     */
+    public function clientChangedStoreListing(Tenant $tenant, User $by): void
+    {
+        if (! Cache::add("staff-alert:store-listing:{$tenant->id}", true, now()->addMinutes(self::STORE_LISTING_BELL_MINUTES))) {
+            return;
+        }
+
+        Log::info('Client changed their store listing after submitting', ['tenant_id' => $tenant->id, 'user_id' => $by->id]);
+
+        $this->notifyStaff("store-listing:{$tenant->id}", Notification::make()
+            ->title("Store listing changed: {$tenant->name}")
+            ->body(sprintf('%s (%s) filled in or changed the store listing after submitting the app. Check it before the store pages go out.', $by->name, $by->email))
+            ->info()
+            ->actions([
+                Action::make('openStoreListing')
+                    ->label('Open store listing')
+                    ->url(TenantResource::getUrl('store-listing', ['record' => $tenant], panel: 'admin'))
                     ->markAsRead(),
             ]));
     }
