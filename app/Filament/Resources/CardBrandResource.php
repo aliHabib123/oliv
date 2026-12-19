@@ -24,7 +24,7 @@ class CardBrandResource extends Resource
 
     protected static ?string $navigationLabel = 'Card brands';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 6;
 
     /** Client sidebar only; staff opening it keep the old behaviour. */
     public static function shouldRegisterNavigation(): bool

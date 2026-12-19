@@ -8,7 +8,6 @@ use App\Models\AppConfiguration;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Rules\AppImage;
-use App\Services\Analytics\AppAnalytics;
 use App\Services\Home\HomeLayoutChoice;
 use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\TopLevelTabs;
@@ -172,7 +171,7 @@ class SetupChecklist
             'store_details' => $this->storeDetails($tenant, $config),
             'payments' => $this->payments($tenant),
             'firebase' => $this->firebase($tenant),
-            'analytics' => $this->analytics($tenant, $config),
+            'analytics' => $this->analytics($tenant),
             'home_screen' => $this->homeScreen($tenant),
         ];
     }
@@ -307,23 +306,15 @@ class SetupChecklist
 
     /**
      * Card 8.11: analytics runs in the client's Firebase project, so it waits for the Firebase step.
-     * Then done once the client saved the Analytics page: off, or on with their GA4 property id.
+     * Then it is done: on by default, and switching it off is a choice too.
      *
      * @return array{0: SetupStatus, 1: string}
      */
-    private function analytics(Tenant $tenant, array $config): array
+    private function analytics(Tenant $tenant): array
     {
-        if (! self::firebaseConnected($tenant)) {
-            return [SetupStatus::NeedsFirebase, 'Analytics uses your Firebase project. This step opens when the Firebase step is done; you can set it up already.'];
-        }
-
-        if (! AppAnalytics::chosen($config)) {
-            return [SetupStatus::ToDo, 'Link your Firebase project to Google Analytics, add the property ID and save.'];
-        }
-
-        return AppAnalytics::switchedOn($config) && AppAnalytics::propertyId($config) === null
-            ? [SetupStatus::NeedsAttention, 'Add your GA4 property ID, or turn analytics off.']
-            : [SetupStatus::Done, ''];
+        return self::firebaseConnected($tenant)
+            ? [SetupStatus::Done, '']
+            : [SetupStatus::NeedsFirebase, 'Analytics uses your Firebase project. This step is done once the Firebase step is; you can set it up already.'];
     }
 
     /** Staff saved the Firebase server key and both app files: pushes can be sent and the app built. */

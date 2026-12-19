@@ -385,7 +385,7 @@ class AppAssetsExportTest extends TestCase
     public static function analyticsCases(): array
     {
         return [
-            'never saved' => [true, null, false],
+            'never saved: on by default' => [true, null, true],
             'switched off' => [true, false, false],
             'switched on' => [true, true, true],
             'switched on, Firebase not connected' => [false, true, false],

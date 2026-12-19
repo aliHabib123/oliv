@@ -14,5 +14,5 @@
         click <strong>Admin</strong> (gear, bottom left), then <strong>Property details</strong>. The <strong>Property ID</strong> is a number like 123456789, at the top right.
         It is not the measurement ID that starts with G-.
     </li>
-    <li>Paste it above, keep the switch on and save.</li>
+    <li>Paste it above for reference and save.</li>
 </ol>

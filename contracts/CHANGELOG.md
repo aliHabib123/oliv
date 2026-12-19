@@ -10,9 +10,9 @@ Additive, so `/v1/app-config` stays v1 (the product is not launched). The app re
 
 - `app-config/v1/app-config.schema.json`: new required `config.analytics` `{enabled: boolean}` (no other keys), always
   sent, last in `config`. `true`: the app logs the GA4 e-commerce events of `documentation/card-notes/8.11.md` through
-  Firebase Analytics; `false`: it logs nothing and keeps analytics collection off. True only when the client switched
-  analytics on (portal: Settings > Analytics) and their Firebase project is connected (staff saved the server key and both
-  app files). The GA4 property id the client enters stays in the portal; a stored `analytics` group is never passed through.
+  Firebase Analytics; `false`: it logs nothing and keeps analytics collection off. True once the client's Firebase project
+  is connected (staff saved the server key and both app files), unless the client switched analytics off (portal:
+  Settings > Analytics; on by default). The GA4 property id the client enters stays in the portal; a stored `analytics` group is never passed through.
 - Build export: `php artisan client:app-assets <client> <folder>` also writes `<folder>/analytics.json`, the same
   `{"enabled": bool}` object, so a build knows whether to include Firebase Analytics. Removed with the other export files
   when an export fails. `app-assets.json` is unchanged (the app's build tool rejects unknown keys there).

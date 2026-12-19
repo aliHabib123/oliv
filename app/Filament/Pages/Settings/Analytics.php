@@ -11,7 +11,6 @@ use Closure;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 
@@ -30,7 +29,7 @@ class Analytics extends AppConfigurationPage
 
     protected static ?string $slug = 'analytics';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 5;
 
     public static function fields(): array
     {
@@ -47,10 +46,10 @@ class Analytics extends AppConfigurationPage
         return 'See how shoppers use your app: what they view, add to their bag and buy. Reports are in Google Analytics, in your own account.';
     }
 
-    /** Not saved yet: the switch starts on, the recommended choice. */
+    /** Not saved yet: on, the default. */
     protected function prepareForForm(array $config): array
     {
-        $config['analytics']['enabled'] = AppAnalytics::chosen($config) ? AppAnalytics::switchedOn($config) : true;
+        $config['analytics']['enabled'] = AppAnalytics::switchedOn($config);
 
         return $config;
     }
@@ -85,16 +84,14 @@ class Analytics extends AppConfigurationPage
                     ->schema([
                         Toggle::make('analytics.enabled')
                             ->label('Collect analytics in my app')
-                            ->helperText('Turn it off and your app logs nothing. We use the setting the next time we build your app.')
+                            ->helperText('On unless you turn it off. Off, your app logs nothing. We use the setting the next time we build your app.')
                             ->live(),
 
                         TextInput::make('analytics.ga4_property_id')
                             ->label('GA4 property ID')
                             ->placeholder('e.g., 123456789')
                             ->maxLength(20)
-                            ->helperText('For reference, so we can help with your reports. Step 3 of the guide below shows where to find it.')
-                            ->required(fn (Get $get): bool => (bool) $get('analytics.enabled'))
-                            ->validationMessages(['required' => 'Add your GA4 property ID, or turn analytics off.'])
+                            ->helperText('Optional, for reference, so we can help with your reports. Step 3 of the guide below shows where to find it.')
                             ->rules([
                                 fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
                                     if (filled($value) && ($problem = AppAnalytics::propertyIdProblem((string) $value)) !== null) {
@@ -114,7 +111,7 @@ class Analytics extends AppConfigurationPage
             ]);
     }
 
-    /** @return array{connected: bool, chosen: bool, on: bool, firebaseUrl: ?string} */
+    /** @return array{connected: bool, on: bool, firebaseUrl: ?string} */
     private function statusViewData(): array
     {
         $tenant = $this->tenant();
@@ -122,7 +119,6 @@ class Analytics extends AppConfigurationPage
 
         return [
             'connected' => SetupChecklist::firebaseConnected($tenant),
-            'chosen' => AppAnalytics::chosen($config),
             'on' => AppAnalytics::switchedOn($config),
             'firebaseUrl' => match (true) {
                 Setup::shownToClient() => Setup::getUrl(),

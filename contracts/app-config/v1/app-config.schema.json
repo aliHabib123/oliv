@@ -125,7 +125,7 @@
     },
     "analytics": {
       "type": "object",
-      "description": "Card 8.11: app analytics, Google Analytics 4 through Firebase Analytics in the client's Firebase project. enabled: log the GA4 e-commerce events (documentation/card-notes/8.11.md); false: log nothing and keep Analytics collection off. True only when the client turned analytics on in the portal and their Firebase project is connected. The build export writes the same object as analytics.json (php artisan client:app-assets), so a build knows whether to include Firebase Analytics.",
+      "description": "Card 8.11: app analytics, Google Analytics 4 through Firebase Analytics in the client's Firebase project. enabled: log the GA4 e-commerce events (documentation/card-notes/8.11.md); false: log nothing and keep Analytics collection off. True once the client's Firebase project is connected, unless the client turned analytics off in the portal (on by default); always false without Firebase. The build export writes the same object as analytics.json (php artisan client:app-assets), so a build knows whether to include Firebase Analytics.",
       "required": ["enabled"],
       "additionalProperties": false,
       "properties": {

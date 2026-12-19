@@ -99,10 +99,17 @@ class AnalyticsPageTest extends TestCase
 
     // ---- Saving and serving ----
 
+    public function test_on_by_default_once_firebase_is_connected(): void
+    {
+        $this->assertSame(['enabled' => false], $this->served(), 'no Firebase project yet: nothing to log to');
+
+        $this->connectFirebase($this->tenant);
+        $this->assertSame(['enabled' => true], $this->served(), 'never saved: on');
+    }
+
     public function test_the_switch_starts_on_and_saving_it_is_served_once_firebase_is_connected(): void
     {
         $this->actingAs($this->user('owner'));
-        $this->assertSame(['enabled' => false], $this->served(), 'nothing saved: off');
 
         Livewire::test(Analytics::class)
             ->assertSet('data.analytics.enabled', true)
@@ -170,22 +177,20 @@ class AnalyticsPageTest extends TestCase
         }
     }
 
-    public function test_on_needs_the_property_id_and_off_does_not(): void
+    public function test_the_property_id_is_optional_on_or_off(): void
     {
         $this->actingAs($this->user('owner'));
 
-        Livewire::test(Analytics::class)->set('data.analytics.ga4_property_id', '')->call('save')
-            ->assertHasFormErrors(['analytics.ga4_property_id' => 'required']);
-        $this->assertArrayNotHasKey('analytics', $this->config());
-
-        Livewire::test(Analytics::class)->set('data.analytics.enabled', false)->set('data.analytics.ga4_property_id', '')->call('save')
-            ->assertHasNoFormErrors();
-        $this->assertSame(['enabled' => false], $this->config()['analytics']);
+        foreach ([true, false] as $enabled) {
+            Livewire::test(Analytics::class)->set('data.analytics.enabled', $enabled)->set('data.analytics.ga4_property_id', '')->call('save')
+                ->assertHasNoFormErrors();
+            $this->assertSame(['enabled' => $enabled], $this->config()['analytics']);
+        }
     }
 
     // ---- Setup step ----
 
-    public function test_the_setup_step_needs_firebase_then_the_clients_choice(): void
+    public function test_the_setup_step_needs_firebase_then_is_done_whatever_the_choice(): void
     {
         $this->completeCriticalSetup($this->tenant);
 
@@ -199,16 +204,13 @@ class AnalyticsPageTest extends TestCase
         $this->chooseAnalytics($this->tenant);
         $this->assertSame(SetupStatus::NeedsFirebase, $this->step()['status']);
 
+        // Never touched: done once Firebase is connected (on by default).
         $this->settings($this->tenant, ['analytics' => ['enabled' => null, 'ga4_property_id' => null]]);
         $this->connectFirebase($this->tenant);
-        $this->assertSame(SetupStatus::ToDo, $this->step()['status']);
+        $this->assertSame(SetupStatus::Done, $this->step()['status']);
 
-        // On without a property id (saved before the id was required): needs attention.
+        // On without a property id: the id is for reference only.
         $this->settings($this->tenant, ['analytics' => ['enabled' => true]]);
-        $this->assertSame(SetupStatus::NeedsAttention, $this->step()['status']);
-        $this->assertSame('Add your GA4 property ID, or turn analytics off.', $this->step()['missing']);
-
-        $this->chooseAnalytics($this->tenant);
         $this->assertSame(SetupStatus::Done, $this->step()['status']);
 
         $this->chooseAnalytics($this->tenant, enabled: false);
@@ -229,7 +231,7 @@ class AnalyticsPageTest extends TestCase
         $this->get(Setup::getUrl())->assertOk()
             ->assertSee('data-step="analytics" data-state="needs_firebase"', false)
             ->assertSee('Needs your Firebase project')
-            ->assertSee('This step opens when the Firebase step is done');
+            ->assertSee('This step is done once the Firebase step is');
 
         $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
         $this->assertSame(['url' => Analytics::getUrl(), 'label' => 'Set up analytics', 'external' => false], $steps['analytics']['action']);
@@ -248,13 +250,15 @@ class AnalyticsPageTest extends TestCase
             ->assertSee('data-analytics-status="needs_firebase"', false)
             ->assertSee('Needs your Firebase project');
 
+        // Never saved: on by default.
         $this->connectFirebase($this->tenant);
         $page()
-            ->assertSee('data-analytics-status="to_do"', false)
+            ->assertSee('data-analytics-status="on"', false)
+            ->assertSee('Analytics is on')
             ->assertSee('acme-app', false);
 
         $this->chooseAnalytics($this->tenant);
-        $page()->assertSee('data-analytics-status="on"', false)->assertSee('Analytics is on');
+        $page()->assertSee('data-analytics-status="on"', false);
 
         $this->chooseAnalytics($this->tenant, enabled: false);
         $page()->assertSee('data-analytics-status="off"', false)->assertSee('Analytics is off');

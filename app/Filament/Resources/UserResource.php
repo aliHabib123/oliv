@@ -31,7 +31,7 @@ class UserResource extends Resource
 
     public static function getNavigationSort(): ?int
     {
-        return NavigationGroups::isStaff() ? 1 : 7;
+        return NavigationGroups::isStaff() ? 1 : 9;
     }
 
     /** Clients see their people as "Team"; staff keep "Users" since they see everyone's. */

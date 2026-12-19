@@ -32,9 +32,9 @@ class PortalSidebarTest extends TestCase
         'Store details',
         'Checkout options',
         'Payments',
+        'Analytics',
         'Card brands',
         'Extras',
-        'Analytics',
         'Sign-in options',
         'Team',
     ];

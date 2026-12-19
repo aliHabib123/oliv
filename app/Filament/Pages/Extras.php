@@ -27,7 +27,7 @@ class Extras extends Page
 
     protected static ?string $navigationLabel = 'Extras';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 7;
 
     protected static ?string $title = 'Extras';
 

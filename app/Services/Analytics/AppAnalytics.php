@@ -12,31 +12,19 @@ use Illuminate\Support\Arr;
  * client's own Firebase project (the one push uses, card 3.20).
  *
  * Stored in app_configurations.config `analytics`: `enabled` (the client's switch, absent until
- * they save the Analytics page) and `ga4_property_id` (for reference, required while on). The app
- * gets only `{enabled}` (/v1/app-config, the build export): on when the client switched it on and
- * their Firebase project is connected, since without Firebase the app has nothing to log to.
+ * they save the Analytics page; on by default) and `ga4_property_id` (for reference only). The app
+ * gets only `{enabled}` (/v1/app-config, the build export): on unless the client switched it off,
+ * and only once their Firebase project is connected, since without it the app has nothing to log to.
  */
 class AppAnalytics
 {
     /** A GA4 property id is a number (Admin > Property details), not a web measurement id (G-…). */
     public const PROPERTY_ID_PATTERN = '/^\d{6,12}$/';
 
-    /** The client saved the Analytics page: they chose on or off. */
-    public static function chosen(array $config): bool
-    {
-        return is_bool(Arr::get($config, 'analytics.enabled'));
-    }
-
+    /** On unless the client switched it off: analytics is on by default. */
     public static function switchedOn(array $config): bool
     {
-        return Arr::get($config, 'analytics.enabled') === true;
-    }
-
-    public static function propertyId(array $config): ?string
-    {
-        $id = Arr::get($config, 'analytics.ga4_property_id');
-
-        return is_string($id) && $id !== '' ? $id : null;
+        return Arr::get($config, 'analytics.enabled') !== false;
     }
 
     /** What the app reads: `{enabled}` in /v1/app-config `config.analytics` and the build's analytics.json. */
