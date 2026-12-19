@@ -82,15 +82,26 @@ class WelcomeSlidesTest extends TestCase
         $this->get('/admin/welcome-screens')->assertRedirect('/admin/clients');
     }
 
-    public function test_layout_cards_are_compact_in_one_row_with_what_each_is_on_hover(): void
+    public function test_layout_cards_are_compact_in_one_row(): void
     {
         $html = $this->get('/admin/welcome-screens')->assertOk()->getContent();
 
         $this->assertSame(3, preg_match_all('/class="yc-preset-card( yc-preset-card-on)?"/', $html));
-        $this->assertStringContainsString('title="Three slides shoppers swipe through, each with an image and a message."', $html);
-
         $css = (string) file_get_contents(resource_path('css/filament/admin/theme.css'));
         $this->assertMatchesRegularExpression('/\.yc-editor-form \.yc-preset-cards \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/', $css);
+    }
+
+    public function test_each_layout_card_says_what_it_is_on_hover_and_keyboard_focus(): void
+    {
+        $html = $this->get('/admin/welcome-screens')->assertOk()->getContent();
+
+        // QA 8.9: a visible popover tied to the card, read once by screen readers; no mouse-only title.
+        $this->assertMatchesRegularExpression('/data-preset="carousel"\s+aria-describedby="yc-preset-description-carousel"/', $html);
+        $this->assertMatchesRegularExpression('/<span class="yc-preset-card-description" id="yc-preset-description-carousel" role="tooltip">Three slides shoppers swipe through, each with an image and a message.<\/span>/', $html);
+        $this->assertDoesNotMatchRegularExpression('/class="yc-preset-card[^"]*"[^>]*\stitle=/', $html);
+
+        $css = (string) file_get_contents(resource_path('css/filament/admin/theme.css'));
+        $this->assertMatchesRegularExpression('/&:hover \.yc-preset-card-description,\s*&:focus-visible \.yc-preset-card-description \{\s*opacity: 1;\s*visibility: visible;/', $css);
     }
 
     public function test_slides_are_collapsible_panels_in_one_reorderable_list(): void

@@ -600,4 +600,12 @@ class BrandingPreviewTest extends TestCase
 
         return preg_replace(['/<!--\[if (BLOCK|ENDBLOCK)\]><!\[endif\]-->/', '/\s+wire:[\w.-]+="[^"]*"/', '/\s+/'], ['', '', ' '], substr($html, $start, $end - $start));
     }
+
+    public function test_category_tabs_use_the_themes_label_weight_like_the_app(): void
+    {
+        // QA 8.9 (from M8.1): main_category_selector.dart draws the tabs in labelLarge: body size, label weight (bold in Grocery).
+        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+
+        $this->assertMatchesRegularExpression('/\.yc-brand-category-tab \{[^}]*font-size: var\(--yc-app-body-size, 14px\);[^}]*font-weight: var\(--yc-app-label-weight, 500\);/s', $css);
+    }
 }

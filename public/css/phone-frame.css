@@ -2222,6 +2222,9 @@ html[data-yc-brand-view="icon"] .yc-brand-springboard {
     padding-inline: 4px;
     overflow: hidden;
     color: var(--yc-app-text-primary);
+    /* The app's labelLarge (main_category_selector.dart): body size, the theme's label weight (bold in Grocery). */
+    font-size: var(--yc-app-body-size, 14px);
+    font-weight: var(--yc-app-label-weight, 500);
     white-space: nowrap;
     text-overflow: ellipsis;
 }

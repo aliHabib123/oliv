@@ -220,7 +220,8 @@ class EditLandingPage extends Page
                         ->maxLength(LandingPage::HANDLE_MAX)
                         ->prefixIcon('heroicon-m-link')
                         ->extraInputAttributes(['class' => 'yc-landing-handle', 'dir' => 'ltr'])
-                        ->hintIcon('heroicon-m-information-circle', 'How your home screen, other pages and notifications point to this page. Lowercase letters, numbers and dashes.')
+                        // QA 8.9: visible, so keyboard and screen-reader users get it too.
+                        ->helperText('Lowercase letters, numbers and dashes. Links and notifications use it.')
                         ->live(onBlur: true)
                         ->hint(fn (Get $get): ?string => $this->renamesPublishedPage($get('handle')) ? 'Old links will stop working' : null)
                         ->hintColor(fn (Get $get): ?string => $this->renamesPublishedPage($get('handle')) ? 'warning' : null),
@@ -229,11 +230,14 @@ class EditLandingPage extends Page
                         ->visible(fn (Get $get): bool => $this->renamesPublishedPage($get('handle'))),
                     $this->dateTime('starts_at')
                         ->label('Starts')
-                        ->placeholder('As soon as it’s published')
-                        ->hintIcon('heroicon-m-information-circle', 'Optional. Shoppers can open the page only between these times. '.$timezoneHint),
+                        ->placeholder('As soon as it’s published'),
                     $this->dateTime('ends_at')
                         ->label('Ends')
                         ->placeholder('No end date'),
+                    Text::make('Optional: shoppers can open the page only between these times. '.$timezoneHint)
+                        ->color('gray')
+                        ->extraAttributes(['data-landing-dates-note' => ''])
+                        ->columnSpanFull(),
                 ])
                 ->columns(['default' => 1, 'sm' => 2]),
 

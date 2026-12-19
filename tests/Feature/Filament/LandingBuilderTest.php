@@ -120,6 +120,16 @@ class LandingBuilderTest extends TestCase
         $this->assertStringContainsString('data-yc-editor', $html);
     }
 
+    public function test_link_and_dates_explain_themselves_in_visible_text(): void
+    {
+        $html = $this->get('/admin/landing-pages/'.$this->page()->id.'/edit')->assertOk()->getContent();
+
+        // QA 8.9: under the fields, not in hover-only tips, so keyboard and screen-reader users get them.
+        $this->assertMatchesRegularExpression('/class="fi-sc-text"\s*>\s*Lowercase letters, numbers and dashes. Links and notifications use it.\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-landing-dates-note[^>]*>\s*Optional: shoppers can open the page only between these times. Times are in Dubai/', $html);
+        $this->assertStringNotContainsString('heroicon-m-information-circle', substr($html, strpos($html, 'Page settings'), (int) strpos($html, 'Banner', strpos($html, 'Page settings')) - strpos($html, 'Page settings')));
+    }
+
     public function test_staff_are_sent_to_clients(): void
     {
         $page = $this->page();

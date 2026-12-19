@@ -50,7 +50,7 @@
                 wire:click="choosePreset('{{ $key }}')"
                 wire:key="preset-{{ $key }}"
                 data-preset="{{ $key }}"
-                title="{{ $descriptions[$key] }}"
+                aria-describedby="yc-preset-description-{{ $key }}"
                 @class(['yc-preset-card', 'yc-preset-card-on' => $preset === $key])
             >
                 <span class="yc-preset-thumb yc-preset-thumb-{{ str_replace('_', '-', $key) }}" aria-hidden="true">
@@ -87,7 +87,7 @@
                             <x-filament::badge color="success" size="sm">In use</x-filament::badge>
                         @endif
                     </span>
-                    <span class="yc-preset-card-description">{{ $descriptions[$key] }}</span>
+                    <span class="yc-preset-card-description" id="yc-preset-description-{{ $key }}" role="tooltip">{{ $descriptions[$key] }}</span>
                 </span>
             </button>
         @endforeach

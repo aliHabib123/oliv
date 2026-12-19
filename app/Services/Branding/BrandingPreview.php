@@ -372,7 +372,6 @@ class BrandingPreview
         return is_int($price) && is_int($compare) && $compare > $price ? (int) round(($compare - $price) * 100 / $compare) : null;
     }
 
-    /** A Shopify store must be connected before it is read; other platforms are read as they are. */
     /** Whether the client's store can be read now (connected and not marked down); shared with the landing page phone. */
     public static function canReadStore(Tenant $tenant): bool
     {
