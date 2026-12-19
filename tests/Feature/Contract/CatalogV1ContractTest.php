@@ -64,28 +64,28 @@ class CatalogV1ContractTest extends TestCase
     }
 
     /**
-     * The app supports en and ar (config yottocode.supported_languages); cases with French add it.
+     * The app supports en, ar, fr, es and it (config yottocode.supported_languages); de and pt-BR stand
+     * for a language it can't show yet.
      *
-     * @return array<string, array{string, list<array{string, string}>, list<string>}>
+     * @return array<string, array{string, list<array{string, string}>}>
      */
     public static function stores(): array
     {
         return [
-            'English and Arabic' => ['languages.en-ar', [['en', 'English'], ['ar', 'العربية']], []],
-            'Arabic default with more languages' => ['languages.ar-default', [['ar', 'العربية'], ['fr', 'Français'], ['en-GB', 'English (UK)'], ['en', 'English']], ['fr']],
-            'French default' => ['languages.fr-en', [['fr', 'Français'], ['en', 'English']], ['fr']],
-            'Arabic only' => ['languages.ar-only', [['ar', 'العربية']], []],
-            'English only' => ['languages.en-only', [['en', 'English']], []],
-            'French store, app without French' => ['languages.en-only', [['fr', 'Français'], ['en', 'English']], []],
-            'unsupported languages only' => ['languages.en-only', [['fr', 'Français'], ['pt-BR', 'Português (Brasil)']], []],
-            'no languages reported' => ['languages.en-only', [], []],
+            'English and Arabic' => ['languages.en-ar', [['en', 'English'], ['ar', 'العربية']]],
+            'Arabic default with more languages' => ['languages.ar-default', [['ar', 'العربية'], ['fr', 'Français'], ['en-GB', 'English (UK)'], ['en', 'English']]],
+            'French default' => ['languages.fr-en', [['fr', 'Français'], ['en', 'English']]],
+            'Arabic only' => ['languages.ar-only', [['ar', 'العربية']]],
+            'English only' => ['languages.en-only', [['en', 'English']]],
+            'German store, app without German' => ['languages.en-only', [['de', 'Deutsch'], ['en', 'English']]],
+            'unsupported languages only' => ['languages.en-only', [['de', 'Deutsch'], ['pt-BR', 'Português (Brasil)']]],
+            'no languages reported' => ['languages.en-only', []],
         ];
     }
 
     #[DataProvider('stores')]
-    public function test_the_api_answers_the_fixture(string $fixture, array $storeLanguages, array $alsoSupported): void
+    public function test_the_api_answers_the_fixture(string $fixture, array $storeLanguages): void
     {
-        config(['yottocode.supported_languages' => [...config('yottocode.supported_languages'), ...array_fill_keys($alsoSupported, 'Français')]]);
         $store = new FakeCommerceProvider;
         $store->settings = new StoreSettings('AED', 'AE', languages: array_map(fn (array $l) => new StoreLanguage(...$l), $storeLanguages));
         $this->app->instance(CommerceProvider::class, $store);
@@ -95,6 +95,25 @@ class CatalogV1ContractTest extends TestCase
 
         $this->assertSame([], $this->validator->validate(json_decode($response->getContent()), self::SCHEMA));
         $this->assertSame(json_decode(json_encode(self::read("fixtures/catalog-v1/{$fixture}.json")), true), $response->json());
+    }
+
+    /** Card 9.2: only the languages the client allows are served, in the same shape. */
+    public function test_the_api_serves_only_the_allowed_languages(): void
+    {
+        $store = new FakeCommerceProvider;
+        $this->app->instance(CommerceProvider::class, $store);
+        $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active']);
+        $tenant->forceFill([
+            'store_languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'ar', 'name' => 'العربية'], ['code' => 'fr', 'name' => 'Français']],
+            'languages' => [['code' => 'en', 'name' => 'English']],
+            'default_language' => 'en',
+        ])->save();
+
+        $response = $this->getJson('/api/v1/catalog/languages', ['X-App-Key' => $tenant->app_key])->assertOk();
+
+        $this->assertSame([], $this->validator->validate(json_decode($response->getContent()), self::SCHEMA));
+        $this->assertSame(json_decode(json_encode(self::read('fixtures/catalog-v1/languages.en-only.json')), true), $response->json());
+        $this->assertNotContains('storeSettings', $store->calls);
     }
 
     public static function brokenPayloads(): array

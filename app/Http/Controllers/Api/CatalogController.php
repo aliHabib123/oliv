@@ -259,8 +259,8 @@ class CatalogController extends Controller
     #[OA\Get(
         path: '/v1/catalog/languages',
         tags: ['Catalog'],
-        summary: 'The client\'s languages: the store\'s published languages that YottoCode supports, as stored on the client (contracts/catalog/v1/languages)',
-        description: 'Answered from the languages stored on the client (staff can edit them). Until some are stored, the store is read once and its supported languages are stored. Never empty: English only when the store offers none of the supported languages.',
+        summary: 'The client\'s languages: the store\'s published languages that YottoCode supports and the client allows (contracts/catalog/v1/languages)',
+        description: 'Answered from the languages the client allows (Settings > Languages; staff can edit them too). Until some are stored, the store is read once and its supported languages are stored. Never empty: English only when the store offers none of the supported languages.',
         security: [['XAppKey' => []]]
     )]
     #[OA\Response(response: 200, description: 'At least one language; the default first', content: new OA\JsonContent(properties: [

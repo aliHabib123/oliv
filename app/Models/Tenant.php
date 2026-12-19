@@ -91,6 +91,8 @@ class Tenant extends Model
         'shopify_connected_at' => 'datetime',
         'shopify_client_secret' => 'encrypted',
         'languages' => 'array',
+        // Card 9.2: the store's published languages as last read; set only by ClientLanguages::refresh().
+        'store_languages' => 'array',
         'firebase_service_account' => 'encrypted:array',
         'firebase_android_config' => 'encrypted',
         'firebase_ios_config' => 'encrypted',
@@ -140,7 +142,7 @@ class Tenant extends Model
         });
 
         // Card 3.18: a connected store fills the client's languages while none are stored. A stored set
-        // (e.g. edited by staff) is kept on a reconnect; staff refresh it with "Use the store's languages".
+        // (the client's choices) is kept on a reconnect; it is read again from Settings > Languages (card 9.2).
         static::created(function (Tenant $tenant): void {
             if ($tenant->shopify_connected_at !== null && ! ClientLanguages::hasStored($tenant)) {
                 SyncClientLanguages::dispatch($tenant->id)->afterCommit();

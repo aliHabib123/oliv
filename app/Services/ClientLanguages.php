@@ -11,21 +11,31 @@ use App\Services\Commerce\Data\StoreLanguage;
 use App\Services\Commerce\Exceptions\CommerceException;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 
 /**
  * A client's languages (card 3.18): the languages its content is written in, served by
  * GET /v1/catalog/languages and used as the keys of every localized_text.
  *
- * Stored on the client (tenants.languages [{code, name}] and tenants.default_language). They come
- * from the store's published languages that the app supports (config yottocode.supported_languages;
- * a regional variant such as en-GB counts as its language), in the store's order, with the store's
- * primary language as default (else the first one offered).
+ * Card 9.2: the client allows them. Two lists are stored on the client:
+ * - tenants.store_languages [{code, name}]: the store's published languages as last read, the store's
+ *   primary one first, including the ones the app can't show yet (not in yottocode.supported_languages;
+ *   a regional variant such as en-GB counts as its language).
+ * - tenants.languages [{code, name}] and tenants.default_language: the ones the client allows, i.e. the
+ *   ones the app offers shoppers and every editor writes text in. of() is the one read of this set for
+ *   the portal and the API (editors, previews, push, in-app messages, /v1/catalog/languages).
  *
- * The stored set wins: the store is read only while nothing is stored (on the first
- * /v1/catalog/languages call, or when the client connects or reconnects its store: SyncClientLanguages),
- * and when staff ask for it on the Client form, where they can also change the set and the default. A store
- * that offers none of the supported languages changes nothing. Never empty: with nothing stored the
- * client is English only.
+ * The client switches languages on and off on Settings > Languages (allow()); staff do the same on the
+ * Client form. Turning a language off keeps its text in the content (LocalizedTextInput keeps text in
+ * languages without an input), so it is back when the language is turned on again. At least one
+ * language is on, and the default is always on.
+ *
+ * The store is read while nothing is allowed yet (on the first /v1/catalog/languages call, or when the
+ * client connects or reconnects its store: SyncClientLanguages), and when the client or staff ask for
+ * it (refresh()). The first read allows every supported language the store publishes, with the store's
+ * primary language as default (else the first one offered). Later reads keep the client's choices: a
+ * newly published language comes in off, one the store no longer publishes is turned off. Never empty:
+ * with nothing allowed the client is English only.
  */
 class ClientLanguages
 {
@@ -122,7 +132,8 @@ class ClientLanguages
     }
 
     /**
-     * The client's languages, default first. English only when none are stored.
+     * The languages the client allows, default first: the one read of them for editors, previews and
+     * the API. English only when none are stored.
      *
      * @return list<array{code: string, name: string}>
      */
@@ -183,8 +194,9 @@ class ClientLanguages
     public static function options(?Tenant $tenant): array
     {
         $options = $tenant ? array_column(self::stored($tenant), 'name', 'code') : [];
+        $store = $tenant ? array_column(array_filter(self::storeLanguages($tenant), fn (array $language): bool => self::isSupported($language['code'])), 'name', 'code') : [];
 
-        return $options + self::supported();
+        return $options + $store + self::supported();
     }
 
     /**
@@ -227,13 +239,19 @@ class ClientLanguages
     }
 
     /**
-     * Reads the store's languages and stores the supported ones on the client. Without a store given,
-     * the store is read past the catalog cache (a connect or a staff request wants today's list).
-     * Returns false (and changes nothing) when the store offers none of them.
+     * Reads the store's languages: keeps the store's whole list (store_languages) and updates the
+     * allowed ones. While none are allowed, or with $allowAll (staff's "Use the store's languages"),
+     * every supported one is allowed with the store's default. Otherwise the client's choices are kept:
+     * new languages come in off, languages the store no longer publishes are turned off (all of them
+     * gone: the store's set), and the default stays unless it was turned off. Without a store given, the
+     * store is read past the catalog cache (a connect or a refresh wants today's list).
+     *
+     * Returns false (and leaves the allowed languages as they are) when the store offers none of the
+     * supported languages.
      *
      * @throws CommerceException when the store can't be read
      */
-    public function refresh(Tenant $tenant, ?CommerceProvider $store = null): bool
+    public function refresh(Tenant $tenant, ?CommerceProvider $store = null, bool $allowAll = false): bool
     {
         if ($store === null) {
             $store = $this->commerce->forTenant($tenant);
@@ -241,17 +259,137 @@ class ClientLanguages
         }
 
         $store = $store->withContext(new CommerceContext);
-        $offered = self::offered($store->storeSettings()->languages);
+        $published = $store->storeSettings()->languages;
+        $offered = self::offered($published);
+
+        $tenant->forceFill(['store_languages' => self::published($published)]);
 
         if ($offered === null) {
             Log::info('Store offers none of the supported languages; client languages unchanged', ['tenant_id' => $tenant->id]);
+            $tenant->save();
 
             return false;
+        }
+
+        if (! $allowAll && self::hasStored($tenant)) {
+            $offered = self::keepChoices($tenant, $offered);
         }
 
         $tenant->forceFill($offered)->save();
 
         return true;
+    }
+
+    /**
+     * Sets the languages the app offers and the default (the Languages page and the Client form), in
+     * the order given; names are the store's where it has them.
+     *
+     * @param  list<string>  $codes
+     *
+     * @throws InvalidArgumentException with a message for the client when nothing is on or the default is off
+     */
+    public static function allow(Tenant $tenant, array $codes, string $default): void
+    {
+        $languages = self::named($codes, $tenant);
+
+        if ($languages === []) {
+            throw new InvalidArgumentException('Keep at least one language on.');
+        }
+
+        if (! in_array($default, array_column($languages, 'code'), true)) {
+            throw new InvalidArgumentException('Your default language must be on.');
+        }
+
+        $tenant->forceFill(['languages' => $languages, 'default_language' => $default])->save();
+    }
+
+    /**
+     * The store's published languages as last read, the store's primary one first. Before the store
+     * has been read: the allowed ones.
+     *
+     * @return list<array{code: string, name: string}>
+     */
+    public static function storeLanguages(Tenant $tenant): array
+    {
+        $read = is_array($tenant->store_languages) ? self::published(array_map(
+            fn ($language) => is_array($language) && is_string($language['code'] ?? null) ? new StoreLanguage($language['code'], is_string($language['name'] ?? null) ? $language['name'] : '') : null,
+            $tenant->store_languages,
+        )) : [];
+
+        return $read !== [] ? $read : self::stored($tenant);
+    }
+
+    /**
+     * What the Languages page lists: the store's languages in its order, then allowed languages the
+     * store doesn't publish (staff may have picked one), each with whether the app can show it and
+     * whether it is on.
+     *
+     * @return list<array{code: string, name: string, supported: bool, on: bool, published: bool}>
+     */
+    public static function choices(Tenant $tenant): array
+    {
+        $store = self::storeLanguages($tenant);
+        $allowed = self::of($tenant);
+        $storeCodes = array_column($store, 'code');
+        $allowedCodes = array_column($allowed, 'code');
+
+        $choices = array_map(fn (array $language): array => [
+            ...$language,
+            'supported' => self::isSupported($language['code']),
+            'on' => in_array($language['code'], $allowedCodes, true),
+            'published' => true,
+        ], $store);
+
+        foreach ($allowed as $language) {
+            if (! in_array($language['code'], $storeCodes, true)) {
+                $choices[] = [...$language, 'supported' => true, 'on' => true, 'published' => false];
+            }
+        }
+
+        return $choices;
+    }
+
+    /**
+     * The allowed languages that the store still publishes (with the store's names), else the store's set;
+     * the stored default when it is among them.
+     *
+     * @param  array{languages: list<array{code: string, name: string}>, default_language: string}  $offered
+     * @return array{languages: list<array{code: string, name: string}>, default_language: string}
+     */
+    private static function keepChoices(Tenant $tenant, array $offered): array
+    {
+        $names = array_column($offered['languages'], 'name', 'code');
+        $kept = array_values(array_filter(
+            array_map(fn (array $language): ?array => isset($names[$language['code']]) ? ['code' => $language['code'], 'name' => $names[$language['code']]] : null, self::stored($tenant)),
+        ));
+
+        if ($kept === []) {
+            return $offered;
+        }
+
+        $codes = array_column($kept, 'code');
+        $default = self::defaultOf($tenant);
+
+        return [
+            'languages' => $kept,
+            'default_language' => in_array($default, $codes, true) ? $default : (in_array($offered['default_language'], $codes, true) ? $offered['default_language'] : $codes[0]),
+        ];
+    }
+
+    /**
+     * Store languages as stored: valid codes, once each, named (the config's name when the store gave none).
+     *
+     * @param  list<StoreLanguage|null>  $storeLanguages
+     * @return list<array{code: string, name: string}>
+     */
+    private static function published(array $storeLanguages): array
+    {
+        return collect($storeLanguages)
+            ->filter(fn ($language) => $language instanceof StoreLanguage && preg_match('/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/', $language->code) === 1)
+            ->unique(fn (StoreLanguage $language) => $language->code)
+            ->map(fn (StoreLanguage $language) => ['code' => $language->code, 'name' => trim($language->name) !== '' ? trim($language->name) : self::name($language->code)])
+            ->values()
+            ->all();
     }
 
     /**

@@ -108,13 +108,14 @@ class TenantResource extends Resource
                 ->required(),
 
             // Card 3.18, staff-only: the languages the client's content is written in (ClientLanguages).
+            // Card 9.2: the client switches them on and off on Settings > Languages; staff keep this.
             Forms\Components\Select::make('languages')
                 ->label('Content languages')
                 ->multiple()
                 ->options(fn (?Tenant $record): array => ClientLanguages::options($record))
                 ->required()
                 ->live()
-                ->helperText('Read from the store\'s published languages that the app supports. Every text is written in these; shoppers pick one in the app.')
+                ->helperText('The languages the app offers. The client turns them on and off on Settings > Languages. Every text is written in these; shoppers pick one in the app. Text in a language that is turned off is kept.')
                 ->hintAction(
                     Actions\Action::make('languagesFromStore')
                         ->label('Use the store\'s languages')
@@ -297,12 +298,12 @@ class TenantResource extends Resource
     }
 
     /**
-     * Replaces the client's languages with the store's supported ones, saved right away.
+     * Reads the store's languages and turns on every supported one, saved right away.
      */
     public static function languagesFromStore(Tenant $record, Set $set): void
     {
         try {
-            $changed = app(ClientLanguages::class)->refresh($record);
+            $changed = app(ClientLanguages::class)->refresh($record, allowAll: true);
         } catch (CommerceException) {
             Notification::make()->danger()->title('The store can\'t be reached. Try again in a minute.')->send();
 

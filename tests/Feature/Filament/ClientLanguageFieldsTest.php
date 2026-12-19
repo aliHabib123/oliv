@@ -274,11 +274,14 @@ class ClientLanguageFieldsTest extends TestCase
 
     public function test_built_in_text_is_in_the_default_language_even_without_a_translation(): void
     {
+        config(['yottocode.supported_languages' => [...config('yottocode.supported_languages'), 'de' => 'Deutsch']]);
+        $german = Tenant::create(['name' => 'Berlin', 'status' => 'active', 'languages' => [['code' => 'de', 'name' => 'Deutsch'], self::EN], 'default_language' => 'de']);
         $french = Tenant::create(['name' => 'Paris', 'status' => 'active', 'languages' => [self::FR, self::EN], 'default_language' => 'fr']);
         $both = Tenant::create(['name' => 'Dubai', 'status' => 'active', 'languages' => [self::AR, self::EN], 'default_language' => 'ar']);
 
-        // The app has no French words: French gets the English text, so the label can be saved as it is.
-        $this->assertSame(['fr' => 'Get started', 'en' => 'Get started'], WelcomeEditor::defaultButtonLabel($french));
+        // Without the app's words in German, German gets the English text, so the label can be saved as it is.
+        $this->assertSame(['de' => 'Get started', 'en' => 'Get started'], WelcomeEditor::defaultButtonLabel($german));
+        $this->assertSame(['fr' => 'Commencer', 'en' => 'Get started'], WelcomeEditor::defaultButtonLabel($french));
         $this->assertSame(['ar' => 'ابدأ الآن', 'en' => 'Get started'], WelcomeEditor::defaultButtonLabel($both));
         $this->assertSame(['en' => 'Get started'], WelcomeEditor::defaultButtonLabel());
         $this->assertTrue(WelcomeEditor::isDefaultButtonLabel(['en' => 'Get started', 'ar' => 'ابدأ الآن'], $both));

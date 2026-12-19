@@ -97,10 +97,10 @@ class CommerceContextApiTest extends TestCase
         $this->catalog('categories')->assertOk();
         $this->assertEquals(new CommerceContext, $this->store->context);
 
-        $this->catalog('brands', ['Accept-Language' => 'fr-FR,de;q=0.5'])->assertOk();
+        $this->catalog('brands', ['Accept-Language' => 'pt-BR,de;q=0.5'])->assertOk();
         $this->assertEquals(new CommerceContext, $this->store->context);
 
-        $this->catalog('collections', ['Accept-Language' => 'fr-FR, ar;q=0.5'])->assertOk();
+        $this->catalog('collections', ['Accept-Language' => 'pt-BR, ar;q=0.5'])->assertOk();
         $this->assertSame('ar', $this->store->context->language);
 
         $this->catalog('collections', ['Accept-Language' => 'en-GB'])->assertOk();
@@ -128,7 +128,7 @@ class CommerceContextApiTest extends TestCase
     public function test_cache_is_kept_per_language_and_country(): void
     {
         $this->catalog('products?first=5');
-        $this->catalog('products?first=5', ['Accept-Language' => 'fr']);
+        $this->catalog('products?first=5', ['Accept-Language' => 'pt']);
         $this->assertSame(['products'], $this->store->calls);
 
         $this->catalog('products?first=5', ['Accept-Language' => 'en']);

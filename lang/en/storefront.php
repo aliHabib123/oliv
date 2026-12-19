@@ -4,7 +4,7 @@
 // and used as starting text a client can change (e.g. the welcome button). One file per language the
 // app supports (config yottocode.supported_languages); a language without a file gets English in the
 // previews and English starting text under its code (App\Services\ClientLanguages::builtInText).
-// Keep lang/ar/storefront.php in step.
+// Keep the other languages' files (lang/{ar,fr,es,it}/storefront.php) in step.
 return [
     'welcome' => [
         'skip' => 'Skip',

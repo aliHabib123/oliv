@@ -36,6 +36,7 @@ class PortalSidebarTest extends TestCase
         'Card brands',
         'Extras',
         'Sign-in options',
+        'Languages',
         'Team',
     ];
 

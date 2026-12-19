@@ -46,7 +46,7 @@ class ClientLanguagesTest extends TestCase
 
         $this->setUpPortal();
         $this->store = new FakeCommerceProvider;
-        $this->store->settings = new StoreSettings('AED', 'AE', languages: [new StoreLanguage('ar', 'العربية'), new StoreLanguage('fr', 'Français'), new StoreLanguage('en', 'English')]);
+        $this->store->settings = new StoreSettings('AED', 'AE', languages: [new StoreLanguage('ar', 'العربية'), new StoreLanguage('de', 'Deutsch'), new StoreLanguage('en', 'English')]);
         app(CommerceManager::class)->extend('fake', fn () => $this->store);
     }
 
@@ -75,7 +75,7 @@ class ClientLanguagesTest extends TestCase
 
         // A reconnect keeps the stored set (staff may have edited it; they refresh it on the Client form).
         $tenant->forceFill(['languages' => [self::EN, self::AR], 'default_language' => 'en'])->save();
-        $this->store->settings = new StoreSettings('EUR', 'FR', languages: [new StoreLanguage('fr', 'Français'), new StoreLanguage('en-GB', 'English (UK)')]);
+        $this->store->settings = new StoreSettings('EUR', 'DE', languages: [new StoreLanguage('de', 'Deutsch'), new StoreLanguage('en-GB', 'English (UK)')]);
         $tenant->forceFill(['shopify_connected_at' => now()->addMinute()])->save();
 
         $tenant->refresh();
@@ -114,12 +114,12 @@ class ClientLanguagesTest extends TestCase
 
     public function test_the_supported_languages_are_listed_in_one_place(): void
     {
-        config(['yottocode.supported_languages' => ['en' => 'English', 'ar' => 'العربية', 'fr' => 'Français']]);
-
+        // Card 9.2: English, Arabic, French, Spanish and Italian.
+        $this->assertSame(['en' => 'English', 'ar' => 'العربية', 'fr' => 'Français', 'es' => 'Español', 'it' => 'Italiano'], ClientLanguages::supported());
         $this->assertTrue(ClientLanguages::isSupported('fr'));
         $this->assertTrue(ClientLanguages::isSupported('en-GB'));
         $this->assertFalse(ClientLanguages::isSupported('de'));
-        $this->assertSame(['ar', 'fr', 'en'], array_column(ClientLanguages::offered($this->store->settings->languages)['languages'], 'code'));
+        $this->assertSame(['ar', 'en'], array_column(ClientLanguages::offered($this->store->settings->languages)['languages'], 'code'));
 
         $this->getJson('/api/v1/catalog/products', ['X-App-Key' => $this->tenant()->app_key, 'Accept-Language' => 'fr-FR'])->assertOk();
         $this->assertSame('fr', $this->store->context->language);
