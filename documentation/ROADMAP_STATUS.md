@@ -137,7 +137,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 10.7 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ade8c3e, 98757ae, ea3ee36; app b978b2c). QA PASS + follow-ups (expired session, amount errors, webhook secret required, Stripe guide). PaymentIntent initialize, verify, webhook, reconciler. 🔑 Real Stripe test-mode payment; register the webhook per client. |
 | 10.8 | API | in-progress | main | oliv + yottocode-app | PayPal for shoppers (server). |
 | M10.1 | Mobile | in-progress | main | yottocode-app | Needs 10.7. Stripe Payment Sheet. |
-| M10.2 | Mobile | todo | main | yottocode-app | Needs 10.8. PayPal approval in a secure browser. |
+| M10.2 | Mobile | in-progress | main | yottocode-app | Needs 10.8. PayPal approval in a secure browser. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
