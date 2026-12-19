@@ -702,8 +702,8 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] Checkout session creates a PaymentIntent (amount from the session, idempotent per session) and returns the client secret + publishable key; confirm/record-payment verify with Stripe (status, amount, currency vs the session, as 3.12); a Stripe webhook (`payment_intent.succeeded` / `payment_failed`, signature checked, outside the tenant middleware, tenant from metadata) settles sessions the app never confirmed; reconciler covers it; Apple Pay / Google Pay through Stripe; contracts + OpenAPI; tests with faked Stripe answers
 
 **10.8 PayPal for shoppers (server) `[API]` `[Portal]`** — Ali, 20 Dec; app side M10.2
-- [ ] PayPal becomes addable again: "Test connection" (OAuth token with the saved client id/secret), Test Mode (sandbox), Show in countries and currency advice
-- [ ] Checkout session creates a PayPal order (Orders v2, amount from the session, request id per session) and returns its approval link; after approval the server captures and verifies amount + currency; webhook (`PAYMENT.CAPTURE.COMPLETED` / `DENIED`, verified with PayPal's verify-webhook-signature, outside the tenant middleware) settles orders the app never confirmed; reconciler; contracts + OpenAPI; tests with faked PayPal answers
+- [x] PayPal becomes addable again: "Test connection" (OAuth token with the saved client id/secret), Test Mode (sandbox), Show in countries and currency advice
+- [x] Checkout session creates a PayPal order (Orders v2, amount from the session, request id per session) and returns its approval link; after approval the server captures and verifies amount + currency; webhook (`PAYMENT.CAPTURE.COMPLETED` / `DENIED`, verified with PayPal's verify-webhook-signature, outside the tenant middleware) settles orders the app never confirmed; reconciler; contracts + OpenAPI; tests with faked PayPal answers
 
 ### Phase M10 · App follows `[Mobile]`
 
