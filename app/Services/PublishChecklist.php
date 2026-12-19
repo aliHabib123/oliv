@@ -32,6 +32,9 @@ class PublishChecklist
         'firebase_android_config',
         'firebase_ios_config',
         'firebase_invited_at',
+        // Card 8.7: the Top-level categories step also needs a Home layout (chosen, or the industry's default).
+        'home_layout_mode',
+        'theme_id',
     ];
 
     public function __construct(

@@ -1,4 +1,8 @@
-{{-- Settings > Store details > Categories: the client's collections to tick and reorder, beside the phone preview (card 6.16). --}}
+{{--
+    Settings > Store details > Top-level categories: the client's collections to tick and reorder (card 6.16), then
+    "How should your Home screen work?" (card 8.7, the sign-up step's component), beside the phone. The phone is drawn
+    again from Livewire state on every change: ticks, order and the Home layout answer.
+--}}
 <x-editor-layout wire:init="loadCategoryCollections" data-store-categories>
     <div class="space-y-3">
         @if ($categoriesError)
@@ -11,9 +15,9 @@
             <p class="text-sm text-gray-500 dark:text-gray-400">Loading your collections...</p>
         @elseif ($categoryCollections === [] && ! $categoriesError)
             <p class="text-sm font-medium text-gray-700 dark:text-gray-200">We didn't find any collections in your store yet.</p>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Categories come from your store's collections (groups of products, like "Shoes" or "Sale"). Create one in Shopify, then reload this page.</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Top-level categories come from your store's collections (groups of products, like "Shoes" or "Sale"). Create one in Shopify, then reload this page.</p>
         @elseif ($categoryCollections !== [])
-            <p class="text-sm text-gray-500 dark:text-gray-400">Tick the collections that become your categories. Use the arrows to put them in the order shoppers see them, then press "Save categories".</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Tick the collections that become your top-level categories and use the arrows to put them in the order shoppers see them. Saving updates your store's category menu in Shopify for you: YottoCode manages that menu, so saving replaces what's in it.</p>
 
             <ul class="divide-y divide-gray-100 dark:divide-white/10 max-h-[28rem] overflow-y-auto" data-category-list>
                 @foreach ($categoryCollections as $collection)
@@ -40,9 +44,13 @@
                 @endforeach
             </ul>
 
-            <div>
+            <div class="pt-3">
+                <x-home-layout-choice :options="$layoutOptions" :selected="$layout" name="store_home_layout_mode" wire-model="homeLayoutMode" />
+            </div>
+
+            <div class="pt-2">
                 <x-filament::button wire:click="saveCategories" wire:loading.attr="disabled" wire:target="saveCategories" icon="heroicon-o-check">
-                    Save categories
+                    Save top-level categories
                 </x-filament::button>
             </div>
         @endif
@@ -50,7 +58,7 @@
 
     <x-slot:preview>
         @if ($categoryCollections !== [])
-            @include('onboarding.preview.categories', ['screen' => $categoryScreen, 'appName' => $categoryAppName, 'categories' => $categoryPreview])
+            @include('onboarding.preview.categories', ['preview' => $categoryPreview])
         @endif
     </x-slot:preview>
 </x-editor-layout>

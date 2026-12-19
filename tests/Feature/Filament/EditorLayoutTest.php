@@ -454,7 +454,7 @@ class EditorLayoutTest extends TestCase
             $this->assertMatchesRegularExpression('/aria-current="step"\s*>.*?<span class="text-gray-900 sr-only sm:not-sr-only">Branding<\/span>/s', $html, 'current name: on screen from 640px, always for screen readers');
             $this->assertStringNotContainsString('hidden sm:inline', $html, 'no name hidden from screen readers');
 
-            foreach (['Connect store', 'Template', 'Categories', 'Store info', 'Finish'] as $other) {
+            foreach (['Connect store', 'Template', 'Top-level categories', 'Store info', 'Finish'] as $other) {
                 $this->assertMatchesRegularExpression('/<span class="sr-only'.($compact ? '' : ' sm:not-sr-only').'">'.$other.'<\/span>/', $html, $other);
             }
         }

@@ -33,7 +33,7 @@ class StaffOverview
         'connect_store' => 'Connect store',
         'template' => 'Template',
         'branding' => 'Branding',
-        'categories' => 'Categories',
+        'categories' => 'Top-level categories',
         'store_info' => 'Store info',
         'complete' => 'Complete',
     ];

@@ -29,10 +29,10 @@
 
     @if (! $categoryMenuReady && count($tabs) === 1)
         <x-filament::callout icon="heroicon-o-information-circle" color="info">
-            <x-slot name="heading">Want a tab for each category?</x-slot>
+            <x-slot name="heading">Want a Home screen for each top-level category?</x-slot>
             <x-slot name="description">
-                Pick your categories in
-                <x-filament::link :href="\App\Filament\Pages\Settings\StoreDetails::getUrl()">Store details</x-filament::link>
+                Pick your top-level categories and choose "A Home screen for each top-level category" in
+                <x-filament::link :href="\App\Filament\Pages\Settings\StoreDetails::getUrl()">Store details</x-filament::link>,
                 and each one gets its own tab here.
                 Until then, shoppers see the default tab.
             </x-slot>

@@ -7,6 +7,7 @@ use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
+use App\Models\Theme;
 use App\Rules\AppImage;
 use Illuminate\Support\Arr;
 
@@ -121,13 +122,23 @@ class SetupChecklist
     }
 
     /**
-     * Top-level categories: at least one collection picked (cards 6.12, 6.16).
-     * Card 8.7 hook: the step also covers the Home layout choice (one Home screen for everyone or
-     * one per top-level category). Once that choice is saved on the client, require it here too.
+     * Top-level categories, part one: at least one collection picked (cards 6.12, 6.16). The sign-up
+     * wizard resumes after this step once it holds (OnboardingLink::stepsDone()).
      */
     public static function categoriesChosen(array $config): bool
     {
         return filled(Arr::get($config, 'categories.collection_ids'));
+    }
+
+    /**
+     * Top-level categories, part two (card 8.7): a Home layout is set, one Home screen for everyone or one
+     * per top-level category. The client's own choice counts, and so does their industry's default
+     * (themes.default_home_layout_mode), which their app uses until they choose.
+     */
+    public static function homeLayoutSet(Tenant $tenant): bool
+    {
+        return $tenant->home_layout_mode !== null
+            || ($tenant->theme ?? Theme::default())?->default_home_layout_mode !== null;
     }
 
     // ---- Statuses ----
@@ -163,7 +174,7 @@ class SetupChecklist
             'shopify' => $this->shopify($tenant),
             'template' => [self::templateChosen($config) ? SetupStatus::Done : SetupStatus::ToDo, 'Pick the kind of store you run and a template.'],
             'branding' => $this->branding($tenant, $config),
-            'categories' => [self::categoriesChosen($config) ? SetupStatus::Done : SetupStatus::ToDo, 'Pick at least one category.'],
+            'categories' => $this->categories($tenant, $config),
             'store_details' => $this->storeDetails($tenant, $config),
             'payments' => $this->payments($tenant),
             'firebase' => $this->firebase($tenant),
@@ -176,6 +187,20 @@ class SetupChecklist
                 'Publish your Home screen.',
             ],
         ];
+    }
+
+    /**
+     * Top-level categories: collections picked and a Home layout set (card 8.7).
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function categories(Tenant $tenant, array $config): array
+    {
+        return match (true) {
+            ! self::categoriesChosen($config) => [SetupStatus::ToDo, 'Pick at least one top-level category and choose how your Home screen works.'],
+            ! self::homeLayoutSet($tenant) => [SetupStatus::ToDo, 'Choose one Home screen for everyone or one for each top-level category.'],
+            default => [SetupStatus::Done, ''],
+        };
     }
 
     /** @return array{0: SetupStatus, 1: string} */
@@ -356,7 +381,7 @@ class SetupChecklist
         ],
         'categories' => [
             'title' => 'Top-level categories',
-            'what' => 'Pick and order the first groups shoppers browse, like Men, Women and Kids.',
+            'what' => 'Pick and order the first groups shoppers browse from, then choose one Home screen for everyone or one for each.',
             'why' => 'They are how shoppers find their way around your app.',
             'minutes' => 3,
         ],

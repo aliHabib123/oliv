@@ -23,6 +23,9 @@ use Tests\TestCase;
  *  - stored.json: a config row written directly (what onboarding and older saves left behind);
  *  - portal.json: the same input saved through the old single App Settings page.
  * Here portal.json is produced by saving that input through the three new pages instead.
+ * Card 8.7 re-recorded portal.json on purpose: Store details no longer writes basic.use_multiple_home_layouts
+ * and basic.show_level_0_tabs (the Top-level categories question, tenants.home_layout_mode, replaced them; the
+ * app never read them). Values clients already saved are kept as they were (stored.json unchanged).
  *
  * Re-record only on purpose: UPDATE_SNAPSHOTS=1 php artisan test --filter AppConfigApiSnapshotTest
  */

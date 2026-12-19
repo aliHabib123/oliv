@@ -2,9 +2,12 @@
 
 namespace App\Services\Onboarding;
 
+use App\Enums\HomeLayoutMode;
+use App\Models\AppConfiguration;
 use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\Branding\BrandingPreview;
 use App\Services\Home\HomePreview;
 use App\Services\Home\ThemeBranding;
 use Illuminate\Support\Collection;
@@ -103,6 +106,32 @@ class WizardPreview
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Card 8.7: the Top-level categories phone (sign-up step and Store details): the app's Home header from
+     * the Branding phone (BrandingPreview::homeHeader(), one drawing) with the ticked collections as its tabs,
+     * shown only for a Home screen per top-level category, then the categories as tiles and the tab bar.
+     * Words in the client's default language, the client's theme with their saved brand colours.
+     *
+     * @param  array<int, array{id: string, title: string, image_url: ?string}>  $categories  categories(), in list order
+     * @return array<string, mixed>
+     */
+    public function topCategories(Tenant $tenant, array $categories, HomeLayoutMode $layout): array
+    {
+        $theme = $tenant->theme ?? Theme::default();
+        $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config');
+        $config = is_array($config) ? $config : [];
+        $locale = HomePreview::locale($tenant, null);
+
+        return [
+            'screen' => $this->home->themeScreen($theme, $locale, ThemeBranding::fromBasic($config['basic'] ?? [])),
+            ...BrandingPreview::homeHeader($tenant, $theme, $locale, $config, array_map(
+                fn (array $category): array => ['id' => $category['id'], 'title' => $category['title']],
+                $categories,
+            ), $layout),
+            'categories' => $categories,
+        ];
     }
 
     /**

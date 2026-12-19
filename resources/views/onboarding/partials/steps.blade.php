@@ -1,6 +1,6 @@
 {{-- The sign-up step indicator. $current is the index of the open step; earlier steps show as done. $compact (in a step's form column): only the open step is named on screen. --}}
 @php
-    $steps = ['Connect store', 'Template', 'Branding', 'Categories', 'Store info', 'Finish'];
+    $steps = ['Connect store', 'Template', 'Branding', 'Top-level categories', 'Store info', 'Finish'];
     $compact ??= false;
 @endphp
 <div @class(['flex items-center justify-center gap-2 text-xs font-medium text-gray-500', 'mb-8' => ! $compact]) data-wizard-steps>

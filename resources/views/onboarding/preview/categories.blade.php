@@ -1,30 +1,41 @@
-{{-- Categories step: the ticked collections as the app's category tabs and tiles, in list order. --}}
-<x-wizard-phone kind="categories" :screen="$screen" label="Example of how categories can look">
-    <div class="yc-app-topbar">
-        <span class="yc-app-title yc-app-topbar-name">{{ $appName }}</span>
-    </div>
-    <div class="yc-app-tabs" data-wz="tabs">
-        @foreach ($categories as $category)
-            <span @class(['yc-app-tab', 'yc-app-label', 'yc-app-tab-on' => $loop->first]) data-id="{{ $category['id'] }}">{{ $category['title'] }}</span>
-        @endforeach
-    </div>
-    <div class="yc-app-section">
-        <h3 class="yc-app-title yc-app-pad">Shop by category</h3>
-        <div class="yc-app-row" data-wz="tiles">
-            @foreach ($categories as $category)
-                <div class="yc-app-tile yc-app-tile-category" data-id="{{ $category['id'] }}">
-                    <div class="yc-app-media yc-app-ratio-tile">
-                        @if ($category['image_url'])
-                            <img src="{{ $category['image_url'] }}" alt="" loading="lazy">
-                        @endif
-                        <div class="yc-app-tile-over">
-                            <span class="yc-app-headline">{{ $category['title'] }}</span>
-                            <span class="yc-app-label yc-app-shop">Shop</span>
+{{--
+    Top-level categories phone (cards 6.11, 8.7), on the sign-up step and Store details: the app's Home header
+    drawn by the Branding phone (one drawing) with the ticked collections as its tabs, in list order, shown only
+    for a Home screen per top-level category; then the categories as tiles and the app's tab bar.
+    $preview is WizardPreview::topCategories(). The sign-up page moves it in the browser (onboarding-preview.js,
+    [data-wz] parts and [data-yc-home-tabs]); Store details draws it again from Livewire state.
+--}}
+@php
+    $screen = $preview['screen'];
+    $parts = $preview['parts'];
+    $w = $preview['words'];
+    $part = fn (?string $key): string => filled($key) ? ' data-yc-part="'.e($key).'"' : '';
+    $categories = $preview['categories'];
+@endphp
+<x-wizard-phone kind="categories" :screen="$screen" label="How your top-level categories show">
+    <div class="yc-categories-view" lang="{{ $screen['locale'] }}">
+        @include('components.branding-preview.home-header')
+
+        <div class="yc-app-section" dir="ltr" lang="en">
+            <h3 class="yc-app-title yc-app-pad">Shop by category</h3>
+            <div class="yc-app-row" data-wz="tiles">
+                @foreach ($categories as $category)
+                    <div class="yc-app-tile yc-app-tile-category" data-id="{{ $category['id'] }}">
+                        <div class="yc-app-media yc-app-ratio-tile">
+                            @if ($category['image_url'])
+                                <img src="{{ $category['image_url'] }}" alt="" loading="lazy">
+                            @endif
+                            <div class="yc-app-tile-over">
+                                <span class="yc-app-headline">{{ $category['title'] }}</span>
+                                <span class="yc-app-label yc-app-shop">Shop</span>
+                            </div>
                         </div>
                     </div>
-                </div>
-            @endforeach
+                @endforeach
+            </div>
+            <p class="yc-app-empty" data-wz="empty" @if ($categories) hidden @endif>Tick a collection to see it here.</p>
         </div>
-        <p class="yc-app-empty" data-wz="empty" @if ($categories) hidden @endif>Tick a collection to see it here.</p>
+
+        @include('components.branding-preview.tab-bar', ['selected' => 'home'])
     </div>
 </x-wizard-phone>

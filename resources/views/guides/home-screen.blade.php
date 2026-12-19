@@ -4,8 +4,8 @@
 <h2 id="tabs">Tabs</h2>
 <ol>
     <li>Open <strong>Storefront &rsaquo; Home screen</strong>. The first tab is the default home screen every shopper sees.</li>
-    <li>You can also have one tab for each of your categories, so shoppers browsing that category get their own home screen. To get these tabs, pick your categories in <strong>Settings &rsaquo; Store details</strong> and press <strong>Save categories</strong>.</li>
-    <li>A category tab starts empty. Start it from a preset, copy another tab, or start from nothing.</li>
+    <li>You can also have a Home screen for each top-level category, so shoppers switch between them with tabs at the top. To get these tabs, open <strong>Settings &rsaquo; Store details &rsaquo; Top-level categories</strong>, pick your top-level categories, choose <strong>A Home screen for each top-level category</strong> and press <strong>Save top-level categories</strong>.</li>
+    <li>A top-level category's tab starts empty. Start it from a preset, copy another tab, or start from nothing.</li>
 </ol>
 <x-guide.screenshot label="The Home screen tab bar with the default tab and category tabs" />
 

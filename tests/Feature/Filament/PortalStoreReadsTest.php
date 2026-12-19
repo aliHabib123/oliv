@@ -134,9 +134,10 @@ class PortalStoreReadsTest extends TestCase
     public function test_store_details_uses_the_same_category_words_as_the_sign_up_step(): void
     {
         Livewire::test(StoreDetails::class)
-            ->assertSee('Categories are what shoppers use to browse your store in the app')
+            ->assertSee('Top-level categories')
+            ->assertSee('The first groups shoppers see and browse from')
             ->assertDontSee('flutter-menu')
-            ->assertSee('Show category tabs')
+            ->assertDontSee('Show category tabs')
             ->assertSee('Update categories from Shopify')
             ->assertDontSee('main categor', false);
     }

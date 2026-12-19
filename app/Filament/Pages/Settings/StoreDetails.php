@@ -12,6 +12,7 @@ use App\Services\Categories\StoreCategories;
 use App\Services\Categories\StoreCategoriesException;
 use App\Services\CategorySyncService;
 use App\Services\ClientLanguages;
+use App\Services\Home\HomeLayoutChoice;
 use App\Services\Onboarding\WizardPreview;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
@@ -25,7 +26,6 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
@@ -58,6 +58,12 @@ class StoreDetails extends AppConfigurationPage
 
     public bool $categoriesLoaded = false;
 
+    /**
+     * Card 8.7: the answer to "How should your Home screen work?", saved with the categories
+     * (tenants.home_layout_mode). Null until the section loads: the client's choice or their industry's default.
+     */
+    public ?string $homeLayoutMode = null;
+
     public ?string $categoriesError = null;
 
     public static function fields(): array
@@ -80,8 +86,6 @@ class StoreDetails extends AppConfigurationPage
             'static_pages.contact_us',
             'addons.whatsapp_chat_number',
             'basic.show_brands',
-            'basic.use_multiple_home_layouts',
-            'basic.show_level_0_tabs',
             'basic.show_category_selection_screen',
             'store.delivery_eta_text',
         ];
@@ -252,13 +256,14 @@ class StoreDetails extends AppConfigurationPage
                         self::pageLink('static_pages.contact_us', 'Contact us', 'contact'),
                     ]),
 
-                Section::make('Categories')
-                    ->description('Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles, in the order below. Pick them here and press "Save categories": your Shopify store is updated for you, you don\'t need to change anything in Shopify. This menu is managed by YottoCode: saving replaces its contents with the categories you pick.')
+                // Card 8.7: the same words, list, question and phone as the sign-up step.
+                Section::make(HomeLayoutChoice::TITLE)
+                    ->description(fn (): string => HomeLayoutChoice::description(HomeLayoutChoice::theme($this->tenant())))
                     ->schema([
                         View::make('filament.pages.settings.store-categories')
                             ->viewData(fn (): array => $this->categoryViewData()),
 
-                        Text::make('Changed your category menu in Shopify itself? Press "Update categories from Shopify" to bring those changes in here. You don\'t need this after saving categories above.')
+                        Text::make('Changed your category menu in Shopify itself? Press "Update categories from Shopify" to bring those changes in here. You don\'t need this after saving above.')
                             ->color('neutral'),
 
                         Actions::make([
@@ -273,34 +278,18 @@ class StoreDetails extends AppConfigurationPage
                         ]),
                     ]),
 
-                Section::make('Brands and category display')
+                // Tabs at the top of Home, and a Home per category, are the Top-level categories question (card 8.7).
+                Section::make('Brands and category screen')
                     ->schema([
                         Checkbox::make('basic.show_brands')
                             ->label('Show brands')
                             ->helperText('Shoppers can browse by brand.')
                             ->default(true),
 
-                        Checkbox::make('basic.show_level_0_tabs')
-                            ->label('Show category tabs')
-                            ->helperText('A tab for each category at the top of your Home screen.')
-                            ->default(true),
-
                         Checkbox::make('basic.show_category_selection_screen')
                             ->label('Show category selection screen')
-                            ->helperText('Shoppers pick a category when they open the app.')
+                            ->helperText('Shoppers pick a top-level category when they open the app.')
                             ->default(true),
-
-                        Checkbox::make('basic.use_multiple_home_layouts')
-                            ->label('Give each category its own home screen tab')
-                            ->helperText('Shoppers see a different Home screen for each category.')
-                            ->default(false)
-                            ->live()
-                            ->hintAction(
-                                Action::make('setUpHomeTabs')
-                                    ->label('Set up tabs')
-                                    ->url(fn (): string => HomeScreen::getUrl())
-                                    ->visible(fn (Get $get): bool => (bool) $get('basic.use_multiple_home_layouts')),
-                            ),
                     ]),
 
                 // Card 6.6: danger zone. Only the owner may reset, and not once the app is Live.
@@ -330,7 +319,7 @@ class StoreDetails extends AppConfigurationPage
             if ($result['empty'] ?? false) {
                 Notification::make()
                     ->title('No categories found')
-                    ->body('Your store has no category menu with collections yet, so nothing was changed. Pick your categories above and press "Save categories" instead.')
+                    ->body('Your store has no category menu with collections yet, so nothing was changed. Pick your top-level categories above and press "Save top-level categories" instead.')
                     ->warning()
                     ->send();
 
@@ -340,7 +329,7 @@ class StoreDetails extends AppConfigurationPage
             if ($result['success']) {
                 Notification::make()
                     ->title('Categories updated')
-                    ->body($result['message'].' Now set up a home screen tab for each category.')
+                    ->body($result['message'])
                     ->success()
                     ->send();
 
@@ -366,6 +355,7 @@ class StoreDetails extends AppConfigurationPage
         $tenant = $this->tenant();
 
         $this->categoriesError = null;
+        $this->homeLayoutMode = HomeLayoutChoice::selected($tenant)->value;
 
         if ($tenant->shopifyConnectionState() !== ShopifyConnectionState::Connected && $tenant->commercePlatform() === 'shopify') {
             $this->categoriesLoaded = true;
@@ -405,7 +395,10 @@ class StoreDetails extends AppConfigurationPage
         [$this->categoryCollections[$at], $this->categoryCollections[$to]] = [$this->categoryCollections[$to], $this->categoryCollections[$at]];
     }
 
-    /** Make the ticked collections, in list order, the store's categories. Nothing is kept if the store refuses. */
+    /**
+     * Make the ticked collections, in list order, the store's top-level categories, and save the Home layout
+     * answer (card 8.7). Nothing is kept if the store refuses.
+     */
     public function saveCategories(): void
     {
         $tenant = $this->tenant();
@@ -425,9 +418,11 @@ class StoreDetails extends AppConfigurationPage
             fn (string $id): bool => in_array($id, $ticked, true),
         ));
 
+        $layout = HomeLayoutChoice::parse($this->homeLayoutMode);
+
         if ($ids === []) {
-            Notification::make()->danger()->title('Categories not saved')
-                ->body('Pick at least one collection to use as a category.')->send();
+            Notification::make()->danger()->title('Top-level categories not saved')
+                ->body('Pick at least one collection to use as a top-level category.')->send();
 
             return;
         }
@@ -435,32 +430,41 @@ class StoreDetails extends AppConfigurationPage
         try {
             app(StoreCategories::class)->save($tenant, $ids);
         } catch (StoreCategoriesException $e) {
-            Notification::make()->danger()->title('Categories not saved')
+            Notification::make()->danger()->title('Top-level categories not saved')
                 ->body($e->getMessage().' Your categories are unchanged.')->send();
 
             return;
         }
 
+        if ($layout !== null) {
+            $tenant->update(['home_layout_mode' => $layout]);
+        }
+
         $this->categoryIds = $ids;
 
-        Notification::make()->success()->title('Categories saved')
-            ->body('Your app and your store now use these categories.')->send();
+        Notification::make()->success()->title('Top-level categories saved')
+            ->body('Your app and your store now use these categories and this Home screen.')->send();
     }
 
     /** @return array<string, mixed> */
     private function categoryViewData(): array
     {
         $tenant = $this->tenant();
-        $basic = $this->configuration()->config['basic'] ?? [];
         $preview = app(WizardPreview::class);
+        $theme = HomeLayoutChoice::theme($tenant);
+        $layout = HomeLayoutChoice::parse($this->homeLayoutMode) ?? HomeLayoutChoice::selected($tenant);
 
         return [
             'categoriesLoaded' => $this->categoriesLoaded,
             'categoriesError' => $this->categoriesError,
             'categoryCollections' => $this->categoryCollections,
-            'categoryScreen' => $preview->screen($tenant, $basic),
-            'categoryAppName' => $basic['app_name'] ?? $tenant->name,
-            'categoryPreview' => $preview->categories($this->categoryCollections, array_values(array_filter((array) $this->categoryIds, 'is_string'))),
+            'layout' => $layout->value,
+            'layoutOptions' => HomeLayoutChoice::options($theme),
+            'categoryPreview' => $preview->topCategories(
+                $tenant,
+                $preview->categories($this->categoryCollections, array_values(array_filter((array) $this->categoryIds, 'is_string'))),
+                $layout,
+            ),
         ];
     }
 }

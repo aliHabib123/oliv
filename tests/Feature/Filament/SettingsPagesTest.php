@@ -42,6 +42,13 @@ class SettingsPagesTest extends TestCase
         'addons.whatsapp_chat_number',
     ];
 
+    /**
+     * Old fields no page writes any more. Card 8.7: tabs at the top of Home and a Home per category are the
+     * Top-level categories question (tenants.home_layout_mode, served as /v1/home home_layout); the app never
+     * read these two. Values clients already have are left as they are.
+     */
+    private const RETIRED_FIELDS = ['basic.use_multiple_home_layouts', 'basic.show_level_0_tabs'];
+
     /** One value per old field, as the old page would have stored it from the same input. */
     private const INPUT = [
         'basic.app_name' => 'Acme',
@@ -103,7 +110,7 @@ class SettingsPagesTest extends TestCase
         $optional = array_merge(...array_map(fn (string $page) => $page::optionalFields(), self::PAGES));
 
         $this->assertSame(count($fields), count(array_unique($fields)), 'A field is on two pages.');
-        $this->assertEqualsCanonicalizing([...self::OLD_APP_SETTINGS_FIELDS, ...self::M31_FIELDS, ...self::PAGE_LINK_FIELDS], $fields);
+        $this->assertEqualsCanonicalizing([...array_diff(self::OLD_APP_SETTINGS_FIELDS, self::RETIRED_FIELDS), ...self::M31_FIELDS, ...self::PAGE_LINK_FIELDS], $fields);
         $this->assertEqualsCanonicalizing([...self::M31_FIELDS, ...self::PAGE_LINK_FIELDS], $optional, 'Only the new fields are left out when empty.');
     }
 
@@ -133,7 +140,7 @@ class SettingsPagesTest extends TestCase
         $config = AppConfiguration::where('tenant_id', $this->tenant->id)->sole()->config;
 
         $expected = [];
-        foreach (self::INPUT as $field => $value) {
+        foreach (Arr::except(self::INPUT, self::RETIRED_FIELDS) as $field => $value) {
             Arr::set($expected, $field, $value);
         }
 

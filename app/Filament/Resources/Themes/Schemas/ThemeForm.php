@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\Themes\Schemas;
 
+use App\Enums\HomeLayoutMode;
 use App\Filament\Forms\Components\MissingUpload;
 use App\Models\Theme;
+use App\Services\Home\HomeLayoutChoice;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -43,6 +46,24 @@ class ThemeForm
                             ->placeholder('Clothing, shoes, accessories')
                             ->helperText('The kinds of stores it suits, as clients would say them. Shown under the name.')
                             ->columnSpanFull(),
+
+                        // Card 8.7: shown when clients pick their top-level categories, and the layout recommended to them.
+                        TagsInput::make('top_category_examples')
+                            ->label('Top-level category examples')
+                            ->placeholder('Add an example')
+                            ->reorderable()
+                            ->nestedRecursiveRules(['string', 'max:30'])
+                            ->rules(['array', 'max:4'])
+                            ->helperText('Two or three typical first groups in this industry, like Men, Women, Kids. Clients see them when they pick their top-level categories.'),
+
+                        Select::make('default_home_layout_mode')
+                            ->label('Recommended Home screen')
+                            ->options(HomeLayoutChoice::titles())
+                            ->in(array_column(HomeLayoutMode::cases(), 'value'))
+                            ->default(HomeLayoutMode::FALLBACK->value)
+                            ->selectablePlaceholder(false)
+                            ->required()
+                            ->helperText('Preselected and marked "Recommended" for clients in this industry who haven\'t chosen yet. Their apps use it until they choose.'),
 
                         Select::make('industry_icon')
                             ->label('Icon')

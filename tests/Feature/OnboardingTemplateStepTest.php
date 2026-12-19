@@ -127,7 +127,7 @@ class OnboardingTemplateStepTest extends TestCase
             StoreInfoController::signedShowUrl($this->tenant),
         ] as $page) {
             $this->get($page)->assertOk()
-                ->assertSeeInOrder(['Connect store', 'Template', 'Branding', 'Categories', 'Store info', 'Finish']);
+                ->assertSeeInOrder(['Connect store', 'Template', 'Branding', 'Top-level categories', 'Store info', 'Finish']);
         }
     }
 

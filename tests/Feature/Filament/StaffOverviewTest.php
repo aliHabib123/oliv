@@ -225,7 +225,7 @@ class StaffOverviewTest extends TestCase
         );
 
         Livewire::test(StaffOnboardingFunnel::class)
-            ->assertSeeInOrder(['1. Connect store', '9', '2. Template', '7', '3. Branding', '5', '4. Categories', '4', '5. Store info', '3', '6. Complete', '2'])
+            ->assertSeeInOrder(['1. Connect store', '9', '2. Template', '7', '3. Branding', '5', '4. Top-level categories', '4', '5. Store info', '3', '6. Complete', '2'])
             ->assertDontSee('Pick a theme')
             ->assertSeeHtml('value="22"');
     }
@@ -249,7 +249,7 @@ class StaffOverviewTest extends TestCase
         $this->assertSame(['Stuck' => ['stuck']], $this->attention());
 
         Livewire::test(StaffClientsNeedingAttention::class)
-            ->assertSee('Onboarding stuck at Categories, signed up 5 days ago');
+            ->assertSee('Onboarding stuck at Top-level categories, signed up 5 days ago');
     }
 
     public function test_connected_client_who_has_not_chosen_a_template_is_stuck_at_the_template_step(): void

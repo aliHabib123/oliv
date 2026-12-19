@@ -93,7 +93,7 @@ class WizardStepPreviewTest extends TestCase
         $html = $this->get(CategoriesController::signedShowUrl($this->tenant))
             ->assertOk()
             ->assertSee('data-step-description', false)
-            ->assertSee('what shoppers use to browse your store in the app')
+            ->assertSee('The first groups shoppers see and browse from')
             ->assertSee('data-wizard-preview="categories"', false)
             ->getContent();
 
@@ -136,7 +136,7 @@ class WizardStepPreviewTest extends TestCase
         $this->get(CategoriesController::signedShowUrl($this->tenant))
             ->assertOk()
             ->assertSee("We didn't find any collections in your store yet.", false)
-            ->assertSee('Categories come from your store');
+            ->assertSee('Top-level categories come from your store');
     }
 
     public function test_categories_step_uses_plain_words_and_no_internal_terms(): void
@@ -148,7 +148,8 @@ class WizardStepPreviewTest extends TestCase
         $this->assertStringNotContainsString('flutter-menu', $html);
         $this->assertStringNotContainsString('App Settings', $html);
         $this->assertStringNotContainsStringIgnoringCase('main categor', $html);
-        $this->assertStringContainsString('Choose your categories', $html);
+        $this->assertStringNotContainsString('Choose your categories', $html);
+        $this->assertStringContainsString('Top-level categories', $html);
         $this->assertStringContainsString('in the order of this list', $html);
         $this->assertStringContainsString('Store details', $html);
     }
@@ -159,7 +160,7 @@ class WizardStepPreviewTest extends TestCase
 
         $this->get(CategoriesController::signedShowUrl($this->tenant))
             ->assertOk()
-            ->assertSee('<button type="button" aria-label="About categories" aria-expanded="false" aria-controls="categories-help"', false)
+            ->assertSee('<button type="button" aria-label="About top-level categories" aria-expanded="false" aria-controls="categories-help"', false)
             ->assertSee('id="categories-help" role="note" tabindex="-1" hidden', false)
             ->assertSee('Escape');
     }

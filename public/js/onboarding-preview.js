@@ -19,7 +19,11 @@
 
     var categories = {
         init: function () {
-            var tabs = part('tabs');
+            // Card 8.7: the Home header's tabs (shared with the Branding phone), shown only for a Home screen per
+            // top-level category; the first tab carries the selected-tab colour's linked-editing key, if any.
+            var tabs = screen.querySelector('[data-yc-home-tabs]');
+            var firstTab = tabs.querySelector('.yc-brand-category-tab-on');
+            var selectedPart = firstTab ? firstTab.getAttribute('data-yc-part') : null;
             var tiles = part('tiles');
             var empty = part('empty');
             var list = form.querySelector('[data-wz-list]');
@@ -31,16 +35,25 @@
 
             function items() { return Array.prototype.slice.call(list.querySelectorAll('[data-wz-item]')); }
 
+            function layout() {
+                var picked = form.querySelector('input[name="home_layout_mode"]:checked');
+                return picked ? picked.value : 'single';
+            }
+
             function draw() {
                 var chosen = items().filter(function (row) { return row.querySelector('input[type=checkbox]').checked; });
 
                 tabs.textContent = '';
                 tiles.textContent = '';
+                tabs.hidden = layout() !== 'per_category' || chosen.length === 0;
 
                 chosen.forEach(function (row, index) {
                     var tab = document.createElement('span');
-                    tab.className = 'yc-app-tab yc-app-label' + (index === 0 ? ' yc-app-tab-on' : '');
+                    tab.className = 'yc-brand-category-tab' + (index === 0 ? ' yc-brand-category-tab-on' : '');
                     tab.dataset.id = row.dataset.id;
+                    if (index === 0 && selectedPart) {
+                        tab.setAttribute('data-yc-part', selectedPart);
+                    }
                     tab.textContent = row.dataset.title;
                     tabs.appendChild(tab);
 
@@ -80,6 +93,11 @@
             });
 
             list.addEventListener('change', draw);
+
+            // The Home layout question: the tabs show or hide as the client answers.
+            form.querySelectorAll('input[name="home_layout_mode"]').forEach(function (radio) {
+                radio.addEventListener('change', draw);
+            });
 
             // Moving a row moves its tick box with it, so the order that is saved is the order on the page.
             list.addEventListener('click', function (event) {

@@ -365,7 +365,8 @@ class BrandingPreviewTest extends TestCase
         $this->assertStringContainsString('yc-brand-grocery-bar', $home);
         $this->assertStringContainsString('Search groceries, bakery…', $home);
         $this->assertStringContainsString('Delivery in 30 minutes', $home);
-        $this->assertStringNotContainsString('yc-brand-category-tab', $home, 'no category tabs on Grocery');
+        // Grocery's default is one Home screen for everyone (card 8.7): the tabs row is drawn hidden.
+        $this->assertMatchesRegularExpression('/class="yc-brand-category-tabs" data-yc-home-tabs hidden>(?:\s|<!--.*?-->)*<\/div>/', $home, 'no category tabs on Grocery');
         $this->assertStringNotContainsString('yc-brand-greeting', $home);
     }
 

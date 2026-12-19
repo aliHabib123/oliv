@@ -36,6 +36,7 @@ class Theme extends Model
         'default_order',
         'industry_name',
         'industry_examples',
+        'top_category_examples',
         'industry_icon',
         'industry_image',
         'sort_order',
@@ -81,6 +82,7 @@ class Theme extends Model
         'allowed_sections' => 'array',
         'default_order' => 'array',
         'sort_order' => 'integer',
+        'top_category_examples' => 'array',
         'default_home_layout_mode' => HomeLayoutMode::class,
     ];
 
@@ -144,6 +146,24 @@ class Theme extends Model
     public function industryHint(): ?string
     {
         return filled($this->industry_examples) ? $this->industry_examples : null;
+    }
+
+    /**
+     * Card 8.7: a few typical top-level categories of this industry, as a client would name them
+     * ("Men, Women and Kids"), set by staff on Industries. Null when none are set.
+     */
+    public function topCategoryExamples(): ?string
+    {
+        $examples = array_values(array_filter(
+            array_map(fn (mixed $example): string => is_string($example) ? trim($example) : '', (array) $this->top_category_examples),
+            fn (string $example): bool => $example !== '',
+        ));
+
+        return match (count($examples)) {
+            0 => null,
+            1 => $examples[0],
+            default => implode(', ', array_slice($examples, 0, -1)).' and '.end($examples),
+        };
     }
 
     /** The industry's icon (a Heroicon name); a shop front until staff pick one. */

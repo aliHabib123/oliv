@@ -7,8 +7,6 @@
             "primary_color": "#112233",
             "secondary_color": "#ddeeff",
             "show_brands": false,
-            "use_multiple_home_layouts": true,
-            "show_level_0_tabs": true,
             "show_category_selection_screen": false
         },
         "contact": {

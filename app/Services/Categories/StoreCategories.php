@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Log;
 class StoreCategories
 {
     /** Shown when the store refuses the connection (token expired or revoked). */
-    public const RECONNECT_MESSAGE = 'Your Shopify store isn\'t connected. Connect it above, then come back to pick your categories.';
+    public const RECONNECT_MESSAGE = 'Your Shopify store isn\'t connected. Connect it above, then come back to pick your top-level categories.';
 
     /** Seconds a save waits for another save of the same client to finish. */
     public int $lockWait = 10;

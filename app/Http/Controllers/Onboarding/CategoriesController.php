@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers\Onboarding;
 
+use App\Enums\HomeLayoutMode;
 use App\Http\Controllers\Controller;
-use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Services\Categories\StoreCategories;
 use App\Services\Categories\StoreCategoriesException;
+use App\Services\Home\HomeLayoutChoice;
 use App\Services\Onboarding\WizardPreview;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CategoriesController extends Controller
@@ -21,8 +23,9 @@ class CategoriesController extends Controller
     ) {}
 
     /**
-     * Step 4 of onboarding — pick which store collections become the app's
-     * categories. On save the store's category menu is built from the selection.
+     * Step 4 of onboarding: Top-level categories. The client picks which store collections shoppers browse
+     * first (on save the store's category menu is built from them, in order), then answers one question:
+     * one Home screen for everyone, or one for each top-level category (card 8.7).
      */
     public function show(Tenant $tenant): View|RedirectResponse
     {
@@ -39,17 +42,20 @@ class CategoriesController extends Controller
             $error = $e->getMessage();
         }
 
-        $selectedIds = old('selected_ids', $this->categories->selection($tenant));
+        $selectedIds = array_values(array_filter((array) old('selected_ids', $this->categories->selection($tenant)), 'is_string'));
         $collections = $this->preview->orderCollections($collections, $selectedIds);
+        $layout = HomeLayoutChoice::parse(old('home_layout_mode')) ?? HomeLayoutChoice::selected($tenant);
+        $theme = HomeLayoutChoice::theme($tenant);
 
         return view('onboarding.categories', [
             'tenant' => $tenant,
             'saveUrl' => self::signedSaveUrl($tenant),
-            'screen' => $this->preview->screen($tenant, $this->basicConfig($tenant)),
-            'appName' => $this->basicConfig($tenant)['app_name'] ?? $tenant->name,
+            'description' => HomeLayoutChoice::description($theme),
             'collections' => $collections,
             'selectedIds' => $selectedIds,
-            'categories' => $this->preview->categories($collections, $selectedIds),
+            'layout' => $layout->value,
+            'layoutOptions' => HomeLayoutChoice::options($theme),
+            'preview' => $this->preview->topCategories($tenant, $this->preview->categories($collections, $selectedIds), $layout),
             'loadError' => $error,
         ]);
     }
@@ -66,24 +72,25 @@ class CategoriesController extends Controller
         $validated = $request->validate([
             'selected_ids' => ['required', 'array', 'min:1'],
             'selected_ids.*' => ['string'],
+            'home_layout_mode' => ['nullable', Rule::enum(HomeLayoutMode::class)],
         ], [
-            'selected_ids.required' => 'Pick at least one collection to use as a category.',
+            'selected_ids.required' => 'Pick at least one collection to use as a top-level category.',
+            'home_layout_mode' => 'Choose one Home screen for everyone or one for each top-level category.',
         ]);
 
         try {
             $this->categories->save($tenant, $validated['selected_ids']);
         } catch (StoreCategoriesException $e) {
-            return back()->withErrors(['selected_ids' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['selected_ids' => $e->getMessage()]);
+        }
+
+        // Saved only once the categories are: a refused save changes nothing.
+        if (($layout = HomeLayoutChoice::parse($validated['home_layout_mode'] ?? null)) !== null) {
+            $tenant->update(['home_layout_mode' => $layout]);
         }
 
         return redirect()->to(StoreInfoController::signedShowUrl($tenant))
-            ->with('status', 'Your categories have been set up.');
-    }
-
-    /** @return array<string, mixed> */
-    private function basicConfig(Tenant $tenant): array
-    {
-        return AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['basic'] ?? [];
+            ->with('status', 'Your top-level categories have been set up.');
     }
 
     private function isShopifyConnected(Tenant $tenant): bool

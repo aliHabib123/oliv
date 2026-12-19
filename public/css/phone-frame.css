@@ -1282,7 +1282,7 @@ button.yc-welcome-button {
     z-index: 1;
     max-width: calc(100% - 1.5rem);
     padding: 0.125rem 0.5rem;
-    border-radius: 9999px;
+    border-radius: 0.375rem;
     background-color: var(--yc-navy);
     color: var(--color-white);
     font-family: var(--font-family), system-ui, sans-serif;
@@ -2750,4 +2750,200 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
+}
+
+/* Card 8.7: the Top-level categories phone (onboarding/preview/categories.blade.php): one column like the
+   Branding phone's Home view; the category tabs row can be hidden (one Home screen for everyone). */
+.yc-categories-view {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: var(--yc-app-section-gap, 16px);
+}
+
+.yc-brand-category-tabs[hidden] {
+    display: none;
+}
+
+/*
+ * Card 8.7: "How should your Home screen work?" (resources/views/components/home-layout-choice.blade.php), on the
+ * sign-up Top-level categories step and Store details. Two radios drawn as picture cards, like the template
+ * picker: the chosen card has a blue ring and a tinted background. Light and dark.
+ */
+.yc-layout-choice {
+    --yc-layout-ink: var(--yc-navy, #0f1626);
+    --yc-layout-muted: #5b6478;
+    --yc-layout-line: rgb(15 22 38 / 0.12);
+    --yc-layout-card: #ffffff;
+    --yc-layout-tint: var(--yc-light-blue, #f6fcff);
+    --yc-layout-accent: var(--yc-blue-strong, #2aabee);
+    --yc-layout-sketch: rgb(15 22 38 / 0.14);
+
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--yc-layout-ink);
+}
+
+.yc-layout-choice:where(.dark, .dark *) {
+    --yc-layout-ink: #f3f4f6;
+    --yc-layout-muted: #9ca3af;
+    --yc-layout-line: rgb(255 255 255 / 0.12);
+    --yc-layout-card: rgb(255 255 255 / 0.04);
+    --yc-layout-tint: rgb(42 171 238 / 0.12);
+    --yc-layout-sketch: rgb(255 255 255 / 0.18);
+}
+
+.yc-layout-choice-question {
+    margin-bottom: 0.75rem;
+    padding: 0;
+    font-family: 'Manrope', var(--font-family, 'Inter'), system-ui, sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.yc-layout-choice-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.75rem;
+}
+
+/* Picture on top, words under it, so two cards fit side by side in the form column. */
+.yc-layout-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid var(--yc-layout-line);
+    border-radius: 0.875rem;
+    background-color: var(--yc-layout-card);
+    cursor: pointer;
+}
+
+.yc-layout-card:hover {
+    border-color: rgb(42 171 238 / 0.5);
+}
+
+.yc-layout-card:has(.yc-layout-card-input:checked) {
+    border-color: var(--yc-layout-accent);
+    background-color: var(--yc-layout-tint);
+    box-shadow: 0 0 0 1px var(--yc-layout-accent);
+}
+
+.yc-layout-card:has(.yc-layout-card-input:focus-visible) {
+    outline: 3px solid var(--yc-layout-accent);
+    outline-offset: 2px;
+}
+
+/* The radio stays reachable by keyboard and screen readers; the card shows the choice. */
+.yc-layout-card-input {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--yc-layout-accent);
+}
+
+/* The picture: a small phone, without tabs or with tabs at the top. */
+.yc-layout-card-picture {
+    display: flex;
+    justify-content: center;
+    padding-block: 0.25rem;
+    border-radius: 0.625rem;
+    background-color: color-mix(in srgb, var(--yc-layout-accent) 6%, transparent);
+}
+
+.yc-layout-phone {
+    display: flex;
+    width: 3.5rem;
+    height: 6.25rem;
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.3125rem;
+    border: 2px solid var(--yc-layout-ink);
+    border-radius: 0.75rem;
+    background-color: var(--yc-layout-card);
+}
+
+.yc-layout-phone > span {
+    display: block;
+    border-radius: 0.125rem;
+    background-color: var(--yc-layout-sketch);
+}
+
+.yc-layout-phone-bar {
+    height: 0.375rem;
+}
+
+.yc-layout-phone > .yc-layout-phone-tabs {
+    display: flex;
+    gap: 0.1875rem;
+    height: 0.3125rem;
+    background: none;
+}
+
+.yc-layout-phone-tabs > span {
+    flex: 1;
+    border-radius: 0.125rem;
+    background-color: var(--yc-layout-sketch);
+}
+
+.yc-layout-phone-tabs > .yc-layout-phone-tab-on {
+    background-color: var(--yc-layout-accent);
+}
+
+.yc-layout-phone-banner {
+    height: 1.5rem;
+}
+
+.yc-layout-phone > .yc-layout-phone-row {
+    display: flex;
+    gap: 0.1875rem;
+    height: 1rem;
+    background: none;
+}
+
+.yc-layout-phone-row > span {
+    flex: 1;
+    border-radius: 0.125rem;
+    background-color: var(--yc-layout-sketch);
+}
+
+.yc-layout-card-body {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.yc-layout-card-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.yc-layout-card-text {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--yc-layout-muted);
+}
+
+.yc-layout-card-badge {
+    align-self: flex-start;
+    margin-top: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.375rem;
+    background-color: rgb(42 171 238 / 0.14);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #007ec1;
+}
+
+.yc-layout-card-badge:where(.dark, .dark *) {
+    color: var(--yc-blue, #5bc3f5);
 }

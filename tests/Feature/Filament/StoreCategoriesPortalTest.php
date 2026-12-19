@@ -62,11 +62,11 @@ class StoreCategoriesPortalTest extends TestCase
 
     public function test_page_loads_for_a_client_and_lists_the_collections_with_a_preview(): void
     {
-        $this->get(StoreDetails::getUrl())->assertOk()->assertSee('Save categories')->assertSee('Update categories from Shopify');
+        $this->get(StoreDetails::getUrl())->assertOk()->assertSee('Top-level categories')->assertSee('Update categories from Shopify');
 
         $this->loaded()
             ->assertSee('Bags')->assertSee('Shoes')->assertSee('Sale')
-            ->assertSee('Example of how categories can look')
+            ->assertSee('How your top-level categories show')
             ->assertDontSee('flutter-menu');
     }
 
@@ -84,7 +84,7 @@ class StoreCategoriesPortalTest extends TestCase
             ->call('moveCategory', 'c-sale', 'up')
             ->call('moveCategory', 'c-sale', 'up')
             ->call('saveCategories')
-            ->assertNotified('Categories saved');
+            ->assertNotified('Top-level categories saved');
 
         $this->assertSame(['c-sale', 'c-bags'], array_map(fn (Category $category) => $category->collectionId, $this->store->categories));
         $this->assertSame(['Sale', 'Bags'], array_map(fn (Category $category) => $category->title, $this->store->categories));
@@ -125,7 +125,7 @@ class StoreCategoriesPortalTest extends TestCase
         $this->loaded()
             ->set('categoryIds', ['c-shoes'])
             ->call('saveCategories')
-            ->assertNotified('Categories not saved');
+            ->assertNotified('Top-level categories not saved');
 
         $this->assertSame(['c-bags'], $this->selection());
         $this->assertSame($oldMenu, $this->store->categories);
@@ -133,7 +133,7 @@ class StoreCategoriesPortalTest extends TestCase
 
     public function test_saving_with_nothing_ticked_is_refused(): void
     {
-        $this->loaded()->set('categoryIds', [])->call('saveCategories')->assertNotified('Categories not saved');
+        $this->loaded()->set('categoryIds', [])->call('saveCategories')->assertNotified('Top-level categories not saved');
 
         $this->assertSame([], $this->selection());
         $this->assertSame([], array_values(array_diff_key($this->store->categories, $this->store->categories)));
@@ -209,14 +209,14 @@ class StoreCategoriesPortalTest extends TestCase
         $admin->assignRole('admin');
         $this->actingAs($admin);
 
-        $this->loaded()->set('categoryIds', ['c-sale'])->call('saveCategories')->assertNotified('Categories saved');
+        $this->loaded()->set('categoryIds', ['c-sale'])->call('saveCategories')->assertNotified('Top-level categories saved');
 
         $this->assertSame(['c-sale'], $this->selection());
     }
 
     public function test_the_description_says_saving_replaces_the_menu(): void
     {
-        $this->loaded()->assertSee('saving replaces its contents with the categories you pick')->assertDontSee('flutter-menu');
+        $this->loaded()->assertSee("YottoCode manages that menu, so saving replaces what's in it", false)->assertDontSee('flutter-menu');
     }
 
     public function test_the_selection_failing_to_save_after_the_menu_is_written_says_so_instead_of_erroring(): void
@@ -227,7 +227,7 @@ class StoreCategoriesPortalTest extends TestCase
             }
         });
 
-        $this->loaded()->set('categoryIds', ['c-bags'])->call('saveCategories')->assertNotified('Categories not saved');
+        $this->loaded()->set('categoryIds', ['c-bags'])->call('saveCategories')->assertNotified('Top-level categories not saved');
 
         $this->assertSame(['c-bags'], array_map(fn (Category $category) => $category->collectionId, $this->store->categories), 'the menu was written');
         $this->assertSame([], $this->selection());
@@ -262,7 +262,7 @@ class StoreCategoriesPortalTest extends TestCase
 
     public function test_tampered_ticked_ids_never_cause_an_error(): void
     {
-        $this->loaded()->set('categoryIds', [['x'], 5, null, '', 'c-bags'])->call('saveCategories')->assertNotified('Categories saved');
+        $this->loaded()->set('categoryIds', [['x'], 5, null, '', 'c-bags'])->call('saveCategories')->assertNotified('Top-level categories saved');
 
         $this->assertSame(['c-bags'], $this->selection());
     }
@@ -285,7 +285,7 @@ class StoreCategoriesPortalTest extends TestCase
         };
         $this->store->collections = ['c-bags' => new Collection('c-bags', 'Bags', 'bags')];
 
-        $this->loaded()->set('categoryIds', ['c-bags'])->call('saveCategories')->assertNotified('Categories not saved');
+        $this->loaded()->set('categoryIds', ['c-bags'])->call('saveCategories')->assertNotified('Top-level categories not saved');
 
         try {
             app(StoreCategories::class)->save($this->tenant, ['c-bags']);

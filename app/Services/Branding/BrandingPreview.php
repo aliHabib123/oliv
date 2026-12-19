@@ -2,6 +2,7 @@
 
 namespace App\Services\Branding;
 
+use App\Enums\HomeLayoutMode;
 use App\Enums\ShopifyConnectionState;
 use App\Models\AppConfiguration;
 use App\Models\HomeTab;
@@ -13,6 +14,7 @@ use App\Services\Home\CatalogLookup;
 use App\Services\Home\HomePreview;
 use App\Services\Home\HomeStoreHealth;
 use App\Services\Home\ThemeBranding;
+use App\Support\LocalizedText;
 use Illuminate\Support\Carbon;
 
 /**
@@ -20,8 +22,9 @@ use Illuminate\Support\Carbon;
  * (one drawing, resources/views/components/branding-preview.blade.php). Five views, each drawn as the app
  * draws it (rule since card 6.14):
  *
- *  - Home: the app's Home header (Fashion: greeting, wishlist heart, search and every top-level category
- *    as a tab; Grocery: the app-bar coloured search bar and the delivery line) over the client's own Home;
+ *  - Home: the app's Home header (Fashion: greeting, wishlist heart and search; Grocery: the app-bar coloured
+ *    search bar and the delivery line), with every top-level category as a tab when the client has a Home
+ *    screen per top-level category (card 8.7), over the client's own Home;
  *  - Product and Cart: the theme's product page and bag (Fashion, or Grocery's own), from the client's newest
  *    products when the store can be read, otherwise sample products in the client's currency (never more
  *    than PRODUCTS, however big the store);
@@ -42,10 +45,16 @@ class BrandingPreview
     /** The views under the phone, in order. */
     public const VIEWS = ['home' => 'Home', 'product' => 'Product', 'cart' => 'Cart', 'sign-in' => 'Sign in', 'icon' => 'App icon'];
 
-    /** Category tabs while the store can't be read, per industry and language. */
+    /** Category tabs while the store can't be read, per industry (theme key) and language. */
     private const SAMPLE_TABS = [
-        'en' => ['Women', 'Men', 'Kids'],
-        'ar' => ['نساء', 'رجال', 'أطفال'],
+        'fashion' => [
+            'en' => ['Women', 'Men', 'Kids'],
+            'ar' => ['نساء', 'رجال', 'أطفال'],
+        ],
+        'grocery' => [
+            'en' => ['Fruit & veg', 'Dairy', 'Bakery'],
+            'ar' => ['فواكه وخضار', 'ألبان', 'مخبوزات'],
+        ],
     ];
 
     /** Products read for the Product and Cart views: the first is the product page, two go in the bag. */
@@ -128,30 +137,21 @@ class BrandingPreview
 
         $bag = array_slice($products, 0, 2);
         $total = array_sum(array_map(fn (array $product): int => (int) ($product['amount'] ?? 0), $bag));
-        $grocery = $theme?->key === 'grocery';
 
-        if ($grocery) {
-            $tabs = [];
-        } else {
-            // Every top-level category, as the app splits one row between them all (main_category_selector.dart).
-            $tabs = $lookup?->topCategories($locale);
-            $tabs = $tabs ?? (self::SAMPLE_TABS[$locale] ?? self::SAMPLE_TABS['en']);
-        }
+        // Card 8.7: tabs at the top only for a Home screen per top-level category: every top-level
+        // category, as the app splits one row between them all (main_category_selector.dart).
+        $layout = HomeLayoutMode::for($tenant, $theme);
+        $tabs = $layout === HomeLayoutMode::PerCategory
+            ? array_map(fn (string $title): array => ['id' => null, 'title' => $title], $lookup?->topCategories($locale) ?? self::sampleTabs($theme, $locale))
+            : [];
 
         return [
             'screen' => $home,
-            'words' => self::words($locale),
-            // Grocery draws its own Home header, product page, basket and tab bar (lib/Themes/grocery).
-            'header' => $grocery ? 'grocery' : 'fashion',
-            'grocery' => $grocery,
-            'greeting' => self::greeting($tenant),
-            'tabs' => $tabs,
-            'eta' => is_string($config['store']['delivery_eta_text'] ?? null) && trim($config['store']['delivery_eta_text']) !== '' ? trim($config['store']['delivery_eta_text']) : null,
+            ...self::homeHeader($tenant, $theme, $locale, is_array($config) ? $config : [], $tabs, $layout),
             'live' => [
                 'primary' => self::followers($home['style'], $brand['primary_color'] ?? null, 'primary'),
                 'secondary' => self::followers($home['style'], $brand['secondary_color'] ?? null, 'secondary'),
             ],
-            'parts' => self::colorParts($theme),
             'sections' => $sections,
             'app_name' => filled($values['app_name'] ?? null) ? trim((string) $values['app_name']) : null,
             'logo' => self::url($values['logo'] ?? null),
@@ -165,6 +165,44 @@ class BrandingPreview
             'off' => self::percentOff($products[0] ?? null),
             'total' => $total > 0 ? $currency.' '.(new Money($total, $currency))->toDecimal() : null,
         ];
+    }
+
+    /**
+     * Card 8.7: the app's Home header as both phones draw it (Branding, and Top-level categories):
+     * Fashion's greeting, heart and search (home_app_bar.dart) or Grocery's search bar and delivery line
+     * (grocery_home_header.dart), then the top-level categories as tabs. The tabs are drawn always and
+     * shown only for a Home screen per top-level category, so the sign-up step can show or hide them
+     * as the client answers (resources/views/components/branding-preview/home-header.blade.php).
+     *
+     * @param  list<array{id: ?string, title: string}>  $tabs  in the app's order
+     * @return array{words: array<string, string>, header: string, grocery: bool, greeting: string, tabs: list<array{id: ?string, title: string}>, show_tabs: bool, eta: ?string, parts: array<string, ?string>}
+     */
+    public static function homeHeader(Tenant $tenant, ?Theme $theme, string $locale, array $config, array $tabs, HomeLayoutMode $layout): array
+    {
+        return [
+            'words' => self::words($locale),
+            // Grocery draws its own Home header, product page, basket and tab bar (lib/Themes/grocery).
+            'header' => $theme?->key === 'grocery' ? 'grocery' : 'fashion',
+            'grocery' => $theme?->key === 'grocery',
+            'greeting' => self::greeting($tenant),
+            'tabs' => $tabs,
+            'show_tabs' => $layout === HomeLayoutMode::PerCategory,
+            // Saved per language on Store details (a plain string before card 3.18); the preview language first.
+            'eta' => LocalizedText::pick($config['store']['delivery_eta_text'] ?? null, $locale, $tenant->defaultLanguage()),
+            'parts' => self::colorParts($theme),
+        ];
+    }
+
+    /**
+     * Top-level categories to draw while the store can't be read, for the client's industry and language.
+     *
+     * @return list<string>
+     */
+    public static function sampleTabs(?Theme $theme, string $locale): array
+    {
+        $industry = self::SAMPLE_TABS[$theme?->key] ?? self::SAMPLE_TABS['fashion'];
+
+        return $industry[$locale] ?? $industry['en'];
     }
 
     /**

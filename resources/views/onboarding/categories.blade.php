@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Your categories — YottoCode</title>
+    <title>Top-level categories — YottoCode</title>
     @include('partials.yottocode-head')
     <script src="https://cdn.tailwindcss.com"></script>
     </head>
@@ -25,12 +25,12 @@
 
                 <div class="text-center">
                     <div class="inline-flex items-center gap-2">
-                        <h1 class="text-2xl font-bold text-gray-900">Choose your categories</h1>
-                        <x-info-tip id="categories-help" label="About categories">
-                            Categories are what shoppers use to browse your store in the app. Depending on your Home screen layout they show as tabs and category tiles. Pick at least one. They show in the order of this list, so use the arrows to move them. Later, change them in the portal under Settings &rsaquo; Store details.
+                        <h1 class="text-2xl font-bold text-gray-900">{{ \App\Services\Home\HomeLayoutChoice::TITLE }}</h1>
+                        <x-info-tip id="categories-help" label="About top-level categories">
+                            Tick the collections from your store that shoppers browse first. Pick at least one. They show in the order of this list, so use the arrows to move them. Then choose whether shoppers get one Home screen or one for each top-level category. Later, change both in the portal under Settings &rsaquo; Store details.
                         </x-info-tip>
                     </div>
-                    <p class="text-gray-500 mt-1" data-step-description>Pick the collections from your store that shoppers can browse by. They show in your app in the order of this list. Later, you change them in the portal under Store details.</p>
+                    <p class="text-gray-500 mt-1" data-step-description>{{ $description }}</p>
                 </div>
 
                 @if ($loadError)
@@ -47,12 +47,12 @@
                     @if (empty($collections))
                         <div class="text-center py-10">
                             <p class="text-gray-600 font-medium">We didn't find any collections in your store yet.</p>
-                            <p class="text-sm text-gray-500 mt-1">Categories come from your store's collections (groups of products, like "Shoes" or "Sale"). Create one in Shopify, then come back and reload this page.</p>
+                            <p class="text-sm text-gray-500 mt-1">Top-level categories come from your store's collections (groups of products, like "Shoes" or "Sale"). Create one in Shopify, then come back and reload this page.</p>
                         </div>
                     @else
                         <div class="flex items-center justify-between mb-4">
                             <p class="text-sm font-medium text-gray-700">{{ count($collections) }} collections</p>
-                            <p class="text-xs text-gray-500">Ticked collections become your categories</p>
+                            <p class="text-xs text-gray-500">Ticked collections become your top-level categories</p>
                         </div>
 
                         <div class="divide-y divide-gray-100 max-h-[28rem] overflow-y-auto -mx-2 px-2" data-wz-list>
@@ -81,13 +81,23 @@
                         </div>
 
                         <p class="mt-4 text-xs text-gray-500">
-                            Use the arrows to put your categories in the order you want shoppers to see them. Later, change them in the portal under Settings &rsaquo; Store details.
+                            Use the arrows to put them in the order you want shoppers to see them. Later, change them in the portal under Settings &rsaquo; Store details.
                         </p>
                     @endif
                 </div>
 
+                @if (! empty($collections))
+                    @error('home_layout_mode')
+                        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</div>
+                    @enderror
+
+                    <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
+                        <x-home-layout-choice :options="$layoutOptions" :selected="$layout" />
+                    </div>
+                @endif
+
                 <x-slot:preview>
-                    @include('onboarding.preview.categories', ['screen' => $screen, 'appName' => $appName, 'categories' => $categories])
+                    @include('onboarding.preview.categories', ['preview' => $preview])
                 </x-slot:preview>
                 </x-editor-layout>
 
