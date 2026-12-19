@@ -663,10 +663,10 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] The app picks a section's, landing page's, welcome slide's and in-app message's picture for the shopper's language, falling back to the default picture (contract synced); goldens in two languages
 
 **M9.5 Payment providers per country** — needs 9.5
-- [ ] The app shows payment methods exactly as `/v1/payment-settings` lists them for the shopper's country, refreshes them on country change, and shows the new "not available in this country" refusal as a friendly message (contract synced)
+- [x] The app shows payment methods exactly as `/v1/payment-settings` lists them for the shopper's country, refreshes them on country change, and shows the new "not available in this country" refusal as a friendly message (contract synced)
 
 **M9.3 Country targeting** — needs 9.3
-- [ ] Device registration sends the shopper's country and re-registers on country change; content refreshes on country change (Home, landing pages, in-app messages); tests
+- [x] Device registration sends the shopper's country and re-registers on country change; content refreshes on country change (Home, landing pages, in-app messages); tests
 
 ---
 

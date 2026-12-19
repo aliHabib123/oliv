@@ -123,11 +123,11 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 9.2 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; f17cf0f, 14e76a2). QA FAIL (disallowed language reached Shopify) → fixed (3084 pass). Languages page, en/ar/fr/es/it supported, store asked only in an allowed language. Deploy: migrate (store_languages). Details: card-notes/9.2.md |
 | M9.2 | Mobile | merged | main | yottocode-app | On main (19 Dec; 961e290, 1560744). QA PASS. fr/es/it app strings (1,704), dates/prices per locale, allowed-languages picker. 🔑 Native-speaker review of fr/es/it; first launch in fr/es/it on a device. |
 | 9.3 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; f8ac626, 2adf0a4, cd5a412). QA FAIL (N+1 country lookups) → fixed (3180 pass). Countries on sections, landing, welcome, in-app, push; served per X-Country; preview country switch; devices v1 `country`. Deploy: migrate (2027_01_12). Details: card-notes/9.3.md |
-| M9.3 | Mobile | in-progress | main | yottocode-app | Needs 9.3. |
+| M9.3 | Mobile | merged | main | yottocode-app | On main (19 Dec; d010c65, 44c8bd7). QA PASS + follow-up (1888 + 198 goldens). Device sends its country, content reloads on a country switch, welcome cache per country. 🔑 Device checks in card-notes/M9.3.md |
 | 9.4 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 250e5da, fcdb4de, a1a5a76). QA PASS + follow-up. Editing-language switch on every editor, missing counts + dots, copy from default, pictures per language (contracts additive), push title/message per language. Deploy: migrate (2027_01_11). 🔑 Confirm push written per language. Details: card-notes/9.4.md |
 | M9.4 | Mobile | merged | main | yottocode-app | On main (19 Dec; ff969db, 3611710, faa9569, 5f7d8b6). QA PASS (1845 + 198 goldens). Pictures per language with fallback, live switch, ratio always from the default image. 🔑 Device check with an Arabic picture set. |
 | 9.5 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 7c1d3ae, 725fbbb, 84e9d99, bdb2f0b). QA FAIL (Tap/APS start points) → fixed (3178 pass). Show in all/only/except per provider; payment-settings filtered by country; 422 provider_not_available_in_country on session, wallet-pay, Tamara, Tabby, Tap, APS; currency lists only warn; providers shown nowhere flagged. Deploy: migrate (2027_01_13). Details: card-notes/9.5.md |
-| M9.5 | Mobile | in-progress | main | yottocode-app | Needs 9.5. |
+| M9.5 | Mobile | merged | main | yottocode-app | On main (19 Dec; fc0952d, bb8c122, ee12350). QA FAIL (APS/Tap card refusals) → fixed with backend tap/hash 5f3b2e0 (1888 + 198 goldens). Payment methods follow the server per country; friendly refusals; Tabby currency guard. 🔑 Wallet refusal after sheet approval on a device. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
 
@@ -449,3 +449,5 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 20:50 · M9.4 · pictures per language in the app; QA PASS + ratio fix → merged · faa9569, 5f7d8b6
 2026-12-19 21:00 · 9.5 · payment providers per country (merchant-chosen), currency lists as warnings; QA FAIL (Tap/APS) → fixed → merged · 7c1d3ae, 84e9d99, bdb2f0b
 2026-12-19 21:10 · 9.3 · country targeting for content and push, portal pickers, preview country switch; QA FAIL (N+1) → request memo → merged · f8ac626, 2adf0a4, cd5a412
+2026-12-19 21:20 · M9.3 · app sends the country, reloads content on a switch; QA PASS + follow-up → merged · d010c65, 44c8bd7
+2026-12-19 21:20 · M9.5 · payment providers per country in the app; QA FAIL (card refusals; backend tap/hash gap) → fixed → merged · bb8c122, ee12350; backend 5f3b2e0
