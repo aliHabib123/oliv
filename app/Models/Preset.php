@@ -56,10 +56,20 @@ class Preset extends Model
     /** Active presets with content for a theme (sign-up lists them for every theme). */
     public function scopeAvailableForTheme(Builder $query, ?int $themeId): Builder
     {
+        return $query->availableForThemes([$themeId]);
+    }
+
+    /**
+     * The same for several themes at once (card 8.2: the Branding picker, in one query).
+     *
+     * @param  list<int|null>  $themeIds
+     */
+    public function scopeAvailableForThemes(Builder $query, array $themeIds): Builder
+    {
         return $query
             ->where('is_active', true)
             ->where(fn (Builder $content) => $content->whereNotNull('layout_json')->orWhereNotNull('sections'))
-            ->where('theme_id', $themeId);
+            ->whereIn('theme_id', array_values(array_filter($themeIds, fn ($id) => $id !== null)));
     }
 
     /**

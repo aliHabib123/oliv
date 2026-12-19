@@ -44,4 +44,28 @@ class PngImageStreamTest extends TestCase
         // Stops at the first image data chunk header.
         $this->assertLessThan(1024, ftell($stream));
     }
+
+    public function test_a_transparent_colour_after_many_chunks_is_still_found(): void
+    {
+        // A truecolour PNG whose tRNS comes after 70 text chunks (CRCs are not checked here).
+        $chunk = fn (string $type, string $data): string => pack('N', strlen($data)).$type.$data."\0\0\0\0";
+        $bytes = "\x89PNG\r\n\x1a\n"
+            .$chunk('IHDR', pack('NN', 1024, 1024)."\x08\x02\x00\x00\x00")
+            .str_repeat($chunk('tEXt', "Comment\0padding"), 70)
+            .$chunk('tRNS', "\0\0\0\0\0\0")
+            .$chunk('IDAT', str_repeat("\0", 32))
+            .$chunk('IEND', '');
+
+        $this->assertTrue(PngImage::fromStream($this->stream($bytes))->hasTransparency);
+        $this->assertTrue(PngImage::fromBytes($bytes)->hasTransparency);
+    }
+
+    public function test_a_stream_that_ends_early_is_read_safely(): void
+    {
+        $bytes = AppAssetsSettingsTest::png(1024, 1024);
+        // Cut inside the first chunk after IHDR.
+        $image = PngImage::fromStream($this->stream(substr($bytes, 0, 40)));
+
+        $this->assertSame(1024, $image?->width);
+    }
 }

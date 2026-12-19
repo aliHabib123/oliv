@@ -132,9 +132,17 @@ class StarterHome
     /** The template the client saved at sign-up, when it still exists. */
     public function chosenPreset(Tenant $tenant): ?Preset
     {
+        $id = $this->chosenPresetId($tenant);
+
+        return $id !== null ? Preset::find($id) : null;
+    }
+
+    /** The id of the template the client chose (one query; the preset may since be gone). */
+    public function chosenPresetId(Tenant $tenant): ?int
+    {
         $id = AppConfiguration::where('tenant_id', $tenant->id)->first()?->config['onboarding']['template']['preset_id'] ?? null;
 
-        return is_numeric($id) ? Preset::find((int) $id) : null;
+        return is_numeric($id) ? (int) $id : null;
     }
 
     /** No Home yet, an empty one, or still exactly what an earlier choice wrote. */

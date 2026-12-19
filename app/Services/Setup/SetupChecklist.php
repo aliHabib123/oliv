@@ -138,26 +138,18 @@ class SetupChecklist
      */
     public static function forget(int $tenantId): void
     {
-        request()->attributes->remove(self::MEMO.$tenantId);
+        app(SetupStatusMemo::class)->forget($tenantId);
     }
 
-    private const MEMO = 'setup.statuses.';
-
     /**
-     * Every step's status, worked out once per client per request: the lock, the sidebar ring and
-     * the page all read the same answer.
+     * Every step's status, worked out once per client per request (SetupStatusMemo): the lock, the
+     * sidebar ring and the page all read the same answer.
      *
      * @return array<string, array{0: SetupStatus, 1: string}> step key => [status, what is still missing]
      */
     private function statuses(Tenant $tenant): array
     {
-        $attributes = request()->attributes;
-
-        if (! $attributes->has(self::MEMO.$tenant->id)) {
-            $attributes->set(self::MEMO.$tenant->id, $this->computeStatuses($tenant));
-        }
-
-        return $attributes->get(self::MEMO.$tenant->id);
+        return app(SetupStatusMemo::class)->remember($tenant->id, fn (): array => $this->computeStatuses($tenant));
     }
 
     /** @return array<string, array{0: SetupStatus, 1: string}> */

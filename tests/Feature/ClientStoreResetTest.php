@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Services\AppStatusChanger;
 use App\Services\ClientStoreReset;
 use App\Services\Commerce\CommerceManager;
+use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupStatus;
 use App\Support\Onboarding\OnboardingLink;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -222,6 +224,20 @@ class ClientStoreResetTest extends TestCase
         $this->assertNotNull($notification);
         $this->assertStringContainsString('Acme Store', $notification->data['body']);
         $this->assertStringContainsString($this->owner->email, $notification->data['body']);
+    }
+
+    /** Card 8.2: the reset's direct deletes skip model events, so it drops the kept Setup statuses itself. */
+    public function test_the_reset_drops_the_setup_statuses_worked_out_earlier(): void
+    {
+        $status = fn (): SetupStatus => array_column(app(SetupChecklist::class)->steps($this->client->fresh()), 'status', 'key')['store_details'];
+
+        // Wizard finished without store details (seeded with direct queries, so read afresh once).
+        SetupChecklist::forget($this->client->id);
+        $this->assertSame(SetupStatus::NeedsAttention, $status());
+
+        app(ClientStoreReset::class)->reset($this->client, $this->staff);
+
+        $this->assertSame(SetupStatus::ToDo, $status());
     }
 
     public function test_a_file_another_client_still_uses_stays(): void

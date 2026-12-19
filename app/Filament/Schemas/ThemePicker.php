@@ -106,13 +106,51 @@ class ThemePicker
 
     private static function cards(Closure $tenant, bool $forClient): Grid
     {
+        $themes = Theme::query()->orderBy('id')->get();
+
+        // Card 8.2: every industry's templates in one query, and the client's chosen template read
+        // once per render (not per card or per button).
+        $templates = $forClient
+            ? Preset::query()->availableForThemes($themes->modelKeys())->orderBy('id')->get()->groupBy('theme_id')
+            : collect();
+        $chosenId = self::onceFor(fn (Action $action): ?int => ($client = $action->evaluate($tenant)) instanceof Tenant
+            ? app(StarterHome::class)->chosenPresetId($client)
+            : null);
+
         return Grid::make(['default' => 1, 'lg' => 2])
-            ->schema(Theme::query()->orderBy('id')->get()
-                ->map(fn (Theme $theme): Component => self::card($theme, $tenant, $forClient))
+            ->schema($themes
+                ->map(fn (Theme $theme): Component => self::card($theme, $tenant, $forClient, $templates->get($theme->id, collect())->all(), $chosenId))
                 ->all());
     }
 
-    private static function card(Theme $theme, Closure $tenant, bool $forClient): Section
+    /**
+     * The first answer of $resolve, kept for every later call (one render).
+     *
+     * @template T
+     *
+     * @param  Closure(Action): T  $resolve
+     * @return Closure(Action): T
+     */
+    private static function onceFor(Closure $resolve): Closure
+    {
+        $resolved = false;
+        $value = null;
+
+        return function (Action $action) use ($resolve, &$resolved, &$value) {
+            if (! $resolved) {
+                $value = $resolve($action);
+                $resolved = true;
+            }
+
+            return $value;
+        };
+    }
+
+    /**
+     * @param  list<Preset>  $templates  the industry's templates (clients only)
+     * @param  Closure(Action): ?int  $chosenId  the client's chosen template
+     */
+    private static function card(Theme $theme, Closure $tenant, bool $forClient, array $templates = [], ?Closure $chosenId = null): Section
     {
         $isCurrent = function (Component|Action $component) use ($theme, $tenant): bool {
             $client = $component->evaluate($tenant);
@@ -150,7 +188,7 @@ class ThemePicker
                 // Card 8.2: clients pick one of the industry's templates here too, saved the same
                 // way as the sign-up Template step (StarterHome::apply), so Setup's template step
                 // has one rule wherever the template was picked.
-                ...($forClient ? self::templateActions($theme, $tenant) : []),
+                ...($forClient ? self::templateActions($theme, $tenant, $templates, $chosenId) : []),
             ])
             ->schema($preview);
     }
@@ -196,11 +234,13 @@ class ThemePicker
     /**
      * "Use <template>" for each of the industry's templates, except the one already chosen.
      *
+     * @param  list<Preset>  $templates
+     * @param  Closure(Action): ?int  $chosenId
      * @return list<Action>
      */
-    private static function templateActions(Theme $theme, Closure $tenant): array
+    private static function templateActions(Theme $theme, Closure $tenant, array $templates, Closure $chosenId): array
     {
-        return Preset::query()->availableForTheme($theme->id)->orderBy('id')->get()
+        return collect($templates)
             ->map(fn (Preset $preset): Action => Action::make('useStarter'.$preset->id)
                 ->label('Use '.$preset->name.' template')
                 ->size('sm')
@@ -219,7 +259,7 @@ class ThemePicker
                     ]);
                 })
                 ->modalSubmitActionLabel('Use '.$preset->name)
-                ->visible(fn (Action $action): bool => self::chosenTemplate($action->evaluate($tenant), $theme)?->id !== $preset->id)
+                ->visible(fn (Action $action): bool => $chosenId($action) !== $preset->id)
                 ->action(function (Action $action) use ($preset, $tenant): void {
                     $client = self::authorizedTenant($action->evaluate($tenant), true);
 

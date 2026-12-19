@@ -52,9 +52,10 @@ final class PngImage
             return null;
         }
 
-        // Walk the chunk headers after IHDR; a tRNS before IDAT marks a transparent colour.
+        // Walk the chunk headers after IHDR, however many there are (skipping one is a seek); a
+        // tRNS before IDAT marks a transparent colour. The end of the stream ends the walk.
         $trns = false;
-        for ($chunks = 0; $chunks < 64; $chunks++) {
+        while (true) {
             $header = self::read($stream, 8);
 
             if ($header === null) {

@@ -17,6 +17,7 @@ use App\Services\LandingPages\LandingPageCache;
 use App\Services\Overview\ClientOverview;
 use App\Services\Overview\StaffOverview;
 use App\Services\Push\Firebase\FirebaseMessaging;
+use App\Services\Setup\SetupChecklist;
 use App\Services\Welcome\WelcomeScreens;
 use App\Support\Onboarding\OnboardingLink;
 use App\Support\StoredImage;
@@ -326,6 +327,9 @@ class ClientStoreReset
         LandingPageCache::forgetTenant($tenant->id);
         WelcomeScreens::forget($tenant->id);
         ClientOverview::forgetLiveContent($tenant->id);
+        // Card 8.2: the reset deletes settings, tabs and providers with direct queries (no model
+        // events), so the Setup statuses worked out earlier in this request are dropped here.
+        SetupChecklist::forget($tenant->id);
         CachingCommerceProvider::forget($tenant);
         Cache::forget("payment_settings:{$tenant->id}");
 

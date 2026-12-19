@@ -23,6 +23,7 @@ use App\Services\Setup\SetupStatus;
 use App\Support\Onboarding\OnboardingLink;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -422,6 +423,55 @@ class SetupChecklistTest extends TestCase
         $this->assertSame($preset->id, app(StarterHome::class)->chosenPreset($this->tenant->fresh())?->id);
         $this->assertSame(SetupStatus::Done, $this->stepStatus('template'));
         $this->assertTrue(HomeTab::where('tenant_id', $this->tenant->id)->default()->whereNotNull('published_at')->exists());
+    }
+
+    public function test_the_template_picker_reads_templates_once_however_many_there_are(): void
+    {
+        $this->actingAs($this->owner);
+        $presetQueries = function (): int {
+            $count = 0;
+            DB::listen(function ($query) use (&$count): void {
+                if (str_contains($query->sql, '"presets"') || str_contains($query->sql, '"app_configurations"')) {
+                    $count++;
+                }
+            });
+
+            Livewire::test(Branding::class)
+                ->mountAction(TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'))
+                ->assertMountedActionModalSee('Use ');
+
+            DB::getEventDispatcher()->forget(QueryExecuted::class);
+
+            return $count;
+        };
+
+        $presetQueries(); // the first visit creates the client's settings row
+        $before = $presetQueries();
+
+        // Three more templates in one industry: still the same number of queries.
+        $preset = Preset::query()->availableForTheme(Theme::default()->id)->firstOrFail();
+        foreach (range(1, 3) as $i) {
+            $preset->replicate()->fill(['name' => 'Extra '.$i])->save();
+        }
+
+        $this->assertSame($before, $presetQueries());
+    }
+
+    public function test_the_template_picker_loads_every_industrys_templates_in_one_query_per_render(): void
+    {
+        $this->actingAs($this->owner);
+        $templateQueries = 0;
+        DB::listen(function ($query) use (&$templateQueries): void {
+            if (str_contains($query->sql, 'from "presets"')) {
+                $templateQueries++;
+            }
+        });
+
+        Livewire::test(Branding::class)
+            ->mountAction(TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'));
+
+        // Two renders (the page, then with the modal open), one templates query each.
+        $this->assertSame(2, $templateQueries);
     }
 
     // ---- Setup page ----

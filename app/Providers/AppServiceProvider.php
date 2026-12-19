@@ -12,6 +12,7 @@ use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
 use App\Services\PublishChecklist;
+use App\Services\Setup\SetupStatusMemo;
 use BladeUI\Icons\Factory as IconFactory;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Navigation\NavigationManager;
@@ -49,6 +50,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(LoginResponse::class, PortalLoginResponse::class);
         // Card 8.2: the sidebar shows locked items while a client's setup isn't done.
         $this->app->scoped(NavigationManager::class, fn (): NavigationManager => new SetupLockedNavigation);
+        // Card 8.2: the Setup statuses of one request; cleared between queue jobs and requests.
+        $this->app->scoped(SetupStatusMemo::class);
 
         // Icons heroicons doesn't have (resources/svg), used as "yc-<name>", e.g. the welcome
         // screens' leaf icon.
