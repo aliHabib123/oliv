@@ -150,7 +150,7 @@ CI deploys when `release` is pushed (`.github/workflows/deploy.yml`). Ali merges
 - [ ] Overview in client time (staff and owner) [3.4]
 - [ ] `/admin/branding` app icon and splash section; `/admin/store-details` time zone, Shopify section, danger zone (owner/admin/Live) [3.4, 6.1, 6.3, 6.6]
 - [ ] `/admin/payment-gateways`: create shows 4 providers, Test connection column and tooltip, edit as admin (secrets locked) and owner, Test payment modal + status page + return page [5.2, 5.4, 6.2, 6.4]
-- [ ] `/admin` as owner: "Your app", Needs your action, Ready to publish; staff attention list + amber badge [5.3, 5.4, 6.2]
+- [ ] `/admin` as owner: "Your app", Needs your action, Submit my app and Submitted; staff attention list + amber badge [5.3, 5.4, 6.2]
 - [ ] `/admin/guides`, `/admin/design-system`, `/admin/users` as owner (Team) and staff, onboarding holding page [5.5, 6.4, 6.5, 6.6]
 - [ ] Staff: Client form Reset store button (works when Live); saves refused while a reset is pending [6.6]
 
@@ -238,7 +238,7 @@ One pass on a physical iPhone and an Android phone (Android 12+; also an older A
 - [ ] After reconnecting to a different store: sync categories automatically, or show a "sync now" notice? [6.3]
 - [ ] Auto-delete privacy request exports after 90 days? [3.14]
 - [ ] Store name = client name, or a separate Store name field the app also gets? [6.2]
-- [ ] Keep the privacy policy link in Ready to publish? Full needs-action reason on the badge or 80 characters? [6.2]
+- [ ] Keep the privacy policy link in the Setup list's Store details step? Full needs-action reason on the badge or 80 characters? [6.2]
 - [ ] Should "Home screen published" require publishing in the editor (not a tab auto-created by Sync categories)? [5.4]
 - [ ] Failed checkouts on the staff attention list from 3+ (default) or from 1? [3.3]
 - [ ] Staff keep "Users" while clients see "Team": OK? [6.4]

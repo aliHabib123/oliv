@@ -6,6 +6,7 @@ use App\Enums\AppStatus;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Models\AppSubmission;
 use App\Services\AppSubmitter;
+use App\Services\Setup\SetupChecklist;
 use App\Services\SubmitRefused;
 use App\Support\ClientTime;
 use Filament\Actions\Action;
@@ -28,7 +29,7 @@ trait SubmitsApp
             // The note above the button says why it is disabled ("N steps left: …").
             ->extraAttributes(['aria-describedby' => 'yc-submit-app-note'])
             ->visible(fn (): bool => $this->submitAppState()['button'])
-            ->disabled(fn (): bool => $this->submitAppState()['left'] !== [])
+            ->disabled(fn (): bool => ! $this->submitAppState()['ready'])
             ->requiresConfirmation()
             ->modalIcon('heroicon-o-paper-airplane')
             ->modalHeading('Submit your app to YottoCode?')
@@ -55,12 +56,12 @@ trait SubmitsApp
      * What the Submit panel shows: the button (owner and admins, while the app is Setting up), the
      * steps left, or when the app was submitted.
      *
-     * @return array{shown: bool, button: bool, left: list<string>, note: ?string}
+     * @return array{shown: bool, button: bool, ready: bool, note: ?string}
      */
     public function submitAppState(): array
     {
         if (! OverviewAccess::canSeeLiveContent()) {
-            return ['shown' => false, 'button' => false, 'left' => [], 'note' => null];
+            return ['shown' => false, 'button' => false, 'ready' => false, 'note' => null];
         }
 
         $tenant = OverviewAccess::tenant();
@@ -71,22 +72,23 @@ trait SubmitsApp
             return [
                 'shown' => true,
                 'button' => false,
-                'left' => [],
+                'ready' => false,
                 'note' => $submittedAt
                     ? 'You submitted your app on '.ClientTime::format($submittedAt, $tenant->timezoneName(), 'j M Y').'. We email you as it moves on.'
                     : null,
             ];
         }
 
-        $left = app(AppSubmitter::class)->stepsLeft($tenant);
+        // The same rule the server checks on submit (SetupChecklist::readyToPublish()).
+        $ready = app(SetupChecklist::class)->readyToPublish($tenant);
         $button = AppSubmitter::maySubmit(auth()->user(), $tenant);
 
         return [
             'shown' => true,
             'button' => $button,
-            'left' => $left,
+            'ready' => $ready,
             'note' => match (true) {
-                $left !== [] => AppSubmitter::stepsLeftMessage($left),
+                ! $ready => AppSubmitter::stepsLeftMessage(app(AppSubmitter::class)->stepsLeft($tenant)),
                 ! $button => 'Everything is in place. Your account owner or an admin submits the app.',
                 default => 'Everything is in place. Submit your app and we start building it.',
             },

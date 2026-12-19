@@ -2,20 +2,22 @@
 
 namespace App\Filament\Schemas;
 
+use App\Enums\AppStatus;
+use App\Models\AppSubmission;
 use App\Models\Tenant;
 use Closure;
 use Filament\Schemas\Components\View;
 
 /**
  * Card 10.3: on pages whose changes go into the app build (app name, icon and splash on Branding,
- * Firebase, sign-in), once the app is submitted or further along: changes there reach shoppers
+ * Firebase, sign-in), once the app has been submitted (applies()): changes there reach shoppers
  * only with the next app version.
  */
 final class NewBuildNotice
 {
     public const TEXT = 'Changes here need a new app version. They reach your shoppers after the next update.';
 
-    public const STAFF_TEXT = 'This client\'s app is submitted. Changes here need a new app version: they reach shoppers after the next update.';
+    public const STAFF_TEXT = 'This client\'s app has been submitted for building. Changes here need a new app version: they reach shoppers after the next update.';
 
     /**
      * @param  Closure(): ?Tenant  $tenant  closures get Filament's usual injections ($record)
@@ -33,8 +35,13 @@ final class NewBuildNotice
             ->columnSpanFull();
     }
 
+    /**
+     * The client has submitted their app (now or before), or staff have it building, in review or
+     * live. "Needs your action" alone (staff may ask for something before any submission) is not enough.
+     */
     public static function applies(Tenant $tenant): bool
     {
-        return $tenant->appStatus()->hasBuild();
+        return in_array($tenant->appStatus(), [AppStatus::Building, AppStatus::InReview, AppStatus::Live], true)
+            || AppSubmission::where('tenant_id', $tenant->id)->exists();
     }
 }

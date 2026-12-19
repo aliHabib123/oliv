@@ -69,10 +69,9 @@ class AppSubmitter
 
             // Worked out again now, not from earlier in the request.
             SetupChecklist::forget($tenant->id);
-            $left = $this->stepsLeft($tenant);
 
-            if ($left !== []) {
-                throw new SubmitRefused(self::stepsLeftMessage($left));
+            if (! $this->setup->readyToPublish($tenant)) {
+                throw new SubmitRefused(self::stepsLeftMessage($this->stepsLeft($tenant)));
             }
 
             $submission = AppSubmission::create([

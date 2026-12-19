@@ -493,12 +493,12 @@ class PaymentGatewayResource extends Resource
                         ? 'All required fields configured'
                         : 'Missing required credentials'),
 
-                // Card 5.4: the Ready to publish checklist needs one switched-on provider that passed.
+                // Card 5.4: the Setup list's Payments step needs one switched-on provider that passed.
                 Tables\Columns\IconColumn::make('connection_tested')
                     ->label('Test connection')
                     ->boolean()
                     ->getStateUsing(fn (PaymentGateway $record) => $record->passedConnectionTest())
-                    // Card 6.2: only a pass with live keys (Test Mode off) counts for Ready to publish.
+                    // Card 6.2: only a pass with live keys (Test Mode off) counts for the Payments step.
                     ->tooltip(fn (PaymentGateway $record) => match (true) {
                         ! $record->passedConnectionTest() => 'Not passed with the saved keys yet',
                         $record->is_test_mode => 'Passed in Test Mode on '.$record->connection_tested_at->format('j M Y').'. Test again with live keys before you publish.',

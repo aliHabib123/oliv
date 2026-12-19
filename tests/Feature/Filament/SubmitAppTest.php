@@ -21,7 +21,9 @@ use App\Services\SubmitRefused;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\CompletesSetup;
@@ -305,6 +307,56 @@ class SubmitAppTest extends TestCase
 
         $html = $this->get(TenantResource::getUrl('edit', ['record' => $this->tenant]))->assertOk()->getContent();
         $this->assertSame(2, substr_count($html, e(NewBuildNotice::STAFF_TEXT)));
+    }
+
+    public function test_needs_your_action_before_any_submission_shows_no_notice(): void
+    {
+        $this->completeSetup($this->tenant);
+        app(AppStatusChanger::class)->change($this->tenant->fresh(), AppStatus::NeedsAction, 'Send us your logo as a PNG.');
+        $this->assertFalse(NewBuildNotice::applies($this->tenant->fresh()));
+
+        $this->actingAs($this->owner->fresh());
+        $this->get(Branding::getUrl())->assertOk()->assertDontSee(NewBuildNotice::TEXT);
+        $this->get(SignInOptions::getUrl())->assertOk()->assertDontSee(NewBuildNotice::TEXT);
+    }
+
+    public function test_staff_see_no_notice_for_needs_your_action_before_any_submission(): void
+    {
+        app(AppStatusChanger::class)->change($this->tenant, AppStatus::NeedsAction, 'Send us your logo as a PNG.');
+        $this->actingAs($this->staff);
+
+        $this->get(TenantResource::getUrl('edit', ['record' => $this->tenant]))->assertOk()
+            ->assertDontSee(e(NewBuildNotice::STAFF_TEXT), false)
+            ->assertDontSee('submitted for building');
+    }
+
+    public function test_a_submission_still_counts_after_the_app_moves_on(): void
+    {
+        $this->completeSetup($this->tenant);
+        $this->submit();
+        app(AppStatusChanger::class)->change($this->tenant->fresh(), AppStatus::NeedsAction, 'Send us your logo as a PNG.');
+
+        $this->assertTrue(NewBuildNotice::applies($this->tenant->fresh()));
+    }
+
+    public function test_the_migration_turns_ready_to_publish_clients_into_submitted_ones(): void
+    {
+        Schema::drop('app_submissions');
+        DB::table('tenants')->where('id', $this->tenant->id)->update(['app_status' => 'ready_to_publish', 'app_status_changed_at' => '2027-01-02 10:00:00']);
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
+
+        (require database_path('migrations/2027_01_15_200000_create_app_submissions_table.php'))->up();
+
+        $this->assertSame(AppStatus::Submitted, $this->tenant->fresh()->appStatus());
+        $this->assertSame(AppStatus::SettingUp, $other->fresh()->appStatus());
+        $submission = AppSubmission::sole();
+        $this->assertSame($this->tenant->id, $submission->tenant_id);
+        $this->assertNull($submission->submitted_by);
+        $this->assertSame('2027-01-02 10:00:00', $submission->submitted_at->format('Y-m-d H:i:s'));
+        $this->assertSame(AppSubmission::STATUS_OPEN, $submission->status);
+
+        $this->actingAs($this->owner->fresh());
+        $this->get(Setup::getUrl())->assertOk()->assertSee('You submitted your app on 2 Jan 2027');
     }
 
     public function test_the_client_form_has_no_notice_while_setting_up(): void

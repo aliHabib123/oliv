@@ -28,7 +28,24 @@ return new class extends Migration
             $table->index(['tenant_id', 'status']);
         });
 
-        DB::table('tenants')->where('app_status', 'ready_to_publish')->update(['app_status' => 'submitted']);
+        // Clients the old automatic move put at Ready to publish count as submitted: a submission
+        // row (nobody pressed the button, so no submitter) dated when their status last changed.
+        $ready = DB::table('tenants')->where('app_status', 'ready_to_publish')->get(['id', 'app_status_changed_at', 'updated_at']);
+        $now = now();
+
+        foreach ($ready as $tenant) {
+            DB::table('app_submissions')->insert([
+                'tenant_id' => $tenant->id,
+                'submitted_by' => null,
+                'submitted_at' => $tenant->app_status_changed_at ?? $tenant->updated_at ?? $now,
+                'platforms' => json_encode(['ios', 'android']),
+                'status' => 'open',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        DB::table('tenants')->whereIn('id', $ready->pluck('id'))->update(['app_status' => 'submitted']);
     }
 
     public function down(): void

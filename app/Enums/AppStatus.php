@@ -46,15 +46,6 @@ enum AppStatus: string
         };
     }
 
-    /**
-     * Card 10.3: the app has been submitted (or is further along), so changes to what goes into the
-     * build (app name, icon, splash, Firebase, sign-in) only reach shoppers with the next app version.
-     */
-    public function hasBuild(): bool
-    {
-        return $this !== self::SettingUp;
-    }
-
     public function needsReason(): bool
     {
         return $this === self::NeedsAction;
