@@ -187,7 +187,7 @@ class ShopifyOnboardingTest extends TestCase
     public function test_callback_refuses_a_shop_another_active_client_uses_and_records_the_connect_time(): void
     {
         Http::fake([
-            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => 'read_products', 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
+            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => config('services.shopify.scopes'), 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
             '*/admin/api/*/graphql.json' => Http::response(['data' => ['storefrontAccessTokenCreate' => ['storefrontAccessToken' => ['accessToken' => 'sft_new'], 'userErrors' => []]]]),
         ]);
         $session = ['shopify_oauth' => ['state' => 'state123', 'tenant_id' => $this->tenant->id, 'shop' => 'mystore.myshopify.com']];

@@ -41,7 +41,7 @@ enum Guide: string
             self::Tap => 'Set up Tap Payments',
             self::AmazonPaymentServices => 'Set up Amazon Payment Services',
             self::HomeScreen => 'Build your home screen',
-            self::Shopify => 'Connect your Shopify store',
+            self::Shopify => 'Connecting your Shopify store',
             self::Firebase => 'Create a Firebase project for push notifications',
             self::DeveloperAccounts => 'Open your Apple and Google developer accounts',
         };
@@ -52,7 +52,7 @@ enum Guide: string
         return match ($this) {
             self::Tabby, self::Tamara, self::Tap, self::AmazonPaymentServices => 'Where your '.$this->gateway()->getLabel().' keys are and which Payments field each one goes in.',
             self::HomeScreen => 'Tabs, sections, drafts and publishing.',
-            self::Shopify => 'Connecting your store, and what to check when products don’t show in your app.',
+            self::Shopify => 'Connecting your store, what to do when Shopify shows an error (like two-step authentication), and why products might not show in your app.',
             self::Firebase => 'Create a Firebase project, or use one you have, and add YottoCode as Owner.',
             self::DeveloperAccounts => 'Organization accounts, your D-U-N-S number, and inviting YottoCode as Admin.',
         };

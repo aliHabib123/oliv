@@ -198,7 +198,7 @@ class SignupEndToEndTest extends TestCase
         $state = session('shopify_oauth')['state'];
 
         Http::fake([
-            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => 'read_products,write_orders', 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
+            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => config('services.shopify.scopes'), 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
             '*/admin/api/*/graphql.json' => Http::response(['data' => [
                 'storefrontAccessTokenCreate' => ['storefrontAccessToken' => ['accessToken' => 'sft_new'], 'userErrors' => []],
                 'shop' => ['name' => 'Acme Store'],

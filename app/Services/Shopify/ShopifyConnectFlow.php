@@ -18,6 +18,9 @@ class ShopifyConnectFlow
 {
     public const SESSION_KEY = 'shopify_oauth';
 
+    /** Card 8.3: why the client's last portal connect didn't finish, shown on that page until the next try. */
+    public const FAILURE_KEY = 'shopify_connect_failure';
+
     public const INVALID_DOMAIN = 'Enter a valid Shopify store URL, e.g. your-store.myshopify.com';
 
     public const UNAVAILABLE = 'Shopify connection is not available right now. Please contact support.';
@@ -56,6 +59,7 @@ class ShopifyConnectFlow
         }
 
         $state = Str::random(40);
+        $session->forget(self::FAILURE_KEY);
 
         $session->put(self::SESSION_KEY, array_filter([
             'state' => $state,
@@ -66,6 +70,27 @@ class ShopifyConnectFlow
         ], fn ($value): bool => $value !== null));
 
         return $this->oauth->buildAuthorizeUrl($shop, $state, route('onboarding.shopify.callback'));
+    }
+
+    /** Remember why a portal connect for this client didn't finish (card 8.3). */
+    public static function rememberFailure(Session $session, int $tenantId, string $message): void
+    {
+        $session->put(self::FAILURE_KEY, ['tenant_id' => $tenantId, 'message' => $message]);
+    }
+
+    /** Why this client's last portal connect in this browser didn't finish, if it didn't. */
+    public static function lastFailure(Session $session, Tenant $tenant): ?string
+    {
+        $failure = $session->get(self::FAILURE_KEY);
+
+        return is_array($failure) && (int) ($failure['tenant_id'] ?? 0) === (int) $tenant->id && is_string($failure['message'] ?? null)
+            ? $failure['message']
+            : null;
+    }
+
+    public static function forgetFailure(Session $session): void
+    {
+        $session->forget(self::FAILURE_KEY);
     }
 
     /** One active client per shop: the domain decides whose data a signed shop webhook touches. */

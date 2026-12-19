@@ -137,7 +137,7 @@ class StoreWebhookRegistrationTest extends TestCase
         Bus::fake([RegisterStoreWebhooks::class]);
         config(['services.shopify.client_id' => 'cid', 'services.shopify.client_secret' => 'secret']);
         Http::fake([
-            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => 'read_orders', 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
+            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => config('services.shopify.scopes'), 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
             '*/admin/api/*/graphql.json' => Http::response(['data' => ['storefrontAccessTokenCreate' => ['storefrontAccessToken' => ['accessToken' => 'sft_new'], 'userErrors' => []]]]),
         ]);
 

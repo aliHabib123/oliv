@@ -3,6 +3,7 @@
 namespace App\Filament\Schemas;
 
 use App\Enums\ShopifyConnectionState;
+use App\Filament\Guides\Guide;
 use App\Models\Tenant;
 use App\Services\Shopify\ShopifyConnectException;
 use App\Services\Shopify\ShopifyConnectFlow;
@@ -16,6 +17,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\View;
 use Livewire\Component as LivewireComponent;
 
 /**
@@ -47,6 +49,11 @@ class ShopifyConnection
                 Text::make(fn (Text $component): string => self::state($client($component))->description()),
                 Text::make('Only your account owner can reconnect Shopify.')
                     ->visible(fn (Text $component): bool => ! self::mayReconnect($client($component))),
+                // Card 8.3: why the last try from this page didn't finish, until the next try.
+                Text::make(fn (Text $component): string => 'Last try didn’t finish: '.self::lastFailure($client($component)))
+                    ->key('shopify-connection-failure')
+                    ->color('danger')
+                    ->visible(fn (Text $component): bool => self::mayReconnect($client($component)) && self::lastFailure($client($component)) !== null),
                 Actions::make([self::reconnectAction($client, $returnUrl)])->key('shopify-connection-actions'),
             ]);
     }
@@ -67,6 +74,12 @@ class ShopifyConnection
         return "Store: {$tenant->shopify_shop_domain}".($since ? ", connected on {$since}." : '.');
     }
 
+    /** Card 8.3: why this client's last connect from the portal, in this browser, didn't finish. */
+    public static function lastFailure(?Tenant $tenant): ?string
+    {
+        return $tenant !== null ? ShopifyConnectFlow::lastFailure(app('session.store'), $tenant) : null;
+    }
+
     public static function mayReconnect(?Tenant $tenant): bool
     {
         return $tenant !== null && OnboardingLink::mayReconnect(auth()->user(), $tenant);
@@ -78,15 +91,26 @@ class ShopifyConnection
     private static function reconnectAction(Closure $client, Closure $returnUrl): Action
     {
         return Action::make('reconnectShopify')
-            ->label(fn (Action $action): string => blank($client($action)?->shopify_shop_domain) ? 'Connect Shopify' : 'Reconnect Shopify')
+            ->label(fn (Action $action): string => match (true) {
+                self::lastFailure($client($action)) !== null => 'Try again',
+                blank($client($action)?->shopify_shop_domain) => 'Connect Shopify',
+                default => 'Reconnect Shopify',
+            })
             ->icon('heroicon-o-arrow-path')
             ->visible(fn (Action $action): bool => self::mayReconnect($client($action)))
             ->authorize(fn (Action $action): bool => self::mayReconnect($client($action)))
-            ->modalHeading('Reconnect Shopify')
+            ->modalHeading(fn (Action $action): string => blank($client($action)?->shopify_shop_domain) ? 'Connect Shopify' : 'Reconnect Shopify')
             ->modalDescription('You sign in to Shopify and approve YottoCode, then come back here. To move your app to a different store, enter that store\'s address.')
             ->modalSubmitActionLabel('Continue to Shopify')
             ->fillForm(fn (Action $action): array => ['shop_domain' => $client($action)?->shopify_shop_domain])
             ->schema([
+                // Card 8.3: what to check before going to Shopify, with the guide for when it goes wrong.
+                View::make('guides.partials.shopify-before-connect')
+                    ->key('shopify-before-connect')
+                    ->viewData(fn (): array => [
+                        'helpUrl' => Guide::Shopify->canRead() ? Guide::Shopify->url('trouble') : null,
+                        'helpNewTab' => true,
+                    ]),
                 TextInput::make('shop_domain')
                     ->label('Shopify store address')
                     ->placeholder('your-store.myshopify.com')

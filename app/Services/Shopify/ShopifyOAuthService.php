@@ -80,6 +80,25 @@ class ShopifyOAuthService
     }
 
     /**
+     * The scopes this app asks for that Shopify did not grant. Shopify leaves a read scope out of
+     * the token's scope list when it granted the matching write scope ("write_orders" covers
+     * "read_orders"), so a read scope counts as granted when its write scope is.
+     *
+     * @return list<string>
+     */
+    public function missingScopes(string $granted): array
+    {
+        $grantedScopes = array_filter(array_map('trim', explode(',', strtolower($granted))));
+        $requested = array_filter(array_map('trim', explode(',', strtolower((string) config('services.shopify.scopes')))));
+
+        return array_values(array_filter($requested, function (string $scope) use ($grantedScopes): bool {
+            $covering = preg_replace('/(^|_)read_/', '$1write_', $scope, 1);
+
+            return ! in_array($scope, $grantedScopes, true) && ! in_array($covering, $grantedScopes, true);
+        }));
+    }
+
+    /**
      * Exchange an authorization code for an offline admin API access token.
      *
      * @return array{access_token:string, scope:string, expires_in:?int, refresh_token:?string}|null

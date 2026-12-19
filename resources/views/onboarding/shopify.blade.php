@@ -64,23 +64,31 @@
                         </a>
 
                         @error('shop_domain')
-                            <p class="mt-4 text-sm text-red-600">{{ $message }}</p>
+                            <div class="yc-connect-error mt-6 text-left" role="alert" data-connect-error>
+                                <p class="yc-connect-error-title">Your store wasn’t changed</p>
+                                <p>{{ $message }}</p>
+                            </div>
                         @enderror
 
                         @if ($canConnect)
-                            <form method="POST" action="{{ $connectUrl }}" class="mt-4">
+                            <form method="POST" action="{{ $connectUrl }}" class="mt-4 text-left">
                                 @csrf
-                                <input type="hidden" name="shop_domain" value="">
-                                <button type="button"
-                                    onclick="document.getElementById('reconnect').classList.toggle('hidden')"
-                                    class="text-sm text-gray-500 hover:text-gray-700 transition">
-                                    Connect a different store
-                                </button>
-                                <div id="reconnect" class="hidden mt-4 flex gap-2">
-                                    <input type="text" name="shop_domain" placeholder="your-store.myshopify.com"
-                                        class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2"
-                                        style="--tw-ring-color: var(--yc-blue-strong);">
-                                    <button type="submit" class="yc-btn px-4 py-2 text-sm font-semibold">Reconnect</button>
+                                <div class="text-center">
+                                    <button type="button"
+                                        onclick="document.getElementById('reconnect').classList.toggle('hidden')"
+                                        class="text-sm text-gray-500 hover:text-gray-700 transition">
+                                        Connect a different store
+                                    </button>
+                                </div>
+                                <div id="reconnect" class="{{ $errors->has('shop_domain') ? '' : 'hidden' }} mt-4">
+                                    @include('guides.partials.shopify-before-connect', ['helpUrl' => '#trouble', 'helpOpens' => 'shopify-help'])
+                                    <div class="mt-4 flex flex-col sm:flex-row gap-2">
+                                        <input type="text" name="shop_domain" value="{{ old('shop_domain') }}" placeholder="your-store.myshopify.com"
+                                            aria-label="Shopify store URL"
+                                            class="flex-1 min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2"
+                                            style="--tw-ring-color: var(--yc-blue-strong);">
+                                        <button type="submit" class="yc-btn px-4 py-2 text-sm font-semibold">{{ $errors->has('shop_domain') ? 'Try again' : 'Reconnect' }}</button>
+                                    </div>
                                 </div>
                             </form>
                         @else
@@ -121,15 +129,24 @@
                         {{-- Right: form --}}
                         <div class="md:col-span-3 p-8 sm:p-10">
                             <h1 class="text-xl font-bold text-gray-900 mb-1">Enter your store address</h1>
-                            <p class="text-sm text-gray-500 mb-2" data-step-description>Your app shows the products, categories and prices from your Shopify store, and orders placed in the app arrive in your store.</p>
-                            <p class="text-sm text-gray-500 mb-6">You'll be redirected to Shopify to approve access.</p>
+                            <p class="text-sm text-gray-500 mb-5" data-step-description>Your app shows the products, categories and prices from your Shopify store, and orders placed in the app arrive in your store.</p>
 
-                            <form method="POST" action="{{ $connectUrl }}">
+                            {{-- Card 8.3: a Shopify return that didn't connect lands here; the button below reads "Try again". --}}
+                            @error('shop_domain')
+                                <div class="yc-connect-error mb-5" role="alert" data-connect-error>
+                                    <p class="yc-connect-error-title">Your store isn’t connected yet</p>
+                                    <p>{{ $message }}</p>
+                                </div>
+                            @enderror
+
+                            @include('guides.partials.shopify-before-connect', ['helpUrl' => '#trouble', 'helpOpens' => 'shopify-help'])
+
+                            <form method="POST" action="{{ $connectUrl }}" class="mt-6">
                                 @csrf
                                 <label for="shop_domain" class="block text-sm font-medium text-gray-700 mb-2">Shopify store URL</label>
                                 <div class="flex rounded-lg shadow-sm @error('shop_domain') ring-1 ring-red-400 @enderror">
                                     <input type="text" name="shop_domain" id="shop_domain"
-                                        value="{{ old('shop_domain') }}"
+                                        value="{{ old('shop_domain') ? \Illuminate\Support\Str::before(old('shop_domain'), '.myshopify.com') : '' }}"
                                         placeholder="your-store"
                                         autofocus
                                         class="flex-1 min-w-0 rounded-l-lg border border-gray-300 border-r-0 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:z-10"
@@ -138,14 +155,11 @@
                                         .myshopify.com
                                     </span>
                                 </div>
-                                @error('shop_domain')
-                                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                                @enderror
-                                <p class="mt-2 text-xs text-gray-400">You can also paste the full URL — we'll figure it out.</p>
+                                <p class="mt-2 text-xs text-gray-400">You can also paste the full URL. You'll approve access on Shopify, then come back here.</p>
 
                                 <button type="submit"
                                     class="yc-btn mt-6 inline-flex w-full items-center justify-center gap-2 py-3.5 px-6 transition font-semibold">
-                                    Connect with Shopify
+                                    {{ $errors->has('shop_domain') ? 'Try again' : 'Connect with Shopify' }}
                                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
                                 </button>
                             </form>
@@ -160,7 +174,8 @@
             </div>
 
             {{-- Card 5.5: the Shopify setup guide; once connected, the usual question is products not showing. --}}
-            <details class="yc-guide-help" id="shopify-help">
+            {{-- Card 8.3: opened by "Having trouble?", and after a connect that didn't finish. --}}
+            <details class="yc-guide-help" id="shopify-help" @if ($errors->has('shop_domain')) open @endif>
                 <summary>{{ $connected ? 'Products not showing in your app?' : 'Help connecting your store' }}</summary>
                 <div class="yc-guide">
                     @include('guides.shopify')

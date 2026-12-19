@@ -203,7 +203,7 @@ class OnboardingLinksTest extends TestCase
     public function test_staff_may_reconnect(): void
     {
         Http::fake([
-            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => 'read_products', 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
+            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => config('services.shopify.scopes'), 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
             '*/admin/api/*/graphql.json' => Http::response(['data' => ['storefrontAccessTokenCreate' => [
                 'storefrontAccessToken' => ['accessToken' => 'sft_new'],
                 'userErrors' => [],
@@ -287,7 +287,7 @@ class OnboardingLinksTest extends TestCase
     public function test_onboarding_end_to_end(): void
     {
         Http::fake([
-            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => 'read_products', 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
+            '*/admin/oauth/access_token' => Http::response(['access_token' => 'shpat_new', 'scope' => config('services.shopify.scopes'), 'expires_in' => 3600, 'refresh_token' => 'shprt_new']),
             '*/admin/api/*/graphql.json' => Http::response(['data' => ['storefrontAccessTokenCreate' => [
                 'storefrontAccessToken' => ['accessToken' => 'sft_new'],
                 'userErrors' => [],
