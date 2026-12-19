@@ -357,14 +357,14 @@ class ContentController extends Controller
                 ->values()
                 ->toArray();
 
-            // Build digital wallet mappings from enabled gateways
-            $digitalWallets = [];
+            // Every enabled gateway per digital wallet, in order; one is picked per shopper currency (card 9.1)
+            $walletProviders = [];
             foreach ($gateways as $gateway) {
                 if ($gateway->apple_pay_enabled) {
-                    $digitalWallets['apple_pay'] = $gateway->gateway_type;
+                    $walletProviders['apple_pay'][] = $gateway->gateway_type;
                 }
                 if ($gateway->google_pay_enabled) {
-                    $digitalWallets['google_pay'] = $gateway->gateway_type;
+                    $walletProviders['google_pay'][] = $gateway->gateway_type;
                 }
             }
 
@@ -408,7 +408,8 @@ class ContentController extends Controller
                 'currency_code' => $store?->currency ?? 'USD',
                 'country_code' => $store?->country ?? 'US',
                 'accepted_card_brands' => ! empty($cardBrands) ? $cardBrands : ($store?->cardBrands ?? []),
-                'supported_digital_wallets' => ! empty($digitalWallets) ? $digitalWallets : ($store?->digitalWallets ?? []),
+                'wallet_providers' => $walletProviders,
+                'store_digital_wallets' => $store?->digitalWallets ?? [],
                 'payment_methods' => $paymentMethods,
             ];
         });
@@ -422,24 +423,25 @@ class ContentController extends Controller
     /**
      * Card 9.1: only the providers that take the shopper's currency: their country's, once the client
      * has countries, else the store's. All of them when neither is known (the store is unreachable).
+     * Each digital wallet goes to the last enabled gateway offering it that takes the currency; the
+     * store's own wallets when no gateway offers any.
      */
-    private function forShopperCurrency(array $settings, Tenant $tenant, ?string $country): array
+    private function forShopperCurrency(array $cached, Tenant $tenant, ?string $country): array
     {
-        $currency = ClientCountries::currencyOf($tenant, $country) ?? $settings['store_currency'] ?? null;
-        unset($settings['store_currency']);
+        $currency = ClientCountries::currencyOf($tenant, $country) ?? $cached['store_currency'] ?? null;
+        $takes = fn (string $type): bool => $currency === null || (PaymentGatewayType::tryFrom($type)?->supportsCurrency($currency) ?? false);
 
-        if ($currency === null) {
-            return $settings;
-        }
-
-        $takes = fn (string $type): bool => PaymentGatewayType::tryFrom($type)?->supportsCurrency($currency) ?? false;
-        $wallets = $settings['supported_digital_wallets'];
+        $wallets = collect($cached['wallet_providers'] ?? [])
+            ->map(fn (array $types) => collect($types)->filter($takes)->last())
+            ->filter()
+            ->all();
 
         return [
-            ...$settings,
-            'currency_code' => $currency,
-            'supported_digital_wallets' => array_is_list($wallets) ? $wallets : array_filter($wallets, $takes),
-            'payment_methods' => collect($settings['payment_methods'])->filter(fn (array $method) => $takes($method['type']))->values()->all(),
+            'currency_code' => $currency ?? $cached['currency_code'],
+            'country_code' => $cached['country_code'],
+            'accepted_card_brands' => $cached['accepted_card_brands'],
+            'supported_digital_wallets' => ($cached['wallet_providers'] ?? []) !== [] ? $wallets : ($cached['store_digital_wallets'] ?? $cached['supported_digital_wallets'] ?? []),
+            'payment_methods' => collect($cached['payment_methods'])->filter(fn (array $method) => $takes($method['type']))->values()->all(),
         ];
     }
 

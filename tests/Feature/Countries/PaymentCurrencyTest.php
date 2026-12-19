@@ -198,4 +198,18 @@ class PaymentCurrencyTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(CheckoutSession::STATUS_PENDING, $session->fresh()->status);
     }
+
+    public function test_a_wallet_goes_to_a_provider_that_takes_the_currency(): void
+    {
+        app(StoreMarketsCheck::class)->check($this->tenant);
+        PaymentGateway::where('gateway_type', 'tap')->delete();
+        PaymentGateway::where('gateway_type', 'tabby')->update(['sort_order' => 2, 'apple_pay_enabled' => true]);
+        PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => 'stripe', 'is_enabled' => true, 'is_test_mode' => true, 'sort_order' => 1, 'apple_pay_enabled' => true, 'config' => ['publishable_key' => 'pk_stripe', 'secret_key' => 'sk_stripe']]);
+        $wallets = fn (string $country) => $this->getJson('/api/v1/payment-settings', ['X-App-Key' => $this->tenant->app_key, 'X-Country' => $country])
+            ->assertOk()->json('payment_settings.supported_digital_wallets');
+
+        // Tabby is last, but it doesn't take US dollars: Stripe serves Apple Pay there.
+        $this->assertSame(['apple_pay' => 'stripe'], $wallets('US'));
+        $this->assertSame(['apple_pay' => 'tabby'], $wallets('AE'));
+    }
 }
