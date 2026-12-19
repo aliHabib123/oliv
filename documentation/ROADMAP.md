@@ -628,9 +628,9 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] Tests: markets read and stored, country list and default served, unknown/unoffered country falls back, provider hidden per currency, contract fixtures
 
 **9.2 Languages the client allows `[Portal]` `[API]`** — app side M9.2
-- [ ] Supported app languages become English, Arabic, French, Spanish and Italian (config `yottocode.supported_languages`, staff-only list of what the app can show)
-- [ ] A client page "Languages" (Settings, owner/admin): the store's published languages that the app supports, each with an on/off switch, plus the default language; replaces staff-only editing on the Client form (staff keep it); turning a language off keeps its content but stops offering it; at least one language and the default always on
-- [ ] Every portal text field already keyed by language follows the allowed set (banners, welcome, landing pages, push, in-app, category names); the editor tabs and the phone preview's language switch show only allowed languages; RTL only for Arabic
+- [x] Supported app languages become English, Arabic, French, Spanish and Italian (config `yottocode.supported_languages`, staff-only list of what the app can show)
+- [x] A client page "Languages" (Settings, owner/admin): the store's published languages that the app supports, each with an on/off switch, plus the default language; replaces staff-only editing on the Client form (staff keep it); turning a language off keeps its content but stops offering it; at least one language and the default always on
+- [x] Every portal text field already keyed by language follows the allowed set (banners, welcome, landing pages, push, in-app, category names); the editor tabs and the phone preview's language switch show only allowed languages; RTL only for Arabic
 - [ ] `/v1/catalog/languages` serves only allowed languages; tests for allow/disallow, default, content kept when a language is turned off
 
 **9.3 Country targeting for content `[Portal]` `[API]`** — app side M9.3

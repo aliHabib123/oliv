@@ -121,7 +121,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 9.1 | API | in-progress | main | oliv + yottocode-app | Countries + currencies from the store's Shopify Markets; payment providers follow currency. |
 | M9.1 | Mobile | todo | main | yottocode-app | Needs 9.1. |
 | 9.2 | Portal | in-progress | main | oliv + yottocode-app | Languages page: allow per client; app supports en, ar, fr, es, it. |
-| M9.2 | Mobile | todo | main | yottocode-app | Needs 9.2. French, Spanish, Italian. |
+| M9.2 | Mobile | in-progress | main | yottocode-app | Needs 9.2. French, Spanish, Italian. |
 | 9.3 | Portal | todo | main | oliv + yottocode-app | Needs 9.1. Country targeting for sections, landing pages, welcome, in-app, push. |
 | M9.3 | Mobile | todo | main | yottocode-app | Needs 9.3. |
 | 9.4 | Portal | todo | main | oliv + yottocode-app | Needs 9.2. Editing language switch, missing-translation counts, copy from default, pictures per language. |
