@@ -677,11 +677,11 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] /subscriptions: plans side by side on the left, the sign-up panel on the right and sticky so it stays in view; stacks (plans, then sign-up) on phones; `?plan=` / `&billing=` preselection unchanged; test the preselection still works
 
 **10.2 App store accounts step `[Portal]` `[API]`** — Ali, 20 Dec ("a missing step on the dashboard: I have invited YottoCode")
-- [ ] New Setup step "App store accounts" (after Firebase): Apple Developer and Google Play Console, each with its own status; short guides (enroll, D-U-N-S for companies, organization account not personal, invite YottoCode with the role we need) linked like the Firebase guide; an "I've invited YottoCode" button per store (as `markFirebaseInvited`), stored with the date
-- [ ] Staff confirm "Invite accepted" per store on the Client form (or set back to "not received" with a reason); the step is Done only when both are accepted; staff get a notice when a client marks an invite sent; it counts towards readiness (SetupChecklist); tests
+- [x] New Setup step "App store accounts" (after Firebase): Apple Developer and Google Play Console, each with its own status; short guides (enroll, D-U-N-S for companies, organization account not personal, invite YottoCode with the role we need) linked like the Firebase guide; an "I've invited YottoCode" button per store (as `markFirebaseInvited`), stored with the date
+- [x] Staff confirm "Invite accepted" per store on the Client form (or set back to "not received" with a reason); the step is Done only when both are accepted; staff get a notice when a client marks an invite sent; it counts towards readiness (SetupChecklist); tests
 
 **10.3 "Submit my app" `[Portal]` `[API]`** — needs 10.2
-- [ ] A "Submit my app" button at the top of Setup and on the Overview: disabled with "N steps left: …" until every Setup step is done; the server checks again on click; a confirmation says what happens next. Replaces the automatic Setting up → Ready to publish move (PublishChecklist promote): the client submits instead
+- [x] A "Submit my app" button at the top of Setup and on the Overview: disabled with "N steps left: …" until every Setup step is done; the server checks again on click; a confirmation says what happens next. Replaces the automatic Setting up → Ready to publish move (PublishChecklist promote): the client submits instead
 - [ ] A `app_submissions` record (client, who, when, platforms) and status Submitted; staff get the admin bell notification + email; the client gets an email; a second submit while one is open is refused; pages whose changes need a new build (app name, icon, splash, Firebase, sign-in) say so once the app is submitted or live; tests
 
 **10.4 Submission tracking per platform `[Portal]` `[API]`** — needs 10.3; Ali, 20 Dec: client approves the test build
