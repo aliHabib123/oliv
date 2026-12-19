@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Concerns;
 
 use App\Filament\Schemas\HomeSectionBlocks;
+use App\Services\Countries\CountryTargeting;
 use App\Services\Home\GridSourceResolver;
 use App\Services\Home\LegacyBlockConverter;
 use App\Services\Home\SectionValidator;
@@ -12,7 +13,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * The section editor shared by the Home screen and landing pages: a Builder named `sections` in
- * the form's `data`, its items as {type, data: {id, visible, schedule, props}} (HomeSectionBlocks).
+ * the form's `data`, its items as {type, data: {id, visible, schedule, countries, props}} (HomeSectionBlocks).
  * Turns the builder into section envelopes, maps section errors back to the fields and makes
  * raw state ready for the phone preview. The page provides resolveTenant().
  */
@@ -53,6 +54,7 @@ trait EditsSections
                         'starts_at' => $section['schedule']['starts_at'] ?? null,
                         'ends_at' => $section['schedule']['ends_at'] ?? null,
                     ],
+                    'countries' => CountryTargeting::effective($this->resolveTenant(), $section['countries'] ?? null),
                     'props' => $props,
                 ],
             ];
@@ -94,6 +96,11 @@ trait EditsSections
             // No start and no end: always shown, so no schedule at all (as sections had before).
             if ($schedule['starts_at'] !== null || $schedule['ends_at'] !== null) {
                 $section['schedule'] = $schedule;
+            }
+
+            // Card 9.3: none picked is all countries, so no list at all.
+            if (is_array($data['countries'] ?? null) && $data['countries'] !== []) {
+                $section['countries'] = array_values($data['countries']);
             }
 
             $section['props'] = $this->withoutEmpty(is_array($data['props'] ?? null) ? $data['props'] : []);

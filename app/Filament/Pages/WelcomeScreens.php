@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Contracts\EditsOneLanguageAtATime;
 use App\Filament\Forms\Components\BenefitIconPicker;
+use App\Filament\Forms\Components\CountryPicker;
 use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
@@ -166,6 +167,7 @@ class WelcomeScreens extends Page implements EditsOneLanguageAtATime
         $this->form->fill([
             'enabled' => $this->preset === null ? true : ($document['enabled'] ?? false) === true,
             'screens' => WelcomeEditor::toEditor($document, $this->resolveTenant()),
+            'countries' => $document['countries'] ?? [],
         ]);
 
         $this->refreshPreview();
@@ -384,6 +386,8 @@ class WelcomeScreens extends Page implements EditsOneLanguageAtATime
         }
 
         $document = WelcomeEditor::toDocument((bool) ($state['enabled'] ?? false), $this->preset, $state['screens'] ?? []);
+        // Card 9.3: the countries the welcome screens are for (none: all).
+        $document['countries'] = is_array($state['countries'] ?? null) ? $state['countries'] : [];
 
         try {
             $this->publisher()->saveDraft($this->resolveTenant(), $document);
@@ -446,6 +450,7 @@ class WelcomeScreens extends Page implements EditsOneLanguageAtATime
             'enabled' => (bool) ($this->data['enabled'] ?? false),
             'preset' => $this->preset,
             'screens' => $screens,
+            'countries' => is_array($this->data['countries'] ?? null) ? array_values($this->data['countries']) : [],
         ];
 
         $this->dispatch(WelcomeScreensPreview::EVENT, welcome: $this->previewWelcome);
@@ -522,6 +527,10 @@ class WelcomeScreens extends Page implements EditsOneLanguageAtATime
                 ->label('Show welcome screens')
                 ->helperText('Shoppers see them once, the first time they open your app. When this is off, the app opens straight on your home screen.')
                 ->live(),
+
+            // Card 9.3: shoppers in other countries skip the welcome screens.
+            CountryPicker::make($this->resolveTenant())
+                ->hidden(fn (): bool => $this->preset === null),
 
             ...match ($this->preset) {
                 'single_hero' => [

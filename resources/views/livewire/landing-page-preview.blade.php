@@ -132,6 +132,11 @@
         </x-phone-frame>
     @endif
 
+    @if ($notShownIn)
+        {{-- Card 9.3: limited to other countries. --}}
+        <p class="yc-preview-country-note" data-yc-country-hidden>Not shown in {{ $notShownIn }}: shoppers there get “This page is no longer available.”</p>
+    @endif
+
     {{-- Card 8.5: the controls sit under the phone, so the phone starts at the top of its column. --}}
     <div class="yc-preview-toolbar">
         <span class="yc-preview-caption">{{ $followsEditor ? 'Preview of your draft' : 'Preview' }}</span>
@@ -139,6 +144,7 @@
         {{-- Card 9.4: in the editor the phone follows the "Editing:" switch. --}}
         @if ($followsEditor)
             @include('livewire.partials.preview-language-shown')
+            @include('livewire.partials.preview-country')
         @else
             @include('livewire.partials.preview-languages')
         @endif

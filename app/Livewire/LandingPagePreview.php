@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\PreviewsCountry;
 use App\Models\AppConfiguration;
 use App\Models\LandingPage;
 use App\Models\Tenant;
@@ -10,6 +11,7 @@ use App\Services\ClientLanguages;
 use App\Services\Commerce\Data\CommerceContext;
 use App\Services\Commerce\Data\Product;
 use App\Services\Commerce\Data\ProductSort;
+use App\Services\Countries\CountryTargeting;
 use App\Services\EditingLanguage;
 use App\Services\Home\CatalogLookup;
 use App\Services\Home\HomePreview;
@@ -39,6 +41,8 @@ use Livewire\Component;
  */
 class LandingPagePreview extends Component
 {
+    use PreviewsCountry;
+
     public const EVENT = 'landing-preview-updated';
 
     /** Product cards drawn under the chips (the first two rows of the app's grid). */
@@ -104,6 +108,11 @@ class LandingPagePreview extends Component
         $this->locale = $tenant ? HomePreview::locale($tenant, $locale) : $this->locale;
     }
 
+    protected function previewClient(): ?Tenant
+    {
+        return $this->tenant();
+    }
+
     /** The signed-in user's own client. */
     private function tenant(): ?Tenant
     {
@@ -119,6 +128,11 @@ class LandingPagePreview extends Component
         return view('livewire.landing-page-preview', [
             'preview' => $tenant ? $this->build($tenant) : null,
             'languages' => $tenant?->contentLanguages() ?? [],
+            'countries' => $this->followsEditor ? $this->previewCountries($tenant) : [],
+            // Card 9.3: the picked country's name when the page isn't for it (shoppers there get "no longer available").
+            'notShownIn' => $tenant && ($country = $this->previewCountry($tenant)) !== null && ! CountryTargeting::allows($tenant, $this->content[CountryTargeting::KEY] ?? null, $country)
+                ? collect($this->previewCountries($tenant))->firstWhere('code', $country)['label'] ?? $country
+                : null,
         ]);
     }
 
@@ -128,6 +142,7 @@ class LandingPagePreview extends Component
     private function build(Tenant $tenant): array
     {
         $sections = array_slice(HomeScreenPreview::limit(is_array($this->content['sections'] ?? null) ? $this->content['sections'] : []), 0, LandingPageValidator::MAX_WIDGETS);
+        $sections = $this->forPreviewCountry($tenant, $sections);
         $preview = app(HomePreview::class)->build($tenant, $sections, $this->locale);
         $locale = $preview['locale'];
         $t = fn (mixed $text): ?string => HomePreview::text($text, $locale, $tenant->defaultLanguage());

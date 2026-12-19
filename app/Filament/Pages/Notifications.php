@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Contracts\EditsOneLanguageAtATime;
+use App\Filament\Forms\Components\CountryPicker;
 use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
@@ -14,6 +15,7 @@ use App\Filament\Schemas\Components\EditorLayout;
 use App\Models\InAppMessage;
 use App\Models\Tenant;
 use App\Services\ClientLanguages;
+use App\Services\Countries\CountryTargeting;
 use App\Services\Home\HomePreview;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
@@ -132,6 +134,7 @@ class Notifications extends Page implements EditsOneLanguageAtATime, HasForms
             'link' => $message->link,
             'audience' => $message->audience,
             'audience_language' => $message->audience_language ?? $this->tenant->defaultLanguage(),
+            'countries' => $message->countries ?? [],
             'frequency' => $message->frequency,
             'active' => $message->active,
             // In UTC: the pickers show them in the client's time zone.
@@ -240,6 +243,9 @@ class Notifications extends Page implements EditsOneLanguageAtATime, HasForms
                             ->helperText('Shoppers using your app in this language. Write the message in it.')
                             ->visible(fn (Get $get): bool => $get('audience') === InAppMessage::AUDIENCE_LANGUAGE)
                             ->required(fn (Get $get): bool => $get('audience') === InAppMessage::AUDIENCE_LANGUAGE),
+
+                        // Card 9.3: shoppers in other countries don't get it.
+                        CountryPicker::make($this->tenant),
 
                         Forms\Components\ToggleButtons::make('frequency')
                             ->label('How often')
@@ -366,6 +372,12 @@ class Notifications extends Page implements EditsOneLanguageAtATime, HasForms
             throw ValidationException::withMessages(['data.ends_at' => 'The end must be after the start.']);
         }
 
+        $countries = CountryTargeting::normalize($data['countries'] ?? null);
+
+        if (($countryError = CountryTargeting::error($this->tenant, $countries)) !== null) {
+            throw ValidationException::withMessages(['data.countries' => $countryError]);
+        }
+
         $attributes = [
             'type' => $type,
             'image' => $image,
@@ -376,6 +388,7 @@ class Notifications extends Page implements EditsOneLanguageAtATime, HasForms
             'link' => $link,
             'audience' => $data['audience'],
             'audience_language' => $data['audience'] === InAppMessage::AUDIENCE_LANGUAGE ? $data['audience_language'] : null,
+            'countries' => $countries === [] ? null : $countries,
             'frequency' => $data['frequency'],
             'active' => (bool) ($data['active'] ?? false),
             'starts_at' => $startsAt,
@@ -484,9 +497,11 @@ class Notifications extends Page implements EditsOneLanguageAtATime, HasForms
                 'id' => $message->id,
                 'title' => LocalizedText::pick($message->title, $default) ?? '',
                 'type' => InAppMessage::TYPES[$message->type] ?? $message->type,
-                'audience' => $message->audience === InAppMessage::AUDIENCE_LANGUAGE
+                'audience' => ($message->audience === InAppMessage::AUDIENCE_LANGUAGE
                     ? 'By language: '.($this->languageOptions()[$message->audience_language] ?? $message->audience_language)
-                    : (InAppMessage::AUDIENCES[$message->audience] ?? $message->audience),
+                    : (InAppMessage::AUDIENCES[$message->audience] ?? $message->audience))
+                    // Card 9.3
+                    .(CountryTargeting::effective($this->tenant, $message->countries) === [] ? '' : ' in '.CountryPicker::summary($this->tenant, $message->countries)),
                 'state' => $state = $message->state($now),
                 'state_label' => match ($state) {
                     'showing' => 'Showing',

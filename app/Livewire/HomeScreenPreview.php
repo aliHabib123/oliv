@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Enums\HomeLayoutMode;
+use App\Livewire\Concerns\PreviewsCountry;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
 use App\Models\Theme;
@@ -19,7 +20,7 @@ use Livewire\Component;
 
 /**
  * Phone preview of a home tab's sections (v2), styled by the client's theme, with a
- * switch between the client's languages (none for a one-language client). On the Home screen page it follows the editor (draft) through
+ * country switch in the editor (card 9.3) and a switch between the client's languages (none for a one-language client). On the Home screen page it follows the editor (draft) through
  * the `home-preview-updated` event; elsewhere (preset and tab previews) it shows the
  * sections it was given.
  *
@@ -28,6 +29,8 @@ use Livewire\Component;
  */
 class HomeScreenPreview extends Component
 {
+    use PreviewsCountry;
+
     public const EVENT = 'home-preview-updated';
 
     /** Most sections drawn; a tab has far fewer. */
@@ -73,6 +76,11 @@ class HomeScreenPreview extends Component
         $this->followsEditor = $followsEditor;
         // Card 9.4: in an editor the phone shows the language being edited (the "Editing:" switch).
         $this->locale = ($tenant = $this->tenant()) ? ($this->followsEditor ? EditingLanguage::current($tenant) : $tenant->defaultLanguage()) : $this->locale;
+    }
+
+    protected function previewClient(): ?Tenant
+    {
+        return $this->tenant();
     }
 
     /** The signed-in user's own client. */
@@ -164,7 +172,8 @@ class HomeScreenPreview extends Component
         $timezone = $tenant?->timezoneName() ?? Tenant::DEFAULT_TIMEZONE;
         $at = self::previewMoment($this->previewAt, $timezone);
 
-        $preview = $tenant ? app(HomePreview::class)->build($tenant, $this->sections, $this->locale, $at) : null;
+        // Card 9.3: with a country picked, only the sections shoppers there get.
+        $preview = $tenant ? app(HomePreview::class)->build($tenant, $this->forPreviewCountry($tenant, $this->sections), $this->locale, $at) : null;
 
         return view('livewire.home-screen-preview', [
             'preview' => $preview,
@@ -172,6 +181,7 @@ class HomeScreenPreview extends Component
             // per top-level category) and tab bar around the sections, as on the Branding phone (8.6).
             'header' => $tenant && $preview && $this->followsEditor ? $this->header($tenant, $preview['locale']) : null,
             'languages' => $tenant?->contentLanguages() ?? [],
+            'countries' => $this->followsEditor ? $this->previewCountries($tenant) : [],
             'previewingLater' => $at !== null,
             'previewAtLabel' => $at !== null ? ClientTime::format($at, $timezone) : null,
             'timezoneLabel' => ClientTime::label($timezone, $at),

@@ -2,12 +2,15 @@
 
 namespace App\Filament\Schemas;
 
+use App\Filament\Forms\Components\CountryPicker;
 use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Forms\Components\SectionImageUpload;
 use App\Models\Tenant;
 use App\Models\Theme;
+use App\Services\Countries\ClientCountries;
+use App\Services\Countries\CountryTargeting;
 use App\Services\EditingLanguage;
 use App\Services\Home\CatalogLookup;
 use App\Services\Home\GridSourceResolver;
@@ -134,6 +137,8 @@ class HomeSectionBlocks
                         ->default(true)
                         ->dehydrateStateUsing(fn (mixed $state): bool => $state !== false),
                     $this->schedule(),
+                    // Card 9.3: the countries it shows in, under the schedule line.
+                    CountryPicker::make($this->tenant),
                     Group::make($fields)->statePath('props'),
                 ]);
         }
@@ -768,7 +773,7 @@ class HomeSectionBlocks
 
     /**
      * Card 8.8: a section's row in the list: its name, a one-line summary of what it shows, "Hidden" when it
-     * is hidden, and its schedule. Drawn in the builder item's header (icon, drag handle and the visibility
+     * is hidden, its schedule and (card 9.3) the flags of the countries it is limited to. Drawn in the builder item's header (icon, drag handle and the visibility
      * eye come from the builder; styles .yc-section-row* in the admin theme).
      *
      * @param  array<string, mixed>|null  $state
@@ -795,6 +800,13 @@ class HomeSectionBlocks
 
         if ($status !== null) {
             $html .= ' <span class="yc-schedule-badge" data-schedule="'.strtolower($status).'">'.$status.'</span>';
+        }
+
+        $countries = CountryTargeting::effective($this->tenant, $state['countries'] ?? null);
+
+        if ($countries !== []) {
+            $html .= ' <span class="yc-countries-badge" data-countries="'.e(implode(' ', $countries)).'" title="'.e(CountryPicker::summary($this->tenant, $countries)).'">'
+                .e(implode(' ', array_map(ClientCountries::flag(...), $countries))).'</span>';
         }
 
         return new HtmlString($html);

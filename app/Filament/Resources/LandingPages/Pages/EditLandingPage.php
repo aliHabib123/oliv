@@ -4,6 +4,7 @@ namespace App\Filament\Resources\LandingPages\Pages;
 
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Contracts\EditsOneLanguageAtATime;
+use App\Filament\Forms\Components\CountryPicker;
 use App\Filament\Forms\Components\LanguagePictures;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
@@ -175,6 +176,7 @@ class EditLandingPage extends Page implements EditsOneLanguageAtATime
             'handle' => $page->handle,
             'starts_at' => $content['starts_at'],
             'ends_at' => $content['ends_at'],
+            'countries' => $content['countries'],
             'banner' => [
                 'image' => $image === null ? null : array_diff_key($image, ['alt' => true]),
                 LanguagePictures::STATE => $banner[LanguagePictures::STATE] ?? null,
@@ -243,6 +245,8 @@ class EditLandingPage extends Page implements EditsOneLanguageAtATime
                         ->color('gray')
                         ->extraAttributes(['data-landing-dates-note' => ''])
                         ->columnSpanFull(),
+                    // Card 9.3: shoppers in other countries get "This page is no longer available".
+                    CountryPicker::make($tenant)->columnSpanFull(),
                 ])
                 ->columns(['default' => 1, 'sm' => 2]),
 
@@ -596,6 +600,7 @@ class EditLandingPage extends Page implements EditsOneLanguageAtATime
             'product_scope' => LandingPage::productScope($state['product_scope'] ?? null),
             'starts_at' => $state['starts_at'] ?? null,
             'ends_at' => $state['ends_at'] ?? null,
+            'countries' => is_array($state['countries'] ?? null) ? $state['countries'] : [],
         ];
     }
 
@@ -702,6 +707,7 @@ class EditLandingPage extends Page implements EditsOneLanguageAtATime
             ],
             'sections' => $this->toSections($this->previewState($this->data['sections'] ?? [])),
             'product_scope' => LandingPage::productScope($raw['product_scope'] ?? null),
+            'countries' => is_array($raw['countries'] ?? null) ? array_values($raw['countries']) : [],
         ];
 
         $this->dispatch(LandingPagePreview::EVENT, content: $this->previewContent);

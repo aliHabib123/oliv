@@ -2,7 +2,9 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\PreviewsCountry;
 use App\Models\Tenant;
+use App\Services\Countries\CountryTargeting;
 use App\Services\EditingLanguage;
 use App\Services\Home\HomePreview;
 use App\Services\Welcome\WelcomeEditor;
@@ -22,6 +24,8 @@ use Livewire\Component;
  */
 class WelcomeScreensPreview extends Component
 {
+    use PreviewsCountry;
+
     public const EVENT = 'welcome-preview-updated';
 
     /** Sent by the editor when the client works in a slide's fields (`slide` is its 0-based position). */
@@ -66,6 +70,11 @@ class WelcomeScreensPreview extends Component
         $this->welcome = $welcome;
         // Card 9.4: in an editor the phone shows the language being edited (the "Editing:" switch).
         $this->locale = ($tenant = $this->tenant()) ? EditingLanguage::current($tenant) : $this->locale;
+    }
+
+    protected function previewClient(): ?Tenant
+    {
+        return $this->tenant();
     }
 
     /** The signed-in user's own client. */
@@ -113,6 +122,11 @@ class WelcomeScreensPreview extends Component
         return view('livewire.welcome-screens-preview', [
             'preview' => $tenant ? app(WelcomePreview::class)->build($tenant, $this->welcome, $this->locale) : null,
             'languages' => $tenant?->contentLanguages() ?? [],
+            'countries' => $this->previewCountries($tenant),
+            // Card 9.3: the picked country's name when the welcome screens aren't for it (shoppers there skip them).
+            'notShownIn' => $tenant && ($country = $this->previewCountry($tenant)) !== null && ! CountryTargeting::allows($tenant, $this->welcome[CountryTargeting::KEY] ?? null, $country)
+                ? collect($this->previewCountries($tenant))->firstWhere('code', $country)['label'] ?? $country
+                : null,
         ]);
     }
 }

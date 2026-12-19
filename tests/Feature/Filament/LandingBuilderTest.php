@@ -324,6 +324,8 @@ class LandingBuilderTest extends TestCase
             return [$queries, substr_count($html, 'data-landing-product')];
         };
 
+        // Per-client caches (e.g. the client's countries, card 9.3) are filled by the first draw.
+        $count($small);
         [$smallQueries] = $count($small);
         [$bigQueries, $bigProducts] = $count($big);
 

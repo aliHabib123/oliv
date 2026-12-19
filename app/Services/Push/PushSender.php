@@ -48,7 +48,7 @@ class PushSender
             'tenant_id' => $tenant->id,
             'user_id' => $sender?->id,
             'target' => $target,
-            'target_options' => self::recordedOptions($target, $options) ?: null,
+            'target_options' => self::recordedOptions($tenant, $target, $options) ?: null,
             'title' => $title,
             'message' => $message,
             'translations' => self::translations($tenant, $target, $translations),
@@ -70,7 +70,7 @@ class PushSender
             'tenant_id' => $tenant->id,
             'user_id' => $sender?->id,
             'target' => $target,
-            'target_options' => self::recordedOptions($target, $options) ?: null,
+            'target_options' => self::recordedOptions($tenant, $target, $options) ?: null,
             'title' => $title,
             'message' => $message,
             'translations' => self::translations($tenant, $target, $translations),
@@ -302,13 +302,20 @@ class PushSender
         return $kept === [] ? null : $kept;
     }
 
-    private static function recordedOptions(string $target, array $options): array
+    /**
+     * Card 9.3: with the picked countries (checked against the client's), which "By country" needs.
+     */
+    private static function recordedOptions(Tenant $tenant, string $target, array $options): array
     {
-        return match ($target) {
+        $recorded = match ($target) {
             PushAudience::CUSTOMER => ['customer_id' => (string) $options['customer_id']],
             PushAudience::ORDERED_RECENTLY => ['days' => PushAudience::days($options)],
             PushAudience::LANGUAGE => ['language' => (string) $options['language']],
             default => [],
         };
+
+        $countries = $target === PushAudience::CUSTOMER ? [] : PushAudience::countries($tenant, $options, required: $target === PushAudience::COUNTRY);
+
+        return $countries === [] ? $recorded : $recorded + ['countries' => $countries];
     }
 }

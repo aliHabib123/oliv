@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Contracts\EditsOneLanguageAtATime;
+use App\Filament\Forms\Components\CountryPicker;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Navigation\NavigationGroups;
@@ -20,6 +21,7 @@ use App\Services\ClientLanguages;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Customer;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Countries\ClientCountries;
 use App\Services\Home\ThemeBranding;
 use App\Services\InAppMessages\InAppMessageFeed;
 use App\Services\Push\Firebase\FirebaseException;
@@ -331,19 +333,31 @@ class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
             'customer_id' => $data['customer_id'] ?? null,
             'language' => $data['language'] ?? $this->tenant?->defaultLanguage(),
             'days' => $data['days'] ?? 30,
+            'countries' => $data['countries'] ?? [],
             'when' => self::SEND_NOW,
         ]);
     }
 
     /**
-     * @return array{customer_id: ?string, days: mixed, language: ?string}
+     * Card 9.3: `countries` narrows every audience but one customer; "By country" needs at least one.
+     *
+     * @return array{customer_id: ?string, days: mixed, language: ?string, countries: list<string>}
      */
     private function audienceOptions(array $data): array
     {
+        $target = $data['target'] ?? PushAudience::ALL_DEVICES;
+
+        try {
+            $countries = $target === PushAudience::CUSTOMER ? [] : PushAudience::countries($this->tenant, ['countries' => $data['countries'] ?? []], required: $target === PushAudience::COUNTRY);
+        } catch (\InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['data.countries' => $e->getMessage()]);
+        }
+
         return [
             'customer_id' => $data['customer_id'] ?? null,
             'days' => $data['days'] ?? null,
             'language' => $data['language'] ?? null,
+            'countries' => $countries,
         ];
     }
 
@@ -447,9 +461,13 @@ class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
                             ->required(fn (Get $get): bool => $get('target') === PushAudience::ORDERED_RECENTLY)
                             ->live(debounce: 500),
 
+                        // Card 9.3: "By country", or any other audience narrowed to some countries.
+                        CountryPicker::make($this->tenant, fn (Get $get): bool => $get('target') === PushAudience::COUNTRY)
+                            ->hidden(fn (Get $get): bool => $get('target') === PushAudience::CUSTOMER),
+
                         Forms\Components\Placeholder::make('audience')
                             ->hiddenLabel()
-                            ->content(fn (Get $get): string => $this->audienceSummary($get('target'), $get('customer_id'), $get('days'), $get('language')))
+                            ->content(fn (Get $get): string => $this->audienceSummary($get('target'), $get('customer_id'), $get('days'), $get('language'), $get('countries')))
                             ->extraAttributes(['class' => 'yc-push-audience', 'aria-live' => 'polite']),
                     ]),
 
@@ -562,6 +580,11 @@ class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
             unset($options[PushAudience::LANGUAGE]);
         }
 
+        // Card 9.3: one country: "By country" would be the same as Everyone.
+        if (! $this->tenant || count(ClientCountries::of($this->tenant)) < 2) {
+            unset($options[PushAudience::COUNTRY]);
+        }
+
         return $options;
     }
 
@@ -623,7 +646,7 @@ class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
     }
 
     /** The estimated reach, counted now; phones can join or leave before the push goes out. */
-    private function audienceSummary(?string $target, ?string $customerId, mixed $days, ?string $language): string
+    private function audienceSummary(?string $target, ?string $customerId, mixed $days, ?string $language, mixed $countries = []): string
     {
         if (! $this->tenant) {
             return '0 devices';
@@ -636,12 +659,13 @@ class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
         }
 
         try {
-            $audience = app(PushAudience::class)->count($this->tenant, $target, ['customer_id' => $customerId, 'days' => $days, 'language' => $language]);
+            $countries = $target === PushAudience::CUSTOMER ? [] : PushAudience::countries($this->tenant, ['countries' => is_array($countries) ? $countries : []], required: $target === PushAudience::COUNTRY);
+            $audience = app(PushAudience::class)->count($this->tenant, $target, ['customer_id' => $customerId, 'days' => $days, 'language' => $language, 'countries' => $countries]);
         } catch (\InvalidArgumentException $e) {
             return $e->getMessage();
         }
 
-        if (in_array($target, [PushAudience::ALL_DEVICES, PushAudience::LANGUAGE], true)) {
+        if (in_array($target, [PushAudience::ALL_DEVICES, PushAudience::LANGUAGE, PushAudience::COUNTRY], true)) {
             return 'About '.self::devices($audience['devices']).' will get this notification';
         }
 
@@ -650,6 +674,14 @@ class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
         }
 
         return 'About '.$audience['customers'].' '.Str::plural('shopper', $audience['customers']).' on '.self::devices($audience['devices']).' will get this notification';
+    }
+
+    /** Card 9.3: the countries a push went to, with their flags (a country turned off since, by its code). */
+    private static function countryNames(Tenant $tenant, mixed $codes): string
+    {
+        $options = CountryPicker::options($tenant);
+
+        return implode(', ', array_map(fn ($code) => $options[$code] ?? (string) $code, is_array($codes) ? $codes : []));
     }
 
     private static function devices(int $count): string
@@ -819,8 +851,9 @@ class SendNotification extends Page implements EditsOneLanguageAtATime, HasForms
                 'audience' => match ($send->target) {
                     PushAudience::LANGUAGE => 'By language: '.($languages[$send->target_options['language'] ?? ''] ?? ($send->target_options['language'] ?? '')),
                     PushAudience::ORDERED_RECENTLY => 'Ordered in the last '.($send->target_options['days'] ?? '?').' days',
+                    PushAudience::COUNTRY => 'By country: '.self::countryNames($this->tenant, $send->target_options['countries'] ?? []),
                     default => PushAudience::TARGETS[$send->target] ?? $send->target,
-                },
+                }.($send->target !== PushAudience::COUNTRY && ($send->target_options['countries'] ?? []) !== [] ? ' in '.self::countryNames($this->tenant, $send->target_options['countries']) : ''),
                 'when' => ClientTime::format($send->status === PushSend::STATUS_SCHEDULED || $send->status === PushSend::STATUS_CANCELLED
                     ? $send->scheduled_at
                     : ($send->sent_at ?? $send->created_at), $tz),

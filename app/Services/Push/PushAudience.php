@@ -41,6 +41,7 @@ class PushAudience
         self::SIGNED_IN => 'Shoppers signed in',
         self::CUSTOMER => 'One customer',
         self::LANGUAGE => 'By language',
+        self::COUNTRY => 'By country',
         self::ORDERED_RECENTLY => 'Ordered recently',
         self::ABANDONED_CART => 'Left items in their cart',
     ];
@@ -51,6 +52,7 @@ class PushAudience
         self::SIGNED_IN => 'Shoppers signed in to their account in your app.',
         self::CUSTOMER => 'One shopper, on every phone they are signed in on.',
         self::LANGUAGE => 'Phones using your app in one language.',
+        self::COUNTRY => 'Phones using your app in some of your countries.',
         self::ORDERED_RECENTLY => 'Signed-in shoppers who ordered in the app recently.',
         self::ABANDONED_CART => 'Signed-in shoppers who left items in their cart for a day or more.',
     ];

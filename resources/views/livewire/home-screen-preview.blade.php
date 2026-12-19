@@ -50,6 +50,7 @@
         {{-- Card 9.4: in the editor the phone follows the "Editing:" switch. --}}
         @if ($followsEditor)
             @include('livewire.partials.preview-language-shown')
+            @include('livewire.partials.preview-country')
         @else
             @include('livewire.partials.preview-languages')
         @endif
