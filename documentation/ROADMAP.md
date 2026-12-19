@@ -617,6 +617,41 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 
 ---
 
+## Week 9 (Ali, 19 Dec: countries and currencies from the store, French/Spanish/Italian, country targeting)
+
+### Phase 9 · Countries, currencies and languages `[Portal & API]`
+
+**9.1 Countries and currencies from the store `[API]` `[Portal]`** — app side M9.1
+- [ ] Read the store's Shopify Markets through the commerce layer (Storefront `localization { availableCountries { isoCode name currency { isoCode symbol } } }`), cached and refreshed on connect and nightly like the sign-in check; stored per client with the store's default country
+- [ ] `GET /v1/catalog/countries` (contract): code, name in the shopper's language, currency code + symbol, flag, default; the client picks which of the store's countries the app offers and the default on a portal page (Store details > Countries); a country outside the store's markets is refused by `X-Country` resolution (falls back to the default, as unknown countries do today)
+- [ ] Payment methods follow the currency: each PSP's supported currencies live in `PaymentGatewayType` (single source); `/v1/checkout` payment options and the app config only offer a provider for the chosen country's currency; a session created in an unsupported currency is refused with a clear error
+- [ ] Tests: markets read and stored, country list and default served, unknown/unoffered country falls back, provider hidden per currency, contract fixtures
+
+**9.2 Languages the client allows `[Portal]` `[API]`** — app side M9.2
+- [ ] Supported app languages become English, Arabic, French, Spanish and Italian (config `yottocode.supported_languages`, staff-only list of what the app can show)
+- [ ] A client page "Languages" (Settings, owner/admin): the store's published languages that the app supports, each with an on/off switch, plus the default language; replaces staff-only editing on the Client form (staff keep it); turning a language off keeps its content but stops offering it; at least one language and the default always on
+- [ ] Every portal text field already keyed by language follows the allowed set (banners, welcome, landing pages, push, in-app, category names); the editor tabs and the phone preview's language switch show only allowed languages; RTL only for Arabic
+- [ ] `/v1/catalog/languages` serves only allowed languages; tests for allow/disallow, default, content kept when a language is turned off
+
+**9.3 Country targeting for content `[Portal]` `[API]`** — app side M9.3
+- [ ] Home sections, landing pages, welcome screens, in-app messages and push can be limited to some countries ("All countries" by default) with a compact country picker from 9.1's list; stored per item, validated against the client's offered countries
+- [ ] Served content follows `X-Country`: `/v1/home` drops sections not for the shopper's country, landing pages and in-app messages likewise; push "By country" audience uses the device's country (device registration gains optional `country`, contract)
+- [ ] Phone previews get a country switch next to the language switch so the client sees each country's Home
+- [ ] Tests: targeting stored, served per country, push audience counts per country, default all countries; contract fixtures
+
+### Phase M9 · App follows `[Mobile]`
+
+**M9.1 Countries from the store** — needs 9.1
+- [ ] The app's country list comes from `/v1/catalog/countries` (no hard-coded countries); the country picker shows the store's countries with currency; switching keeps today's behaviour (bag cleared with the existing confirm); prices and currency formatting follow the served currency; payment methods follow what the server offers; goldens for the picker
+
+**M9.2 French, Spanish and Italian** — needs 9.2
+- [ ] App strings translated to French, Spanish and Italian (all of app_localizations), locale formatting (dates, numbers, currency) per language; the language picker shows only the client's allowed languages from `/v1/catalog/languages`; device registration sends the language (as M8.6); goldens for key screens in fr/es/it
+
+**M9.3 Country targeting** — needs 9.3
+- [ ] Device registration sends the shopper's country and re-registers on country change; content refreshes on country change (Home, landing pages, in-app messages); tests
+
+---
+
 ## Backlog (after week 3)
 
 | Card | Track | Contents |
