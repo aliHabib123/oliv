@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/payments/v1/stripe_payment_intent.schema.json",
+  "title": "POST /v1/payments/stripe/initialize 200 answer",
+  "description": "The session's Stripe PaymentIntent (card 10.7), created by the server with the client's Stripe secret key (the app never sees it); the amount and currency come from the session. Present Stripe's payment sheet with client_secret, publishable_key and merchant_display_name; it offers cards and, when listed in `wallets`, Apple Pay and Google Pay (merchant country: country_code of GET /v1/payment-settings). When the sheet completes, call POST /v1/checkout/confirm, which verifies with Stripe (the sheet's result itself proves nothing). On cancel or a decline the PaymentIntent stays payable: show the sheet again with the same answer. A repeat call for the session answers the same PaymentIntent (same transaction_id, payment_intent_id and client_secret) while its payment is open; it never creates a second one. Never log or store client_secret.",
+  "type": "object",
+  "required": ["ok", "transaction_id", "psp_type", "payment_intent_id", "client_secret", "publishable_key", "is_test_mode", "amount", "currency", "merchant_display_name", "wallets"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "transaction_id": { "type": "integer", "minimum": 1, "description": "The pending payment on the session." },
+    "psp_type": { "const": "stripe" },
+    "payment_intent_id": { "type": "string", "pattern": "^pi_", "description": "Stripe's PaymentIntent id. For support and logs only." },
+    "client_secret": { "type": "string", "pattern": "^pi_.+_secret_", "description": "For the payment sheet only." },
+    "publishable_key": { "type": "string", "pattern": "^pk_(test|live)_" },
+    "is_test_mode": { "type": "boolean", "description": "True with test keys: Google Pay runs in its TEST environment." },
+    "amount": { "type": "string", "pattern": "^\\d+(\\.\\d+)?$", "description": "The session total with the currency's ISO 4217 decimals, for display." },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "merchant_display_name": { "type": "string", "minLength": 1, "description": "The client's name, shown in the sheet." },
+    "wallets": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Wallets the client offers through Stripe; empty when none. Both run inside the payment sheet.",
+      "properties": {
+        "apple_pay": {
+          "type": "object",
+          "required": ["merchant_id"],
+          "additionalProperties": false,
+          "properties": { "merchant_id": { "type": "string", "minLength": 1, "description": "The Apple merchant id the app is built with." } }
+        },
+        "google_pay": {
+          "type": "object",
+          "required": ["environment"],
+          "additionalProperties": false,
+          "properties": { "environment": { "enum": ["TEST", "PRODUCTION"] } }
+        }
+      }
+    }
+  }
+}

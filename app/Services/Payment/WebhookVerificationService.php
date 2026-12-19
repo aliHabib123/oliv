@@ -73,4 +73,39 @@ class WebhookVerificationService
 
         return hash_equals(hash_hmac('sha256', $hashString, $secretKey), $signature);
     }
+
+    /**
+     * Verify a Stripe webhook: the Stripe-Signature header holds the time (t=) and one or more
+     * HMAC-SHA256 signatures (v1=) of "<t>.<raw body>", keyed with the endpoint's signing secret
+     * (whsec_). Older than $toleranceSeconds is refused, so a captured event can't be replayed.
+     */
+    public function verifyStripeSignature(Request $request, string $signingSecret, int $toleranceSeconds = 300): bool
+    {
+        $timestamp = null;
+        $signatures = [];
+
+        foreach (explode(',', (string) $request->header('Stripe-Signature', '')) as $part) {
+            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
+
+            if ($key === 't' && ctype_digit($value)) {
+                $timestamp = (int) $value;
+            } elseif ($key === 'v1' && $value !== '') {
+                $signatures[] = $value;
+            }
+        }
+
+        if ($signingSecret === '' || $timestamp === null || $signatures === [] || abs(time() - $timestamp) > $toleranceSeconds) {
+            return false;
+        }
+
+        $expected = hash_hmac('sha256', $timestamp.'.'.$request->getContent(), $signingSecret);
+
+        foreach ($signatures as $signature) {
+            if (hash_equals($expected, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

@@ -1431,17 +1431,18 @@
                                         "format": "uuid"
                                     },
                                     "psp_type": {
-                                        "description": "Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409.",
+                                        "description": "Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409. stripe likewise takes only the PaymentIntent POST /v1/payments/stripe/initialize created, and verifies it with Stripe again while it is pending (confirm does too).",
                                         "type": "string",
                                         "enum": [
                                             "tap",
                                             "aps",
                                             "tabby",
-                                            "tamara"
+                                            "tamara",
+                                            "stripe"
                                         ]
                                     },
                                     "psp_transaction_id": {
-                                        "description": "Transaction ID from PSP (charge_id for Tap, fort_id for APS)",
+                                        "description": "Transaction ID from PSP (charge_id for Tap, fort_id for APS, PaymentIntent id for Stripe)",
                                         "type": "string"
                                     }
                                 },
@@ -3705,6 +3706,129 @@
                         "AppKey": []
                     }
                 ]
+            }
+        },
+        "/v1/payments/stripe/initialize": {
+            "post": {
+                "tags": [
+                    "Payment"
+                ],
+                "summary": "Create the Stripe PaymentIntent for a checkout session",
+                "description": "The server creates the PaymentIntent with the client's Stripe secret key (never sent to the app): the amount (in Stripe's minor units) and currency come from the session, one PaymentIntent per session. Records a pending payment and answers the client_secret and publishable_key for Stripe's payment sheet, which also offers Apple Pay and Google Pay when \"wallets\" lists them. When the sheet completes, call /v1/checkout/confirm, which verifies with Stripe (status, amount and currency). Calling again for the session answers the same PaymentIntent. Contract: contracts/payments/v1 (stripe_payment_intent, error).",
+                "operationId": "1a17746e41faf692fa41b1556416fb04",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "session_id"
+                                ],
+                                "properties": {
+                                    "session_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The Stripe PaymentIntent of the session",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "transaction_id": {
+                                            "type": "integer"
+                                        },
+                                        "psp_type": {
+                                            "type": "string",
+                                            "example": "stripe"
+                                        },
+                                        "payment_intent_id": {
+                                            "type": "string",
+                                            "example": "pi_3QX..."
+                                        },
+                                        "client_secret": {
+                                            "description": "For the payment sheet only; never log or store it.",
+                                            "type": "string"
+                                        },
+                                        "publishable_key": {
+                                            "type": "string",
+                                            "example": "pk_test_..."
+                                        },
+                                        "is_test_mode": {
+                                            "type": "boolean"
+                                        },
+                                        "amount": {
+                                            "description": "The session total, with the currency's decimals",
+                                            "type": "string",
+                                            "example": "120.00"
+                                        },
+                                        "currency": {
+                                            "type": "string",
+                                            "example": "AED"
+                                        },
+                                        "merchant_display_name": {
+                                            "type": "string"
+                                        },
+                                        "wallets": {
+                                            "description": "apple_pay {merchant_id} and google_pay {environment: TEST|PRODUCTION} when the client offers them through Stripe; the payment sheet's merchant country is payment-settings country_code.",
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Error \"session_not_found\", or \"client_not_found\" (bad X-App-Key)"
+                    },
+                    "409": {
+                        "description": "Error \"session_not_payable\" (current_status: expired, failed, or already paid: authorized, captured, order_created, then call confirm), or \"payment_in_progress\": another call for this session is creating the PaymentIntent (retry_after), or another method's payment is on the session."
+                    },
+                    "422": {
+                        "description": "Error \"validation_failed\" (errors per field), \"psp_not_configured\": the client has no Stripe set up; hide Stripe, or \"provider_not_available_in_country\" with country (card 9.5): the client does not show Stripe in the session's country; hide Stripe."
+                    },
+                    "502": {
+                        "description": "Error \"psp_error\": Stripe refused to create the PaymentIntent (the client's Stripe setup, or an amount Stripe can't take). Nothing was charged."
+                    },
+                    "503": {
+                        "description": "Error \"psp_unavailable\": Stripe could not be reached. Retry after retry_after seconds (also in Retry-After)."
+                    }
+                },
+                "security": [
+                    {
+                        "AppKey": []
+                    }
+                ]
+            }
+        },
+        "/webhooks/stripe": {
+            "post": {
+                "tags": [
+                    "Webhooks"
+                ],
+                "summary": "Stripe payment webhook",
+                "description": "Set up by the client in its Stripe Dashboard for payment_intent.succeeded, payment_intent.payment_failed and payment_intent.canceled, with the signing secret saved on its Stripe gateway. The client is the PaymentIntent's metadata tenant_id; the Stripe-Signature is checked with that client's signing secret. succeeded settles the payment as paid (amount and currency checked against the session; confirm or checkout:expire-sessions then places the order); payment_failed is kept as the last decline (the shopper may still pay in the sheet); canceled fails the payment.",
+                "operationId": "1581a7a77fb028a749f07607d1b8ea2e",
+                "responses": {
+                    "200": {
+                        "description": "Webhook processed, or an event that is not for a YottoCode checkout (ignored)"
+                    },
+                    "401": {
+                        "description": "Missing or invalid signature, or no signing secret configured for the client"
+                    }
+                }
             }
         },
         "/v1/payments/tabby/initialize": {

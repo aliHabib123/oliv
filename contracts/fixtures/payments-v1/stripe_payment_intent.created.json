@@ -1,0 +1,16 @@
+{
+    "ok": true,
+    "transaction_id": 57,
+    "psp_type": "stripe",
+    "payment_intent_id": "pi_3QXa1b2C3d4E5f6G",
+    "client_secret": "pi_3QXa1b2C3d4E5f6G_secret_h7I8j9K0l1M2n3O4",
+    "publishable_key": "pk_test_51Mx2yZ",
+    "is_test_mode": true,
+    "amount": "313.50",
+    "currency": "AED",
+    "merchant_display_name": "Maison Nour",
+    "wallets": {
+        "apple_pay": { "merchant_id": "merchant.com.maisonnour" },
+        "google_pay": { "environment": "TEST" }
+    }
+}

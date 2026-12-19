@@ -4,6 +4,23 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `CatalogCountriesV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-20 — Stripe for shoppers: stripe_payment_intent (card 10.7)
+
+Additive, payments stays v1. App side: M10.1 (sync first).
+
+- New `POST /v1/payments/stripe/initialize` (`payments/v1/requests/stripe_payment_intent`): `{session_id}` only. The
+  server creates one PaymentIntent per session with the client's own Stripe secret key (amount and currency from the
+  session) and answers `payments/v1/stripe_payment_intent`: `transaction_id`, `psp_type` "stripe", `payment_intent_id`,
+  `client_secret`, `publishable_key`, `is_test_mode`, `amount`, `currency`, `merchant_display_name` and `wallets`
+  (`apple_pay {merchant_id}`, `google_pay {environment}` when the client offers them through Stripe; both run inside
+  Stripe's payment sheet, not through `/v1/checkout/wallet-pay`). A repeat call answers the same PaymentIntent.
+- When the sheet completes, call `POST /v1/checkout/confirm` as for other providers; it verifies with Stripe (status,
+  amount, currency). A decline keeps the PaymentIntent payable: show the sheet again with the same answer.
+- `payments/v1/error`: the same codes for stripe/initialize; `psp_error` also covers an amount Stripe can't take
+  (three-decimal currencies only in whole tens of fils).
+- Fixtures: `payments-v1/stripe_payment_intent.created.json`, `payments-v1/stripe_payment_intent.no-wallets.json`,
+  `payments-v1/requests/stripe_payment_intent.json`.
+
 ## 2026-12-19 — payment providers per country: provider_not_available_in_country (card 9.5)
 
 Additive, checkout and payments stay v1. App side: M9.5 (sync first).

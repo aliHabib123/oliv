@@ -171,8 +171,8 @@ class CheckoutSessionController extends Controller
             required: ['session_id', 'psp_type', 'psp_transaction_id'],
             properties: [
                 new OA\Property(property: 'session_id', type: 'string', format: 'uuid', description: 'The checkout session ID'),
-                new OA\Property(property: 'psp_type', type: 'string', enum: ['tap', 'aps', 'tabby', 'tamara'], description: 'Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409.'),
-                new OA\Property(property: 'psp_transaction_id', type: 'string', description: 'Transaction ID from PSP (charge_id for Tap, fort_id for APS)'),
+                new OA\Property(property: 'psp_type', type: 'string', enum: ['tap', 'aps', 'tabby', 'tamara', 'stripe'], description: 'Payment service provider. tamara only repeats the order POST /v1/payments/tamara/initialize created (answers it); any other Tamara order id is a 409. stripe likewise takes only the PaymentIntent POST /v1/payments/stripe/initialize created, and verifies it with Stripe again while it is pending (confirm does too).'),
+                new OA\Property(property: 'psp_transaction_id', type: 'string', description: 'Transaction ID from PSP (charge_id for Tap, fort_id for APS, PaymentIntent id for Stripe)'),
             ]
         )
     )]
@@ -189,7 +189,7 @@ class CheckoutSessionController extends Controller
 
         $validated = $request->validate([
             'session_id' => 'required|string',
-            'psp_type' => 'required|string|in:tap,aps,tabby,tamara',
+            'psp_type' => 'required|string|in:tap,aps,tabby,tamara,stripe',
             'psp_transaction_id' => 'required|string',
         ]);
 
@@ -233,6 +233,11 @@ class CheckoutSessionController extends Controller
             ->where('psp_transaction_id', $validated['psp_transaction_id'])
             ->first();
 
+        // Card 10.7: a Stripe PaymentIntent is created by stripe/initialize, so it is recorded already: verified here while open.
+        if ($existingTransaction && $existingTransaction->psp_type === 'stripe' && ! $existingTransaction->isTerminal()) {
+            return $this->verifyRecorded($session, $existingTransaction, $validated);
+        }
+
         if ($existingTransaction) {
             Log::info('record-payment: idempotent hit, transaction already exists', [
                 'session_uuid' => $session->session_uuid,
@@ -253,6 +258,14 @@ class CheckoutSessionController extends Controller
             return response()->json([
                 'ok' => false,
                 'error' => 'Tamara payments start with POST /v1/payments/tamara/initialize',
+            ], 409);
+        }
+
+        // Card 10.7: likewise Stripe PaymentIntents (stripe/initialize).
+        if ($validated['psp_type'] === 'stripe') {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Stripe payments start with POST /v1/payments/stripe/initialize',
             ], 409);
         }
 
@@ -298,7 +311,14 @@ class CheckoutSessionController extends Controller
         $session->update(['psp_type' => $validated['psp_type']]);
         $session->refresh();
 
-        // Verify payment status with PSP immediately
+        return $this->verifyRecorded($session, $transaction, $validated);
+    }
+
+    /**
+     * Verify a recorded payment with its PSP straight away; confirm verifies again when this can't.
+     */
+    private function verifyRecorded(CheckoutSession $session, PaymentTransaction $transaction, array $validated): JsonResponse
+    {
         try {
             $paid = $this->verifier->verify($session, $transaction);
             $pspStatus = $paid->status;

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/payments/v1/requests/stripe_payment_intent.schema.json",
+  "title": "POST /v1/payments/stripe/initialize request",
+  "description": "No amount, currency or Stripe keys: the server takes them from the session and the client's settings.",
+  "type": "object",
+  "required": ["session_id"],
+  "additionalProperties": false,
+  "properties": {
+    "session_id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "session_id from POST /v1/checkout/session." }
+  }
+}

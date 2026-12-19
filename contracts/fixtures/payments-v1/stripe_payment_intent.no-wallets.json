@@ -1,0 +1,13 @@
+{
+    "ok": true,
+    "transaction_id": 58,
+    "psp_type": "stripe",
+    "payment_intent_id": "pi_3QXb7c8D9e0F1g2H",
+    "client_secret": "pi_3QXb7c8D9e0F1g2H_secret_p5Q6r7S8t9U0v1W2",
+    "publishable_key": "pk_live_51Mx2yZ",
+    "is_test_mode": false,
+    "amount": "10.250",
+    "currency": "KWD",
+    "merchant_display_name": "Maison Nour",
+    "wallets": {}
+}

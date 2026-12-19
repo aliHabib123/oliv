@@ -202,6 +202,7 @@ payment_initiated → expired (terminal)
 | **APS (PayFort)** | Cards | ✅ SDK with tokenization |
 | **Tabby** | BNPL | WebView redirect |
 | **Tamara** | BNPL | WebView redirect; the server creates the checkout (below) |
+| **Stripe** | Cards, Apple Pay, Google Pay | Stripe payment sheet; the server creates the PaymentIntent (below) |
 
 ### Tamara (card 3.11)
 
@@ -211,6 +212,21 @@ notification URLs), calls Tamara with the client's server-side token, records a 
 `{transaction_id, order_id, checkout_url}`. A repeat call answers the same open checkout. The app opens `checkout_url`,
 and on a `checkout.return_urls.tamara` page calls confirm (step 4). `record-payment` refuses a Tamara order the server did
 not create. Contract: `contracts/payments/v1`.
+
+### Stripe (card 10.7)
+
+The client's own Stripe account (not the platform's billing account). After step 1 the app calls
+`POST /v1/payments/stripe/initialize {session_id}`: the server creates one PaymentIntent per session with the client's
+secret key (amount in Stripe's minor units from the session, `Idempotency-Key` per session, metadata `tenant_id`,
+`session_id`, `platform`), records a pending payment and answers `client_secret`, `publishable_key` and the wallets
+(Apple Pay, Google Pay) for Stripe's payment sheet. A repeat call answers the same PaymentIntent. When the sheet
+completes the app calls confirm (step 4), which verifies with Stripe: `succeeded` is captured, `requires_capture`
+authorized, `canceled` failed, anything else pending (a declined attempt stays payable in the sheet). `record-payment`
+takes only the PaymentIntent the server created. `POST /api/webhooks/stripe` (outside the tenant middleware; the client
+from the PaymentIntent's metadata, `Stripe-Signature` checked with that client's webhook signing secret, 5 minute
+tolerance) settles `payment_intent.succeeded` (amount checked), keeps `payment_intent.payment_failed` as the last decline
+and fails on `payment_intent.canceled`. Once the session has expired, the reconciler (or a late confirm) cancels a
+PaymentIntent that is still unpaid, so it can no longer be paid without an order. Contract: `contracts/payments/v1`.
 
 ---
 

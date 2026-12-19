@@ -69,6 +69,12 @@ Run each provider's portal **Test connection** and **Test payment** first (Payme
 - [ ] Test connection on a real sandbox gateway; Test payment hosted-page fields and return [4.2, 5.2]
 - [ ] KWD card charge (×1000 minor units) end to end [M3.6]
 
+### Stripe (shoppers, the client's own account)
+- [ ] Stripe Dashboard: webhook endpoint `{APP_URL}/api/webhooks/stripe` with `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`; its signing secret (`whsec_`) saved on the client's Stripe provider [10.7]
+- [ ] A real test-mode payment through the payment sheet: confirm places the order; the webhook settles one the app never confirmed [10.7]
+- [ ] Apple Pay certificate created in the client's Stripe Dashboard for the Apple merchant id; Google Pay in the sheet [10.7, M10.1]
+- [ ] KWD/BHD/OMR totals not in whole tens of fils are refused by Stripe (psp_error): decide whether the app should hide Stripe for them [10.7]
+
 ### Apple Pay / Google Pay
 - [ ] Wallet charges in sandbox through Tap (Apple + Google Pay) and APS (Apple Pay) [3.9]
 - [ ] Apple Pay merchant id per client: from Tap, or created by us (see open decisions); APS: payment processing certificate via the `.csr` flow in `APPLE_PAY_SETUP.md` [3.9, 5.5]

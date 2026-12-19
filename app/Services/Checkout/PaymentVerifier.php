@@ -8,6 +8,7 @@ use App\Models\CheckoutSession;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\AmazonPaymentService;
 use App\Services\Payment\PspPaymentStatus;
+use App\Services\Payment\StripeService;
 use App\Services\Payment\TabbyService;
 use App\Services\Payment\TamaraService;
 use App\Services\Payment\TapService;
@@ -38,6 +39,7 @@ class PaymentVerifier
         'tamara' => ['api_token'],
         'tap' => ['secret_key'],
         'aps' => ['merchant_identifier', 'access_code', 'sha_request_phrase'],
+        'stripe' => ['secret_key'],
     ];
 
     public function __construct(
@@ -45,6 +47,7 @@ class PaymentVerifier
         private TamaraService $tamaraService,
         private TapService $tapService,
         private AmazonPaymentService $apsService,
+        private StripeService $stripeService,
         private StaffAlerts $alerts,
     ) {}
 
@@ -111,6 +114,7 @@ class PaymentVerifier
                 'tamara' => $this->tamaraService->verifyPayment($transaction->psp_transaction_id, $gateway, $session),
                 'tap' => $this->tapService->verifyPayment($transaction->psp_transaction_id, $gateway),
                 'aps' => $this->apsService->verifyPayment($transaction->psp_transaction_id, $gateway, $session, isset($transaction->psp_session_data['wallet'])),
+                'stripe' => $this->stripeService->verifyPayment($transaction->psp_transaction_id, $gateway, $session),
                 default => new PspPaymentStatus('failed'),
             };
         } catch (PspApiException $e) {

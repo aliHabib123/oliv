@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\LandingPageController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ShopifyComplianceController;
 use App\Http\Controllers\Api\ShopifyWebhookController;
+use App\Http\Controllers\Api\StripeController;
 use App\Http\Controllers\Api\TabbyController;
 use App\Http\Controllers\Api\TamaraController;
 use App\Http\Controllers\Api\TapController;
@@ -133,6 +134,8 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
     // Payment endpoints
     Route::post('v1/payments/tabby/initialize', [TabbyController::class, 'initialize']);
     Route::post('v1/payments/tamara/initialize', [TamaraController::class, 'initialize']);
+    // Card 10.7: the session's PaymentIntent for Stripe's payment sheet (cards, Apple Pay, Google Pay)
+    Route::post('v1/payments/stripe/initialize', [StripeController::class, 'initialize']);
 
     // Amazon Payment Services (PayFort) endpoints
     Route::post('v1/payments/aps/sdk-token', [AmazonPaymentController::class, 'sdkToken']);
@@ -170,5 +173,7 @@ Route::middleware(VerifyShopifyWebhook::class)->prefix('webhooks/shopify')->grou
 // PSP Webhook endpoints (no tenant middleware — resolved from payload)
 Route::post('webhooks/tabby', [TabbyController::class, 'webhook']);
 Route::post('webhooks/tamara', [TamaraController::class, 'webhook']);
+// Card 10.7: the client's own Stripe account; the client comes from the PaymentIntent's metadata
+Route::post('webhooks/stripe', [StripeController::class, 'webhook'])->name('payments.stripe.webhook');
 // Tap's webhook for a staff test payment (card 5.2): its own URL per test run, checked like a real one.
 Route::post('webhooks/tap/test-runs/{run}', [PaymentTestRunController::class, 'tapWebhook'])->name('payments.test-run.tap-webhook');

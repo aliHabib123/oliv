@@ -10,8 +10,9 @@ use Tests\TestCase;
 
 /**
  * Validates the payments contract (contracts/payments/v1, card 3.11: Tamara checkout created by
- * the server) and every fixture in contracts/fixtures/payments-v1. The live answers are checked
- * against the same schemas in tests/Feature/TamaraServerCheckoutTest.php.
+ * the server; card 10.7: Stripe PaymentIntent) and every fixture in contracts/fixtures/payments-v1.
+ * The live answers are checked against the same schemas in tests/Feature/TamaraServerCheckoutTest.php
+ * and tests/Feature/Commerce/StripeCheckoutTest.php.
  *
  * Fixture naming: fixtures/payments-v1/<schema>[.<case>].json is checked against
  * payments/v1/<schema>.schema.json; fixtures/payments-v1/requests/<schema>[.<case>].json against
@@ -21,9 +22,9 @@ class PaymentsV1ContractTest extends TestCase
 {
     private const BASE_URI = 'https://contracts.yottocode.com/';
 
-    private const RESPONSES = ['tamara_checkout', 'error'];
+    private const RESPONSES = ['tamara_checkout', 'stripe_payment_intent', 'error'];
 
-    private const REQUESTS = ['tamara_checkout'];
+    private const REQUESTS = ['tamara_checkout', 'stripe_payment_intent'];
 
     private JsonSchemaValidator $validator;
 
@@ -135,6 +136,21 @@ class PaymentsV1ContractTest extends TestCase
             'answer without the transaction' => ['tamara_checkout.created', function (stdClass $p) {
                 unset($p->transaction_id);
             }, "missing required 'transaction_id'"],
+            'stripe request with an amount' => ['requests/stripe_payment_intent', function (stdClass $p) {
+                $p->amount = '0.01';
+            }, "unexpected property 'amount'"],
+            'stripe answer with the secret key' => ['stripe_payment_intent.created', function (stdClass $p) {
+                $p->secret_key = 'sk_test_1';
+            }, "unexpected property 'secret_key'"],
+            'stripe answer with a secret key as publishable' => ['stripe_payment_intent.created', function (stdClass $p) {
+                $p->publishable_key = 'sk_test_1';
+            }, 'does not match'],
+            'stripe answer without the client secret' => ['stripe_payment_intent.created', function (stdClass $p) {
+                unset($p->client_secret);
+            }, "missing required 'client_secret'"],
+            'stripe answer with an unknown wallet' => ['stripe_payment_intent.created', function (stdClass $p) {
+                $p->wallets->paypal = new stdClass;
+            }, "unexpected property 'paypal'"],
             'unknown error code' => ['error.psp-error', function (stdClass $p) {
                 $p->error = 'oops';
             }, 'must be one of'],
