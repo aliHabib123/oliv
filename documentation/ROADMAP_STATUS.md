@@ -111,8 +111,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.13 | API | blocked 🔑 | main | oliv + yottocode-app | On hold (Ali, 19 Dec: not now). In-app checkout with our payment providers stays as today. Feasibility notes kept in the card. |
 | M8.4 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.13 (Ali, 19 Dec). |
 | 8.14 | API | blocked 🔑 | main | oliv | On hold (Ali, 19 Dec: not now). The app's own wishlist keeps working; Swym sync and guest wishlist wait. 8.15's back-in-stock / price-drop pushes use the existing wishlist. |
-| 8.15 | Portal | todo | main | oliv + yottocode-app | Automated pushes via FCM, included in every plan (Ali, 19 Dec). |
-| M8.5 | Mobile | todo | main | yottocode-app | Needs 8.15. |
+| 8.15 | Portal | blocked 🔑 | main | oliv + yottocode-app | On hold (Ali, 19 Dec: not now). Manual push sending is unchanged. Included in every plan when it resumes. |
+| M8.5 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.15 (Ali, 19 Dec). |
 | M8.6 | Mobile | todo | main | yottocode-app | Needs 8.10. |
 | M8.7 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.14 (Ali, 19 Dec). |
 | M8.8 | Mobile | todo | main | yottocode-app | Needs 8.9. |
@@ -416,3 +416,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 12:50 · 8.13, M8.4 · put on hold by Ali (Shopify checkout in the app); in-app checkout unchanged
 2026-12-19 14:00 · 8.8 · Home editor follows the layout choice, draft switching with a publish pin, builder (rows, gallery, move up/down), empty state; QA FAIL ×2 (hidden tabs, gid matching, keyboard; then un-hiding migration) → fixed → merged · eed3ce5, 812fb36, 9b1595f, eb61df8, 3b6f6d5
 2026-12-19 14:15 · M8.1 · app follows home_layout (one Home or tabs), unknown → single, Grocery tabs design, 8 goldens; QA PASS + follow-up (wait for categories, keep first answer, dead code) → merged · f4011c9, d788b37, f2bec76
+2026-12-19 14:30 · 8.15, M8.5 · put on hold by Ali (automated pushes); manual pushes unchanged
