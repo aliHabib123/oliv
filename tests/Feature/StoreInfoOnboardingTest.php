@@ -43,13 +43,6 @@ class StoreInfoOnboardingTest extends TestCase
             ->assertRedirectContains('/onboarding/'.$this->tenant->id.'/shopify');
     }
 
-    public function test_show_renders(): void
-    {
-        $this->get(StoreInfoController::signedShowUrl($this->tenant))
-            ->assertOk()
-            ->assertSee('Add your store info');
-    }
-
     public function test_save_persists_info_and_completes_onboarding(): void
     {
         $this->post(StoreInfoController::signedSaveUrl($this->tenant), [

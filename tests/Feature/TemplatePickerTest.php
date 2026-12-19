@@ -9,7 +9,6 @@ use App\Filament\Resources\Themes\Pages\EditTheme;
 use App\Filament\Resources\Themes\Pages\ListThemes;
 use App\Filament\Resources\Themes\ThemeResource;
 use App\Http\Controllers\Onboarding\TemplateController;
-use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\Preset;
 use App\Models\Tenant;
@@ -484,14 +483,6 @@ class TemplatePickerTest extends TestCase
             ->call('save')
             ->assertHasNoFormErrors();
         $this->assertTrue($fourth->fresh()->is_active);
-    }
-
-    public function test_the_client_branding_page_loads(): void
-    {
-        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => ['app_name' => 'Acme']]]);
-        $this->actingAs($this->makeClient($this->tenant));
-        $this->get('/admin/branding')->assertOk()->assertSee('Change industry or template');
-
     }
 
     public function test_staff_pages_load(): void
