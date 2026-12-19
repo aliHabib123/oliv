@@ -120,11 +120,11 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.17 | Portal | merged | main | oliv | On main (19 Dec; bc4f5ad, 84457f5, 4cb2efa). QA FAIL (phone outline stuck, from 8.8) → fixed (3026 pass). One-line schedule, visibility from the row eye only, compact fields and list rows in every section editor. Not deployed until Ali pushes main. Details: card-notes/8.17.md |
 | 9.1 | API | in-progress | main | oliv + yottocode-app | Countries + currencies from the store's Shopify Markets; payment providers follow currency. |
 | M9.1 | Mobile | in-progress | main | yottocode-app | Needs 9.1. |
-| 9.2 | Portal | in-progress | main | oliv + yottocode-app | Languages page: allow per client; app supports en, ar, fr, es, it. |
+| 9.2 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; f17cf0f, 14e76a2). QA FAIL (disallowed language reached Shopify) → fixed (3084 pass). Languages page, en/ar/fr/es/it supported, store asked only in an allowed language. Deploy: migrate (store_languages). Details: card-notes/9.2.md |
 | M9.2 | Mobile | in-progress | main | yottocode-app | Needs 9.2. French, Spanish, Italian. |
 | 9.3 | Portal | todo | main | oliv + yottocode-app | Needs 9.1. Country targeting for sections, landing pages, welcome, in-app, push. |
 | M9.3 | Mobile | todo | main | yottocode-app | Needs 9.3. |
-| 9.4 | Portal | todo | main | oliv + yottocode-app | Needs 9.2. Editing language switch, missing-translation counts, copy from default, pictures per language. |
+| 9.4 | Portal | in-progress | main | oliv + yottocode-app | Needs 9.2. Editing language switch, missing-translation counts, copy from default, pictures per language. |
 | M9.4 | Mobile | todo | main | yottocode-app | Needs 9.4. Picture per language. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -439,3 +439,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 17:20 · 8.16 · portal previews follow the app (welcome, landing, every Grocery Home section, in-app pill); QA FAIL (Arabic arrows) → fixed → merged · 22f13d4, e62f11e, 9511534, 8a7ed49
 2026-12-19 18:00 · M8.3 · app sign-in (store page, Google, Apple), account screens, build config; QA FAIL (debug logs) → fixed → PASS; backend follow-ups wired → merged · 7e1e446, ca65e31, ed776af, cf188f6
 2026-12-19 18:30 · 8.17 · compact section editing (one-line schedule, eye-only visibility, compact rows); QA FAIL (phone outline not following opened row, from 8.8) → fixed → merged · bc4f5ad, 4cb2efa
+2026-12-19 19:40 · 9.2 · Languages page, fr/es/it supported, allowed set everywhere; QA FAIL (Accept-Language vs allowed set) → fixed → merged · f17cf0f, 14e76a2

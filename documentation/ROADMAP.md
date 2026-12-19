@@ -631,7 +631,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] Supported app languages become English, Arabic, French, Spanish and Italian (config `yottocode.supported_languages`, staff-only list of what the app can show)
 - [x] A client page "Languages" (Settings, owner/admin): the store's published languages that the app supports, each with an on/off switch, plus the default language; replaces staff-only editing on the Client form (staff keep it); turning a language off keeps its content but stops offering it; at least one language and the default always on
 - [x] Every portal text field already keyed by language follows the allowed set (banners, welcome, landing pages, push, in-app, category names); the editor tabs and the phone preview's language switch show only allowed languages; RTL only for Arabic
-- [ ] `/v1/catalog/languages` serves only allowed languages; tests for allow/disallow, default, content kept when a language is turned off
+- [x] `/v1/catalog/languages` serves only allowed languages; tests for allow/disallow, default, content kept when a language is turned off
 
 **9.3 Country targeting for content `[Portal]` `[API]`** — app side M9.3
 - [ ] Home sections, landing pages, welcome screens, in-app messages and push can be limited to some countries ("All countries" by default) with a compact country picker from 9.1's list; stored per item, validated against the client's offered countries
