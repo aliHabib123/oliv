@@ -116,4 +116,28 @@ class WizardAppAssetsTest extends TestCase
         $this->assertNull($this->tenant->fresh()->app_icon);
         $this->assertNull($this->tenant->fresh()->app_splash);
     }
+
+    public function test_replacing_the_icon_and_splash_deletes_the_old_files(): void
+    {
+        $this->appAssets($this->tenant);
+        $old = $this->tenant->fresh()->only(['app_icon', 'app_splash']);
+
+        $this->save(self::appAssetUploads())->assertSessionHasNoErrors();
+
+        $tenant = $this->tenant->fresh();
+        Storage::disk('public')->assertMissing(array_values($old));
+        Storage::disk('public')->assertExists([$tenant->app_icon, $tenant->app_splash]);
+    }
+
+    public function test_a_replaced_file_another_field_still_uses_is_kept(): void
+    {
+        // The same square image serves as icon and splash.
+        Storage::disk('public')->put($shared = $this->tenant->appAssetsFolder().'/shared.png', AppAssetsSettingsTest::png(1024, 1024));
+        $this->tenant->forceFill(['app_icon' => $shared, 'app_splash' => $shared])->save();
+
+        $this->save(['app_icon' => $this->png(1024, 1024)])->assertSessionHasNoErrors();
+
+        $this->assertNotSame($shared, $this->tenant->fresh()->app_icon);
+        Storage::disk('public')->assertExists($shared);
+    }
 }

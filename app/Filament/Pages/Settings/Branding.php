@@ -65,6 +65,7 @@ class Branding extends AppConfigurationPage
             $values[$field] = is_string($value) && $value !== '' ? $value : null;
         }
 
+        // A replaced icon or splash file is removed by the Tenant model (cards 5.1, 8.2).
         $this->tenant()->forceFill($values)->save();
     }
 

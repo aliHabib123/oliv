@@ -2,6 +2,7 @@
 
 namespace App\Services\Setup;
 
+use App\Enums\AppStatus;
 use App\Filament\Pages\Extras;
 use App\Filament\Pages\Settings\Branding;
 use App\Filament\Pages\Settings\StoreDetails;
@@ -34,8 +35,10 @@ final class SetupLock
     ];
 
     /**
-     * Whether the signed-in user is held on Setup: a client user (not staff) whose app isn't live
-     * and whose critical steps aren't all done. Decided once per request.
+     * Whether the signed-in user is held on Setup: a client user (not staff) whose app is still
+     * Setting up and whose critical steps aren't all done. Once the app reaches Ready to publish
+     * (or later) the portal never locks again; a step that breaks shows as needing attention on
+     * Setup and on the Overview (ClientSetupAttention). Decided once per request.
      */
     public static function isLocked(): bool
     {
@@ -44,6 +47,7 @@ final class SetupLock
 
         if (! $request->attributes->has($key)) {
             $request->attributes->set($key, Setup::shownToClient()
+                && OverviewAccess::tenant()->appStatus() === AppStatus::SettingUp
                 && ! app(SetupChecklist::class)->criticalComplete(OverviewAccess::tenant()));
         }
 

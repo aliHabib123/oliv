@@ -2,6 +2,7 @@
 
 namespace App\Services\Setup;
 
+use App\Enums\AppStatus;
 use App\Models\AppConfiguration;
 use App\Models\HomeTab;
 use App\Models\PaymentGateway;
@@ -13,9 +14,9 @@ use Illuminate\Support\Arr;
  * The client's Setup list (card 8.2): every step from a new account to an app we can publish, in
  * the order it must be done, and the one place that says what "done" means for each step.
  *
- * Critical steps come first and are done one after the other: a critical step stays locked until
- * the ones before it are done, and until all of them are done the rest of the portal waits
- * (criticalComplete()). The before-publish steps open once the critical ones are done and can be
+ * Critical steps come first and are done one after the other: while the app is Setting up, a
+ * critical step stays locked until the ones before it are done, and until all of them are done
+ * the rest of the portal waits (SetupLock). Once the app has moved on, nothing locks again. The before-publish steps open once the critical ones are done and can be
  * done in any order. When every step is done the app is ready to publish (readyToPublish(), used
  * by PublishChecklist to move Setting up → Ready to publish).
  *
@@ -44,6 +45,9 @@ class SetupChecklist
     {
         $statuses = $this->statuses($tenant);
         $criticalComplete = $this->allDone($statuses, self::CRITICAL);
+        // Steps wait for the ones before them only while the app is Setting up; once it has moved
+        // on, a step that breaks later (a disconnected store) just needs attention.
+        $inOrder = $tenant->appStatus() === AppStatus::SettingUp;
 
         $steps = [];
         $earlierCriticalOpen = false;
@@ -56,7 +60,7 @@ class SetupChecklist
 
             // A done step is never locked: it shows as done whatever happened before it. A step
             // waiting for YottoCode is never the current one: the client has done their part.
-            $locked = ! $done && ($critical ? $earlierCriticalOpen : ! $criticalComplete);
+            $locked = $inOrder && ! $done && ($critical ? $earlierCriticalOpen : ! $criticalComplete);
             $current = ! $done && ! $locked && ! $currentFound && $status !== SetupStatus::Waiting;
             $currentFound = $currentFound || $current;
 
@@ -128,8 +132,36 @@ class SetupChecklist
 
     // ---- Statuses ----
 
-    /** @return array<string, array{0: SetupStatus, 1: string}> step key => [status, what is still missing] */
+    /**
+     * Forget the statuses worked out for a client in this request, after something a step reads
+     * changed (PublishChecklist::watch() calls this on every save that can change a step).
+     */
+    public static function forget(int $tenantId): void
+    {
+        request()->attributes->remove(self::MEMO.$tenantId);
+    }
+
+    private const MEMO = 'setup.statuses.';
+
+    /**
+     * Every step's status, worked out once per client per request: the lock, the sidebar ring and
+     * the page all read the same answer.
+     *
+     * @return array<string, array{0: SetupStatus, 1: string}> step key => [status, what is still missing]
+     */
     private function statuses(Tenant $tenant): array
+    {
+        $attributes = request()->attributes;
+
+        if (! $attributes->has(self::MEMO.$tenant->id)) {
+            $attributes->set(self::MEMO.$tenant->id, $this->computeStatuses($tenant));
+        }
+
+        return $attributes->get(self::MEMO.$tenant->id);
+    }
+
+    /** @return array<string, array{0: SetupStatus, 1: string}> */
+    private function computeStatuses(Tenant $tenant): array
     {
         $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config');
         $config = is_string($config) ? json_decode($config, true) : $config;

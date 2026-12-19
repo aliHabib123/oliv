@@ -11,14 +11,20 @@ use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Pages\Setup;
 use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
+use App\Models\HomeTab;
+use App\Models\Preset;
 use App\Models\Tenant;
+use App\Models\Theme;
 use App\Models\User;
+use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
 use App\Support\Onboarding\OnboardingLink;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Feature\AppAssets\AppAssetsSettingsTest;
@@ -55,6 +61,9 @@ class SetupChecklistTest extends TestCase
     /** @return array<string, array<string, mixed>> step key => step */
     private function steps(): array
     {
+        // Some tests change files on the disk directly, which no save reports.
+        SetupChecklist::forget($this->tenant->id);
+
         return array_column(app(SetupChecklist::class)->steps($this->tenant->fresh()), null, 'key');
     }
 
@@ -319,6 +328,22 @@ class SetupChecklistTest extends TestCase
             ->assertDontSee('wire:click="markFirebaseInvited"', false);
     }
 
+    public function test_two_invites_at_once_record_one_date_and_tell_staff_once(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $staff = $this->makeStaff();
+        $this->actingAs($this->owner);
+
+        // This page still shows the button; meanwhile another tab's press already went through.
+        $page = Livewire::test(Setup::class);
+        DB::table('tenants')->where('id', $this->tenant->id)->update(['firebase_invited_at' => now()->subMinute()]);
+
+        $page->call('markFirebaseInvited');
+
+        $this->assertSame(0, $staff->notifications()->count());
+        $this->assertTrue($this->tenant->fresh()->firebase_invited_at->lt(now()));
+    }
+
     public function test_staff_see_clients_waiting_on_their_firebase_invite(): void
     {
         $this->tenant->forceFill(['firebase_invited_at' => now()])->save();
@@ -368,6 +393,35 @@ class SetupChecklistTest extends TestCase
         $this->brandingBasics($this->tenant);
         $this->chooseCategories($this->tenant);
         $this->assertStringContainsString('/store-info', OnboardingLink::resume($this->tenant->fresh()));
+    }
+
+    public function test_a_template_picked_on_branding_finishes_the_template_step(): void
+    {
+        // The wizard was finished before a template was ever chosen: the step's button opens Branding.
+        $this->connectShopify($this->tenant);
+        $this->completeOnboarding();
+        $this->actingAs($this->owner);
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('template'));
+        $steps = array_column(Setup::stepsFor($this->tenant->fresh()), null, 'key');
+        $this->assertSame(Branding::getUrl(), $steps['template']['action']['url']);
+        $this->assertSame('Choose a template', $steps['template']['action']['label']);
+
+        $theme = Theme::default();
+        $preset = Preset::query()->availableForTheme($theme->id)->orderBy('id')->firstOrFail();
+
+        Livewire::test(Branding::class)
+            ->mountAction([
+                TestAction::make('changeTemplate')->schemaComponent('app-template', 'form'),
+                TestAction::make('useStarter'.$preset->id)->schemaComponent('template-'.$theme->id),
+            ])
+            ->assertMountedActionModalSee('Use the '.$preset->name.' template?')
+            ->callMountedAction()
+            ->assertNotified('Template changed to '.$preset->name);
+
+        // Saved exactly as the sign-up Template step saves it.
+        $this->assertSame($preset->id, app(StarterHome::class)->chosenPreset($this->tenant->fresh())?->id);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('template'));
+        $this->assertTrue(HomeTab::where('tenant_id', $this->tenant->id)->default()->whereNotNull('published_at')->exists());
     }
 
     // ---- Setup page ----

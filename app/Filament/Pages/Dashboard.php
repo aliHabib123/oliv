@@ -6,6 +6,7 @@ use App\Filament\Widgets\ClientAppStatus;
 use App\Filament\Widgets\ClientLiveContent;
 use App\Filament\Widgets\ClientOrdersChart;
 use App\Filament\Widgets\ClientSalesStats;
+use App\Filament\Widgets\ClientSetupAttention;
 use App\Filament\Widgets\ClientSetupProgress;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Filament\Widgets\StaffClientsNeedingAttention;
@@ -73,7 +74,7 @@ class Dashboard extends BaseDashboard
         return $schema->components([
             // The app's status and Setup progress come first, above the period switch.
             Grid::make($this->getColumns())
-                ->schema(fn (): array => $this->getWidgetsSchemaComponents([ClientAppStatus::class, ClientSetupProgress::class])),
+                ->schema(fn (): array => $this->getWidgetsSchemaComponents([ClientSetupAttention::class, ClientAppStatus::class, ClientSetupProgress::class])),
             // The period switch only drives the sales tiles.
             ...(OverviewAccess::canSeeSales() ? [$this->getFiltersFormContentComponent()] : []),
             $this->getWidgetsContentComponent(),

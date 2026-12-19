@@ -138,6 +138,26 @@ class BrandingAppAssetsTest extends TestCase
         $disk->assertMissing($icon);
     }
 
+    /** Card 8.2: a replaced icon or splash file is deleted. */
+    public function test_replacing_an_image_on_branding_deletes_the_old_file(): void
+    {
+        $disk = Storage::disk('public');
+        $disk->put($icon = $this->tenant->appAssetsFolder().'/old-icon.png', AppAssetsSettingsTest::png(1024, 1024));
+        $disk->put($splash = $this->tenant->appAssetsFolder().'/old-splash.png', AppAssetsSettingsTest::png(960, 960));
+        $this->tenant->forceFill(['app_icon' => $icon, 'app_splash' => $splash])->save();
+        AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['basic' => ['app_name' => 'Acme']]]);
+        $this->actingAs($this->clientUser('owner'));
+
+        Livewire::test(Branding::class)
+            ->set('data.app_icon', [$this->file('icon.png', AppAssetsSettingsTest::png(1024, 1024))])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNotSame($icon, $new = $this->tenant->refresh()->app_icon);
+        $disk->assertMissing($icon);
+        $disk->assertExists([$new, $splash]);
+    }
+
     /**
      * @return array<string, array{0: string, 1: string}>
      */

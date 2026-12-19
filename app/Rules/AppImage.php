@@ -64,13 +64,18 @@ class AppImage implements ValidationRule
             return "{$this->what()} hasn't been uploaded.";
         }
 
-        $bytes = ! $tenant->ownsAppAsset($path) || ! StoredImage::exists($path) ? null : Storage::disk(StoredImage::DISK)->get($path);
+        // Only the PNG header is read (PngImage::fromStream), never the whole file.
+        $stream = ! $tenant->ownsAppAsset($path) || ! StoredImage::exists($path) ? null : Storage::disk(StoredImage::DISK)->readStream($path);
 
-        if (! is_string($bytes)) {
+        if (! is_resource($stream)) {
             return "{$this->what()} file is missing. Upload it again.";
         }
 
-        return $this->problem(PngImage::fromBytes($bytes));
+        try {
+            return $this->problem(PngImage::fromStream($stream));
+        } finally {
+            fclose($stream);
+        }
     }
 
     /** What is wrong with the image, in plain words, or null when it is fine. */

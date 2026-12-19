@@ -120,6 +120,7 @@ class BrandingController extends Controller
                 $assets[$field] = $request->file($field)->store($tenant->appAssetsFolder(), StoredImage::DISK);
             }
         }
+        // A replaced file is removed by the Tenant model (cards 5.1, 8.2).
         if ($assets !== []) {
             $tenant->forceFill($assets)->save();
         }

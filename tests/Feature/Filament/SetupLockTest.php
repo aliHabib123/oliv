@@ -4,13 +4,17 @@ namespace Tests\Feature\Filament;
 
 use App\Enums\AppStatus;
 use App\Filament\Pages\Setup;
+use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Setup\SetupLock;
 use App\Support\Onboarding\OnboardingLink;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Livewire\Mechanisms\HandleRequests\HandleRequests;
 use Tests\Feature\Filament\Concerns\CompletesSetup;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
@@ -39,6 +43,9 @@ class SetupLockTest extends TestCase
         '/admin/payment-gateways',
         '/admin/card-brands',
         '/admin/users',
+        '/admin/payment-gateways/create',
+        '/admin/card-brands/create',
+        '/admin/users/create',
     ];
 
     /** Open while locked: Setup and what its buttons open. */
@@ -85,6 +92,11 @@ class SetupLockTest extends TestCase
         foreach (self::LOCKED_PAGES as $url) {
             $this->get($url)->assertRedirect(Setup::getUrl());
         }
+
+        // Edit pages too: a saved provider, and the client's own record.
+        $gateway = PaymentGateway::create(['tenant_id' => $this->tenant->id, 'gateway_type' => 'tabby', 'is_enabled' => false, 'config' => []]);
+        $this->get('/admin/payment-gateways/'.$gateway->getRouteKey().'/edit')->assertRedirect(Setup::getUrl());
+        $this->get('/admin/clients/'.$this->tenant->getRouteKey().'/edit')->assertRedirect(Setup::getUrl());
 
         $this->get('/admin/payment-gateways')->assertRedirect(Setup::getUrl());
         $this->get(Setup::getUrl())->assertOk()->assertSee(SetupLock::MESSAGE);
@@ -199,8 +211,92 @@ class SetupLockTest extends TestCase
 
     public function test_a_livewire_call_to_a_locked_page_is_refused(): void
     {
-        $this->actingAs($this->owner)
-            ->get('/admin/home-screen', ['X-Livewire' => 'true'])
-            ->assertForbidden();
+        // The page was opened while unlocked; then a critical step breaks while still Setting up.
+        $this->completeCriticalSetup($this->tenant);
+        $html = $this->actingAs($this->owner)->get('/admin/payment-gateways')->assertOk()->getContent();
+        $update = fn () => $this->postJson(app(HandleRequests::class)->getUpdateUri(), ['components' => [[
+            'snapshot' => $this->snapshot($html, 'list-payment-gateways'),
+            'updates' => [],
+            'calls' => [],
+        ]]], ['X-Livewire' => 'true']);
+
+        $update()->assertOk();
+
+        $this->tenant->update(['shopify_admin_token' => null]);
+
+        $update()->assertForbidden();
+    }
+
+    public function test_once_past_setting_up_the_portal_never_locks_and_a_broken_step_needs_attention(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $this->tenant->forceFill(['app_status' => AppStatus::ReadyToPublish->value])->save();
+        // Later the store is disconnected and the icon file goes missing.
+        $this->tenant->update(['shopify_admin_token' => null]);
+        Storage::disk('public')->delete($this->tenant->app_icon);
+        $this->actingAs($this->owner);
+
+        foreach (self::LOCKED_PAGES as $url) {
+            $this->get($url)->assertOk();
+        }
+
+        $this->get('/admin')->assertOk()
+            ->assertDontSee('data-setup-locked', false)
+            ->assertSee('2 setup steps need your attention')
+            ->assertSee('Your store is no longer connected. Connect it again.')
+            ->assertSee('Still missing: app icon.');
+
+        $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('data-step="shopify" data-state="needs_attention" data-current="true"', false)
+            ->assertSee('data-step="branding" data-state="needs_attention"', false)
+            ->assertSee('data-step="categories" data-state="done"', false)
+            ->assertDontSee('data-state="locked"', false);
+    }
+
+    public function test_the_overview_banner_only_shows_after_setting_up(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $this->actingAs($this->owner);
+
+        $this->get('/admin')->assertOk()->assertDontSee('need your attention')->assertDontSee('needs your attention');
+    }
+
+    public function test_one_portal_page_load_works_the_checklist_out_once(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $this->actingAs($this->owner);
+        $this->get('/admin')->assertOk();
+
+        foreach (['/admin', Setup::getUrl()] as $url) {
+            $checklistQueries = 0;
+            DB::listen(function ($query) use (&$checklistQueries): void {
+                // The payments step's query runs once per working-out of the list.
+                if (str_contains($query->sql, 'connection_tested_at')) {
+                    $checklistQueries++;
+                }
+            });
+
+            // Lock check, sidebar ring, Overview progress / Setup page: one working-out.
+            $this->get($url)->assertOk();
+
+            $this->assertSame(1, $checklistQueries, $url);
+            DB::getEventDispatcher()->forget(QueryExecuted::class);
+        }
+    }
+
+    /** The Livewire snapshot of the page component whose name contains $name. */
+    private function snapshot(string $html, string $name): string
+    {
+        preg_match_all('/wire:snapshot="([^"]+)"/', $html, $matches);
+
+        foreach ($matches[1] as $encoded) {
+            $snapshot = html_entity_decode($encoded, ENT_QUOTES);
+
+            if (str_contains(json_decode($snapshot, true)['memo']['name'] ?? '', $name)) {
+                return $snapshot;
+            }
+        }
+
+        $this->fail("No {$name} component on the page.");
     }
 }

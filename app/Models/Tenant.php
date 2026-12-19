@@ -169,13 +169,22 @@ class Tenant extends Model
                 DB::afterCommit(fn () => ClientOverview::forgetLiveContent($tenant->id));
             }
 
-            // Card 5.1: a replaced or removed app icon or splash leaves no file behind. Only files in
-            // the client's own app-assets folder are deleted, never a path shared with anything else.
+            // Card 5.1: a replaced or removed app icon or splash (Branding page, wizard, Client form)
+            // leaves no file behind. Only files in the client's own app-assets folder are deleted,
+            // and (card 8.2) only when no client's icon or splash still points at the file.
             foreach (['app_icon', 'app_splash'] as $field) {
                 $old = $tenant->getOriginal($field);
 
                 if ($tenant->wasChanged($field) && is_string($old) && $tenant->ownsAppAsset($old)) {
-                    DB::afterCommit(fn () => Storage::disk(StoredImage::DISK)->delete($old));
+                    DB::afterCommit(function () use ($old): void {
+                        $inUse = self::query()
+                            ->where(fn ($query) => $query->where('app_icon', $old)->orWhere('app_splash', $old))
+                            ->exists();
+
+                        if (! $inUse) {
+                            Storage::disk(StoredImage::DISK)->delete($old);
+                        }
+                    });
                 }
             }
 

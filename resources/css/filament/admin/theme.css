@@ -1398,6 +1398,57 @@
         stroke: var(--yc-blue);
     }
 
+    /* Overview banner: a critical step that broke after Setting up (the portal stays open). */
+    .yc-setup-attention {
+        display: flex;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-radius: var(--radius-xl);
+        border-inline-start: 4px solid var(--color-warning-500);
+        background-color: var(--color-warning-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(245 158 11 / 0.1);
+        }
+    }
+
+    .yc-setup-attention-icon {
+        flex-shrink: 0;
+        width: 1.5rem;
+        height: 1.5rem;
+        color: var(--color-warning-600);
+    }
+
+    .yc-setup-attention-heading {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-setup-attention-list {
+        display: grid;
+        gap: 0.25rem;
+        margin-top: 0.375rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-setup-attention-title {
+        font-weight: 600;
+    }
+
+    .yc-setup-attention-all {
+        margin-top: 0.5rem;
+    }
+
     /* ---------- Setup guides (card 5.5) ---------- */
 
     /* "Your app": the guides for the accounts the client opens before we publish. */

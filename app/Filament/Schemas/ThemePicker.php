@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
 use App\Services\Home\StarterHome;
+use App\Services\Home\StarterHomeException;
 use App\Services\Home\ThemeBranding;
 use App\Services\Home\ThemeSwitchPreview;
 use Closure;
@@ -145,6 +146,11 @@ class ThemePicker
 
                 self::switchAction($theme, $tenant, $forClient)
                     ->visible(fn (Action $action): bool => ! $isCurrent($action)),
+
+                // Card 8.2: clients pick one of the industry's templates here too, saved the same
+                // way as the sign-up Template step (StarterHome::apply), so Setup's template step
+                // has one rule wherever the template was picked.
+                ...($forClient ? self::templateActions($theme, $tenant) : []),
             ])
             ->schema($preview);
     }
@@ -185,6 +191,59 @@ class ThemePicker
                 // Back to the page, which now shows the new industry.
                 $action->cancelParentActions();
             });
+    }
+
+    /**
+     * "Use <template>" for each of the industry's templates, except the one already chosen.
+     *
+     * @return list<Action>
+     */
+    private static function templateActions(Theme $theme, Closure $tenant): array
+    {
+        return Preset::query()->availableForTheme($theme->id)->orderBy('id')->get()
+            ->map(fn (Preset $preset): Action => Action::make('useStarter'.$preset->id)
+                ->label('Use '.$preset->name.' template')
+                ->size('sm')
+                ->color('gray')
+                ->requiresConfirmation()
+                ->icon('heroicon-o-squares-2x2')
+                ->modalIcon('heroicon-o-squares-2x2')
+                ->modalWidth(Width::Large)
+                ->modalHeading('Use the '.$preset->name.' template?')
+                ->modalDescription('Your Home screen starts from this template unless you have changed it since; your own changes are kept.')
+                ->modalContent(function (Action $action) use ($theme, $tenant) {
+                    $client = self::authorizedTenant($action->evaluate($tenant), true);
+
+                    return view('filament.components.theme-switch-confirm', [
+                        'hidden' => app(ThemeSwitchPreview::class)->hiddenSections($client, $theme),
+                    ]);
+                })
+                ->modalSubmitActionLabel('Use '.$preset->name)
+                ->visible(fn (Action $action): bool => self::chosenTemplate($action->evaluate($tenant), $theme)?->id !== $preset->id)
+                ->action(function (Action $action) use ($preset, $tenant): void {
+                    $client = self::authorizedTenant($action->evaluate($tenant), true);
+
+                    try {
+                        $filled = app(StarterHome::class)->apply($client, $preset);
+                    } catch (StarterHomeException) {
+                        Notification::make()
+                            ->title('This template can\'t be used right now')
+                            ->body('Nothing was changed. Try another template, or contact us.')
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Template changed to '.$preset->name)
+                        ->body($filled ? 'Your Home screen now starts from it.' : 'Your edited Home screen was kept as it is.')
+                        ->success()
+                        ->send();
+
+                    $action->cancelParentActions();
+                }))
+            ->all();
     }
 
     /**

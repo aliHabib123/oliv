@@ -62,7 +62,10 @@ class PublishChecklistTest extends TestCase
     /** @return array<string, bool> step key => done */
     private function states(?Tenant $tenant = null): array
     {
-        $steps = app(SetupChecklist::class)->steps(($tenant ?? $this->tenant)->fresh());
+        $tenant = ($tenant ?? $this->tenant)->fresh();
+        // Some tests change the files on the disk directly, which no save reports.
+        SetupChecklist::forget($tenant->id);
+        $steps = app(SetupChecklist::class)->steps($tenant);
 
         return array_combine(
             array_column($steps, 'key'),

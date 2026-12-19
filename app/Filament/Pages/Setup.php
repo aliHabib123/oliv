@@ -12,6 +12,7 @@ use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Models\Tenant;
+use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
 use App\Services\StaffAlerts;
@@ -96,7 +97,8 @@ class Setup extends Page
                 : null,
             'template' => match (true) {
                 $wizard => $link(OnboardingLink::to('onboarding.template.show', $tenant), $done ? 'Change template' : 'Choose a template'),
-                Branding::canAccess() => $link(Branding::getUrl(), 'Change industry'),
+                // Branding's "Industry and template" picker saves the template as sign-up does.
+                Branding::canAccess() => $link(Branding::getUrl(), $done ? 'Change template' : 'Choose a template'),
                 default => null,
             },
             // The wizard's Branding step has every part (name, logo, colours, icon, splash, card 8.2).
@@ -165,7 +167,15 @@ class Setup extends Page
             return;
         }
 
-        $tenant->forceFill(['firebase_invited_at' => now()])->save();
+        // One write wins when the button is pressed twice at once; only that one tells staff.
+        $changed = Tenant::whereKey($tenant->id)->whereNull('firebase_invited_at')->update(['firebase_invited_at' => now()]);
+
+        if ($changed === 0) {
+            return;
+        }
+
+        SetupChecklist::forget($tenant->id);
+        StaffOverview::forget();
         app(StaffAlerts::class)->clientInvitedToFirebase($tenant);
 
         Notification::make()

@@ -38,11 +38,98 @@ final class PngImage
         return new self($width, $height, in_array($colourType, self::ALPHA_COLOUR_TYPES, true) || self::hasTrnsChunk($bytes));
     }
 
+    /**
+     * The PNG's details read from a stream: only the signature, IHDR and the chunk headers up to
+     * the image data, never the pixels (a 5 MB icon costs a few hundred bytes).
+     *
+     * @param  resource  $stream
+     */
+    public static function fromStream($stream): ?self
+    {
+        $head = self::read($stream, 33);
+
+        if ($head === null || ! str_starts_with($head, self::SIGNATURE) || substr($head, 12, 4) !== 'IHDR') {
+            return null;
+        }
+
+        // Walk the chunk headers after IHDR; a tRNS before IDAT marks a transparent colour.
+        $trns = false;
+        for ($chunks = 0; $chunks < 64; $chunks++) {
+            $header = self::read($stream, 8);
+
+            if ($header === null) {
+                break;
+            }
+
+            $size = unpack('N', substr($header, 0, 4))[1];
+            $type = substr($header, 4, 4);
+
+            if ($type === 'tRNS') {
+                $trns = true;
+                break;
+            }
+
+            if ($type === 'IDAT' || $type === 'IEND' || ! self::skip($stream, $size + 4)) {
+                break;
+            }
+        }
+
+        // fromBytes() reads the header; the marker chunk stands in for what was found after it.
+        return self::fromBytes($head.($trns ? "\0\0\0\0tRNS" : "\0\0\0\0IEND"));
+    }
+
+    /** @param  resource  $stream */
+    private static function read($stream, int $length): ?string
+    {
+        $bytes = '';
+
+        while (strlen($bytes) < $length && ! feof($stream)) {
+            $chunk = fread($stream, $length - strlen($bytes));
+
+            if ($chunk === false || $chunk === '') {
+                break;
+            }
+
+            $bytes .= $chunk;
+        }
+
+        return strlen($bytes) === $length ? $bytes : null;
+    }
+
+    /** @param  resource  $stream */
+    private static function skip($stream, int $length): bool
+    {
+        if (@fseek($stream, $length, SEEK_CUR) === 0) {
+            return true;
+        }
+
+        // Not seekable: read past it in small pieces.
+        while ($length > 0 && ! feof($stream)) {
+            $read = fread($stream, min($length, 8192));
+
+            if ($read === false || $read === '') {
+                return false;
+            }
+
+            $length -= strlen($read);
+        }
+
+        return $length === 0;
+    }
+
     public static function fromFile(string $path): ?self
     {
-        $bytes = @file_get_contents($path);
+        $stream = @fopen($path, 'rb');
 
-        return is_string($bytes) ? self::fromBytes($bytes) : null;
+        if ($stream === false) {
+            return null;
+        }
+
+        try {
+            return self::fromStream($stream);
+        } finally {
+            fclose($stream);
+        }
     }
 
     public function isSquare(): bool

@@ -31,6 +31,7 @@ class PublishChecklist
         'firebase_service_account',
         'firebase_android_config',
         'firebase_ios_config',
+        'firebase_invited_at',
     ];
 
     public function __construct(
@@ -93,17 +94,24 @@ class PublishChecklist
 
         Tenant::saved(function (Tenant $tenant) use ($check): void {
             if ($tenant->wasChanged(self::TENANT_FIELDS)) {
+                SetupChecklist::forget($tenant->id);
                 $check($tenant->id);
             }
         });
         AppConfiguration::saved(function (AppConfiguration $configuration) use ($check): void {
+            SetupChecklist::forget($configuration->tenant_id);
             $check($configuration->tenant_id);
         });
         HomeTab::saved(function (HomeTab $tab) use ($check): void {
+            SetupChecklist::forget($tab->tenant_id);
             $check($tab->tenant_id);
         });
         PaymentGateway::saved(function (PaymentGateway $gateway) use ($check): void {
+            SetupChecklist::forget($gateway->tenant_id);
             $check($gateway->tenant_id);
         });
+        // A removed tab or provider can undo a step; nothing to promote, only forget.
+        HomeTab::deleted(fn (HomeTab $tab) => SetupChecklist::forget($tab->tenant_id));
+        PaymentGateway::deleted(fn (PaymentGateway $gateway) => SetupChecklist::forget($gateway->tenant_id));
     }
 }
