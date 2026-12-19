@@ -62,7 +62,7 @@ POST /v1/checkout/confirm        → verify with PSP, create Shopify order, clea
 
 ## Deployment
 
-CI deploys on push to the **`release`** branch only (`.github/workflows/deploy.yml`) via SSH: `git reset --hard origin/release`, `composer install --no-dev`, then regenerates Swagger and migrates. `main` is the development/PR branch. Note `darkaonline/l5-swagger` is in `require` (not `require-dev`) so docs generate in production.
+Production (portal.yottocode.com) is a Laravel Forge zero-downtime site with **Push to deploy on `main`**: pushing `main` deploys immediately (composer install --no-dev, npm build, l5-swagger:generate, optimize, storage:link, migrate --force, queue restart). Never push `main` without Ali. The `release` branch and `.github/workflows/deploy.yml` (manual-only now) are leftovers. Note `darkaonline/l5-swagger` is in `require` (not `require-dev`) so docs generate in production.
 
 ## Reference docs in-repo
 
