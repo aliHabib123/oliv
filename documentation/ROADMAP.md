@@ -575,8 +575,8 @@ Ali: some clients want their own Shopify checkout in a web view; the shopper mus
 Same rule as above: no shopper-facing portal change ships without the app showing it. Map: 8.4/8.6 → served theme and Home (already read by the app, check goldens); 8.7/8.8 → M8.1; 8.10 → M8.6; 8.11 → M8.2; 8.12 → M8.3; 8.13 → M8.4; 8.14 → M8.7; 8.15 → M8.5; 8.9 → M8.8.
 
 **M8.1 One Home or tabs** — needs 8.8
-- [ ] The app reads the Home layout from `/v1/home` (contract synced): one Home shows no top tab bar; per-category shows the tabs in the client's order; goldens for both
-- [ ] A missing or unknown `home_layout` value falls back to one Home (log a warning) instead of a FormatException that blanks Home (from 8.7 QA); contract test updated. Decide and draw the Grocery + tabs design (tabs under Grocery's search bar) and match the portal preview
+- [x] The app reads the Home layout from `/v1/home` (contract synced): one Home shows no top tab bar; per-category shows the tabs in the client's order; goldens for both
+- [x] A missing or unknown `home_layout` value falls back to one Home (log a warning) instead of a FormatException that blanks Home (from 8.7 QA); contract test updated. Decide and draw the Grocery + tabs design (tabs under Grocery's search bar) and match the portal preview
 
 **M8.2 Analytics events** — needs 8.11
 - [ ] Firebase Analytics added; the GA4 e-commerce events from 8.11 logged with the right parameters; off when the client turns analytics off; debug view check documented
