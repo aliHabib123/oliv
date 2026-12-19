@@ -6,6 +6,7 @@ use App\Enums\AppStatus;
 use App\Filament\Guides\Guide;
 use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Pages\Settings\Analytics;
 use App\Filament\Pages\Settings\Branding;
 use App\Filament\Pages\Settings\StoreDetails;
 use App\Filament\Resources\PaymentGatewayResource;
@@ -126,6 +127,9 @@ class Setup extends Page
                 $status === SetupStatus::ToDo => ['url' => null, 'label' => 'I\'ve invited YottoCode', 'external' => false, 'wire' => 'markFirebaseInvited'],
                 default => $link(Guide::Firebase->url(), 'Open the guide', true),
             },
+            'analytics' => Analytics::canAccess()
+                ? $link(Analytics::getUrl(), $done ? 'Edit analytics' : 'Set up analytics')
+                : null,
             'home_screen' => HomeScreen::canAccess()
                 ? $link(HomeScreen::getUrl(), $done ? 'Edit Home screen' : 'Open Home screen')
                 : null,

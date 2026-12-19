@@ -10,6 +10,7 @@ use App\Http\Resources\IntroductionResource;
 use App\Models\AppConfiguration;
 use App\Models\CardBrand;
 use App\Models\PaymentGateway;
+use App\Services\Analytics\AppAnalytics;
 use App\Services\Checkout\GuestEmail;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Exceptions\CommerceException;
@@ -247,7 +248,7 @@ class ContentController extends Controller
                 new OA\Property(
                     property: 'config',
                     type: 'object',
-                    description: 'Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text (localized_text in the client\'s languages, or null), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). static_pages links are always https: the older five are an https URL or null, the newer three are left out when not https. Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client\'s contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client\'s theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors).',
+                    description: 'Client settings from the portal. Optional keys, present only when set: checkout.currency (ISO 4217) with checkout.minimum_order_amount and checkout.free_delivery_threshold (integers in its minor units: AED 6000 = 60.00, KWD 10500 = 10.500), store.delivery_eta_text (localized_text in the client\'s languages, or null), static_pages.terms_and_conditions / faq / contact_us (https URLs, after the older links). static_pages links are always https: the older five are an https URL or null, the newer three are left out when not https. Always present (contracts/app-config/v1): checkout.guest_email (email for an order without one: the client\'s contact email when set, else the server default), checkout.return_urls (tabby and tamara {success, cancel, failure}, tap {redirect}: absolute URLs the PSP returns to; match by prefix, the PSP adds a query string), theme {key, colors} (the client\'s theme colour tokens with its brand colours applied, as in /v1/home theme.tokens.colors), analytics {enabled} (card 8.11: log the GA4 e-commerce events through Firebase Analytics; true only when the client turned analytics on and their Firebase project is connected).',
                 ),
             ]
         )
@@ -279,6 +280,10 @@ class ContentController extends Controller
         if ($theme !== null) {
             $config['theme'] = ['key' => $theme['key'], 'colors' => $theme['tokens']['colors']];
         }
+
+        // Card 8.11: only the switch, always last; the GA4 property id stays in the portal.
+        unset($config['analytics']);
+        $config['analytics'] = AppAnalytics::forApp($tenant, $stored?->config ?? []);
 
         return response()->json([
             'ok' => true,

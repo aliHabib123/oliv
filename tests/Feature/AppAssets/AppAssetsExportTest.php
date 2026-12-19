@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\FakesFirebase;
 use Tests\Support\JsonSchemaValidator;
 use Tests\TestCase;
 
@@ -22,6 +23,7 @@ use Tests\TestCase;
  */
 class AppAssetsExportTest extends TestCase
 {
+    use FakesFirebase;
     use RefreshDatabase;
 
     public Tenant $tenant;
@@ -140,7 +142,7 @@ class AppAssetsExportTest extends TestCase
         $setUp($this);
         File::makeDirectory($this->out, 0755, true);
 
-        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json'] as $name) {
             file_put_contents($this->out.'/'.$name, 'from an earlier export');
         }
 
@@ -151,6 +153,7 @@ class AppAssetsExportTest extends TestCase
         $this->assertFileDoesNotExist($this->out.'/icon.png');
         $this->assertFileDoesNotExist($this->out.'/splash.png');
         $this->assertFileDoesNotExist($this->out.'/theme.json');
+        $this->assertFileDoesNotExist($this->out.'/analytics.json');
         $this->assertStringContainsString('Acme Store can\'t have an app built yet', $output);
         $this->assertStringContainsString('uploads them on Branding', $output);
 
@@ -191,7 +194,7 @@ class AppAssetsExportTest extends TestCase
         File::makeDirectory($this->out.'/keep', 0755, true);
         File::makeDirectory(dirname($this->out).'/other', 0755, true);
 
-        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json'] as $name) {
             file_put_contents($this->out.'/'.$name, 'from an earlier export');
             file_put_contents($this->out.'/keep/'.$name, 'not ours to delete');
             file_put_contents(dirname($this->out).'/other/'.$name, 'not ours to delete');
@@ -203,7 +206,7 @@ class AppAssetsExportTest extends TestCase
 
     private function assertOnlyTheEarlierExportIsGone(): void
     {
-        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json'] as $name) {
+        foreach (['icon.png', 'splash.png', 'app-assets.json', 'theme.json', 'analytics.json'] as $name) {
             $this->assertFileDoesNotExist($this->out.'/'.$name);
             $this->assertFileExists($this->out.'/keep/'.$name);
             $this->assertFileExists(dirname($this->out).'/other/'.$name);
@@ -376,5 +379,50 @@ class AppAssetsExportTest extends TestCase
         $this->assertNull($config);
         $this->assertStringContainsString('Acme Store can\'t have an app built yet: the client has no theme and there is no default theme.', $output);
         $this->assertOnlyTheEarlierExportIsGone();
+    }
+
+    /** @return array<string, array{bool, ?bool, bool}> Firebase connected, the client's switch (null: never saved), exported */
+    public static function analyticsCases(): array
+    {
+        return [
+            'never saved' => [true, null, false],
+            'switched off' => [true, false, false],
+            'switched on' => [true, true, true],
+            'switched on, Firebase not connected' => [false, true, false],
+        ];
+    }
+
+    /**
+     * Card 8.11: analytics.json is `config.analytics` of /v1/app-config, so the build knows whether to
+     * include Firebase Analytics; the GA4 property id is not in it.
+     */
+    #[DataProvider('analyticsCases')]
+    public function test_analytics_json_is_the_switch_v1_app_config_serves(bool $firebase, ?bool $switch, bool $enabled): void
+    {
+        $this->withAssets();
+
+        if ($firebase) {
+            $this->tenant->forceFill([
+                'firebase_service_account' => self::serviceAccount(),
+                'firebase_android_config' => self::googleServicesJson(),
+                'firebase_ios_config' => self::googleServiceInfoPlist(),
+            ])->save();
+        }
+
+        if ($switch !== null) {
+            AppConfiguration::create(['tenant_id' => $this->tenant->id, 'config' => ['analytics' => ['enabled' => $switch, 'ga4_property_id' => '123456789']]]);
+        }
+
+        [$code, $output] = $this->export();
+
+        $this->assertSame(0, $code, $output);
+        $this->assertSame("{\n    \"enabled\": ".($enabled ? 'true' : 'false')."\n}\n", file_get_contents($this->out.'/analytics.json'));
+        $this->assertStringContainsString("Wrote {$this->out}/analytics.json (analytics ".($enabled ? 'on: include Firebase Analytics' : 'off').')', $output);
+        // The served app config (with this analytics.json in it) follows contracts/app-config/v1.
+        $served = $this->getJson('/api/v1/app-config', ['X-App-Key' => $this->tenant->app_key])->assertOk();
+        $this->assertSame($served->json('config.analytics'), json_decode(file_get_contents($this->out.'/analytics.json'), true));
+
+        $validator = new JsonSchemaValidator('https://contracts.yottocode.com/', base_path('contracts'));
+        $this->assertSame([], $validator->validate(json_decode($served->getContent()), 'https://contracts.yottocode.com/app-config/v1/app-config.schema.json'));
     }
 }

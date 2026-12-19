@@ -208,17 +208,18 @@ class AppConfigApiSnapshotTest extends TestCase
 
     /**
      * Card 3.5 adds server-provided keys after the client's own: checkout.guest_email,
-     * checkout.return_urls and theme. Every other key stays as in the snapshot.
+     * checkout.return_urls and theme; card 8.11 adds analytics last. Every other key stays as in the snapshot.
      */
     private function withoutServerKeys(array $payload): array
     {
         $config = $payload['config'];
 
         $this->assertSame(['guest_email', 'return_urls'], array_slice(array_keys($config['checkout']), -2));
-        $this->assertSame('theme', array_key_last($config));
+        $this->assertSame(['theme', 'analytics'], array_slice(array_keys($config), -2));
         $this->assertSame(['key', 'colors'], array_keys($config['theme']));
+        $this->assertSame(['enabled' => false], $config['analytics']);
 
-        unset($config['checkout']['guest_email'], $config['checkout']['return_urls'], $config['theme']);
+        unset($config['checkout']['guest_email'], $config['checkout']['return_urls'], $config['theme'], $config['analytics']);
 
         if ($config['checkout'] === []) {
             unset($config['checkout']);

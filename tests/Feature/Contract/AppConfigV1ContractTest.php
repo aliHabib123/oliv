@@ -9,6 +9,7 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
+use Tests\Support\FakesFirebase;
 use Tests\Support\JsonSchemaValidator;
 use Tests\TestCase;
 
@@ -19,6 +20,7 @@ use Tests\TestCase;
  */
 class AppConfigV1ContractTest extends TestCase
 {
+    use FakesFirebase;
     use RefreshDatabase;
 
     private const BASE_URI = 'https://contracts.yottocode.com/';
@@ -43,8 +45,13 @@ class AppConfigV1ContractTest extends TestCase
             ],
             'checkout' => ['currency' => 'AED', 'minimum_order_amount' => 6000, 'free_delivery_threshold' => 15000],
             'store' => ['delivery_eta_text' => ['en' => 'Delivery in 60 minutes', 'ar' => 'التوصيل خلال 60 دقيقة']],
+            // Card 8.11: served as analytics {enabled}; the property id stays in the portal.
+            'analytics' => ['enabled' => true, 'ga4_property_id' => '123456789'],
         ]],
     ];
+
+    /** Card 8.11: clients whose Firebase project is connected (analytics needs it). */
+    private const FIREBASE_CONNECTED = ['branded-grocery'];
 
     private JsonSchemaValidator $validator;
 
@@ -89,6 +96,14 @@ class AppConfigV1ContractTest extends TestCase
 
         foreach (self::CLIENTS as $case => [$theme, $config]) {
             $tenant = Tenant::create(['name' => $case, 'status' => 'active', 'theme_id' => Theme::where('key', $theme)->value('id')]);
+
+            if (in_array($case, self::FIREBASE_CONNECTED, true)) {
+                $tenant->forceFill([
+                    'firebase_service_account' => self::serviceAccount(),
+                    'firebase_android_config' => self::googleServicesJson(),
+                    'firebase_ios_config' => self::googleServiceInfoPlist(),
+                ])->save();
+            }
             AppConfiguration::create(['tenant_id' => $tenant->id, 'config' => $config]);
 
             $response = $this->getJson('/api/v1/app-config', ['X-App-Key' => $tenant->app_key])->assertOk();
@@ -158,6 +173,15 @@ class AppConfigV1ContractTest extends TestCase
             'no checkout' => ['default', function (stdClass $c) {
                 unset($c->config->checkout);
             }, "missing required 'checkout'"],
+            'no analytics' => ['default', function (stdClass $c) {
+                unset($c->config->analytics);
+            }, "missing required 'analytics'"],
+            'analytics enabled as a string' => ['branded-grocery', function (stdClass $c) {
+                $c->config->analytics->enabled = 'true';
+            }, 'expected boolean'],
+            'analytics with the property id' => ['branded-grocery', function (stdClass $c) {
+                $c->config->analytics->ga4_property_id = '123456789';
+            }, 'ga4_property_id'],
         ];
     }
 

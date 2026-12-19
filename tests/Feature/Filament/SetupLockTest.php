@@ -40,6 +40,7 @@ class SetupLockTest extends TestCase
         '/admin/notifications',
         '/admin/cart-analytics',
         '/admin/checkout-options',
+        '/admin/analytics',
         '/admin/payment-gateways',
         '/admin/card-brands',
         '/admin/users',
@@ -160,8 +161,8 @@ class SetupLockTest extends TestCase
         $response = $this->get('/admin')->assertOk()->assertDontSee('data-setup-locked', false);
         $this->assertContains('Setup', $this->sidebar($response));
         $response->assertSee('class="yc-setup-ring"', false)
-            ->assertSee('data-done="5" data-total="8"', false)
-            ->assertSee('5/8');
+            ->assertSee('data-done="5" data-total="9"', false)
+            ->assertSee('5/9');
 
         // On Setup itself (the active item) too.
         $this->get(Setup::getUrl())->assertOk()->assertSee('class="yc-setup-ring"', false);

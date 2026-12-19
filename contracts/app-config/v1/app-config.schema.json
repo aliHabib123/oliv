@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/app-config/v1/app-config.schema.json",
   "title": "App config v1",
-  "description": "GET /v1/app-config (card 3.5). `config` holds the client's portal settings in groups (basic, contact, social_media, static_pages, ecommerce, addons, store, ...), each present only when the client set something; apps ignore groups and keys they do not know. This schema pins the static_pages links, the checkout group and the theme colours. The server always sends checkout.guest_email and checkout.return_urls, and theme whenever a theme exists.",
+  "description": "GET /v1/app-config (card 3.5). `config` holds the client's portal settings in groups (basic, contact, social_media, static_pages, ecommerce, addons, store, ...), each present only when the client set something; apps ignore groups and keys they do not know. This schema pins the static_pages links, the checkout group and the theme colours. The server always sends checkout.guest_email, checkout.return_urls and analytics (card 8.11), and theme whenever a theme exists.",
   "type": "object",
   "required": ["ok", "config"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "ok": { "const": true },
     "config": {
       "type": "object",
-      "required": ["checkout"],
+      "required": ["checkout", "analytics"],
       "properties": {
         "basic": {
           "type": "object",
@@ -19,7 +19,8 @@
         "static_pages": { "$ref": "#/$defs/static_pages" },
         "checkout": { "$ref": "#/$defs/checkout" },
         "store": { "$ref": "#/$defs/store" },
-        "theme": { "$ref": "#/$defs/theme" }
+        "theme": { "$ref": "#/$defs/theme" },
+        "analytics": { "$ref": "#/$defs/analytics" }
       }
     }
   },
@@ -120,6 +121,15 @@
         "success": { "$ref": "#/$defs/url" },
         "cancel": { "$ref": "#/$defs/url" },
         "failure": { "$ref": "#/$defs/url" }
+      }
+    },
+    "analytics": {
+      "type": "object",
+      "description": "Card 8.11: app analytics, Google Analytics 4 through Firebase Analytics in the client's Firebase project. enabled: log the GA4 e-commerce events (documentation/card-notes/8.11.md); false: log nothing and keep Analytics collection off. True only when the client turned analytics on in the portal and their Firebase project is connected. The build export writes the same object as analytics.json (php artisan client:app-assets), so a build knows whether to include Firebase Analytics.",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" }
       }
     },
     "theme": {

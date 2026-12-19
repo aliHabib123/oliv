@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\ExportsClientFiles;
 use App\Rules\AppImage;
+use App\Services\Analytics\AppAnalytics;
 use App\Services\Home\ThemeBranding;
 use App\Support\StoredImage;
 use Illuminate\Console\Command;
@@ -25,6 +26,9 @@ use Illuminate\Support\Facades\Storage;
  * (contracts/themes/v1, brand colours applied, the staff Design system values in `tokens`), the
  * build's starting theme until /v1/home loads. There is no app-wide default: no theme is an error.
  *
+ * Card 8.11: <folder>/analytics.json is `{"enabled": bool}`, the same object /v1/app-config serves
+ * as `config.analytics`: whether the build includes Firebase Analytics and logs the GA4 events.
+ *
  * A client build needs the client's own icon, splash and theme, so a client without a valid one
  * of each (uploaded, on the disk and passing the upload checks) is an error: nothing is written
  * and files from an earlier export are removed, so a build can't pick up stale ones. The same goes
@@ -43,14 +47,16 @@ class ExportClientAppAssets extends Command
 
     public const THEME_FILE = 'theme.json';
 
+    public const ANALYTICS_FILE = 'analytics.json';
+
     /** Splash background when the client set none. */
     public const DEFAULT_COLOR = '#FFFFFF';
 
     protected $signature = 'client:app-assets
         {client : The client\'s id or app key}
-        {folder : Folder to write icon.png, splash.png, app-assets.json and theme.json to}';
+        {folder : Folder to write icon.png, splash.png, app-assets.json, theme.json and analytics.json to}';
 
-    protected $description = 'Export a client\'s app icon and splash (with their colours) and theme (theme.json: /v1/home\'s theme, contracts/themes/v1) for its app build';
+    protected $description = 'Export a client\'s app icon and splash (with their colours), theme (theme.json: /v1/home\'s theme, contracts/themes/v1) and analytics switch (analytics.json: /v1/app-config\'s analytics) for its app build';
 
     public function handle(): int
     {
@@ -114,9 +120,11 @@ class ExportClientAppAssets extends Command
 
         $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $themeJson = json_encode($theme, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $analytics = AppAnalytics::forApp($tenant);
 
         if ($splash === null
             || @file_put_contents($out.DIRECTORY_SEPARATOR.self::THEME_FILE, $themeJson."\n") === false
+            || @file_put_contents($out.DIRECTORY_SEPARATOR.self::ANALYTICS_FILE, json_encode($analytics, JSON_PRETTY_PRINT)."\n") === false
             || @file_put_contents($out.DIRECTORY_SEPARATOR.self::CONFIG_FILE, $json."\n") === false) {
             self::removeEarlierExport($out);
             $this->error("Could not write to {$out}.");
@@ -128,6 +136,7 @@ class ExportClientAppAssets extends Command
         $this->line('The client\'s icon and splash from the portal (saved as '.$out.DIRECTORY_SEPARATOR.self::CONFIG_FILE.'); they replace any "icon" or "splash" in clients/<client>.json:');
         $this->line($json);
         $this->info('Wrote '.$out.DIRECTORY_SEPARATOR.self::THEME_FILE." (the client's {$theme['key']} theme as /v1/home serves it)");
+        $this->info('Wrote '.$out.DIRECTORY_SEPARATOR.self::ANALYTICS_FILE.' (analytics '.($analytics['enabled'] ? 'on: include Firebase Analytics' : 'off').')');
 
         return self::SUCCESS;
     }
@@ -146,10 +155,10 @@ class ExportClientAppAssets extends Command
         return realpath($path) ?: $path;
     }
 
-    /** Files from an earlier export of this folder, so a failed export leaves nothing to build with. Only these four names, only in $out. */
+    /** Files from an earlier export of this folder, so a failed export leaves nothing to build with. Only these five names, only in $out. */
     private static function removeEarlierExport(string $out): void
     {
-        foreach ([self::ICON_FILE, self::SPLASH_FILE, self::CONFIG_FILE, self::THEME_FILE] as $name) {
+        foreach ([self::ICON_FILE, self::SPLASH_FILE, self::CONFIG_FILE, self::THEME_FILE, self::ANALYTICS_FILE] as $name) {
             $path = $out.DIRECTORY_SEPARATOR.$name;
 
             if (is_file($path)) {

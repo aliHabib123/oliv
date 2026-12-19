@@ -5,7 +5,7 @@
 <ol>
     <li>Go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> and sign in with your business Google account.</li>
     <li>If you already have a Firebase project for your store, you can use it: open it and skip to the next part.</li>
-    <li>Otherwise click <strong>Create a project</strong>, give it your store’s name and follow the steps. Google Analytics is optional.</li>
+    <li>Otherwise click <strong>Create a project</strong>, give it your store’s name and follow the steps. Turn Google Analytics on if you want app analytics (you can also link it later on the Analytics page).</li>
 </ol>
 <x-guide.screenshot label="Firebase console: creating a project" />
 

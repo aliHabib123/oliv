@@ -8,6 +8,7 @@ use App\Models\AppConfiguration;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Rules\AppImage;
+use App\Services\Analytics\AppAnalytics;
 use App\Services\Home\HomeLayoutChoice;
 use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\TopLevelTabs;
@@ -33,9 +34,9 @@ class SetupChecklist
 
     /**
      * Needed before we publish, in any order, once the critical steps are done. Joining later:
-     * analytics (8.11) and Google/Apple sign-in (8.12), each once its page exists.
+     * Google/Apple sign-in (8.12), once its page exists.
      */
-    public const BEFORE_PUBLISH = ['payments', 'firebase', 'home_screen'];
+    public const BEFORE_PUBLISH = ['payments', 'firebase', 'analytics', 'home_screen'];
 
     public const STEPS = [...self::CRITICAL, ...self::BEFORE_PUBLISH];
 
@@ -64,7 +65,7 @@ class SetupChecklist
             // A done step is never locked: it shows as done whatever happened before it. A step
             // waiting for YottoCode is never the current one: the client has done their part.
             $locked = $inOrder && ! $done && ($critical ? $earlierCriticalOpen : ! $criticalComplete);
-            $current = ! $done && ! $locked && ! $currentFound && $status !== SetupStatus::Waiting;
+            $current = ! $done && ! $locked && ! $currentFound && ! in_array($status, [SetupStatus::Waiting, SetupStatus::NeedsFirebase], true);
             $currentFound = $currentFound || $current;
 
             if ($critical && ! $done) {
@@ -171,6 +172,7 @@ class SetupChecklist
             'store_details' => $this->storeDetails($tenant, $config),
             'payments' => $this->payments($tenant),
             'firebase' => $this->firebase($tenant),
+            'analytics' => $this->analytics($tenant, $config),
             'home_screen' => $this->homeScreen($tenant),
         ];
     }
@@ -303,6 +305,27 @@ class SetupChecklist
             : [SetupStatus::ToDo, 'Add YottoCode to your Firebase project as the guide shows, then press "I\'ve invited YottoCode".'];
     }
 
+    /**
+     * Card 8.11: analytics runs in the client's Firebase project, so it waits for the Firebase step.
+     * Then done once the client saved the Analytics page: off, or on with their GA4 property id.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function analytics(Tenant $tenant, array $config): array
+    {
+        if (! self::firebaseConnected($tenant)) {
+            return [SetupStatus::NeedsFirebase, 'Analytics uses your Firebase project. This step opens when the Firebase step is done; you can set it up already.'];
+        }
+
+        if (! AppAnalytics::chosen($config)) {
+            return [SetupStatus::ToDo, 'Link your Firebase project to Google Analytics, add the property ID and save.'];
+        }
+
+        return AppAnalytics::switchedOn($config) && AppAnalytics::propertyId($config) === null
+            ? [SetupStatus::NeedsAttention, 'Add your GA4 property ID, or turn analytics off.']
+            : [SetupStatus::Done, ''];
+    }
+
     /** Staff saved the Firebase server key and both app files: pushes can be sent and the app built. */
     public static function firebaseConnected(Tenant $tenant): bool
     {
@@ -395,6 +418,12 @@ class SetupChecklist
             'what' => 'Create a Firebase project, or use one you have, add YottoCode to it as the guide shows, and tell us. We connect it to your app.',
             'why' => 'Firebase delivers your push notifications. We need it before we build your app.',
             'minutes' => 15,
+        ],
+        'analytics' => [
+            'title' => 'Analytics',
+            'what' => 'Link your Firebase project to Google Analytics and choose whether your app collects analytics.',
+            'why' => 'See what shoppers view, add to their bag and buy, in your own Google Analytics.',
+            'minutes' => 5,
         ],
         'home_screen' => [
             'title' => 'Publish your Home screen',

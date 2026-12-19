@@ -4,6 +4,21 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php` and `PushV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — app-config v1: `analytics {enabled}` (card 8.11)
+
+Additive, so `/v1/app-config` stays v1 (the product is not launched). The app reads it in card M8.2 after the next sync.
+
+- `app-config/v1/app-config.schema.json`: new required `config.analytics` `{enabled: boolean}` (no other keys), always
+  sent, last in `config`. `true`: the app logs the GA4 e-commerce events of `documentation/card-notes/8.11.md` through
+  Firebase Analytics; `false`: it logs nothing and keeps analytics collection off. True only when the client switched
+  analytics on (portal: Settings > Analytics) and their Firebase project is connected (staff saved the server key and both
+  app files). The GA4 property id the client enters stays in the portal; a stored `analytics` group is never passed through.
+- Build export: `php artisan client:app-assets <client> <folder>` also writes `<folder>/analytics.json`, the same
+  `{"enabled": bool}` object, so a build knows whether to include Firebase Analytics. Removed with the other export files
+  when an export fails. `app-assets.json` is unchanged (the app's build tool rejects unknown keys there).
+- Fixtures: `app-config-v1/default.json` gains `"analytics": {"enabled": false}`; `branded-grocery.json`
+  `"analytics": {"enabled": true}` (its client has Firebase connected and analytics on).
+
 ## 2026-12-19 — push v1 (new) and devices v1 `language` (card 8.10)
 
 New contract for portal pushes; additive change to device registration. App side: card M8.6 (sync first).

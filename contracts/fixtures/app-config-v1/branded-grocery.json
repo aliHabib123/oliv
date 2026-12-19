@@ -70,6 +70,9 @@
                 "app_bar": "#0B5FFF",
                 "on_app_bar": "#FFFFFF"
             }
+        },
+        "analytics": {
+            "enabled": true
         }
     }
 }

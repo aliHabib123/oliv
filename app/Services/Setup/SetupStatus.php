@@ -11,6 +11,8 @@ enum SetupStatus: string
     case NeedsAttention = 'needs_attention';
     /** The client did their part; YottoCode staff finish it (Firebase: we save the key and app files). */
     case Waiting = 'waiting';
+    /** Card 8.11: the step runs in the client's Firebase project, which isn't connected yet. */
+    case NeedsFirebase = 'needs_firebase';
 
     public function label(): string
     {
@@ -19,6 +21,7 @@ enum SetupStatus: string
             self::Done => 'Done',
             self::NeedsAttention => 'Needs attention',
             self::Waiting => 'Waiting for YottoCode',
+            self::NeedsFirebase => 'Needs your Firebase project',
         };
     }
 
@@ -29,6 +32,7 @@ enum SetupStatus: string
             self::Done => 'success',
             self::NeedsAttention => 'warning',
             self::Waiting => 'info',
+            self::NeedsFirebase => 'gray',
         };
     }
 }

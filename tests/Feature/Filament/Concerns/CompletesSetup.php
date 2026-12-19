@@ -78,6 +78,12 @@ trait CompletesSetup
         ])->save();
     }
 
+    /** Card 8.11: the client saved the Analytics page (on, with their GA4 property id). */
+    protected function chooseAnalytics(Tenant $tenant, bool $enabled = true): void
+    {
+        $this->settings($tenant, ['analytics' => ['enabled' => $enabled, 'ga4_property_id' => $enabled ? '123456789' : null]]);
+    }
+
     /**
      * Publishes the client's Home screen: the Home, and (card 8.8) a tab for each top-level category they
      * chose, so it is done in either Home layout.
@@ -112,6 +118,7 @@ trait CompletesSetup
         $this->completeCriticalSetup($tenant);
         $this->gatewayThatPassed($tenant);
         $this->connectFirebase($tenant);
+        $this->chooseAnalytics($tenant);
         $this->publishHome($tenant);
     }
 }

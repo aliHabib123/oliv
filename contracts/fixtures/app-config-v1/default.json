@@ -41,6 +41,9 @@
                 "warning": "#ED6C02",
                 "error": "#D32F2F"
             }
+        },
+        "analytics": {
+            "enabled": false
         }
     }
 }

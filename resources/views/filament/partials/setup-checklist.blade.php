@@ -60,7 +60,7 @@
 
                             @if ($step['locked'])
                                 <p class="yc-setup-step-missing">{{ $step['critical'] ? 'Opens when the steps before it are done.' : 'Opens when the first '.count(\App\Services\Setup\SetupChecklist::CRITICAL).' steps are done.' }}</p>
-                            @elseif (in_array($step['status'], [\App\Services\Setup\SetupStatus::NeedsAttention, \App\Services\Setup\SetupStatus::Waiting], true) && $step['missing'])
+                            @elseif (in_array($step['status'], [\App\Services\Setup\SetupStatus::NeedsAttention, \App\Services\Setup\SetupStatus::Waiting, \App\Services\Setup\SetupStatus::NeedsFirebase], true) && $step['missing'])
                                 {{-- A step to do is explained above; one that needs attention says what is left, one waiting for us says so. --}}
                                 <p class="yc-setup-step-missing">{{ $step['missing'] }}</p>
                             @endif
