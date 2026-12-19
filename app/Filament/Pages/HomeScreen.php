@@ -264,7 +264,7 @@ class HomeScreen extends Page
 
         $tenant = $this->resolveTenant();
         $switch = app(HomeLayoutSwitch::class);
-        $layoutPublished = $switch->publishLayout($tenant, $this->categoryHandles());
+        $layoutPublished = $switch->publishLayout($tenant, $this->categoryIds());
         $chosen = HomeLayoutMode::from($this->layoutMode);
 
         if ($published) {
@@ -275,7 +275,7 @@ class HomeScreen extends Page
         $waiting = $switch->pending($tenant) && $chosen === HomeLayoutMode::PerCategory
             ? sprintf(
                 'Shoppers see your tabs once every one is published: %d of %d done.',
-                $switch->publishedTabs($tenant, $this->categoryHandles()),
+                $switch->publishedTabs($tenant, $this->categoryIds()),
                 count($this->categories),
             )
             : null;

@@ -78,9 +78,21 @@ trait CompletesSetup
         ])->save();
     }
 
+    /**
+     * Publishes the client's Home screen: the Home, and (card 8.8) a tab for each top-level category they
+     * chose, so it is done in either Home layout.
+     */
     protected function publishHome(Tenant $tenant): void
     {
         HomeTab::create(['tenant_id' => $tenant->id, 'is_default' => true, 'name' => 'Home', 'status' => 'active', 'sections' => []]);
+
+        $config = AppConfiguration::where('tenant_id', $tenant->id)->value('config');
+        $chosen = (is_string($config) ? json_decode($config, true) : $config)['categories']['collection_ids'] ?? [];
+
+        foreach ($chosen as $index => $gid) {
+            HomeTab::create(['tenant_id' => $tenant->id, 'category_handle' => 'category-'.($index + 1), 'category_gid' => $gid,
+                'name' => 'Category '.($index + 1), 'status' => 'active', 'sections' => []]);
+        }
     }
 
     /** The five critical steps: the rest of the portal opens. */

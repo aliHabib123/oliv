@@ -3,11 +3,13 @@
 namespace App\Services\Setup;
 
 use App\Enums\AppStatus;
+use App\Enums\HomeLayoutMode;
 use App\Models\AppConfiguration;
-use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Rules\AppImage;
+use App\Services\Home\HomeLayoutChoice;
+use App\Services\Home\HomeLayoutSwitch;
 use Illuminate\Support\Arr;
 
 /**
@@ -168,14 +170,26 @@ class SetupChecklist
             'store_details' => $this->storeDetails($tenant, $config),
             'payments' => $this->payments($tenant),
             'firebase' => $this->firebase($tenant),
-            'home_screen' => [
-                HomeTab::where('tenant_id', $tenant->id)
-                    ->where('is_default', true)
-                    ->where('status', 'active')
-                    ->whereNotNull('published_at')
-                    ->exists() ? SetupStatus::Done : SetupStatus::ToDo,
-                'Publish your Home screen.',
-            ],
+            'home_screen' => $this->homeScreen($tenant, $config),
+        ];
+    }
+
+    /**
+     * Card 8.8: the Home layout has published content, by the same rule that publishes a layout switch
+     * (HomeLayoutSwitch::contentPublished()): one Home: the Home is published; a Home per top-level
+     * category: every top-level category the client chose has a published tab.
+     *
+     * @return array{0: SetupStatus, 1: string}
+     */
+    private function homeScreen(Tenant $tenant, array $config): array
+    {
+        $mode = HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant));
+        $categoryIds = (array) Arr::get($config, 'categories.collection_ids', []);
+        $tabs = $mode === HomeLayoutMode::PerCategory && $categoryIds !== [];
+
+        return [
+            app(HomeLayoutSwitch::class)->contentPublished($tenant, $mode, $categoryIds) ? SetupStatus::Done : SetupStatus::ToDo,
+            $tabs ? 'Publish the Home screen of each top-level category.' : 'Publish your Home screen.',
         ];
     }
 

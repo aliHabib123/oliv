@@ -134,12 +134,12 @@ class HomeLayoutSwitch
      * Publishes the client's new layout when it has content to show (see the class doc). Called after the
      * client publishes in the Home screen editor.
      *
-     * @param  list<string>  $handles  the client's top-level categories
+     * @param  list<string|null>  $categoryIds  the client's top-level categories (collection ids)
      * @return bool whether shoppers now see a different layout
      */
-    public function publishLayout(Tenant $tenant, array $handles): bool
+    public function publishLayout(Tenant $tenant, array $categoryIds): bool
     {
-        if (! $this->pending($tenant) || ! $this->ready($tenant, $handles)) {
+        if (! $this->pending($tenant) || ! $this->ready($tenant, $categoryIds)) {
             return false;
         }
 
@@ -157,32 +157,56 @@ class HomeLayoutSwitch
     }
 
     /**
-     * Whether the client's chosen layout has content for shoppers: the Home is published (one Home), or every
-     * top-level category has a published tab (tabs).
+     * Whether the client's chosen layout has content for shoppers (contentPublished() for their choice).
      *
-     * @param  list<string>  $handles
+     * @param  list<string|null>  $categoryIds
      */
-    public function ready(Tenant $tenant, array $handles): bool
+    public function ready(Tenant $tenant, array $categoryIds): bool
     {
-        if (HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant)) === HomeLayoutMode::Single) {
-            return HomeTab::where('tenant_id', $tenant->id)->default()->active()->whereNotNull('published_at')->exists();
-        }
-
-        return $handles !== [] && $this->publishedTabs($tenant, $handles) === count(array_unique($handles));
+        return $this->contentPublished($tenant, HomeLayoutMode::for($tenant, HomeLayoutChoice::theme($tenant)), $categoryIds);
     }
 
     /**
-     * How many of these categories have a published tab.
+     * The one rule for "this Home layout has published content", used to publish a switch (ready()) and by
+     * the Setup step "Publish your Home screen" (SetupChecklist): one Home: the Home is published; a Home per
+     * top-level category: every top-level category has a published tab. Without any top-level category the
+     * app shows the Home, so the Home must be published.
      *
-     * @param  list<string>  $handles
+     * @param  list<string|null>  $categoryIds  the client's top-level categories (collection ids)
      */
-    public function publishedTabs(Tenant $tenant, array $handles): int
+    public function contentPublished(Tenant $tenant, HomeLayoutMode $mode, array $categoryIds): bool
+    {
+        $categoryIds = self::ids($categoryIds);
+
+        if ($mode === HomeLayoutMode::Single || $categoryIds === []) {
+            return HomeTab::where('tenant_id', $tenant->id)->default()->active()->whereNotNull('published_at')->exists();
+        }
+
+        return $this->publishedTabs($tenant, $categoryIds) === count($categoryIds);
+    }
+
+    /**
+     * How many of these top-level categories have a published tab.
+     *
+     * @param  list<string|null>  $categoryIds  collection ids
+     */
+    public function publishedTabs(Tenant $tenant, array $categoryIds): int
     {
         return HomeTab::where('tenant_id', $tenant->id)
-            ->whereIn('category_handle', array_unique($handles))
+            ->whereIn('category_gid', self::ids($categoryIds))
             ->active()
             ->whereNotNull('published_at')
-            ->count();
+            ->distinct()
+            ->count('category_gid');
+    }
+
+    /**
+     * @param  list<string|null>  $ids
+     * @return list<string>
+     */
+    private static function ids(array $ids): array
+    {
+        return array_values(array_unique(array_filter($ids, fn (mixed $id): bool => is_string($id) && $id !== '')));
     }
 
     /**

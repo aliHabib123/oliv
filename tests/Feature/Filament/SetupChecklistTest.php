@@ -3,6 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Enums\AppStatus;
+use App\Enums\HomeLayoutMode;
 use App\Filament\Guides\Guide;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\HomeScreen;
@@ -16,6 +17,7 @@ use App\Models\Preset;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
@@ -379,6 +381,44 @@ class SetupChecklistTest extends TestCase
 
         $this->publishHome($this->tenant);
         $this->assertSame(SetupStatus::Done, $this->stepStatus('home_screen'));
+    }
+
+    public function test_one_home_needs_the_home_published(): void
+    {
+        $this->tenant->update(['home_layout_mode' => HomeLayoutMode::Single]);
+        $this->chooseCategories($this->tenant);
+        HomeTab::create(['tenant_id' => $this->tenant->id, 'category_handle' => 'women', 'category_gid' => 'gid://shopify/Collection/1', 'name' => 'Women', 'status' => 'active', 'sections' => []]);
+
+        // A published category tab doesn't count: shoppers see the one Home.
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('home_screen'));
+        $this->assertSame('Publish your Home screen.', $this->steps()['home_screen']['missing']);
+
+        HomeTab::create(['tenant_id' => $this->tenant->id, 'is_default' => true, 'name' => 'Home', 'status' => 'active', 'sections' => []]);
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('home_screen'));
+    }
+
+    public function test_a_home_per_category_needs_every_top_level_category_published(): void
+    {
+        // Card 8.8: the same rule that publishes a layout switch (HomeLayoutSwitch::contentPublished()).
+        $this->tenant->update(['home_layout_mode' => HomeLayoutMode::PerCategory]);
+        $this->settings($this->tenant, ['categories' => ['collection_ids' => ['gid://shopify/Collection/1', 'gid://shopify/Collection/2']]]);
+        HomeTab::create(['tenant_id' => $this->tenant->id, 'is_default' => true, 'name' => 'Home', 'status' => 'active', 'sections' => []]);
+        $tab = fn (string $handle, int $number, array $extra = []) => HomeTab::create(['tenant_id' => $this->tenant->id, 'category_handle' => $handle,
+            'category_gid' => 'gid://shopify/Collection/'.$number, 'name' => ucfirst($handle), 'status' => 'active', 'sections' => [], ...$extra]);
+
+        // The Home alone isn't enough.
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('home_screen'));
+        $this->assertSame('Publish the Home screen of each top-level category.', $this->steps()['home_screen']['missing']);
+
+        $tab('women', 1);
+        // A tab that is only a draft, or a category that is no longer top-level, doesn't count.
+        $men = $tab('men', 2, ['status' => 'inactive', 'published_at' => null]);
+        $tab('kids', 3);
+        $this->assertSame(SetupStatus::ToDo, $this->stepStatus('home_screen'));
+
+        $men->forceFill(['status' => 'active', 'published_at' => now()])->save();
+        $this->assertSame(SetupStatus::Done, $this->stepStatus('home_screen'));
+        $this->assertTrue(app(HomeLayoutSwitch::class)->contentPublished($this->tenant->fresh(), HomeLayoutMode::PerCategory, ['gid://shopify/Collection/1', 'gid://shopify/Collection/2']));
     }
 
     public function test_the_wizard_resumes_from_the_same_rules(): void

@@ -126,6 +126,12 @@ trait ManagesHomeTabs
         $this->fillForm();
     }
 
+    /** @return list<string|null> collection ids of the top-level categories, for HomeLayoutSwitch */
+    protected function categoryIds(): array
+    {
+        return array_column($this->categories, 'gid');
+    }
+
     /** @return list<string> */
     protected function categoryHandles(): array
     {
@@ -169,7 +175,7 @@ trait ManagesHomeTabs
                 'chosen' => HomeLayoutMode::from($this->layoutMode),
                 'served' => HomeLayoutMode::served($tenant, $theme),
                 'pending' => $switch->pending($tenant),
-                'published_tabs' => $switch->publishedTabs($tenant, $this->categoryHandles()),
+                'published_tabs' => $switch->publishedTabs($tenant, $this->categoryIds()),
                 'total_tabs' => count($this->categories),
                 'no_categories' => $this->layoutMode === HomeLayoutMode::PerCategory->value && $this->categories === [],
             ],
