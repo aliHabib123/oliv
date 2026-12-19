@@ -95,8 +95,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 7.4 | API | merged | main | oliv | On main (14 Dec, 1997cbd, 2e74315, aa05152, df67553). QA PASS (2534 pass; seeder run twice on scratch MySQL, second run all unchanged). Prod: `migrate --force`, then `db:seed --class=PlansSeeder --force` (LAUNCH_CHECKLIST). Deletes placeholder plans/add-ons with their test subscriptions; only AE active. 🔑 Check YOTTOCODE_PRICING_COUNTRY is AE or unset on prod first. Details: card-notes/7.4.md |
 | 8.1 | API | merged | main | oliv | On main (19 Dec, 93a2694). QA PASS (2541 pass). Starter templates ship by migration (adds only missing, by theme + name). 🔑 Prod: next deploy's migrate adds them; sooner: `php artisan db:seed --class=StarterPresetSeeder --force`. A starter template deleted on purpose comes back once. Details: card-notes/8.1.md |
 | 8.2 | Portal | merged | main | oliv | On main (19 Dec, 6a0a4e4, 3f3238d, 3a15fec, 88e3c83). QA PASS twice (2602 pass). Setup page + one SetupChecklist; portal locked only while Setting up; wizard uploads icon/splash; Firebase "I've invited YottoCode". Deploy: migrate (`tenants.firebase_invited_at`). 🔑 Confirm: wizard requires icon + splash; Extras open while locked. Details: card-notes/8.2.md |
-| 8.3 | Portal | in-progress | main | oliv | |
-| 8.5 | Portal | todo | main | oliv | Base layout for 8.4, 8.6–8.10. |
+| 8.3 | Portal | merged | main | oliv | On main (19 Dec, a58c900, 7b09dff, aa44d9b). QA PASS (2624 pass). Before-you-connect checks, guide renamed "Connecting your Shopify store" with the [TFA] fix, every failed return lands back with Try again; a connect is refused only when Shopify confirms access is missing. 🔑 Watch the first real connect's log; guide needs a screenshot of Shopify's approval screen. Details: card-notes/8.3.md |
+| 8.5 | Portal | in-progress | main | oliv | Base layout for 8.4, 8.6–8.10. |
 | 8.4 | Portal | todo | main | oliv | Needs 8.1, 8.5. |
 | 8.6 | Portal | todo | main | oliv | Needs 8.5. |
 | 8.7 | Portal | todo | main | oliv + yottocode-app | Needs 8.5. Named "Top-level categories" with a description (Ali, 19 Dec). |
@@ -407,3 +407,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-14 22:15 · 7.4 · PlansSeeder for prod (3 plans, extras, on-request add-ons, AE only), dropped unused packages.price and Stripe price ids, add-on sort order; QA PASS + 3 small fixes verified → merged · 1997cbd, 2e74315, aa05152, df67553
 2026-12-19 04:10 · 8.1 · starter templates shipped by migration, empty-state message + staff alert, tests; QA PASS → merged · 93a2694
 2026-12-19 05:45 · 8.2 · Setup page first, one checklist, portal lock while Setting up, wizard icon/splash, Firebase invite step; QA PASS + 2 follow-ups (memo, PNG check, queries) → merged · 6a0a4e4, 3f3238d, 3a15fec, 88e3c83
+2026-12-19 06:40 · 8.3 · Shopify connect explains checks and errors, Try again on every failed return, scope check confirmed with Shopify; QA PASS + canonical-shop fix → merged · a58c900, 7b09dff, aa44d9b

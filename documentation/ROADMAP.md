@@ -494,8 +494,8 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [x] Tests: each lock, step order, a direct URL to a locked page redirects to Setup, staff are never locked
 
 **8.3 Connect store explains Shopify errors `[Portal]`** — Ali, 19 Dec ("[TFA] Unauthorized Access" in one browser, worked in another)
-- [ ] The Connect store step tells the client before they click: sign in to Shopify as the store owner or a staff account with app permissions; if the store requires two-step authentication, that Shopify account must have it turned on (Shopify > Settings > Users and permissions, or the account's Security page); use the browser where you're signed in to that store
-- [ ] A refused or failed Shopify return (`error=access_denied`, bad state, missing scopes) lands back on the step with a plain message and a Try again button, not an error page; a short guide entry in the 5.5 guides covers the 2FA case
+- [x] The Connect store step tells the client before they click: sign in to Shopify as the store owner or a staff account with app permissions; if the store requires two-step authentication, that Shopify account must have it turned on (Shopify > Settings > Users and permissions, or the account's Security page); use the browser where you're signed in to that store
+- [x] A refused or failed Shopify return (`error=access_denied`, bad state, missing scopes) lands back on the step with a plain message and a Try again button, not an error page; a short guide entry in the 5.5 guides covers the 2FA case
 
 **8.4 Industry and template picker `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.1, 8.5 (phone frame)
 - [ ] Two clear steps on one page: 1) industry as large cards (icon or image, name, examples like "Clothing, shoes, accessories"); 2) that industry's templates (up to 3) as real phone previews side by side, each with a name and "Best for …" line; selected state obvious; Preview opens a larger phone with the template's Home scrolled
