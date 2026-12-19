@@ -106,18 +106,29 @@ class DeviceToken extends Model
 
     /**
      * Devices whose app is in this language (card 8.10): the code itself or a regional form of it
-     * (en matches en-GB). Devices that never reported a language count as the client's default
-     * language, which is what the app shows a shopper whose own language it doesn't have.
+     * (en matches en-GB). For the client's default language, also devices that never reported a
+     * language or report one the client doesn't offer (any more): the app shows those shoppers
+     * the client's default language.
+     *
+     * @param  list<string>  $clientLanguages  the client's language codes (letters, digits and a hyphen only, so no LIKE wildcards)
      */
-    // $language is one of the client's language codes (letters, digits and a hyphen only), so it has no LIKE wildcards.
-    public function scopeInLanguage(Builder $query, string $language, bool $isDefault): Builder
+    public function scopeInLanguage(Builder $query, string $language, array $clientLanguages, bool $isDefault): Builder
     {
-        return $query->where(function (Builder $query) use ($language, $isDefault): void {
-            $query->where('device_tokens.language', $language)
-                ->orWhere('device_tokens.language', 'like', $language.'-%');
+        $matches = function (Builder $query, string $code): void {
+            $query->where('device_tokens.language', $code)
+                ->orWhere('device_tokens.language', 'like', $code.'-%');
+        };
+
+        return $query->where(function (Builder $query) use ($language, $clientLanguages, $isDefault, $matches): void {
+            $query->where(fn (Builder $query) => $matches($query, $language));
 
             if ($isDefault) {
-                $query->orWhereNull('device_tokens.language');
+                $query->orWhereNull('device_tokens.language')
+                    ->orWhereNot(function (Builder $query) use ($clientLanguages, $matches): void {
+                        foreach ($clientLanguages as $code) {
+                            $query->orWhere(fn (Builder $query) => $matches($query, $code));
+                        }
+                    });
             }
         });
     }

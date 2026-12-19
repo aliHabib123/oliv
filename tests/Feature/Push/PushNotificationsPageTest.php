@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Push;
 
+use App\Filament\Forms\Components\LinkPicker;
 use App\Filament\Pages\SendNotification;
 use App\Filament\Resources\TenantResource;
 use App\Models\AppConfiguration;
@@ -479,5 +480,57 @@ class PushNotificationsPageTest extends TestCase
         $this->postJson('/api/v1/device-tokens/register', ['push_token' => 'tok-1', 'language' => 'English'], $headers)
             ->assertUnprocessable()
             ->assertJsonValidationErrors('language', 'errors');
+    }
+
+    // ---------- QA follow-up ----------
+
+    public function test_more_due_pushes_than_one_page_are_all_sent(): void
+    {
+        $this->device('phone-1');
+
+        foreach (range(1, 5) as $i) {
+            PushSend::create([
+                'tenant_id' => $this->tenant->id, 'target' => PushAudience::ALL_DEVICES, 'title' => "Due {$i}", 'message' => 'Sale',
+                'device_count' => 1, 'customer_count' => 0, 'failed_count' => 0, 'status' => PushSend::STATUS_SCHEDULED,
+                'scheduled_at' => now()->subMinutes(10 - $i),
+            ]);
+        }
+
+        // Pages of two: each sent push leaves the filter, which an offset would skip over.
+        $this->artisan('push:send-scheduled', ['--chunk' => 2])->assertSuccessful();
+
+        $this->assertSame(0, PushSend::where('status', PushSend::STATUS_SCHEDULED)->count());
+        $this->assertSame(['Due 1', 'Due 2', 'Due 3', 'Due 4', 'Due 5'], collect($this->fcmSent)->pluck('message.notification.title')->sort()->values()->all());
+    }
+
+    public function test_a_web_link_must_be_http_or_https_even_from_raw_state(): void
+    {
+        foreach (['javascript:alert(1)', 'data:text/html,hi', 'myapp://home', 'https://', '//evil.example.com'] as $bad) {
+            $this->assertNull(LinkPicker::toContract(['type' => 'url', 'value' => $bad], LinkPicker::PUSH_TYPES), $bad);
+        }
+        $this->assertSame(['type' => 'url', 'value' => 'https://acme.example.com/a'], LinkPicker::toContract(['type' => 'url', 'value' => 'https://acme.example.com/a'], LinkPicker::PUSH_TYPES));
+
+        // The test send reads the form's raw state: a javascript: link is left out.
+        $mine = $this->device('owner-phone');
+        $this->page()
+            ->fillForm(['title' => 'Test', 'message' => 'Test'])
+            ->set('data.link', ['type' => 'url', 'value' => 'javascript:alert(1)'])
+            ->callAction('sendTest', ['device_id' => $mine->id]);
+
+        $this->assertArrayNotHasKey('data', $this->fcmSent[0]['message']);
+    }
+
+    public function test_a_phone_language_the_client_no_longer_offers_counts_as_the_default(): void
+    {
+        $this->device('en-phone', 'en');
+        $this->device('ar-phone', 'ar');
+        $this->device('fr-phone', 'fr');
+        $this->device('fr-ca-phone', 'fr-CA');
+
+        $audience = app(PushAudience::class);
+
+        $this->assertSame(3, $audience->count($this->tenant, PushAudience::LANGUAGE, ['language' => 'en'])['devices'], 'en plus the two French phones');
+        $this->assertSame(1, $audience->count($this->tenant, PushAudience::LANGUAGE, ['language' => 'ar'])['devices']);
+        $this->assertSame(['en-phone', 'fr-ca-phone', 'fr-phone'], $audience->pushTokens($this->tenant, PushAudience::LANGUAGE, ['language' => 'en'])->sort()->values()->all());
     }
 }

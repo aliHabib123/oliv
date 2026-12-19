@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Card 8.10: a message shown inside the client's app (contracts/in-app-messages/v1).
@@ -95,6 +96,23 @@ class InAppMessage extends Model
         'ends_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        // Card 8.10: a replaced or deleted message's picture goes too, unless another message uses it.
+        static::updated(function (InAppMessage $message): void {
+            if ($message->wasChanged('image')) {
+                $old = json_decode((string) $message->getRawOriginal('image'), true);
+                $new = $message->image['url'] ?? null;
+
+                if (is_array($old) && ($old['url'] ?? null) !== $new) {
+                    self::deletePictureIfUnused($old['url'] ?? null);
+                }
+            }
+        });
+
+        static::deleted(fn (InAppMessage $message) => self::deletePictureIfUnused($message->image['url'] ?? null));
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
@@ -122,6 +140,44 @@ class InAppMessage extends Model
             $this->starts_at !== null && $this->starts_at->greaterThan($at) => 'scheduled',
             default => 'showing',
         };
+    }
+
+    /**
+     * Whether a stored picture really has the shape of $type (its pixels, not its label), within
+     * 2%: a picture cropped for another type, or one that can't be read, doesn't fit.
+     */
+    public static function pictureFits(?array $image, string $type): bool
+    {
+        $path = is_array($image) && is_string($image['url'] ?? null) ? $image['url'] : null;
+        $ratio = self::RATIOS[self::RATIO_NAMES[$type] ?? ''] ?? null;
+
+        if ($path === null || $ratio === null || StoredImage::isUrl($path) || ! StoredImage::exists($path)) {
+            return false;
+        }
+
+        $size = @getimagesize(Storage::disk(StoredImage::DISK)->path($path));
+
+        if (! $size || $size[0] < 1 || $size[1] < 1) {
+            return false;
+        }
+
+        [$w, $h] = array_map('intval', explode(':', $ratio));
+
+        return abs(($size[0] / $size[1]) / ($w / $h) - 1) <= 0.02;
+    }
+
+    /**
+     * Deletes a picture file of this folder once no in-app message points at it any more.
+     */
+    public static function deletePictureIfUnused(?string $path): void
+    {
+        if (! is_string($path) || $path === '' || ! str_starts_with($path, self::IMAGE_DIRECTORY.'/')) {
+            return;
+        }
+
+        if (! self::query()->where('image->url', $path)->exists()) {
+            Storage::disk(StoredImage::DISK)->delete($path);
+        }
     }
 
     /** The contract image with its full address, or null. */

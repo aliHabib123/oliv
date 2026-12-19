@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Commerce\CommerceManager;
 use Filament\Forms\Components\FileUpload;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -363,5 +364,63 @@ class InAppMessagesTest extends TestCase
         $this->actingAs($this->makeStaff());
 
         $this->get(Notifications::getUrl())->assertRedirect();
+    }
+
+    // ---------- QA follow-up ----------
+
+    private function storedPicture(string $name, int $width, int $height): string
+    {
+        $path = InAppMessage::IMAGE_DIRECTORY."/{$this->tenant->id}/{$name}.jpg";
+        Storage::disk('public')->put($path, UploadedFile::fake()->image("{$name}.jpg", $width, $height)->getContent());
+
+        return $path;
+    }
+
+    public function test_a_picture_of_another_shape_is_not_saved_under_a_hand_edited_type(): void
+    {
+        Storage::fake('public');
+        $landscape = $this->storedPicture('landscape', 400, 300);
+        $message = $this->message(['image' => ['url' => $landscape, 'ratio' => 'landscape']]);
+
+        // The type changed without chooseType(): the 4:3 picture would be labelled 16:9.
+        Livewire::withQueryParams(['message' => $message->id])->test(Notifications::class)
+            ->set('data.type', InAppMessage::TYPE_BOTTOM_SHEET)
+            ->call('save')
+            ->assertHasErrors(['data.image.url'])
+            ->assertSet('data.image', null);
+
+        $message->refresh();
+        $this->assertSame([InAppMessage::TYPE_POPUP, 'landscape'], [$message->type, $message->image['ratio']]);
+        Storage::disk('public')->assertExists($landscape);
+
+        // The right shape saves.
+        Livewire::withQueryParams(['message' => $message->id])->test(Notifications::class)
+            ->fillForm(['title' => ['en' => 'Still a pop-up']])
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(['en' => 'Still a pop-up'], $message->refresh()->title);
+    }
+
+    public function test_a_replaced_or_deleted_picture_file_is_removed_unless_another_message_uses_it(): void
+    {
+        Storage::fake('public');
+        $old = $this->storedPicture('old', 400, 300);
+        $new = $this->storedPicture('new', 400, 300);
+        $shared = $this->storedPicture('shared', 400, 300);
+        $message = $this->message(['image' => ['url' => $old, 'ratio' => 'landscape']]);
+
+        $message->update(['image' => ['url' => $new, 'ratio' => 'landscape']]);
+        Storage::disk('public')->assertMissing($old);
+        Storage::disk('public')->assertExists($new);
+
+        $this->page()->call('delete', $message->id)->assertNotified('Message deleted');
+        Storage::disk('public')->assertMissing($new);
+
+        $first = $this->message(['image' => ['url' => $shared, 'ratio' => 'landscape']]);
+        $second = $this->message(['image' => ['url' => $shared, 'ratio' => 'landscape']]);
+        $this->page()->call('delete', $first->id);
+        Storage::disk('public')->assertExists($shared);
+        $second->update(['image' => null]);
+        Storage::disk('public')->assertMissing($shared);
     }
 }

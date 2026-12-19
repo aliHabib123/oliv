@@ -327,6 +327,17 @@ class Notifications extends Page implements HasForms
             throw ValidationException::withMessages(['data.link.value' => 'Pick one of your landing pages.']);
         }
 
+        // The picture must be this client's and really have this type's shape (not only its label,
+        // which follows the type): one that doesn't is dropped and asked for again.
+        $image = $data['image'] ?? null;
+
+        if (is_array($image) && (! str_starts_with((string) ($image['url'] ?? ''), InAppMessage::IMAGE_DIRECTORY.'/'.$this->tenant->id.'/') || ! InAppMessage::pictureFits($image, $type))) {
+            $this->data['image'] = null;
+            InAppMessage::deletePictureIfUnused($image['url'] ?? null);
+
+            throw ValidationException::withMessages(['data.image.url' => 'Upload the picture again: '.InAppMessage::TYPES[$type].' pictures are '.InAppMessage::RATIOS[InAppMessage::RATIO_NAMES[$type]].'.']);
+        }
+
         $tz = $this->timezone();
         // getState() gives the pickers' times in UTC.
         $startsAt = filled($data['starts_at'] ?? null) ? Carbon::parse($data['starts_at'], 'UTC') : null;
@@ -338,7 +349,7 @@ class Notifications extends Page implements HasForms
 
         $attributes = [
             'type' => $type,
-            'image' => $data['image'] ?? null,
+            'image' => $image,
             'title' => $data['title'],
             'message' => $data['message'] ?? null,
             'button_label' => $label,
@@ -386,7 +397,8 @@ class Notifications extends Page implements HasForms
 
     public function delete(int $id): void
     {
-        $deleted = InAppMessage::forTenant($this->tenant)->whereKey($id)->delete();
+        // Through the model, so its picture file goes too (InAppMessage::booted()).
+        $deleted = (bool) InAppMessage::forTenant($this->tenant)->find($id)?->delete();
 
         if ($deleted && $this->editingId === $id) {
             $this->fillNew();

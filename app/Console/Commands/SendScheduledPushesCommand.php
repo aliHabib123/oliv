@@ -13,7 +13,7 @@ use Throwable;
  */
 class SendScheduledPushesCommand extends Command
 {
-    protected $signature = 'push:send-scheduled';
+    protected $signature = 'push:send-scheduled {--chunk=200 : Due pushes read at a time}';
 
     protected $description = 'Send scheduled push notifications that are due';
 
@@ -21,10 +21,11 @@ class SendScheduledPushesCommand extends Command
     {
         $sent = 0;
 
+        // Paged by id, not by offset: each push leaves the filter once it is sent, which would make
+        // offset pages skip the ones that move up. The due time is fixed for the run.
         PushSend::where('status', PushSend::STATUS_SCHEDULED)
             ->where('scheduled_at', '<=', now())
-            ->orderBy('scheduled_at')
-            ->orderBy('id')
+            ->lazyById(max(1, (int) $this->option('chunk')))
             ->each(function (PushSend $send) use ($sender, &$sent): void {
                 try {
                     if ($sender->sendScheduled($send)) {

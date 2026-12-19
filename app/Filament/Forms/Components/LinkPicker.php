@@ -191,7 +191,23 @@ class LinkPicker extends Component
             return null;
         }
 
+        // Only web addresses: never javascript:, data: or app schemes, whatever the raw state holds.
+        if ($type === 'url' && ! self::isWebAddress($value)) {
+            return null;
+        }
+
         return ['type' => $type, 'value' => $value];
+    }
+
+    /** An absolute http(s) address with a host, at most 2048 characters. */
+    public static function isWebAddress(string $value): bool
+    {
+        $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+
+        return strlen($value) <= 2048
+            && in_array($scheme, ['http', 'https'], true)
+            && filled(parse_url($value, PHP_URL_HOST))
+            && filter_var($value, FILTER_VALIDATE_URL) !== false;
     }
 
     /**

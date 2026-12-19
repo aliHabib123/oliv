@@ -72,7 +72,7 @@ class PushAudience
         if ($target === self::LANGUAGE) {
             $language = self::language($tenant, $options);
 
-            return $devices->inLanguage($language, $language === ClientLanguages::defaultOf($tenant));
+            return $devices->inLanguage($language, ClientLanguages::codesOf($tenant), $language === ClientLanguages::defaultOf($tenant));
         }
 
         $devices->signedIn();
