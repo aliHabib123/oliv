@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\SignIn;
 
+use App\Models\Cart;
 use App\Models\CustomerToken;
 use App\Models\SignInSettings;
 use App\Services\Commerce\Data\HostedSignIn;
@@ -213,6 +214,20 @@ class StoreSignInApiTest extends CustomerApiTestCase
         $guestCart = array_key_last($this->store->carts);
         $this->assertNotSame($signedInCart, $guestCart);
         $this->assertNull($this->store->cartBuyers[$guestCart]);
+    }
+
+    public function test_deleting_the_account_leaves_no_cart_on_any_device(): void
+    {
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+
+        foreach (['device-1', 'device-2'] as $device) {
+            $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => $device, 'X-Customer-Token' => $token])->assertOk();
+        }
+
+        $this->customerApi('POST', 'delete', [], $token)->assertOk();
+
+        $this->assertSame(0, Cart::count());
+        $this->getJson('/api/v1/cart', ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => 'device-2'])->assertOk()->assertJsonPath('data', null);
     }
 
     public function test_a_guest_or_another_shopper_never_carries_on_a_signed_in_shoppers_cart(): void

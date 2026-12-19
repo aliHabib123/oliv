@@ -655,7 +655,8 @@ class CustomerController extends Controller
         $this->wishlist->clear($tenant, $token->customer_id);
         $this->sessions->revokeAll($tenant, $token->customer_id);
         KnownCustomer::where('tenant_id', $tenant->id)->where('customer_id', $token->customer_id)->delete();
-        Cart::where('tenant_id', $tenant->id)->where('customer_id', $token->customer_id)->update(['customer_id' => null]);
+        // Card 8.12: the shopper's carts carry their identity; the next person on a device starts a new one.
+        Cart::where('tenant_id', $tenant->id)->where('customer_id', $token->customer_id)->delete();
 
         return $this->ack($request, 'deleted');
     }
