@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AppPlatform;
+use App\Enums\AppStatus;
 use App\Enums\StoreAccount;
 use App\Filament\Resources\TenantResource;
 use App\Models\AppSubmission;
@@ -144,6 +145,33 @@ class StaffAlerts
             "Request answered: {$tenant->name}",
             TenantResource::getUrl('messages', ['record' => $tenant], panel: 'admin'),
         );
+    }
+
+    /**
+     * Card 10.5: the daily stuck check (App\Services\Apps\StuckApps) found platforms of one client in
+     * the same state for more than a week. One bell notification (no email) listing them.
+     *
+     * @param  list<array{platform: AppPlatform, status: AppStatus, days: int}>  $stuck
+     */
+    public function appsStuck(Tenant $tenant, array $stuck): void
+    {
+        $lines = array_map(
+            fn (array $item): string => sprintf('%s has been at "%s" for %d days', $item['platform']->label('en'), $item['status']->label('en', $item['platform']), $item['days']),
+            $stuck,
+        );
+
+        Log::info('Apps stuck in the same state', ['tenant_id' => $tenant->id, 'stuck' => $lines]);
+
+        $this->notifyStaff("app-stuck:{$tenant->id}", Notification::make()
+            ->title("App stuck: {$tenant->name}")
+            ->body(implode('. ', $lines).'. Move it on, or ask the client what is holding it up.')
+            ->warning()
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
     }
 
     /** A bell notification for every staff user, with "Open client", and the same as a queued email. */

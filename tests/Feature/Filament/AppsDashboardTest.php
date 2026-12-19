@@ -281,6 +281,35 @@ class AppsDashboardTest extends TestCase
         $this->assertStringContainsString('iOS has been at "Test version ready"', $this->latestNotice()->data['body']);
     }
 
+    public function test_a_new_reason_in_the_same_state_keeps_the_days_and_is_not_reported_again(): void
+    {
+        $tenant = $this->client('Acme', ['ios' => [AppStatus::NeedsAction, 10]]);
+
+        Artisan::call('apps:check-stuck');
+        $this->assertSame(1, $this->staff->notifications()->count());
+
+        // Staff reword what the client must do, and change the note: the same run of Needs your action.
+        app(AppStatusChanger::class)->change($tenant->fresh(), AppStatus::NeedsAction, reason: 'Upload a 1024 px icon', platforms: [AppPlatform::Ios], note: 'Reminder', by: $this->staff, notifyOwners: false);
+        $this->assertSame(2, DB::table('app_status_events')->where('tenant_id', $tenant->id)->where('platform', 'ios')->where('status', 'needs_action')->count());
+
+        $ios = AppsBoard::platform(AppsBoard::query()->whereKey($tenant->id)->sole(), AppPlatform::Ios);
+        $this->assertSame(10, $ios['days']);
+        $this->assertTrue($ios['stuck']);
+
+        Carbon::setTestNow(now()->addDay());
+        Artisan::call('apps:check-stuck');
+        $this->assertSame(1, $this->staff->notifications()->count());
+
+        // Out of Needs your action and back: a new run, counted from its own start.
+        app(AppStatusChanger::class)->change($tenant->fresh(), AppStatus::Building, platforms: [AppPlatform::Ios], notifyOwners: false);
+        app(AppStatusChanger::class)->change($tenant->fresh(), AppStatus::NeedsAction, reason: 'Again', platforms: [AppPlatform::Ios], notifyOwners: false);
+        $this->assertSame(0, AppsBoard::platform(AppsBoard::query()->whereKey($tenant->id)->sole(), AppPlatform::Ios)['days']);
+
+        Carbon::setTestNow(now()->addDays(8));
+        Artisan::call('apps:check-stuck');
+        $this->assertSame(2, $this->staff->notifications()->count());
+    }
+
     public function test_setting_up_and_live_never_count_as_stuck(): void
     {
         $new = $this->client('New');

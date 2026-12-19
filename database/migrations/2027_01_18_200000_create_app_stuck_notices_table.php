@@ -5,9 +5,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Card 10.5: the daily stuck check (apps:check-stuck) tells staff once per app, per platform, per
- * state: one row per platform that stayed in a state since a given moment. A platform that leaves
- * the state and comes back later has a new "since", so it can be reported again.
+ * Card 10.5: the daily stuck check (apps:check-stuck) tells staff once per run of a state: one row
+ * per client, platform and status, keyed on the timeline entry that started the run (0 for a run
+ * that started before the timeline). A new reason or test link in the same status is the same run;
+ * leaving the status and coming back to it later is a new one.
+ *
+ * Also an index for the Apps page and the check, which find where each platform's current run
+ * started from its status entries (App\Services\Apps\AppsBoard::runStarts()).
  */
 return new class extends Migration
 {
@@ -18,15 +22,24 @@ return new class extends Migration
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
             $table->string('platform', 20);
             $table->string('status', 40);
-            $table->timestamp('since');
+            $table->unsignedBigInteger('run_event_id')->default(0);
+            $table->timestamp('since')->nullable();
             $table->timestamp('created_at')->nullable();
 
-            $table->unique(['tenant_id', 'platform', 'status', 'since']);
+            $table->unique(['tenant_id', 'platform', 'status', 'run_event_id']);
+        });
+
+        Schema::table('app_status_events', function (Blueprint $table) {
+            $table->index(['tenant_id', 'platform', 'kind', 'id'], 'app_status_events_runs_index');
         });
     }
 
     public function down(): void
     {
+        Schema::table('app_status_events', function (Blueprint $table) {
+            $table->dropIndex('app_status_events_runs_index');
+        });
+
         Schema::dropIfExists('app_stuck_notices');
     }
 };
