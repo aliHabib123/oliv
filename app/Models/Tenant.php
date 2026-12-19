@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AppStatus;
+use App\Enums\HomeLayoutMode;
 use App\Enums\ShopifyConnectionState;
 use App\Jobs\SyncClientLanguages;
 use App\Services\ClientLanguages;
@@ -46,6 +47,7 @@ class Tenant extends Model
         'status',
         'commerce_platform',
         'home_layout',
+        'home_layout_mode',
         'theme_id',
         'timezone',
         'languages',
@@ -77,6 +79,7 @@ class Tenant extends Model
         'store_reset_requested_at' => 'datetime',
         'past_due_since' => 'datetime',
         'home_layout' => 'array',
+        'home_layout_mode' => HomeLayoutMode::class,
         'intro_config' => 'array',
         'welcome_screens' => 'array',
         'welcome_screens_draft' => 'array',
@@ -149,7 +152,7 @@ class Tenant extends Model
                 DB::afterCommit(fn () => StaffOverview::forget());
             }
 
-            if ($tenant->wasChanged(['theme_id', 'home_layout'])) {
+            if ($tenant->wasChanged(['theme_id', 'home_layout', 'home_layout_mode'])) {
                 DB::afterCommit(fn () => HomeTabCache::forgetTenant($tenant->id));
             }
 

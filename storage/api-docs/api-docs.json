@@ -1482,7 +1482,7 @@
                 "tags": [
                     "Content"
                 ],
-                "summary": "Get the home screen (v2): theme and sections",
+                "summary": "Get the home screen (v2): Home layout, theme and sections",
                 "description": "Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper's country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. Images are absolute URLs built from the server's current address when served (stored as file paths); an uploaded image whose file is missing is left out, and a section that then lacks a required image is not returned. Theme colours carry the client's brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme's accent is its secondary), each with a black or white on-colour by contrast.",
                 "operationId": "58adabe76239357afa2da23376af03c9",
                 "parameters": [
@@ -1516,6 +1516,15 @@
                                         "version": {
                                             "type": "integer",
                                             "example": 2
+                                        },
+                                        "home_layout": {
+                                            "description": "single: one Home screen, no tab bar (load without ?category). per_category: tabs at the top, one per top-level category, each loaded with ?category=<handle>. The client's choice, else their industry's default (Fashion per_category, Grocery single); the same in every response.",
+                                            "type": "string",
+                                            "example": "per_category",
+                                            "enum": [
+                                                "single",
+                                                "per_category"
+                                            ]
                                         },
                                         "theme": {
                                             "description": "themes/v1 contract",

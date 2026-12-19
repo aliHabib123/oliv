@@ -1,6 +1,7 @@
 {
   "ok": true,
   "version": 2,
+  "home_layout": "single",
   "theme": {
     "key": "grocery",
     "version": 1,

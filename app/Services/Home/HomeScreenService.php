@@ -2,6 +2,7 @@
 
 namespace App\Services\Home;
 
+use App\Enums\HomeLayoutMode;
 use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
@@ -11,7 +12,8 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Builds the /v1/home v2 payload (contracts/home/v2/home.schema.json): the client's
- * theme (with its brand colours, ThemeBranding) plus the sections shoppers should see right now.
+ * theme (with its brand colours, ThemeBranding), its Home layout (one Home or a Home per top-level
+ * category, HomeLayoutMode) plus the sections shoppers should see right now.
  */
 class HomeScreenService
 {
@@ -25,7 +27,7 @@ class HomeScreenService
      * Grids with an automatic source are resolved per request (shopper language and country)
      * into concrete items; the store reads behind them are cached per client like /v1/catalog.
      *
-     * @return array{theme: array<string, mixed>, sections: list<array<string, mixed>>}|null
+     * @return array{home_layout: string, theme: array<string, mixed>, sections: list<array<string, mixed>>}|null
      */
     public function build(Tenant $tenant, ?string $categoryHandle = null, ?CommerceContext $context = null): ?array
     {
@@ -42,6 +44,7 @@ class HomeScreenService
         }
 
         return [
+            'home_layout' => $cached['home_layout'],
             'theme' => $cached['theme'],
             'sections' => $this->grids->resolve($this->served->visible(
                 $cached['sections'],
@@ -66,6 +69,8 @@ class HomeScreenService
             ?? HomeTab::where('tenant_id', $tenant->id)->default()->active()->first();
 
         return [
+            // The client's choice changes drop this cache (Tenant::booted), as does the theme default (Theme::booted).
+            'home_layout' => HomeLayoutMode::for($tenant, $theme)->value,
             // Brand colour changes drop this cache (AppConfiguration::booted).
             'theme' => ThemeBranding::themeFor($tenant),
             'layout_id' => $layout?->id,

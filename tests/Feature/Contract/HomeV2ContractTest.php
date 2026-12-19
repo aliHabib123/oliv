@@ -10,7 +10,8 @@ use Tests\TestCase;
 
 /**
  * Validates the shared API <-> app contract in contracts/:
- * section schemas v1, theme schema v1 (v1.1 since card M3.1, v1.3 since card 6.5), the /v1/home v2 response schema,
+ * section schemas v1, theme schema v1 (v1.1 since card M3.1, v1.3 since card 6.5), the /v1/home v2 response schema
+ * (v2.1 since card 8.7: home_layout),
  * and every fixture the mobile app will also be tested against.
  */
 class HomeV2ContractTest extends TestCase
@@ -177,6 +178,21 @@ class HomeV2ContractTest extends TestCase
         foreach ($this->imageRatios($known) as $ratio) {
             $this->assertContains($ratio, $ratios, "Image ratio '{$ratio}' is defined by theme {$theme->key}");
         }
+    }
+
+    /** Card 8.7 (home v2.1): each fixture carries its industry's default Home layout, and both values are covered. */
+    public function test_fixtures_carry_their_industrys_default_home_layout(): void
+    {
+        $expected = ['fashion' => 'per_category', 'grocery' => 'single'];
+        $seen = [];
+
+        foreach (self::homeFixtures() as [$relative]) {
+            $home = self::read($relative);
+            $this->assertSame($expected[$home->theme->key], $home->home_layout, "{$relative} home_layout");
+            $seen[] = $home->home_layout;
+        }
+
+        $this->assertEqualsCanonicalizing(['single', 'per_category'], array_values(array_unique($seen)));
     }
 
     public function test_fashion_fixture_covers_every_v1_0_section_type(): void
@@ -351,6 +367,18 @@ class HomeV2ContractTest extends TestCase
             'theme without color roles' => [function (stdClass $h) {
                 unset($h->theme->tokens->color_roles);
             }, "missing required 'color_roles'"],
+            'no home layout' => [function (stdClass $h) {
+                unset($h->home_layout);
+            }, "missing required 'home_layout'"],
+            'unknown home layout' => [function (stdClass $h) {
+                $h->home_layout = 'tabs';
+            }, 'must be one of'],
+            'home layout as boolean' => [function (stdClass $h) {
+                $h->home_layout = true;
+            }, 'expected string'],
+            'home layout null' => [function (stdClass $h) {
+                $h->home_layout = null;
+            }, 'expected string'],
         ];
     }
 

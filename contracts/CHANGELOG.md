@@ -2,7 +2,22 @@
 
 API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 2020-12 with `$id` under
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
-`tests/Feature/Contract/HomeV2ContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php` and `LandingPagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+`tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php` and `LandingPagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
+
+## 2026-12-19 — home v2.1: `home_layout`, one Home or a Home per top-level category (card 8.7)
+
+Added in place, so `/v1/home` stays v2 (the product is not launched; no app build reads v2 without it). The app reads it
+in card M8.1 after the next sync.
+
+- `home/v2/home.schema.json`: new required top-level `home_layout`, `"single"` | `"per_category"`, between `version`
+  and `theme`. `single`: one Home screen for everyone; the app shows no tab bar and loads `/v1/home` without
+  `?category`. `per_category`: one Home screen per top-level category; the app shows tabs at the top, one per top-level
+  category in the client's order, and loads each with `?category=<handle>` (unchanged). The value is the same in every
+  response, whatever `?category` is.
+- Served value: the client's choice (portal, card 8.7), else their industry's (theme's) default: Fashion
+  `per_category`, Grocery `single`. Themes do not carry it in `theme` (themes stay v1, unchanged).
+- Fixtures: every `home-v2` fixture gains `home_layout` with its theme's default: `grocery-default.json` is `single`;
+  `fashion-default.json`, `french-client.json`, `arabic-only.json` and `unknown-section.json` are `per_category`.
 
 ## 2026-12-07 — theme v1 as a build file: `theme.json` from `client:app-assets` (card 6.9)
 

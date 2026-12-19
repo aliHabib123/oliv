@@ -1,6 +1,7 @@
 {
   "ok": true,
   "version": 2,
+  "home_layout": "per_category",
   "theme": {
     "key": "fashion",
     "version": 1,

@@ -2,13 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.yottocode.com/home/v2/home.schema.json",
   "title": "GET /v1/home (v2) response",
-  "description": "Theme + ordered sections for the home screen. Optional query ?category=<handle> selects a per-category layout; the shape is the same. Sections are already filtered (visible, inside schedule) and in display order. Unknown section types validate against the envelope only and must be skipped by the app.",
+  "description": "Theme + ordered sections for the home screen. Optional query ?category=<handle> selects a per-category layout; the shape is the same. home_layout (v2.1, card 8.7) says whether the app shows one Home screen or a Home screen per top-level category with tabs at the top; it is the same in every response, whatever ?category is. Sections are already filtered (visible, inside schedule) and in display order. Unknown section types validate against the envelope only and must be skipped by the app.",
   "type": "object",
-  "required": ["ok", "version", "theme", "sections"],
+  "required": ["ok", "version", "home_layout", "theme", "sections"],
   "additionalProperties": false,
   "properties": {
     "ok": { "const": true },
     "version": { "const": 2 },
+    "home_layout": {
+      "description": "single: one Home screen for everyone; the app shows no tab bar and loads /v1/home without ?category. per_category: one Home screen per top-level category; the app shows a tab bar at the top with one tab per top-level category in the client's order and loads each tab with ?category=<handle>. The client's choice, else its industry's (theme's) default: Fashion per_category, Grocery single.",
+      "type": "string",
+      "enum": ["single", "per_category"]
+    },
     "theme": { "$ref": "../../themes/v1/theme.schema.json" },
     "sections": {
       "type": "array",

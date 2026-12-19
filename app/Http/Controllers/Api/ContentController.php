@@ -59,7 +59,7 @@ class ContentController extends Controller
     #[OA\Get(
         path: '/v1/home',
         tags: ['Content'],
-        summary: 'Get the home screen (v2): theme and sections',
+        summary: 'Get the home screen (v2): Home layout, theme and sections',
         description: 'Response follows contracts/home/v2/home.schema.json. Sections are in display order and already filtered to visible, in schedule and allowed by the theme. Category and brand grids filled from the store (sections v1.1 source) arrive as plain items, read in the shopper\'s country; grids with no items are left out. An unknown country code is ignored (no country), so the home screen always loads. Only published content is returned; drafts saved in the portal are not. Images are absolute URLs built from the server\'s current address when served (stored as file paths); an uploaded image whose file is missing is left out, and a section that then lacks a required image is not returned. Theme colours carry the client\'s brand colours: primary over primary (and app_bar when the theme draws it in primary), secondary over secondary (and accent when the theme\'s accent is its secondary), each with a black or white on-colour by contrast.',
         security: [['XAppKey' => []]]
     )]
@@ -79,6 +79,7 @@ class ContentController extends Controller
             properties: [
                 new OA\Property(property: 'ok', type: 'boolean', example: true),
                 new OA\Property(property: 'version', type: 'integer', example: 2),
+                new OA\Property(property: 'home_layout', type: 'string', enum: ['single', 'per_category'], example: 'per_category', description: 'single: one Home screen, no tab bar (load without ?category). per_category: tabs at the top, one per top-level category, each loaded with ?category=<handle>. The client\'s choice, else their industry\'s default (Fashion per_category, Grocery single); the same in every response.'),
                 new OA\Property(property: 'theme', type: 'object', description: 'themes/v1 contract'),
                 new OA\Property(
                     property: 'sections',
@@ -128,6 +129,7 @@ class ContentController extends Controller
         return response()->json([
             'ok' => true,
             'version' => 2,
+            'home_layout' => $home['home_layout'],
             'theme' => $home['theme'],
             'sections' => $home['sections'],
         ]);

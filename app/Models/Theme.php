@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\HomeLayoutMode;
 use App\Services\Home\HomeTabCache;
 use App\Services\LandingPages\LandingPageCache;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,6 +39,7 @@ class Theme extends Model
         'industry_icon',
         'industry_image',
         'sort_order',
+        'default_home_layout_mode',
     ];
 
     /** Attributes the app reads (toContract); only a change to one of them changes what clients' apps get. */
@@ -79,13 +81,15 @@ class Theme extends Model
         'allowed_sections' => 'array',
         'default_order' => 'array',
         'sort_order' => 'integer',
+        'default_home_layout_mode' => HomeLayoutMode::class,
     ];
 
     protected static function booted(): void
     {
         static::updated(function (Theme $theme): void {
-            // Card 8.4: the industry name, examples, icon and order are portal-only.
-            if (! $theme->wasChanged(self::CONTRACT_ATTRIBUTES)) {
+            // Card 8.4: the industry name, examples, icon and order are portal-only. Card 8.7: the
+            // default Home layout is served as /v1/home home_layout to clients that haven't chosen one.
+            if (! $theme->wasChanged([...self::CONTRACT_ATTRIBUTES, 'default_home_layout_mode'])) {
                 return;
             }
 
