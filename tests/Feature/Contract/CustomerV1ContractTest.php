@@ -32,9 +32,9 @@ class CustomerV1ContractTest extends TestCase
 
     private const BASE_URI = 'https://contracts.yottocode.com/';
 
-    private const RESPONSES = ['session', 'profile', 'addresses', 'orders', 'order', 'wishlist', 'ack', 'error'];
+    private const RESPONSES = ['session', 'sign_in_options', 'profile', 'addresses', 'orders', 'order', 'wishlist', 'ack', 'error'];
 
-    private const REQUESTS = ['signup', 'login', 'password_reset', 'profile_update', 'address_create', 'address_update', 'address_ref', 'wishlist_change', 'account_delete'];
+    private const REQUESTS = ['signup', 'login', 'password_reset', 'profile_update', 'address_create', 'address_update', 'address_ref', 'wishlist_change', 'account_delete', 'store_login'];
 
     /**
      * Saved-address fields that POST /v1/checkout/session does not keep. Checkout validates
@@ -47,6 +47,7 @@ class CustomerV1ContractTest extends TestCase
      */
     private const ENDPOINTS = [
         'POST signup', 'POST login', 'POST token/renew', 'POST logout', 'POST password/reset', 'POST delete',
+        'GET sign-in-options', 'POST store-login',
         'GET profile', 'POST profile/update',
         'GET addresses', 'POST addresses/create', 'POST addresses/update', 'POST addresses/delete', 'POST addresses/set-default',
         'GET orders', 'GET order',
@@ -141,7 +142,7 @@ class CustomerV1ContractTest extends TestCase
             ->map(fn ($f) => self::read('fixtures/customer-v1/'.basename($f))->error)->unique()->values()->all();
 
         $this->assertEqualsCanonicalizing(
-            ['token_missing', 'token_invalid', 'invalid_credentials', 'validation_failed', 'rate_limited', 'not_found', 'wishlist_full'],
+            ['token_missing', 'token_invalid', 'invalid_credentials', 'validation_failed', 'rate_limited', 'not_found', 'wishlist_full', 'sign_in_not_offered'],
             $codes,
         );
     }
@@ -321,9 +322,18 @@ class CustomerV1ContractTest extends TestCase
             'address update without id' => ['requests/address_update', function (stdClass $p) {
                 unset($p->id);
             }, "missing required 'id'"],
-            'account deletion without password' => ['requests/account_delete', function (stdClass $p) {
-                unset($p->current_password);
-            }, "missing required 'current_password'"],
+            'store login without a verifier' => ['requests/store_login', function (stdClass $p) {
+                unset($p->code_verifier);
+            }, "missing required 'code_verifier'"],
+            'store login with a short verifier' => ['requests/store_login', function (stdClass $p) {
+                $p->code_verifier = 'too-short';
+            }, 'does not match'],
+            'session without sign_in' => ['session.login', function (stdClass $p) {
+                unset($p->sign_in);
+            }, "missing required 'sign_in'"],
+            'store sign-in with an https redirect' => ['sign_in_options.store', function (stdClass $p) {
+                $p->store->redirect_uri = 'https://example.com/callback';
+            }, 'none of anyOf'],
             'empty wishlist change' => ['requests/wishlist_change.merge', function (stdClass $p) {
                 $p->product_ids = [];
             }, 'needs at least 1 items'],

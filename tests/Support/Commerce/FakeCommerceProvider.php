@@ -18,6 +18,8 @@ use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\CustomerSignup;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\CustomerUpdateResult;
+use App\Services\Commerce\Data\HostedSignIn;
+use App\Services\Commerce\Data\HostedSignInCode;
 use App\Services\Commerce\Data\Facet;
 use App\Services\Commerce\Data\FacetValue;
 use App\Services\Commerce\Data\FulfillmentStatus;
@@ -119,6 +121,22 @@ class FakeCommerceProvider implements CommerceProvider
     public ?StoreSettings $settings;
 
     public StoreBranding $branding;
+
+    /** Card 8.12 path 1: the store's sign-in page, or null when the store has none. */
+    public ?HostedSignIn $hosted = null;
+
+    /**
+     * Card 8.12 path 1: codes the store's sign-in page handed out, each usable once.
+     *
+     * @var array<string, array{customer_id: string, client_id: string, verifier: string, redirect_uri: string, nonce: ?string}>
+     */
+    public array $hostedCodes = [];
+
+    /** @var array<string, true> platform sessions from logInWithHostedCode() */
+    public array $hostedSessions = [];
+
+    /** @var array<string, ?string> cart id => the customer token put on it (createCart, identifyCartBuyer) */
+    public array $cartBuyers = [];
 
     /** Card 8.12: what storeSignIn() answers; null makes it throw UnavailableException. */
     public ?StoreSignIn $signIn;
@@ -325,6 +343,7 @@ class FakeCommerceProvider implements CommerceProvider
     {
         $cart = new Cart('fake-cart-'.(count($this->carts) + 1));
         $this->carts[$cart->id] = $cart;
+        $this->cartBuyers[$cart->id] = $customerToken;
 
         return $lines === [] ? $cart : $this->addCartLines($cart->id, $lines);
     }
@@ -368,6 +387,17 @@ class FakeCommerceProvider implements CommerceProvider
             $this->findCart($cartId)->lines,
             fn (CartLine $line) => ! in_array($line->id, $lineIds, true),
         )));
+    }
+
+    public function identifyCartBuyer(string $cartId, ?string $customerToken): Cart
+    {
+        $cart = $this->findCart($cartId);
+
+        if ($customerToken !== null) {
+            $this->cartBuyers[$cartId] = $customerToken;
+        }
+
+        return $cart;
     }
 
     public function createOrder(CheckoutSession $session): Order
@@ -475,9 +505,40 @@ class FakeCommerceProvider implements CommerceProvider
         return new CustomerAccess($this->sessionFor($id), CarbonImmutable::now()->addDays(14)->startOfSecond());
     }
 
+    public function hostedSignIn(): ?HostedSignIn
+    {
+        $this->assertUp();
+
+        return $this->hosted;
+    }
+
+    /** Like Shopify: a code works once, with its own client, verifier, redirect and nonce. */
+    public function logInWithHostedCode(HostedSignInCode $code): ?CustomerAccess
+    {
+        $this->assertUp();
+        $issued = $this->hostedCodes[$code->code] ?? null;
+        unset($this->hostedCodes[$code->code]);
+
+        if ($issued === null || $this->hosted === null
+            || [$issued['client_id'], $issued['verifier'], $issued['redirect_uri']] !== [$code->clientId, $code->codeVerifier, $code->redirectUri]
+            || ($code->nonce !== null && $issued['nonce'] !== $code->nonce)) {
+            return null;
+        }
+
+        return $this->hostedAccess($issued['customer_id']);
+    }
+
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess
     {
         $this->assertUp();
+
+        // A hosted session refreshes into a new access token.
+        if (isset($this->hostedSessions[$customerToken], $this->sessions[$customerToken])) {
+            $customerId = $this->sessions[$customerToken];
+            unset($this->sessions[$customerToken], $this->hostedSessions[$customerToken]);
+
+            return $this->hostedAccess($customerId);
+        }
 
         return isset($this->sessions[$customerToken])
             ? new CustomerAccess($customerToken, CarbonImmutable::now()->addDays(28)->startOfSecond())
@@ -689,6 +750,14 @@ class FakeCommerceProvider implements CommerceProvider
         if (! isset($this->accounts[$customerId]['addresses'][$addressId])) {
             throw new NotFoundException('Address not found.');
         }
+    }
+
+    private function hostedAccess(string $customerId): CustomerAccess
+    {
+        $token = $this->sessionFor($customerId);
+        $this->hostedSessions[$token] = true;
+
+        return new CustomerAccess($token, CarbonImmutable::now()->addHour()->startOfSecond());
     }
 
     private function customerDto(string $id): Customer

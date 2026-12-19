@@ -293,6 +293,15 @@ final class StorefrontQueries
         }
     GRAPHQL;
 
+    public const CART_BUYER_IDENTITY_UPDATE = <<<'GRAPHQL'
+        mutation CartBuyerIdentityUpdate($cartId: ID!, $buyerIdentity: CartBuyerIdentityInput!, $language: LanguageCode, $country: CountryCode) @inContext(language: $language, country: $country) {
+            cartBuyerIdentityUpdate(cartId: $cartId, buyerIdentity: $buyerIdentity) {
+                cart { ...CartFields }
+                userErrors { field message }
+            }
+        }
+    GRAPHQL;
+
     public const CART_LINES_REMOVE = <<<'GRAPHQL'
         mutation CartLinesRemove($cartId: ID!, $lineIds: [ID!]!, $language: LanguageCode, $country: CountryCode) @inContext(language: $language, country: $country) {
             cartLinesRemove(cartId: $cartId, lineIds: $lineIds) {

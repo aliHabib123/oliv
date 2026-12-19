@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "sign_in_not_offered",
+  "message": "This way of signing in isn't available for this store."
+}

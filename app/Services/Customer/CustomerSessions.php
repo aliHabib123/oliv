@@ -35,7 +35,7 @@ class CustomerSessions
     /**
      * @return array{string, CustomerToken} the token for the app, and its record
      */
-    public function issue(Tenant $tenant, string $customerId, CustomerAccess $access): array
+    public function issue(Tenant $tenant, string $customerId, CustomerAccess $access, string $signIn = CustomerToken::SIGN_IN_PASSWORD): array
     {
         $token = Str::random(64);
 
@@ -43,6 +43,7 @@ class CustomerSessions
             'tenant_id' => $tenant->id,
             'token_hash' => self::hash($token),
             'customer_id' => $customerId,
+            'sign_in' => $signIn,
             'platform_token' => $access->token,
             'expires_at' => $access->expiresAt ?? now()->addDays(self::DEFAULT_TTL_DAYS),
             'last_used_at' => now(),

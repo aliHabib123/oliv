@@ -593,7 +593,8 @@ class ShopifyProviderTest extends AdapterTestKit
         $this->assertSame(7, $cart->lines[0]->variant->quantityAvailable);
         $this->assertStringContainsString('quantityAvailable', StorefrontQueries::CART_FRAGMENT);
         $this->assertSame('Linen Shirt front', $cart->lines[0]->productImage->alt);
-        Http::assertSent(fn ($request) => $request->hasHeader('X-Shopify-Customer-Access-Token', 'customer-token'));
+        // Card 8.12: the shopper goes on the cart as buyerIdentity (createCart, identifyCartBuyer), never as a header.
+        Http::assertNotSent(fn ($request) => $request->hasHeader('X-Shopify-Customer-Access-Token'));
     }
 
     public function test_order_maps_admin_payload(): void

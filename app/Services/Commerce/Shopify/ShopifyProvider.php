@@ -19,6 +19,8 @@ use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\CustomerSignup;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\CustomerUpdateResult;
+use App\Services\Commerce\Data\HostedSignIn;
+use App\Services\Commerce\Data\HostedSignInCode;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\PaymentStatus;
@@ -34,6 +36,7 @@ use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
 use App\Services\Commerce\Exceptions\UnauthorizedException;
+use App\Services\Commerce\Exceptions\UnsupportedFeatureException;
 use App\Services\Shopify\ShopifyAdminService;
 use App\Services\Shopify\ShopifyAuthException;
 use App\Services\Shopify\ShopifyStorefrontService;
@@ -112,6 +115,9 @@ class ShopifyProvider implements CommerceProvider
     /**
      * Customer error codes meaning the shopper's access token is no longer usable.
      */
+    /** Card 8.12: how long a linked (Google/Apple) session lasts before the app renews it. */
+    public const LINKED_SESSION_DAYS = 30;
+
     private const TOKEN_ERROR_CODES = ['TOKEN_INVALID', 'UNIDENTIFIED_CUSTOMER', 'CUSTOMER_DISABLED'];
 
     /**
@@ -128,6 +134,12 @@ class ShopifyProvider implements CommerceProvider
     private ShopifyMapper $mapper;
 
     private CommerceContext $context;
+
+    /** Card 8.12: the store's own sign-in (path 1). */
+    private CustomerAccountApi $accountApi;
+
+    /** Card 8.12: accounts of hosted and linked sessions, by customer id. */
+    private AdminCustomerAccounts $accounts;
 
     /** @var array<string, array{namespace: string, key: string}> */
     private array $metafields;
@@ -149,6 +161,8 @@ class ShopifyProvider implements CommerceProvider
             $this->variantMetafields,
         );
         $this->context = new CommerceContext;
+        $this->accountApi = app(CustomerAccountApi::class);
+        $this->accounts = new AdminCustomerAccounts($tenant, $admin, $this->mapper, fn (callable $call) => $this->admin($call));
     }
 
     public function platform(): string
@@ -396,10 +410,25 @@ class ShopifyProvider implements CommerceProvider
     {
         $input = array_filter([
             'lines' => $lines === [] ? null : $this->cartLines($lines),
-            'buyerIdentity' => $this->context->country ? ['countryCode' => $this->context->country] : null,
+            'buyerIdentity' => $this->buyerIdentity($customerToken) ?: null,
         ]);
 
-        return $this->cartMutation(StorefrontQueries::CART_CREATE, 'cartCreate', ['input' => $input ?: null], $customerToken);
+        return $this->cartMutation(StorefrontQueries::CART_CREATE, 'cartCreate', ['input' => $input ?: null]);
+    }
+
+    public function identifyCartBuyer(string $cartId, ?string $customerToken): Cart
+    {
+        $this->assertCart($cartId);
+        $identity = $customerToken === null ? [] : $this->buyerIdentity($customerToken);
+
+        if ($identity === [] || $identity === ['countryCode' => $this->context->country]) {
+            return $this->cart($cartId) ?? throw new NotFoundException('Cart not found.');
+        }
+
+        return $this->cartMutation(StorefrontQueries::CART_BUYER_IDENTITY_UPDATE, 'cartBuyerIdentityUpdate', [
+            'cartId' => $cartId,
+            'buyerIdentity' => $identity,
+        ]);
     }
 
     public function cart(string $cartId, ?string $customerToken = null): ?Cart
@@ -408,7 +437,7 @@ class ShopifyProvider implements CommerceProvider
             return null;
         }
 
-        $node = $this->storefront(StorefrontQueries::CART.StorefrontQueries::CART_FRAGMENT, ['id' => $cartId], $customerToken)['cart'] ?? null;
+        $node = $this->storefront(StorefrontQueries::CART.StorefrontQueries::CART_FRAGMENT, ['id' => $cartId])['cart'] ?? null;
 
         return $node ? $this->mapper->cart($node) : null;
     }
@@ -420,7 +449,7 @@ class ShopifyProvider implements CommerceProvider
         return $this->cartMutation(StorefrontQueries::CART_LINES_ADD, 'cartLinesAdd', [
             'cartId' => $cartId,
             'lines' => $this->cartLines($lines),
-        ], $customerToken);
+        ]);
     }
 
     public function updateCartLines(string $cartId, array $lines, ?string $customerToken = null): Cart
@@ -431,7 +460,7 @@ class ShopifyProvider implements CommerceProvider
         return $this->cartMutation(StorefrontQueries::CART_LINES_UPDATE, 'cartLinesUpdate', [
             'cartId' => $cartId,
             'lines' => array_map(fn (CartLineUpdate $line) => ['id' => $line->lineId, 'quantity' => $line->quantity], $lines),
-        ], $customerToken);
+        ]);
     }
 
     public function removeCartLines(string $cartId, array $lineIds, ?string $customerToken = null): Cart
@@ -442,7 +471,7 @@ class ShopifyProvider implements CommerceProvider
         return $this->cartMutation(StorefrontQueries::CART_LINES_REMOVE, 'cartLinesRemove', [
             'cartId' => $cartId,
             'lineIds' => array_values($lineIds),
-        ], $customerToken);
+        ]);
     }
 
     /**
@@ -541,8 +570,70 @@ class ShopifyProvider implements CommerceProvider
         return $this->access($token);
     }
 
+    /**
+     * Card 8.12: discovered from the store (Customer Account API); null when it has none.
+     */
+    public function hostedSignIn(): ?HostedSignIn
+    {
+        try {
+            $endpoints = $this->accountApi->endpoints($this->tenant);
+        } catch (UnsupportedFeatureException) {
+            return null;
+        }
+
+        return new HostedSignIn($endpoints['authorization_endpoint'], CustomerAccountApi::SCOPE);
+    }
+
+    /**
+     * The ID token comes straight from Shopify's token endpoint; its audience and nonce must be
+     * this sign-in's.
+     */
+    public function logInWithHostedCode(HostedSignInCode $code): ?CustomerAccess
+    {
+        try {
+            $tokens = $this->accountApi->exchangeCode($this->tenant, $code->clientId, $code->code, $code->codeVerifier, $code->redirectUri);
+        } catch (UnsupportedFeatureException) {
+            return null;
+        }
+
+        if ($tokens === null) {
+            return null;
+        }
+
+        $claims = CustomerAccountApi::idTokenClaims($tokens['id_token']);
+        $audience = (array) ($claims['aud'] ?? []);
+
+        if (($audience !== [] && ! in_array($code->clientId, $audience, true)) || ($code->nonce !== null && ($claims['nonce'] ?? null) !== $code->nonce)) {
+            return null;
+        }
+
+        return $this->hostedAccess($tokens, $code->clientId);
+    }
+
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess
     {
+        $session = AccountSession::decode($customerToken);
+
+        if ($session->kind === AccountSession::HOSTED) {
+            $tokens = $session->refreshToken ? $this->accountApi->refresh($this->tenant, (string) $session->clientId, $session->refreshToken) : null;
+
+            if ($tokens === null) {
+                return null;
+            }
+
+            // Shopify may leave out a new refresh or ID token; the previous ones stay valid.
+            $tokens['refresh_token'] ??= $session->refreshToken;
+            $tokens['id_token'] ??= $session->idToken;
+
+            return $this->hostedAccess($tokens, (string) $session->clientId);
+        }
+
+        if ($session->kind === AccountSession::LINKED) {
+            return $session->customerId && $this->accounts->customer($session->customerId)
+                ? new CustomerAccess($customerToken, CarbonImmutable::now()->addDays(self::LINKED_SESSION_DAYS))
+                : null;
+        }
+
         $token = Arr::get($this->customerCall(CustomerQueries::ACCESS_TOKEN_RENEW, ['token' => $customerToken]), 'customerAccessTokenRenew.customerAccessToken');
 
         return $this->access($token);
@@ -550,7 +641,13 @@ class ShopifyProvider implements CommerceProvider
 
     public function logOut(string $customerToken): void
     {
-        $this->customerCall(CustomerQueries::ACCESS_TOKEN_DELETE, ['token' => $customerToken]);
+        $session = AccountSession::decode($customerToken);
+
+        match ($session->kind) {
+            AccountSession::HOSTED => $session->idToken ? $this->accountApi->logOut($this->tenant, $session->idToken) : null,
+            AccountSession::LINKED => null,
+            default => $this->customerCall(CustomerQueries::ACCESS_TOKEN_DELETE, ['token' => $customerToken]),
+        };
     }
 
     /**
@@ -563,6 +660,17 @@ class ShopifyProvider implements CommerceProvider
 
     public function customer(string $customerToken): ?Customer
     {
+        $session = AccountSession::decode($customerToken);
+
+        if (! $session->isClassic()) {
+            // A hosted session is only as good as its Customer Account API token.
+            if ($session->kind === AccountSession::HOSTED && $this->accountApi->customerId($this->tenant, (string) $session->accessToken) !== $session->customerId) {
+                return null;
+            }
+
+            return $session->customerId ? $this->accounts->customer($session->customerId) : null;
+        }
+
         $node = $this->customerCall(CustomerQueries::CUSTOMER.CustomerQueries::CUSTOMER_FRAGMENT.CustomerQueries::ADDRESS_FRAGMENT, ['token' => $customerToken])['customer'] ?? null;
 
         return is_array($node) && ! empty($node['id']) ? $this->mapper->customer($node) : null;
@@ -596,6 +704,10 @@ class ShopifyProvider implements CommerceProvider
      */
     public function updateCustomer(string $customerToken, CustomerUpdate $update): CustomerUpdateResult
     {
+        if ($customerId = $this->accountCustomerId($customerToken)) {
+            return new CustomerUpdateResult($this->accounts->update($customerId, $update));
+        }
+
         $input = array_filter([
             'firstName' => $update->firstName,
             'lastName' => $update->lastName,
@@ -628,11 +740,17 @@ class ShopifyProvider implements CommerceProvider
 
     public function customerAddresses(string $customerToken): array
     {
-        return array_values($this->addressBook($customerToken));
+        $customerId = $this->accountCustomerId($customerToken);
+
+        return array_values($customerId ? $this->accounts->addresses($customerId) : $this->addressBook($customerToken));
     }
 
     public function createCustomerAddress(string $customerToken, AddressInput $address, bool $makeDefault = false): string
     {
+        if ($customerId = $this->accountCustomerId($customerToken)) {
+            return $this->accounts->createAddress($customerId, $address, $makeDefault);
+        }
+
         $payload = $this->customerCall(CustomerQueries::ADDRESS_CREATE, [
             'token' => $customerToken,
             'address' => $this->mailingAddress($address),
@@ -650,6 +768,10 @@ class ShopifyProvider implements CommerceProvider
 
     public function updateCustomerAddress(string $customerToken, string $addressId, AddressInput $address, bool $makeDefault = false): string
     {
+        if ($customerId = $this->accountCustomerId($customerToken)) {
+            return $this->accounts->updateAddress($customerId, $addressId, $address, $makeDefault);
+        }
+
         $rawId = $this->rawAddressId($customerToken, $addressId);
 
         $payload = $this->customerCall(CustomerQueries::ADDRESS_UPDATE, [
@@ -670,6 +792,12 @@ class ShopifyProvider implements CommerceProvider
 
     public function deleteCustomerAddress(string $customerToken, string $addressId): void
     {
+        if ($customerId = $this->accountCustomerId($customerToken)) {
+            $this->accounts->deleteAddress($customerId, $addressId);
+
+            return;
+        }
+
         $payload = $this->customerCall(CustomerQueries::ADDRESS_DELETE, [
             'token' => $customerToken,
             'id' => $this->rawAddressId($customerToken, $addressId),
@@ -680,6 +808,12 @@ class ShopifyProvider implements CommerceProvider
 
     public function setDefaultCustomerAddress(string $customerToken, string $addressId): void
     {
+        if ($customerId = $this->accountCustomerId($customerToken)) {
+            $this->accounts->setDefaultAddress($customerId, $addressId);
+
+            return;
+        }
+
         $this->makeDefaultAddress($customerToken, $this->rawAddressId($customerToken, $addressId));
     }
 
@@ -690,6 +824,10 @@ class ShopifyProvider implements CommerceProvider
      */
     public function customerOrders(string $customerToken, int $first = 20, ?string $after = null): Page
     {
+        if ($customerId = $this->accountCustomerId($customerToken)) {
+            return $this->accounts->orders($customerId, $first, $after);
+        }
+
         $customer = $this->customerCall(CustomerQueries::ORDERS, [
             'token' => $customerToken,
             'first' => $first,
@@ -1096,9 +1234,9 @@ class ShopifyProvider implements CommerceProvider
         }, $lines);
     }
 
-    private function cartMutation(string $mutation, string $root, array $variables, ?string $customerToken): Cart
+    private function cartMutation(string $mutation, string $root, array $variables): Cart
     {
-        $payload = $this->storefront($mutation.StorefrontQueries::CART_FRAGMENT, $variables, $customerToken)[$root] ?? [];
+        $payload = $this->storefront($mutation.StorefrontQueries::CART_FRAGMENT, $variables)[$root] ?? [];
         $errors = $payload['userErrors'] ?? [];
 
         if (empty($payload['cart'])) {
@@ -1209,8 +1347,64 @@ class ShopifyProvider implements CommerceProvider
      */
     private function customerId(string $customerToken): string
     {
+        if ($customerId = $this->accountCustomerId($customerToken)) {
+            return $customerId;
+        }
+
         return $this->customerCall(CustomerQueries::CUSTOMER_ID, ['token' => $customerToken])['customer']['id']
             ?? throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+    }
+
+    /**
+     * Card 8.12: the customer of a hosted or linked session (their account goes through the Admin
+     * API); null for a classic session.
+     *
+     * @throws InvalidCustomerTokenException for an unreadable session
+     */
+    private function accountCustomerId(string $customerToken): ?string
+    {
+        $session = AccountSession::decode($customerToken);
+
+        if ($session->isClassic()) {
+            return null;
+        }
+
+        return $session->customerId ?? throw new InvalidCustomerTokenException('The store no longer accepts this session.');
+    }
+
+    /**
+     * Card 8.12: a session from Customer Account API tokens, for the customer they belong to.
+     *
+     * @param  array{access_token: string, refresh_token: ?string, id_token: ?string, expires_in: int}  $tokens
+     */
+    private function hostedAccess(array $tokens, string $clientId): ?CustomerAccess
+    {
+        $customerId = $this->accountApi->customerId($this->tenant, $tokens['access_token']);
+
+        if ($customerId === null) {
+            return null;
+        }
+
+        $expiresAt = CarbonImmutable::now()->addSeconds($tokens['expires_in'])->startOfSecond();
+        $session = AccountSession::hosted($customerId, $tokens['access_token'], $tokens['refresh_token'], $tokens['id_token'], $clientId, $expiresAt);
+
+        return new CustomerAccess($session->encode(), $expiresAt);
+    }
+
+    /**
+     * The cart's buyerIdentity: the shopper's country and, when signed in, who they are (their
+     * Shopify token, or their email for a linked session, which has none).
+     */
+    private function buyerIdentity(?string $customerToken): array
+    {
+        $session = $customerToken === null ? null : AccountSession::decode($customerToken);
+        $token = $session?->cartToken();
+
+        return array_filter([
+            'countryCode' => $this->context->country,
+            'customerAccessToken' => $token,
+            'email' => $token === null ? $session?->email : null,
+        ]);
     }
 
     /**
@@ -1290,7 +1484,7 @@ class ShopifyProvider implements CommerceProvider
         return StorefrontQueries::productFragment($this->metafields, $this->variantMetafields);
     }
 
-    private function storefront(string $query, array $variables = [], ?string $customerToken = null): array
+    private function storefront(string $query, array $variables = []): array
     {
         $context = array_filter([
             'language' => $this->context->language ? strtoupper($this->context->language) : null,
@@ -1301,7 +1495,6 @@ class ShopifyProvider implements CommerceProvider
             $this->tenant,
             StorefrontQueries::withContext($query, array_keys($context)),
             $variables + $context,
-            $customerToken,
         );
     }
 

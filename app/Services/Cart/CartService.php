@@ -40,6 +40,7 @@ class CartService
         $cart = $this->findCart($tenant, $customerInfo);
 
         try {
+            $this->identifyBuyer($provider, $cart, $customerInfo);
             $storeCart = $cart ? $provider->addCartLines($cart->shopify_cart_id, $lines, $token) : null;
         } catch (NotFoundException) {
             // The store cart expired; start a new one.
@@ -86,7 +87,14 @@ class CartService
             return null;
         }
 
-        $storeCart = $this->provider($tenant, $customerInfo)->cart($cart->shopify_cart_id, $customerInfo['shopify_token'] ?? null);
+        $provider = $this->provider($tenant, $customerInfo);
+
+        try {
+            $this->identifyBuyer($provider, $cart, $customerInfo);
+            $storeCart = $provider->cart($cart->shopify_cart_id, $customerInfo['shopify_token'] ?? null);
+        } catch (NotFoundException) {
+            $storeCart = null;
+        }
 
         if (! $storeCart) {
             $cart->delete();
@@ -189,7 +197,30 @@ class CartService
             throw new \Exception('Cart not found');
         }
 
-        return [$cart, $this->provider($tenant, $customerInfo)];
+        $provider = $this->provider($tenant, $customerInfo);
+
+        try {
+            $this->identifyBuyer($provider, $cart, $customerInfo);
+        } catch (NotFoundException) {
+            throw new \Exception('Cart not found');
+        }
+
+        return [$cart, $provider];
+    }
+
+    /**
+     * Card 8.12: a cart started before the shopper signed in (or by someone else on this device)
+     * gets the signed-in shopper put on it once, so the store's checkout opens signed in.
+     *
+     * @throws NotFoundException when the store cart is gone
+     */
+    private function identifyBuyer(CommerceProvider $provider, ?Cart $cart, array $customerInfo): void
+    {
+        $customerId = $customerInfo['customer_id'] ?? null;
+
+        if ($cart && $customerId !== null && $cart->customer_id !== $customerId) {
+            $provider->identifyCartBuyer($cart->shopify_cart_id, $customerInfo['shopify_token'] ?? null);
+        }
     }
 
     private function call(callable $callback): StoreCart

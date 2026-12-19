@@ -26,7 +26,7 @@ class ShopifyStorefrontService
      *
      * @throws CommerceException
      */
-    public function query(Tenant $tenant, string $query, array $variables = [], ?string $customerToken = null): array
+    public function query(Tenant $tenant, string $query, array $variables = []): array
     {
         $domain = $tenant->shopify_shop_domain;
         $token = $tenant->shopify_storefront_token;
@@ -45,10 +45,6 @@ class ShopifyStorefrontService
             'X-Shopify-Storefront-Access-Token' => $token,
             'Content-Type' => 'application/json',
         ];
-
-        if ($customerToken) {
-            $headers['X-Shopify-Customer-Access-Token'] = $customerToken;
-        }
 
         try {
             $response = Http::withHeaders($headers)

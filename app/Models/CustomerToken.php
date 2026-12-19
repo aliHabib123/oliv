@@ -9,14 +9,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A signed-in shopper's session (card 2.4). `token_hash` is the SHA-256 of the token the
  * app holds; `platform_token` is the store platform's session, encrypted. `customer_id`
- * is the platform's customer id.
+ * is the platform's customer id. Card 8.12: `sign_in` is how the shopper signed in (SIGN_IN_*).
  */
 class CustomerToken extends Model
 {
+    public const SIGN_IN_PASSWORD = 'password';
+
+    public const SIGN_IN_STORE = 'store';
+
+    public const SIGN_IN_GOOGLE = 'google';
+
+    public const SIGN_IN_APPLE = 'apple';
+
     protected $fillable = [
         'tenant_id',
         'token_hash',
         'customer_id',
+        'sign_in',
         'platform_token',
         'expires_at',
         'revoked_at',
@@ -35,6 +44,12 @@ class CustomerToken extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /** Only an email-and-password session can change the password or the email. */
+    public function usesPassword(): bool
+    {
+        return $this->sign_in === self::SIGN_IN_PASSWORD;
     }
 
     public function scopeActive(Builder $query): Builder

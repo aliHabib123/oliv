@@ -600,6 +600,16 @@ class ShopifyAdminService
     }
 
     /**
+     * Card 8.12: run an Admin API document kept in the commerce layer (AdminCustomerQueries).
+     *
+     * @throws \RuntimeException
+     */
+    public function graphql(Tenant $tenant, string $query, array $variables = []): array
+    {
+        return $this->adminGraphql($tenant, $query, $variables);
+    }
+
+    /**
      * Execute a GraphQL mutation against the Shopify Admin API.
      */
     protected function adminGraphql(Tenant $tenant, string $query, array $variables = []): array

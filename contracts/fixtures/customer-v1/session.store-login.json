@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "token": "Q2l0eUxpZ2h0c0J5TmlnaHQuU3RvcmVTaWduSW4u",
+  "expires_at": "2026-12-19T11:30:00Z",
+  "sign_in": "store",
+  "customer": {
+    "id": "gid://shopify/Customer/7712345679999",
+    "email": "new.shopper@example.com",
+    "first_name": "Sara",
+    "last_name": "Ali",
+    "phone": null,
+    "accepts_marketing": false,
+    "default_address": null
+  }
+}

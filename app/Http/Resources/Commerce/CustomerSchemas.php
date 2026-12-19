@@ -48,7 +48,29 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'ok', type: 'boolean', example: true),
     new OA\Property(property: 'token', type: 'string', description: 'Send as X-Customer-Token; renew before expires_at'),
     new OA\Property(property: 'expires_at', type: 'string', format: 'date-time'),
+    new OA\Property(property: 'sign_in', type: 'string', enum: ['password', 'store', 'google', 'apple'], description: 'How the shopper signed in; only password sessions can change the email or password'),
     new OA\Property(property: 'customer', ref: '#/components/schemas/Customer'),
+])]
+#[OA\Schema(schema: 'CustomerSignInOptions', properties: [
+    new OA\Property(property: 'ok', type: 'boolean', example: true),
+    new OA\Property(property: 'method', type: 'string', enum: ['store', 'password', 'none']),
+    new OA\Property(property: 'store', type: 'object', nullable: true, properties: [
+        new OA\Property(property: 'authorization_endpoint', type: 'string', format: 'uri'),
+        new OA\Property(property: 'client_id', type: 'string'),
+        new OA\Property(property: 'redirect_uri', type: 'string'),
+        new OA\Property(property: 'scope', type: 'string'),
+    ]),
+    new OA\Property(property: 'social', type: 'object', properties: [
+        new OA\Property(property: 'google', type: 'object', nullable: true, properties: [
+            new OA\Property(property: 'ios_client_id', type: 'string'),
+            new OA\Property(property: 'android_client_id', type: 'string'),
+            new OA\Property(property: 'web_client_id', type: 'string'),
+        ]),
+        new OA\Property(property: 'apple', type: 'object', nullable: true, properties: [
+            new OA\Property(property: 'services_id', type: 'string'),
+            new OA\Property(property: 'redirect_uri', type: 'string', format: 'uri'),
+        ]),
+    ]),
 ])]
 #[OA\Schema(schema: 'CustomerProfile', properties: [
     new OA\Property(property: 'ok', type: 'boolean', example: true),

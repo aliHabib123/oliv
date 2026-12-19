@@ -4,6 +4,30 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 `https://contracts.yottocode.com/` (maps to this folder). Fixtures are validated by
 `tests/Feature/Contract/HomeV2ContractTest.php`, `HomeLayoutContractTest.php`, `WelcomeV1ContractTest.php`, `CustomerV1ContractTest.php`, `CatalogV1ContractTest.php`, `AppConfigV1ContractTest.php`, `CheckoutV1ContractTest.php`, `DevicesV1ContractTest.php`, `PaymentsV1ContractTest.php`, `LandingPagesV1ContractTest.php`, `PushV1ContractTest.php` and `InAppMessagesV1ContractTest.php`; the mobile copy lives in `test/fixtures/contract/` of the app.
 
+## 2026-12-19 — customer v1: the store's own sign-in, `sign_in` (card 8.12)
+
+Additive, so customer stays v1 (the product is not launched). App side: card M8.3 (sync first).
+
+- New `GET /v1/customer/sign-in-options` → `customer/v1/sign_in_options.schema.json`: `method` `store` (the store has
+  its own sign-in page: Shopify's new customer accounts), `password` (email and password, plus our Google and Apple
+  buttons in `social` when on) or `none` (sign-in not set up yet). `store` holds `authorization_endpoint`, `client_id`,
+  `redirect_uri` (the app's `shop.<id>.yottocode://callback` scheme) and `scope` for an OAuth 2.0 code flow with PKCE
+  (S256) in a secure browser sheet; the schema description lists the parameters the app adds.
+- New `POST /v1/customer/store-login` (`requests/store_login.schema.json`: `code`, `code_verifier`, `redirect_uri`,
+  optional `nonce`) → the usual `session`. The server swaps the code for the store's tokens and keeps them; renew
+  (refresh) and logout (ends the store's session) are unchanged for the app. 401 `invalid_credentials` when the store
+  refuses the code.
+- `session`: new required `sign_in` (`password` | `store` | `google` | `apple`), kept on renewal. Only password sessions
+  can change the email or password (others get 422 with reason `not_supported`) and need `current_password` to delete
+  the account: `requests/account_delete` no longer requires it.
+- New error `409 sign_in_not_offered`: email login, sign-up and password reset on a store with its own sign-in page,
+  or store-login on a store without one.
+- Fixtures: `sign_in_options.{store,password,password-social,none}.json`, `session.store-login.json`,
+  `requests/store_login.json`, `requests/account_delete.no-password.json`, `error.sign-in-not-offered.json`;
+  `session.login.json` and `session.signup-minimal.json` gain `"sign_in": "password"`.
+- Server only: profile, addresses and orders of store sessions are read through the store's Admin API by customer id;
+  carts carry the signed-in shopper as `buyerIdentity` (also a cart started before signing in).
+
 ## 2026-12-19 — in-app messages v1 (new, card 8.10)
 
 New endpoint `GET /v1/in-app-messages` and schema `in-app-messages/v1/in_app_messages.schema.json`. App side: card M8.6

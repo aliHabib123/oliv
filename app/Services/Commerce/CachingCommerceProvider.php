@@ -15,6 +15,8 @@ use App\Services\Commerce\Data\CustomerAccess;
 use App\Services\Commerce\Data\CustomerSignup;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\CustomerUpdateResult;
+use App\Services\Commerce\Data\HostedSignIn;
+use App\Services\Commerce\Data\HostedSignInCode;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\Product;
@@ -181,6 +183,11 @@ class CachingCommerceProvider implements CommerceProvider
         return $this->inner->removeCartLines($cartId, $lineIds, $customerToken);
     }
 
+    public function identifyCartBuyer(string $cartId, ?string $customerToken): Cart
+    {
+        return $this->inner->identifyCartBuyer($cartId, $customerToken);
+    }
+
     public function createOrder(CheckoutSession $session): Order
     {
         return $this->inner->createOrder($session);
@@ -209,6 +216,16 @@ class CachingCommerceProvider implements CommerceProvider
     public function logIn(string $email, string $password): ?CustomerAccess
     {
         return $this->inner->logIn($email, $password);
+    }
+
+    public function hostedSignIn(): ?HostedSignIn
+    {
+        return $this->inner->hostedSignIn();
+    }
+
+    public function logInWithHostedCode(HostedSignInCode $code): ?CustomerAccess
+    {
+        return $this->inner->logInWithHostedCode($code);
     }
 
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess

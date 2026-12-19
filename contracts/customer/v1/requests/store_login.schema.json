@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/requests/store_login.schema.json",
+  "title": "POST /v1/customer/store-login body",
+  "description": "Card 8.12: after the store's own sign-in page (sign_in_options method store) returned to redirect_uri with a code. The server swaps it for the store's tokens (kept on the server) and answers 200 session.schema.json with sign_in store. 401 invalid_credentials when the store refuses the code (wrong, already used, expired, or another code_verifier or nonce: start the sign-in again); 409 sign_in_not_offered when the store doesn't sign in this way (read sign-in-options again); 422 validation_failed for a malformed body or a redirect_uri other than the one from sign-in-options.",
+  "type": "object",
+  "required": ["code", "code_verifier", "redirect_uri"],
+  "additionalProperties": false,
+  "properties": {
+    "code": { "type": "string", "minLength": 1, "maxLength": 2048 },
+    "code_verifier": { "type": "string", "pattern": "^[A-Za-z0-9._~-]{43,128}$", "description": "PKCE verifier whose S256 challenge went to the sign-in page." },
+    "redirect_uri": { "type": "string", "pattern": "^[a-z][a-z0-9.+-]*://callback$", "description": "Exactly store.redirect_uri from sign-in-options." },
+    "nonce": { "type": "string", "minLength": 1, "maxLength": 255, "description": "The nonce sent to the sign-in page; checked against the store's ID token." }
+  }
+}

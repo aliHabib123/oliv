@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yottocode.com/customer/v1/sign_in_options.schema.json",
+  "title": "Customer sign-in options v1",
+  "description": "Response of GET /v1/customer/sign-in-options (card 8.12): how shoppers sign in to this client's app. Read it before showing the sign-in screen; it can change (the store moved to Shopify's new customer accounts, the client turned Google or Apple on). method store: the store has its own sign-in page, which shows the options the merchant turned on there (email code, Shop, Google, Apple, Facebook); the app shows one Sign in button and no email/password, sign-up or password reset (those answer 409 sign_in_not_offered). The app opens store.authorization_endpoint in a secure browser sheet (ASWebAuthenticationSession / Custom Tabs, ephemeral, no shared cookies) with client_id, redirect_uri, scope, response_type=code, a random state and nonce, code_challenge and code_challenge_method=S256 (PKCE, RFC 7636), optionally locale (e.g. ar) and region_country. When the sheet returns to redirect_uri with code and the same state, the app sends code, its code_verifier, redirect_uri and nonce to POST /v1/customer/store-login. The app's URL scheme is the part of redirect_uri before ://. method password: email and password (login, signup, password reset), plus our own Google and Apple buttons for each of social.google and social.apple that is not null (POST /v1/customer/social-login); Google is never offered without Apple. method none: the store has its own sign-in page but the client hasn't finished setting it up; the app hides sign-in.",
+  "type": "object",
+  "required": ["ok", "method", "store", "social"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "const": true },
+    "method": { "enum": ["store", "password", "none"] },
+    "store": {
+      "description": "method store only; null otherwise.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["authorization_endpoint", "client_id", "redirect_uri", "scope"],
+          "additionalProperties": false,
+          "properties": {
+            "authorization_endpoint": { "type": "string", "format": "uri", "pattern": "^https://" },
+            "client_id": { "type": "string", "minLength": 1, "maxLength": 255 },
+            "redirect_uri": { "type": "string", "pattern": "^[a-z][a-z0-9.+-]*://callback$", "description": "A custom scheme the app registers, e.g. shop.548380009.yottocode://callback." },
+            "scope": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "social": {
+      "description": "Our own Google and Apple sign-in, method password only (both null otherwise).",
+      "type": "object",
+      "required": ["google", "apple"],
+      "additionalProperties": false,
+      "properties": {
+        "google": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["ios_client_id", "android_client_id", "web_client_id"],
+              "additionalProperties": false,
+              "description": "iOS: the Google Sign-In SDK with ios_client_id. Android: Credential Manager with web_client_id as the server client id (its ID token's audience). Send the ID token to social-login.",
+              "properties": {
+                "ios_client_id": { "type": "string", "pattern": "\\.apps\\.googleusercontent\\.com$" },
+                "android_client_id": { "type": "string", "pattern": "\\.apps\\.googleusercontent\\.com$" },
+                "web_client_id": { "type": "string", "pattern": "\\.apps\\.googleusercontent\\.com$" }
+              }
+            }
+          ]
+        },
+        "apple": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["services_id", "redirect_uri"],
+              "additionalProperties": false,
+              "description": "iOS: native Sign in with Apple (the app's bundle id is the audience). Android: Apple's web sign-in with services_id as client_id and this redirect_uri (response_mode form_post); the server hands the result back to the app. Send the ID token, the raw nonce (Apple gets its SHA-256) and, the first time only, the name Apple gives.",
+              "properties": {
+                "services_id": { "type": "string", "minLength": 1, "maxLength": 255 },
+                "redirect_uri": { "type": "string", "format": "uri", "pattern": "^https://" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ use App\Models\Cart;
 use App\Models\CustomerToken;
 use App\Models\KnownCustomer;
 use App\Models\ShopifyOrderMapping;
+use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Data\AddressInput;
@@ -19,15 +20,18 @@ use App\Services\Commerce\Data\CustomerAccess;
 use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\CustomerSignup;
 use App\Services\Commerce\Data\CustomerUpdate;
+use App\Services\Commerce\Data\HostedSignInCode;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\IdCodec;
 use App\Services\Customer\CustomerSessions;
 use App\Services\Customer\LoginThrottle;
 use App\Services\Customer\Wishlist;
+use App\Services\SignIn\OwnSignIn;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
 /**
@@ -66,6 +70,7 @@ class CustomerController extends Controller
     public function signup(Request $request): JsonResponse
     {
         $tenant = $this->tenant($request);
+        $this->passwordSignInOffered($request, $tenant);
         $validated = $request->validate([
             'email' => self::EMAIL,
             'password' => 'required|string|min:8|max:40',
@@ -103,6 +108,7 @@ class CustomerController extends Controller
     public function login(Request $request): JsonResponse
     {
         $tenant = $this->tenant($request);
+        $this->passwordSignInOffered($request, $tenant);
         $validated = $request->validate([
             'email' => self::EMAIL,
             'password' => 'required|string|max:255',
@@ -161,6 +167,73 @@ class CustomerController extends Controller
         return $this->ack($request, 'logged_out');
     }
 
+    #[OA\Get(path: '/v1/customer/sign-in-options', tags: ['Customer'], summary: 'How shoppers sign in to this client\'s app', description: 'method store: open the store\'s own sign-in page (OAuth 2.0 code flow with PKCE, S256) at store.authorization_endpoint with client_id, redirect_uri, scope, response_type=code, state, nonce and the code challenge, then send the code to POST /v1/customer/store-login. method password: email and password (login, signup), plus Google and Apple when social has them (POST /v1/customer/social-login). method none: sign-in isn\'t available yet.', security: [['XAppKey' => []]])]
+    #[OA\Response(response: 200, description: 'Sign-in options', content: new OA\JsonContent(ref: '#/components/schemas/CustomerSignInOptions'))]
+    public function signInOptions(Request $request): JsonResponse
+    {
+        $tenant = $this->tenant($request);
+        $settings = SignInSettings::for($tenant);
+        $store = null;
+
+        if ($settings->path() === SignInSettings::PATH_STORE && filled($settings->store_client_id) && filled($settings->store_callback_scheme)) {
+            $hosted = $this->provider()->hostedSignIn();
+            $store = $hosted === null ? null : [
+                'authorization_endpoint' => $hosted->authorizationEndpoint,
+                'client_id' => $settings->store_client_id,
+                'redirect_uri' => self::storeRedirectUri($settings),
+                'scope' => $hosted->scope,
+            ];
+        }
+
+        $method = match (true) {
+            $store !== null => 'store',
+            $settings->path() === SignInSettings::PATH_STORE => 'none',
+            default => 'password',
+        };
+        $social = $method === 'password' ? OwnSignIn::offered($settings) : ['google' => null, 'apple' => null];
+
+        return response()->json(['ok' => true, 'method' => $method, 'store' => $store, 'social' => $social]);
+    }
+
+    #[OA\Post(path: '/v1/customer/store-login', tags: ['Customer'], summary: 'Sign in with the code from the store\'s own sign-in page', description: 'Only when sign-in-options says method store (else 409 sign_in_not_offered). The server swaps the code for the store\'s tokens, which never reach the app, and answers with the usual session; renew and logout work as for email sign-in. 401 invalid_credentials when the store refuses the code (wrong, used, expired, or another verifier or nonce).', security: [['XAppKey' => []]])]
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['code', 'code_verifier', 'redirect_uri'], properties: [
+        new OA\Property(property: 'code', type: 'string'),
+        new OA\Property(property: 'code_verifier', type: 'string', minLength: 43, maxLength: 128),
+        new OA\Property(property: 'redirect_uri', type: 'string', description: 'The redirect_uri from sign-in-options, as sent to the sign-in page'),
+        new OA\Property(property: 'nonce', type: 'string', description: 'The nonce sent to the sign-in page'),
+    ]))]
+    #[OA\Response(response: 200, description: 'Signed in', content: new OA\JsonContent(ref: '#/components/schemas/CustomerSession'))]
+    #[OA\Response(response: 401, description: 'invalid_credentials', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
+    #[OA\Response(response: 409, description: 'sign_in_not_offered', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
+    public function storeLogin(Request $request): JsonResponse
+    {
+        $tenant = $this->tenant($request);
+        $settings = SignInSettings::for($tenant);
+
+        if ($settings->path() !== SignInSettings::PATH_STORE || blank($settings->store_client_id) || blank($settings->store_callback_scheme)) {
+            return CustomerError::make($request, 'sign_in_not_offered', 409);
+        }
+
+        $validated = $request->validate([
+            'code' => 'required|string|max:2048',
+            'code_verifier' => ['required', 'string', 'regex:/^[A-Za-z0-9._~-]{43,128}$/'],
+            'redirect_uri' => ['required', 'string', Rule::in([self::storeRedirectUri($settings)])],
+            'nonce' => 'sometimes|required|string|max:255',
+        ]);
+
+        $access = $this->provider()->logInWithHostedCode(new HostedSignInCode(
+            clientId: $settings->store_client_id,
+            code: $validated['code'],
+            codeVerifier: $validated['code_verifier'],
+            redirectUri: $validated['redirect_uri'],
+            nonce: $validated['nonce'] ?? null,
+        ));
+
+        return $access === null
+            ? CustomerError::make($request, 'invalid_credentials', 401)
+            : $this->session($tenant, $access, signIn: CustomerToken::SIGN_IN_STORE);
+    }
+
     #[OA\Post(path: '/v1/customer/password/reset', tags: ['Customer'], summary: 'Email the shopper a password reset link', description: 'Same answer whether or not an account exists. 3 an hour per email and IP, 10 an hour per email.', security: [['XAppKey' => []]])]
     #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['email'], properties: [
         new OA\Property(property: 'email', type: 'string', format: 'email'),
@@ -169,7 +242,7 @@ class CustomerController extends Controller
     #[OA\Response(response: 429, description: 'rate_limited', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
     public function passwordReset(Request $request): JsonResponse
     {
-        $this->tenant($request);
+        $this->passwordSignInOffered($request, $this->tenant($request));
         $validated = $request->validate(['email' => self::EMAIL]);
 
         $this->provider()->requestPasswordReset(self::email($validated['email']));
@@ -221,6 +294,11 @@ class CustomerController extends Controller
 
         if ($validated === []) {
             return CustomerError::invalidInput($request, ['fields' => ['blank']]);
+        }
+
+        // Card 8.12: the email and password of a store, Google or Apple sign-in live there.
+        if (! $token->usesPassword() && $unsupported = array_intersect_key(['email' => ['not_supported'], 'password' => ['not_supported']], $validated)) {
+            return CustomerError::invalidInput($request, $unsupported);
         }
 
         $provider = $this->provider();
@@ -446,10 +524,10 @@ class CustomerController extends Controller
         return $this->wishlistResponse($tenant, $token);
     }
 
-    #[OA\Post(path: '/v1/customer/delete', tags: ['Customer'], summary: 'Delete the account', description: 'Needs the current password. Asks the store to erase the shopper\'s personal data, deletes their wishlist and signs them out everywhere. The store carries out the erasure later, as its privacy rules allow.', security: [['XAppKey' => []]])]
+    #[OA\Post(path: '/v1/customer/delete', tags: ['Customer'], summary: 'Delete the account', description: 'Needs the current password when the shopper signed in with email and password (not for the store\'s sign-in, Google or Apple). Asks the store to erase the shopper\'s personal data, deletes their wishlist and signs them out everywhere. The store carries out the erasure later, as its privacy rules allow.', security: [['XAppKey' => []]])]
     #[OA\Parameter(ref: '#/components/parameters/CustomerToken')]
-    #[OA\RequestBody(required: true, content: new OA\JsonContent(required: ['current_password'], properties: [
-        new OA\Property(property: 'current_password', type: 'string'),
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(properties: [
+        new OA\Property(property: 'current_password', type: 'string', description: 'Required for email-and-password sessions'),
     ]))]
     #[OA\Response(response: 200, description: 'Requested', content: new OA\JsonContent(ref: '#/components/schemas/CustomerAck'))]
     #[OA\Response(response: 422, description: 'validation_failed (errors.current_password for a wrong password)', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
@@ -459,10 +537,11 @@ class CustomerController extends Controller
     {
         $tenant = $this->tenant($request);
         $token = $this->token($request);
-        $validated = $request->validate(['current_password' => 'required|string|max:255']);
+        // Card 8.12: only an email-and-password session has a password to confirm.
+        $validated = $request->validate(['current_password' => [$token->usesPassword() ? 'required' : 'nullable', 'string', 'max:255']]);
         $provider = $this->provider();
 
-        if ($error = $this->checkPassword($request, $tenant, $token, $validated['current_password'])) {
+        if ($token->usesPassword() && $error = $this->checkPassword($request, $tenant, $token, $validated['current_password'])) {
             return $error;
         }
 
@@ -515,10 +594,10 @@ class CustomerController extends Controller
     /**
      * Issue our token for a fresh platform session and answer with the session payload.
      */
-    private function session(Tenant $tenant, CustomerAccess $access, int $status = 200, ?CustomerToken $replaces = null): JsonResponse
+    private function session(Tenant $tenant, CustomerAccess $access, int $status = 200, ?CustomerToken $replaces = null, string $signIn = CustomerToken::SIGN_IN_PASSWORD): JsonResponse
     {
         $customer = $this->provider()->customer($access->token) ?? throw new CommerceException('The store did not return the signed-in customer.');
-        [$token, $record] = $this->sessions->issue($tenant, $customer->id, $access);
+        [$token, $record] = $this->sessions->issue($tenant, $customer->id, $access, $replaces?->sign_in ?? $signIn);
         KnownCustomer::remember($tenant, $customer);
 
         if ($replaces) {
@@ -529,8 +608,25 @@ class CustomerController extends Controller
             'ok' => true,
             'token' => $token,
             'expires_at' => self::utc($record),
+            'sign_in' => $record->sign_in,
             'customer' => $this->payload($tenant)->customer($customer),
         ], $status);
+    }
+
+    /**
+     * Card 8.12: email and password are how this store's shoppers sign in, unless the store has its
+     * own sign-in page (then 409 sign_in_not_offered).
+     */
+    private function passwordSignInOffered(Request $request, Tenant $tenant): void
+    {
+        if (SignInSettings::for($tenant)->path() === SignInSettings::PATH_STORE) {
+            throw new HttpResponseException(CustomerError::make($request, 'sign_in_not_offered', 409));
+        }
+    }
+
+    private static function storeRedirectUri(SignInSettings $settings): string
+    {
+        return $settings->store_callback_scheme.'://callback';
     }
 
     private function customer(Request $request): Customer

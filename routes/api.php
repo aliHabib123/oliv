@@ -101,6 +101,9 @@ Route::middleware(ResolveTenantFromAppKey::class)->group(function () {
         Route::post('signup', [CustomerController::class, 'signup'])->middleware('throttle:customer-signup');
         Route::post('login', [CustomerController::class, 'login'])->middleware('throttle:customer-login');
         Route::post('password/reset', [CustomerController::class, 'passwordReset'])->middleware('throttle:customer-password-reset');
+        // Card 8.12: the store's own sign-in page (path 1).
+        Route::get('sign-in-options', [CustomerController::class, 'signInOptions']);
+        Route::post('store-login', [CustomerController::class, 'storeLogin'])->middleware('throttle:customer-login');
         Route::post('logout', [CustomerController::class, 'logout'])->middleware(ResolveCustomerToken::class.':'.ResolveCustomerToken::LENIENT);
 
         Route::middleware(ResolveCustomerToken::class)->group(function () {

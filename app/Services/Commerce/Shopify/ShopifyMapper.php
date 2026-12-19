@@ -338,6 +338,54 @@ final class ShopifyMapper
     }
 
     /**
+     * Card 8.12: a customer read by id through the Admin API (AdminCustomerQueries::CUSTOMER).
+     */
+    public function adminCustomer(array $node): Customer
+    {
+        $default = $node['defaultAddress'] ?? null;
+        $phone = $node['defaultPhoneNumber']['phoneNumber'] ?? null;
+
+        return new Customer(
+            id: $node['id'],
+            email: (string) ($node['defaultEmailAddress']['emailAddress'] ?? ''),
+            firstName: ($node['firstName'] ?? '') ?: null,
+            lastName: ($node['lastName'] ?? '') ?: null,
+            phone: is_string($phone) && preg_match('/^\+[1-9][0-9]{6,14}$/', $phone) ? $phone : null,
+            acceptsMarketing: Arr::get($node, 'defaultEmailAddress.marketingState') === 'SUBSCRIBED',
+            defaultAddress: is_array($default) && ! empty($default['id']) ? $this->customerAddress($default, true) : null,
+        );
+    }
+
+    /**
+     * Card 8.12: an order from the Admin API's list of a customer's orders (summary fields only).
+     */
+    public function adminCustomerOrder(array $node): Order
+    {
+        $fulfillments = array_values(array_filter($node['fulfillments'] ?? [], 'is_array'));
+
+        return new Order(
+            id: $this->orderId($node['id']),
+            number: $node['name'] ?? null,
+            total: $this->money(Arr::get($node, 'totalPriceSet.shopMoney')),
+            subtotal: $this->money(Arr::get($node, 'subtotalPriceSet.shopMoney')),
+            paymentStatus: PaymentStatus::tryFrom(strtolower($node['displayFinancialStatus'] ?? '')) ?? PaymentStatus::Unknown,
+            fulfillmentStatus: $this->fulfillmentStatus($node['displayFulfillmentStatus'] ?? ''),
+            createdAt: $node['processedAt'] ?? null,
+            cancelledAt: $node['cancelledAt'] ?? null,
+            cancelReason: isset($node['cancelReason']) ? strtolower($node['cancelReason']) : null,
+            lines: $this->list(Arr::get($node, 'lineItems.nodes', []), fn (array $line) => new OrderLine(
+                title: $line['title'] ?? '',
+                quantity: (int) ($line['quantity'] ?? 0),
+            )),
+            trackingStatus: match (true) {
+                collect($fulfillments)->contains(fn (array $f) => ! empty($f['deliveredAt'])) => TrackingStatus::Delivered,
+                collect($fulfillments)->contains(fn (array $f) => ($f['status'] ?? null) === 'SUCCESS') => TrackingStatus::OutForDelivery,
+                default => TrackingStatus::OrderPlaced,
+            },
+        );
+    }
+
+    /**
      * A customer node from the Admin API's customer search.
      */
     public function searchedCustomer(array $node): Customer

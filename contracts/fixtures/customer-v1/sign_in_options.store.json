@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "method": "store",
+  "store": {
+    "authorization_endpoint": "https://shopify.com/authentication/548380009/oauth/authorize",
+    "client_id": "shp_6f1c2a7e-1234-4cde-9abc-0123456789ab",
+    "redirect_uri": "shop.548380009.yottocode://callback",
+    "scope": "openid email customer-account-api:full"
+  },
+  "social": { "google": null, "apple": null }
+}

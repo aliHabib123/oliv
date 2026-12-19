@@ -53,6 +53,30 @@ final class OwnSignIn
     }
 
     /**
+     * What the app needs to show our Google and Apple buttons (GET /v1/customer/sign-in-options),
+     * each null when it isn't on. Neither is offered while the saved settings are incomplete, so
+     * Google never shows without Apple.
+     *
+     * @return array{google: ?array{ios_client_id: string, android_client_id: string, web_client_id: string}, apple: ?array{services_id: string, redirect_uri: string}}
+     */
+    public static function offered(SignInSettings $settings): array
+    {
+        $complete = $settings->exists && $settings->saved_at !== null && self::missing($settings) === [];
+
+        return [
+            'google' => $complete && $settings->google_enabled ? [
+                'ios_client_id' => $settings->google_ios_client_id,
+                'android_client_id' => $settings->google_android_client_id,
+                'web_client_id' => $settings->google_web_client_id,
+            ] : null,
+            'apple' => $complete && $settings->apple_enabled ? [
+                'services_id' => $settings->apple_services_id,
+                'redirect_uri' => self::appleReturnUrl(),
+            ] : null,
+        ];
+    }
+
+    /**
      * What is missing for the app to offer our sign-in as saved; [] when complete.
      *
      * @return list<string>

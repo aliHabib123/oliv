@@ -2021,6 +2021,113 @@
                 ]
             }
         },
+        "/v1/customer/sign-in-options": {
+            "get": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "How shoppers sign in to this client's app",
+                "description": "method store: open the store's own sign-in page (OAuth 2.0 code flow with PKCE, S256) at store.authorization_endpoint with client_id, redirect_uri, scope, response_type=code, state, nonce and the code challenge, then send the code to POST /v1/customer/store-login. method password: email and password (login, signup), plus Google and Apple when social has them (POST /v1/customer/social-login). method none: sign-in isn't available yet.",
+                "operationId": "e9a6b92cb37f84ee5b8b160168d944db",
+                "responses": {
+                    "200": {
+                        "description": "Sign-in options",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerSignInOptions"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
+        "/v1/customer/store-login": {
+            "post": {
+                "tags": [
+                    "Customer"
+                ],
+                "summary": "Sign in with the code from the store's own sign-in page",
+                "description": "Only when sign-in-options says method store (else 409 sign_in_not_offered). The server swaps the code for the store's tokens, which never reach the app, and answers with the usual session; renew and logout work as for email sign-in. 401 invalid_credentials when the store refuses the code (wrong, used, expired, or another verifier or nonce).",
+                "operationId": "3d8aabcc87d1b345b1f391928868b76f",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "code",
+                                    "code_verifier",
+                                    "redirect_uri"
+                                ],
+                                "properties": {
+                                    "code": {
+                                        "type": "string"
+                                    },
+                                    "code_verifier": {
+                                        "type": "string",
+                                        "maxLength": 128,
+                                        "minLength": 43
+                                    },
+                                    "redirect_uri": {
+                                        "description": "The redirect_uri from sign-in-options, as sent to the sign-in page",
+                                        "type": "string"
+                                    },
+                                    "nonce": {
+                                        "description": "The nonce sent to the sign-in page",
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Signed in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerSession"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "invalid_credentials",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "sign_in_not_offered",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CustomerError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "XAppKey": []
+                    }
+                ]
+            }
+        },
         "/v1/customer/password/reset": {
             "post": {
                 "tags": [
@@ -2733,7 +2840,7 @@
                     "Customer"
                 ],
                 "summary": "Delete the account",
-                "description": "Needs the current password. Asks the store to erase the shopper's personal data, deletes their wishlist and signs them out everywhere. The store carries out the erasure later, as its privacy rules allow.",
+                "description": "Needs the current password when the shopper signed in with email and password (not for the store's sign-in, Google or Apple). Asks the store to erase the shopper's personal data, deletes their wishlist and signs them out everywhere. The store carries out the erasure later, as its privacy rules allow.",
                 "operationId": "eaf93e5680f66e13a75e9c4f01d692b5",
                 "parameters": [
                     {
@@ -2745,11 +2852,9 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "required": [
-                                    "current_password"
-                                ],
                                 "properties": {
                                     "current_password": {
+                                        "description": "Required for email-and-password sessions",
                                         "type": "string"
                                     }
                                 },
@@ -4694,8 +4799,87 @@
                         "type": "string",
                         "format": "date-time"
                     },
+                    "sign_in": {
+                        "description": "How the shopper signed in; only password sessions can change the email or password",
+                        "type": "string",
+                        "enum": [
+                            "password",
+                            "store",
+                            "google",
+                            "apple"
+                        ]
+                    },
                     "customer": {
                         "$ref": "#/components/schemas/Customer"
+                    }
+                },
+                "type": "object"
+            },
+            "CustomerSignInOptions": {
+                "properties": {
+                    "ok": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "method": {
+                        "type": "string",
+                        "enum": [
+                            "store",
+                            "password",
+                            "none"
+                        ]
+                    },
+                    "store": {
+                        "properties": {
+                            "authorization_endpoint": {
+                                "type": "string",
+                                "format": "uri"
+                            },
+                            "client_id": {
+                                "type": "string"
+                            },
+                            "redirect_uri": {
+                                "type": "string"
+                            },
+                            "scope": {
+                                "type": "string"
+                            }
+                        },
+                        "type": "object",
+                        "nullable": true
+                    },
+                    "social": {
+                        "properties": {
+                            "google": {
+                                "properties": {
+                                    "ios_client_id": {
+                                        "type": "string"
+                                    },
+                                    "android_client_id": {
+                                        "type": "string"
+                                    },
+                                    "web_client_id": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object",
+                                "nullable": true
+                            },
+                            "apple": {
+                                "properties": {
+                                    "services_id": {
+                                        "type": "string"
+                                    },
+                                    "redirect_uri": {
+                                        "type": "string",
+                                        "format": "uri"
+                                    }
+                                },
+                                "type": "object",
+                                "nullable": true
+                            }
+                        },
+                        "type": "object"
                     }
                 },
                 "type": "object"

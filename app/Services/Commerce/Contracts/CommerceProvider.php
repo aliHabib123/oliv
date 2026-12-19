@@ -18,6 +18,8 @@ use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\CustomerSignup;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\CustomerUpdateResult;
+use App\Services\Commerce\Data\HostedSignIn;
+use App\Services\Commerce\Data\HostedSignInCode;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\Product;
@@ -45,7 +47,8 @@ use App\Services\Commerce\Exceptions\NotFoundException;
  * null when the record doesn't exist.
  *
  * `$customerToken` is the platform's own session token for a signed-in shopper (from
- * logIn()), never the token YottoCode gives the app. Cart calls may ignore it; customer
+ * logIn() or logInWithHostedCode()), never the token YottoCode gives the app. Every customer
+ * method accepts any session the provider issued, whichever way the shopper signed in. Cart calls may ignore it; customer
  * account calls need it and throw InvalidCustomerTokenException once the platform no
  * longer accepts it.
  *
@@ -171,6 +174,14 @@ interface CommerceProvider
     public function removeCartLines(string $cartId, array $lineIds, ?string $customerToken = null): Cart;
 
     /**
+     * Card 8.12: put the signed-in shopper on a cart created before they signed in, so the
+     * store's checkout opens signed in. Null `$customerToken` is a no-op.
+     *
+     * @throws NotFoundException when the cart doesn't exist
+     */
+    public function identifyCartBuyer(string $cartId, ?string $customerToken): Cart;
+
+    /**
      * Create the store order for a paid native checkout session. The returned
      * Order is guaranteed to carry id, number and total only.
      */
@@ -196,6 +207,18 @@ interface CommerceProvider
      * Null for a wrong email or password.
      */
     public function logIn(string $email, string $password): ?CustomerAccess;
+
+    /**
+     * Card 8.12 path 1: the store's own sign-in page, or null when the store has none (its
+     * shoppers sign in with email and password, logIn()).
+     */
+    public function hostedSignIn(): ?HostedSignIn;
+
+    /**
+     * Card 8.12 path 1: swap the code from the store's sign-in page for the shopper's session.
+     * Null when the store refuses the code (wrong, used, expired, or another verifier or nonce).
+     */
+    public function logInWithHostedCode(HostedSignInCode $code): ?CustomerAccess;
 
     /**
      * Extend the session. Null when the platform no longer accepts the token.
