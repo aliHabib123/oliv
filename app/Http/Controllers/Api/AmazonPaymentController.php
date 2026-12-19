@@ -75,10 +75,6 @@ class AmazonPaymentController extends Controller
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
-        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
-        $this->openPayments->releaseAbandoned($session, 'aps');
-        $session->refresh();
-
         if (! $session->isInState(CheckoutSession::STATUS_PENDING) && ! $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED)) {
             return response()->json([
                 'ok' => false,
@@ -103,6 +99,17 @@ class AmazonPaymentController extends Controller
         // Card 9.5: the client must show APS in the session's country.
         if (! $gateway->isShownIn($session->country)) {
             return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::AMAZON_PAYMENT_SERVICES->getLabel()))->toResponse(), 422);
+        }
+
+        // Card 10.8: just before the APS SDK charges, an abandoned PayPal order is given up; an approved one is settled.
+        $this->openPayments->releaseAbandoned($session, 'aps');
+
+        if (! $session->isInState(CheckoutSession::STATUS_PENDING) && ! $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Session is not in valid state for SDK token generation',
+                'current_status' => $session->status,
+            ], 409);
         }
 
         try {

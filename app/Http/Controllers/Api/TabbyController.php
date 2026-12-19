@@ -64,14 +64,10 @@ class TabbyController extends Controller
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
-        $this->openPayments->releaseAbandoned($session, 'tabby');
-        $session->refresh();
+        // Card 10.8: also a session whose earlier payments are closed (failed, or an abandoned PayPal order).
+        $payable = $session->isInState(CheckoutSession::STATUS_PENDING) || $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED);
 
-        // Card 10.8: also a session whose earlier payment is no longer open (failed, or an abandoned PayPal order).
-        $startable = $session->isInState(CheckoutSession::STATUS_PENDING)
-            || ($session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED) && ! $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists());
-
-        if (! $startable) {
+        if (! $payable) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Session is not in pending state',
@@ -95,6 +91,15 @@ class TabbyController extends Controller
         // Card 9.5: the client must show Tabby in the session's country.
         if (! $gateway->isShownIn($session->country)) {
             return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::TABBY->getLabel()))->toResponse(), 422);
+        }
+
+        // Card 10.8: just before the PSP call (OpenPayments::blocker()).
+        if ($this->openPayments->blocker($session, 'tabby') !== null) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Session is not in pending state',
+                'current_status' => $session->status,
+            ], 409);
         }
 
         try {

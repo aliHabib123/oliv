@@ -116,8 +116,6 @@ class StripeController extends Controller
         }
 
         try {
-            $this->openPayments->releaseAbandoned($session, 'stripe');
-
             return $this->paymentIntentFor($session->fresh(), $tenant);
         } finally {
             $lock->release();
@@ -134,10 +132,6 @@ class StripeController extends Controller
                 ->where('status', PaymentTransaction::STATUS_PENDING)
                 ->latest('id')
                 ->first();
-
-            if (! $open && $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists()) {
-                return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
-            }
 
             if ($session->expires_at?->isPast()) {
                 return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => CheckoutSession::STATUS_EXPIRED]);
@@ -164,6 +158,10 @@ class StripeController extends Controller
         // Card 9.5: the client must show Stripe in the session's country.
         if (! $gateway->isShownIn($session->country)) {
             return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::STRIPE->getLabel()))->toResponse(), 422);
+        }
+
+        if (! $open && ($blocked = $this->otherPaymentOpen($session, 'stripe'))) {
+            return $blocked;
         }
 
         try {
@@ -212,6 +210,16 @@ class StripeController extends Controller
         });
 
         return $this->paymentIntentResponse($transaction, $result['client_secret'], $gateway, $session, $tenant);
+    }
+
+    /** Card 10.8: what stops a new payment just before the PSP call (OpenPayments::blocker()). */
+    private function otherPaymentOpen(CheckoutSession $session, string $pspType): ?JsonResponse
+    {
+        return match ($this->openPayments->blocker($session, $pspType)) {
+            OpenPayments::NOT_PAYABLE => $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => $session->status]),
+            OpenPayments::IN_PROGRESS => $this->error('payment_in_progress', 'Another payment is already on this session.', 409),
+            default => null,
+        };
     }
 
     private function paymentIntentResponse(PaymentTransaction $transaction, string $clientSecret, PaymentGateway $gateway, CheckoutSession $session, Tenant $tenant): JsonResponse

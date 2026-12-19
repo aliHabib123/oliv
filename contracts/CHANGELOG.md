@@ -7,9 +7,10 @@ API <-> mobile app JSON contract for YottoCode. Schemas are JSON Schema draft 20
 ## 2026-12-20 — PayPal QA: changing method after a PayPal cancel (card 10.8)
 
 Wording only, payments stays v1. `payments/v1/paypal_order`: after a PayPal cancel the shopper can choose PayPal again
-or another method. Starting another method (any initialize, wallet-pay, record-payment) gives up a PayPal order PayPal
-reports not approved; an approved one is captured instead and the other method is refused as already paid
-(`current_status` captured: call confirm). `return_url` / `cancel_url` with a `return_scheme` are now signed URLs
+or another method. When another method starts (any initialize, Tap hash, APS sdk-token, wallet-pay), just before its
+payment provider is called, a PayPal order PayPal reports not approved is given up; an approved one is captured instead
+and the other method is refused as already paid (call confirm). record-payment only gives up an unapproved order. If
+the other method then fails, PayPal can be chosen again: it creates a new order. `return_url` / `cancel_url` with a `return_scheme` are now signed URLs
 (match them by prefix as before).
 
 ## 2026-12-20 — PayPal for shoppers: paypal_order (card 10.8)

@@ -93,10 +93,17 @@ class WalletPaymentService
         $latest = $session->paymentTransactions()->latest('id')->first();
 
         if (in_array($session->status, self::PAID_STATES, true)) {
-            return $session->paymentTransactions()
+            $paid = $session->paymentTransactions()
                 ->whereIn('status', [PaymentTransaction::STATUS_AUTHORIZED, PaymentTransaction::STATUS_CAPTURED])
                 ->latest('id')
-                ->first() ?? $latest ?? throw WalletPaymentException::notPayable($session->status);
+                ->first() ?? $latest;
+
+            // Card 10.8: paid another way (e.g. a PayPal order captured just now): not this wallet's answer.
+            if (! $paid || ! isset($paid->psp_session_data['wallet'])) {
+                throw WalletPaymentException::notPayable($session->status);
+            }
+
+            return $paid;
         }
 
         if (! in_array($session->status, [CheckoutSession::STATUS_PENDING, CheckoutSession::STATUS_PAYMENT_INITIATED], true)) {

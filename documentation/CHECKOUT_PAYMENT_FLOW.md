@@ -245,13 +245,19 @@ is passed on). Without `return_scheme` the pages just show a neutral message and
 (`URL::signedRoute`, PayPal's `token` and `PayerID` outside the signature): an unsigned or altered `?app=` only gets the
 neutral page.
 
-Changing method (`OpenPayments`): an open payment on a session blocks another method. Before any other method starts
-(Tabby, Tamara, Stripe initialize, Tap hash/initialize, APS sdk-token, wallet-pay, record-payment) an open PayPal order
-is read from PayPal: not approved (`CREATED`, `SAVED`, `PAYER_ACTION_REQUIRED`) → the PayPal payment is failed
-("Abandoned") and never captured afterwards; approved → captured and settled, so the new method is refused; PayPal
-unreachable → left open (still blocks). A session in `payment_initiated` whose payments are all closed can start any
-method. A 401 from PayPal's API drops the cached token and asks once more; a second 401 is a credentials problem
-(staff alert).
+Changing method (`OpenPayments`): an open payment on a session blocks another method. Just before another method's PSP
+call, once its own checks (gateway set up, shown in the country, session payable) have passed (Tabby, Tamara, Stripe and
+Tap initialize, Tap hash, APS sdk-token, wallet-pay), an open PayPal order is read from PayPal: not approved (`CREATED`,
+`SAVED`, `PAYER_ACTION_REQUIRED`) → the PayPal payment is failed ("Abandoned") and never captured afterwards; approved →
+captured and settled (on a session closed meanwhile as `paid_after_close`), so the new method is refused as already paid;
+PayPal unreachable → left open (still blocks). record-payment only gives up an unapproved order and never captures (the
+other PSP has usually charged already; PayPal's webhook captures an approved order and staff get the "paid twice"
+alert). Giving up and capturing run under one lock per session (`checkout:paypal-order:{tenant}:{session}`), and a
+capture re-reads the payment under it, so an order given up is never captured. A session in `payment_initiated` whose
+payments are all closed can start any method, PayPal included: a new PayPal order then gets a new `PayPal-Request-Id`
+(`yottocode-checkout-<uuid>-<attempt>`), so PayPal does not answer with the given-up order. wallet-pay on a session
+paid another way answers `session_not_payable`. A 401 from PayPal's API drops the cached token and asks once more; a
+second 401 is a credentials problem (staff alert).
 
 Nothing is charged until the server captures. Confirm / record-payment / the reconciler read the order: `APPROVED` is
 captured (`PayPal-Request-Id` per order; `ORDER_ALREADY_CAPTURED` is read again) only while the session still takes

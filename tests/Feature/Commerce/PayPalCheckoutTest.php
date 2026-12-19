@@ -3,11 +3,14 @@
 namespace Tests\Feature\Commerce;
 
 use App\Exceptions\PspApiException;
+use App\Exceptions\WalletPaymentException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Models\Tenant;
 use App\Services\Checkout\CheckoutReconciler;
+use App\Services\Checkout\OpenPayments;
+use App\Services\Checkout\WalletPaymentService;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Payment\PaymentReturnUrls;
 use App\Services\Payment\PayPalService;
@@ -593,6 +596,136 @@ class PayPalCheckoutTest extends TestCase
         $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::sole()->status);
     }
 
+    public function test_another_method_failing_its_own_checks_leaves_the_order_open(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('stripe');
+        PaymentGateway::where('gateway_type', 'stripe')->update(['show_in' => PaymentGateway::SHOW_IN_ONLY, 'show_in_countries' => ['DE']]);
+
+        $this->postJson('/api/v1/payments/stripe/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
+            ->assertStatus(422)->assertJson(['error' => 'provider_not_available_in_country']);
+
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::sole()->status);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'GET' && str_contains($request->url(), '/v2/checkout/orders/'));
+        $this->initialize($session)->assertOk()->assertJson(['order_id' => 'ORDER-MAISON-1']);
+    }
+
+    public function test_paypal_cancel_then_the_other_method_fails_then_paypal_again_gets_a_new_order(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('stripe');
+        $answer = $this->answer;
+        $this->answer = fn (Request $request) => str_contains($request->url(), 'api.stripe.com')
+            ? Http::response(['error' => ['type' => 'card_error', 'message' => 'Amount too small']], 400)
+            : $answer($request);
+
+        $this->postJson('/api/v1/payments/stripe/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
+            ->assertStatus(502)->assertJson(['error' => 'psp_error']);
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, PaymentTransaction::sole()->status, 'given up just before Stripe was asked');
+
+        $this->initialize($session)->assertOk()->assertJson(['order_id' => 'ORDER-MAISON-2']);
+        Http::assertSent(fn (Request $request) => $request->url() === self::SANDBOX.'/v2/checkout/orders'
+            && $request->hasHeader('PayPal-Request-Id', "yottocode-checkout-{$session->session_uuid}-2"));
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::where('psp_transaction_id', 'ORDER-MAISON-2')->value('status'));
+        $this->assertSame('paypal', $session->fresh()->psp_type);
+    }
+
+    public function test_paypal_cancel_then_one_method_fails_then_another_still_works(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('stripe');
+        $this->otherGateway('tamara');
+        $answer = $this->answer;
+        $this->answer = fn (Request $request) => str_contains($request->url(), 'api.stripe.com')
+            ? Http::response(['error' => ['type' => 'card_error']], 400)
+            : $answer($request);
+
+        $this->postJson('/api/v1/payments/stripe/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])->assertStatus(502);
+        $this->postJson('/api/v1/payments/stripe/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])->assertStatus(502);
+        $this->postJson('/api/v1/payments/tamara/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])->assertOk();
+
+        $this->assertSame('tamara', $session->fresh()->psp_type);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::where('psp_type', 'tamara')->sole()->status);
+    }
+
+    public function test_tap_initialize_starts_once_the_paypal_order_is_given_up(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('tap');
+
+        $this->postJson('/api/v1/payments/tap/initialize', ['session_id' => $session->session_uuid], ['X-App-Key' => $this->tenant->app_key])
+            ->assertOk()->assertJson(['charge_id' => 'chg_1']);
+
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, PaymentTransaction::where('psp_type', 'paypal')->sole()->status);
+        $this->assertSame('tap', $session->fresh()->psp_type);
+        $this->assertSame(CheckoutSession::STATUS_PAYMENT_INITIATED, $session->fresh()->status);
+    }
+
+    public function test_record_payment_gives_up_an_unapproved_order_but_never_captures_one(): void
+    {
+        $session = $this->initializedSession();
+        $this->otherGateway('tap');
+        $this->reads = [$this->order('APPROVED')];
+        $record = fn (string $charge) => $this->postJson('/api/v1/checkout/record-payment', ['session_id' => $session->session_uuid, 'psp_type' => 'tap', 'psp_transaction_id' => $charge], ['X-App-Key' => $this->tenant->app_key]);
+
+        $record('chg_paid_1')->assertOk();
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/capture'));
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, PaymentTransaction::where('psp_type', 'paypal')->sole()->status);
+
+        $other = $this->initializedSession();
+        $this->reads = [];
+        $this->postJson('/api/v1/checkout/record-payment', ['session_id' => $other->session_uuid, 'psp_type' => 'tap', 'psp_transaction_id' => 'chg_paid_2'], ['X-App-Key' => $this->tenant->app_key])->assertOk();
+        $this->assertSame(PaymentTransaction::STATUS_FAILED, PaymentTransaction::where('checkout_session_id', $other->id)->where('psp_type', 'paypal')->sole()->status);
+    }
+
+    public function test_wallet_pay_on_a_session_paid_by_paypal_is_not_payable(): void
+    {
+        $session = $this->initializedSession();
+        $tap = PaymentGateway::create([
+            'tenant_id' => $this->tenant->id, 'gateway_type' => 'tap', 'is_enabled' => true, 'is_test_mode' => true,
+            'config' => ['public_key' => 'pk_test_tap', 'secret_key' => 'sk_test_tap', 'merchant_id' => '1'],
+            'apple_pay_enabled' => true, 'wallet_config' => ['apple_pay_merchant_id' => 'merchant.com.maison'],
+        ]);
+        $this->reads = [$this->order('APPROVED')];
+
+        try {
+            app(WalletPaymentService::class)->pay($session->fresh(), $tap, 'apple_pay', ['paymentData' => ['data' => 'x']]);
+            $this->fail('A session PayPal paid takes no wallet payment.');
+        } catch (WalletPaymentException $e) {
+            $this->assertSame('session_not_payable', $e->error);
+        }
+
+        $this->assertSame(CheckoutSession::STATUS_CAPTURED, $session->fresh()->status);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'api.tap.company'));
+    }
+
+    public function test_an_order_already_captured_on_a_closed_session_is_settled_as_paid_after_close(): void
+    {
+        $session = $this->initializedSession();
+        $session->update(['status' => CheckoutSession::STATUS_EXPIRED]);
+        $this->reads = [$this->completed()];
+
+        app(OpenPayments::class)->releaseAbandoned($session->fresh(), 'stripe');
+
+        $this->assertSame(PaymentTransaction::STATUS_CAPTURED, PaymentTransaction::sole()->status);
+        $this->assertSame(CheckoutSession::REVIEW_PAID_AFTER_CLOSE, $session->fresh()->review_reason);
+        $this->assertCount(1, $this->store->paidOrderIds);
+    }
+
+    public function test_an_order_given_up_meanwhile_is_never_captured(): void
+    {
+        $session = $this->initializedSession();
+        $transaction = PaymentTransaction::sole();
+        $this->reads = [$this->order('APPROVED')];
+        // Read as pending by a caller, then given up for another method before its capture.
+        PaymentTransaction::whereKey($transaction->id)->update(['status' => PaymentTransaction::STATUS_FAILED]);
+
+        $paid = app(PayPalService::class)->verifyPayment((string) $transaction->psp_transaction_id, $this->gateway, $session->fresh());
+
+        $this->assertSame('failed', $paid->status);
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/capture'));
+    }
+
     private function otherGateway(string $type): void
     {
         PaymentGateway::create([
@@ -604,6 +737,7 @@ class PayPalCheckoutTest extends TestCase
                 'stripe' => ['publishable_key' => 'pk_test_m', 'secret_key' => 'sk_test_m', 'webhook_secret' => 'whsec_m'],
                 'tamara' => ['api_token' => 'tamara-token', 'notification_webhook_id' => 'n'],
                 'tabby' => ['public_key' => 'pk_test_t', 'secret_key' => 'sk_test_t'],
+                'tap' => ['public_key' => 'pk_test_tap', 'secret_key' => 'sk_test_tap', 'merchant_id' => '1'],
             },
         ]);
 
@@ -611,6 +745,9 @@ class PayPalCheckoutTest extends TestCase
         $this->answer = fn (Request $request) => match (true) {
             str_contains($request->url(), 'api.stripe.com') => Http::response(['id' => 'pi_1', 'object' => 'payment_intent', 'client_secret' => 'pi_1_secret_x', 'status' => 'requires_payment_method', 'amount' => 31350, 'currency' => 'usd']),
             str_contains($request->url(), 'tamara.co') => Http::response(['order_id' => 'tamara-1', 'checkout_id' => 'c1', 'checkout_url' => 'https://checkout-sandbox.tamara.co/c1', 'status' => 'new']),
+            str_contains($request->url(), 'api.tap.company') => Http::response(str_contains($request->url(), '/v2/charges/')
+                ? ['id' => 'chg_paid_1', 'status' => 'CAPTURED', 'amount' => 313.5, 'currency' => 'USD']
+                : ['id' => 'chg_1', 'status' => 'INITIATED', 'transaction' => ['url' => 'https://checkout.tap.company/chg_1']]),
             str_contains($request->url(), 'tabby.ai') => Http::response(['id' => 'tabby-1', 'status' => 'created', 'configuration' => ['available_products' => ['installments' => [['web_url' => 'https://checkout.tabby.ai/1']]]], 'payment' => ['id' => 'tabby-pay-1']]),
             $answer !== null => $answer($request),
             default => null,

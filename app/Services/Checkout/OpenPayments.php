@@ -5,6 +5,7 @@ namespace App\Services\Checkout;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\PaymentAmountMismatchException;
 use App\Models\CheckoutSession;
+use App\Models\PaymentGateway;
 use App\Models\PaymentTransaction;
 use App\Services\Payment\PayPalService;
 use Illuminate\Support\Facades\Log;
@@ -13,8 +14,10 @@ use Illuminate\Support\Facades\Log;
  * Card 10.8: an open payment on a session blocks starting another method, so the shopper is never
  * charged twice. A PayPal order the shopper left without approving (cancelled, or closed the
  * browser) charges nothing until we capture it, so it is given up when they start another method:
- * failed, and never captured afterwards. An approved one still blocks, and is captured and settled
- * here. PayPal unreachable: left open (still blocks).
+ * failed, and never captured afterwards (decided under PayPalService's order lock, which every
+ * capture takes too). An approved one still blocks, and is captured and settled here, except from
+ * record-payment ($capture false), where the other PSP has usually charged already: the webhook
+ * captures it and staff are told it was paid twice. PayPal unreachable: left open (still blocks).
  */
 class OpenPayments
 {
@@ -24,8 +27,30 @@ class OpenPayments
         private CheckoutSessionService $sessions,
     ) {}
 
-    /** Before $pspType starts a payment on the session. */
-    public function releaseAbandoned(CheckoutSession $session, string $pspType): void
+    /** The session is paid or closed: the new method is refused as not payable. */
+    public const NOT_PAYABLE = 'not_payable';
+
+    /** Another payment is still open on the session. */
+    public const IN_PROGRESS = 'in_progress';
+
+    /**
+     * Just before $pspType starts a payment (its own checks passed): releaseAbandoned(), then what
+     * still stops it, if anything. A payment_initiated session whose payments are all closed may
+     * start any method.
+     */
+    public function blocker(CheckoutSession $session, string $pspType): ?string
+    {
+        $this->releaseAbandoned($session, $pspType);
+
+        return match (true) {
+            ! in_array($session->status, [CheckoutSession::STATUS_PENDING, CheckoutSession::STATUS_PAYMENT_INITIATED], true) => self::NOT_PAYABLE,
+            $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists() => self::IN_PROGRESS,
+            default => null,
+        };
+    }
+
+    /** Just before $pspType's PSP call on the session, once its own checks have passed. */
+    public function releaseAbandoned(CheckoutSession $session, string $pspType, bool $capture = true): void
     {
         if ($pspType === 'paypal') {
             return;
@@ -40,36 +65,66 @@ class OpenPayments
             $gateway = $session->tenant->paymentGateways()->where('gateway_type', 'paypal')->first();
             $context = ['session_uuid' => $session->session_uuid, 'tenant_id' => $session->tenant_id, 'order_id' => $transaction->psp_transaction_id, 'for' => $pspType];
 
+            if (! $gateway) {
+                continue;
+            }
+
             try {
-                if ($gateway && $this->payPal->isUnapproved((string) $transaction->psp_transaction_id, $gateway)) {
-                    PaymentTransaction::whereKey($transaction->id)
-                        ->where('status', PaymentTransaction::STATUS_PENDING)
-                        ->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => "Abandoned: the shopper chose {$pspType} instead", 'updated_at' => now()]);
-                    Log::info('PayPal order left unapproved: given up for another method', $context);
-
-                    continue;
-                }
-
-                $paid = $this->verifier->verify($session, $transaction);
+                $abandoned = $this->payPal->withOrderLock($session, fn () => $this->abandonIfUnapproved($transaction, $gateway, $pspType));
             } catch (\Throwable $e) {
                 Log::warning('PayPal order could not be checked before another method: still open', [...$context, 'error' => $e->getMessage()]);
 
                 continue;
             }
 
-            if ($paid->isPaid()) {
-                try {
-                    $this->sessions->recordPaid($session->fresh(), $transaction, $paid, 'another method started');
-                } catch (PaymentAmountMismatchException|InvalidStateTransitionException) {
-                    // Flagged for staff, or moved on meanwhile: the new method is refused either way.
-                }
-            } elseif ($paid->status === 'failed') {
-                PaymentTransaction::whereKey($transaction->id)
-                    ->where('status', PaymentTransaction::STATUS_PENDING)
-                    ->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'PayPal payment not completed', 'updated_at' => now()]);
+            if ($abandoned) {
+                Log::info('PayPal order left unapproved: given up for another method', $context);
+
+                continue;
+            }
+
+            if ($capture) {
+                $this->settle($session, $transaction, $context);
             }
         }
 
         $session->refresh();
+    }
+
+    private function abandonIfUnapproved(PaymentTransaction $transaction, PaymentGateway $gateway, string $pspType): bool
+    {
+        if ($transaction->fresh()->status !== PaymentTransaction::STATUS_PENDING || ! $this->payPal->isUnapproved((string) $transaction->psp_transaction_id, $gateway)) {
+            return false;
+        }
+
+        return PaymentTransaction::whereKey($transaction->id)
+            ->where('status', PaymentTransaction::STATUS_PENDING)
+            ->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => "Abandoned: the shopper chose {$pspType} instead", 'updated_at' => now()]) > 0;
+    }
+
+    /** An approved order: captured (PayPalService::verifyPayment) and recorded as confirm would. */
+    private function settle(CheckoutSession $session, PaymentTransaction $transaction, array $context): void
+    {
+        try {
+            $paid = $this->verifier->verify($session, $transaction->fresh());
+        } catch (\Throwable $e) {
+            Log::warning('Approved PayPal order could not be settled before another method: still open', [...$context, 'error' => $e->getMessage()]);
+
+            return;
+        }
+
+        if ($paid->isPaid()) {
+            try {
+                $this->sessions->recordPaid($session->fresh(), $transaction, $paid, 'another method started');
+            } catch (PaymentAmountMismatchException) {
+                // Flagged for staff: the new method is refused.
+            } catch (InvalidStateTransitionException) {
+                $this->sessions->paidOnClosedSession($session, $transaction, 'another method started');
+            }
+        } elseif ($paid->status === 'failed') {
+            PaymentTransaction::whereKey($transaction->id)
+                ->where('status', PaymentTransaction::STATUS_PENDING)
+                ->update(['status' => PaymentTransaction::STATUS_FAILED, 'failure_reason' => 'PayPal payment not completed', 'updated_at' => now()]);
+        }
     }
 }

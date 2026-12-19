@@ -6,8 +6,10 @@ use App\Enums\PaymentGatewayType;
 use App\Exceptions\PspApiException;
 use App\Models\CheckoutSession;
 use App\Models\PaymentGateway;
+use App\Models\PaymentTransaction;
 use App\Services\Checkout\CheckoutSessionService;
 use App\Support\CurrencyExponent;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -25,6 +27,11 @@ class PayPalService
 {
     /** Webhook events the client subscribes to (Guide::PayPal, the Webhook ID hint). */
     public const WEBHOOK_EVENTS = ['CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED'];
+
+    /** Longer than a token, an order read and a capture (30 s timeouts). */
+    private const ORDER_LOCK_SECONDS = 120;
+
+    private const ORDER_LOCK_WAIT_SECONDS = 20;
 
     /** PayPal takes these without decimals. */
     private const NO_DECIMALS = ['HUF', 'JPY', 'TWD'];
@@ -88,13 +95,13 @@ class PayPalService
 
     /**
      * Create the session's order: intent CAPTURE, the session total, one order per session
-     * (PayPal-Request-Id), custom_id "yc:<tenant id>:<session uuid>" for the webhook.
+     * (PayPal-Request-Id; a new one per attempt after an order was given up), custom_id "yc:<tenant id>:<session uuid>" for the webhook.
      *
      * @return array{order_id: string, approval_url: string, psp_session_data: array}
      *
      * @throws PspApiException
      */
-    public function createOrder(CheckoutSession $session, PaymentGateway $gateway, string $returnUrl, string $cancelUrl, string $brandName): array
+    public function createOrder(CheckoutSession $session, PaymentGateway $gateway, string $returnUrl, string $cancelUrl, string $brandName, int $attempt = 1): array
     {
         $order = $this->send($gateway, 'post', '/v2/checkout/orders', [
             'intent' => 'CAPTURE',
@@ -112,7 +119,7 @@ class PayPalService
                 'return_url' => $returnUrl,
                 'cancel_url' => $cancelUrl,
             ]]],
-        ], "yottocode-checkout-{$session->session_uuid}");
+        ], "yottocode-checkout-{$session->session_uuid}".($attempt > 1 ? "-{$attempt}" : ''));
 
         $approvalUrl = collect($order['links'] ?? [])->first(fn ($link) => in_array($link['rel'] ?? null, ['payer-action', 'approve'], true))['href'] ?? null;
 
@@ -138,6 +145,34 @@ class PayPalService
      */
     public function verifyPayment(string $orderId, PaymentGateway $gateway, CheckoutSession $session): PspPaymentStatus
     {
+        return $this->withOrderLock($session, fn () => $this->readOrCapture($orderId, $gateway, $session));
+    }
+
+    /**
+     * Runs $callback holding the session's PayPal order lock: capturing an order and giving it up for
+     * another method (OpenPayments) never interleave.
+     *
+     * @throws PspApiException when the lock can't be had in time (retry later)
+     */
+    public function withOrderLock(CheckoutSession $session, \Closure $callback): mixed
+    {
+        try {
+            return Cache::lock("checkout:paypal-order:{$session->tenant_id}:{$session->id}", self::ORDER_LOCK_SECONDS)
+                ->block(self::ORDER_LOCK_WAIT_SECONDS, $callback);
+        } catch (LockTimeoutException $e) {
+            throw new PspApiException('paypal', 'Order busy', null, 0, $e);
+        }
+    }
+
+    private function readOrCapture(string $orderId, PaymentGateway $gateway, CheckoutSession $session): PspPaymentStatus
+    {
+        // Given up for another method meanwhile: never captured.
+        $transaction = PaymentTransaction::where('checkout_session_id', $session->id)->where('psp_type', 'paypal')->where('psp_transaction_id', $orderId)->first();
+
+        if ($transaction?->status === PaymentTransaction::STATUS_FAILED) {
+            return new PspPaymentStatus('failed');
+        }
+
         $order = $this->send($gateway, 'get', '/v2/checkout/orders/'.rawurlencode($orderId));
         $status = $order['status'] ?? null;
 

@@ -135,20 +135,25 @@ class PayPalController extends Controller
                 ->latest('id')
                 ->first();
 
-            if (! $open || ! isset($open->psp_session_data['approval_url'])) {
-                return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
-            }
-
-            if ($expired) {
+            if ($open && $expired) {
                 return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => CheckoutSession::STATUS_EXPIRED]);
             }
 
-            return $this->orderResponse($open);
+            if ($open && isset($open->psp_session_data['approval_url'])) {
+                return $this->orderResponse($open);
+            }
+
+            // Card 10.8: no payment open any more (failed, or this PayPal order given up for another method): a new order.
+            if ($open || $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists()) {
+                return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
+            }
         }
 
-        if (! $session->isInState(CheckoutSession::STATUS_PENDING) || $expired) {
+        $payable = $session->isInState(CheckoutSession::STATUS_PENDING) || $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED);
+
+        if (! $payable || $expired) {
             return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, [
-                'current_status' => $expired && $session->isInState(CheckoutSession::STATUS_PENDING) ? CheckoutSession::STATUS_EXPIRED : $session->status,
+                'current_status' => $expired && $payable ? CheckoutSession::STATUS_EXPIRED : $session->status,
             ]);
         }
 
@@ -173,6 +178,7 @@ class PayPalController extends Controller
                 PaymentReturnUrls::payPal('success', $returnScheme),
                 PaymentReturnUrls::payPal('cancel', $returnScheme),
                 $tenant->name,
+                $session->paymentTransactions()->where('psp_type', 'paypal')->count() + 1,
             );
         } catch (PspApiException $e) {
             Log::error('PayPal initialization failed', [
@@ -199,7 +205,9 @@ class PayPalController extends Controller
                 'idempotency_key' => Str::uuid()->toString(),
             ]);
 
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            if ($session->isInState(CheckoutSession::STATUS_PENDING)) {
+                $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            }
             $session->update(['psp_type' => 'paypal']);
 
             return $transaction;

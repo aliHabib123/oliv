@@ -76,10 +76,6 @@ class TapController extends Controller
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
-        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
-        $this->openPayments->releaseAbandoned($session, 'tap');
-        $session->refresh();
-
         $payable = $session->isInState(CheckoutSession::STATUS_PENDING) || $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED);
         if (! $payable || $session->expires_at?->isPast()) {
             return response()->json([
@@ -104,6 +100,17 @@ class TapController extends Controller
         // Card 9.5: the client must show Tap in the session's country.
         if (! $gateway->isShownIn($session->country)) {
             return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::TAP->getLabel()))->toResponse(), 422);
+        }
+
+        // Card 10.8: just before the Tap SDK charges, an abandoned PayPal order is given up; an approved one is settled.
+        $this->openPayments->releaseAbandoned($session, 'tap');
+
+        if (! $session->isInState(CheckoutSession::STATUS_PENDING) && ! $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Session is not in valid state for payment',
+                'current_status' => $session->status,
+            ], 409);
         }
 
         try {
@@ -220,11 +227,8 @@ class TapController extends Controller
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
-        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
-        $this->openPayments->releaseAbandoned($session, 'tap');
-        $session->refresh();
-
-        if (! $session->isInState(CheckoutSession::STATUS_PENDING)) {
+        // Card 10.8: also a session whose earlier payments are closed (failed, or an abandoned PayPal order).
+        if (! $session->isInState(CheckoutSession::STATUS_PENDING) && ! $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED)) {
             return response()->json([
                 'ok' => false,
                 'error' => 'Session is not in pending state',
@@ -250,6 +254,15 @@ class TapController extends Controller
             return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::TAP->getLabel()))->toResponse(), 422);
         }
 
+        // Card 10.8: just before the PSP call (OpenPayments::blocker()).
+        if ($this->openPayments->blocker($session, 'tap') !== null) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Session is not in pending state',
+                'current_status' => $session->status,
+            ], 409);
+        }
+
         try {
             $result = $this->tapService->initializePayment($session, $gateway);
 
@@ -265,7 +278,9 @@ class TapController extends Controller
                 'idempotency_key' => Str::uuid()->toString(),
             ]);
 
-            $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            if ($session->isInState(CheckoutSession::STATUS_PENDING)) {
+                $this->sessionService->transition($session, CheckoutSession::STATUS_PAYMENT_INITIATED);
+            }
             $session->update(['psp_type' => 'tap']);
 
             return response()->json([

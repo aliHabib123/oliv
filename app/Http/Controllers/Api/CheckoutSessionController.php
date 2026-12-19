@@ -205,9 +205,9 @@ class CheckoutSessionController extends Controller
             return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
         }
 
-        // Card 10.8: an abandoned PayPal order on the session is given up; an approved one is settled.
-        $this->openPayments->releaseAbandoned($session, $validated['psp_type']);
-        $session->refresh();
+        // Card 10.8: the other PSP has usually charged already: an unapproved PayPal order is given up,
+        // an approved one never captured from here (its webhook does; staff hear it was paid twice).
+        $this->openPayments->releaseAbandoned($session, $validated['psp_type'], capture: false);
 
         Log::info('record-payment: incoming request', [
             'session_uuid' => $session->session_uuid,

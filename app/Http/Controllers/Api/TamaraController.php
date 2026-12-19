@@ -107,8 +107,6 @@ class TamaraController extends Controller
         }
 
         try {
-            $this->openPayments->releaseAbandoned($session, 'tamara');
-
             return $this->checkoutFor($session->fresh(), $tenant, $request->input('language'));
         } finally {
             $lock->release();
@@ -130,8 +128,7 @@ class TamaraController extends Controller
                 return $this->checkoutResponse($open);
             }
 
-            // Card 10.8: no payment open any more (failed, or an abandoned PayPal order): Tamara may start.
-            if ($open || $session->paymentTransactions()->where('status', PaymentTransaction::STATUS_PENDING)->exists()) {
+            if ($open) {
                 return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
             }
         }
@@ -156,6 +153,17 @@ class TamaraController extends Controller
         // Card 9.5: the client must show Tamara in the session's country.
         if (! $gateway->isShownIn($session->country)) {
             return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::TAMARA->getLabel()))->toResponse(), 422);
+        }
+
+        // Card 10.8: just before the PSP call (OpenPayments::blocker()).
+        $blocker = $this->openPayments->blocker($session, 'tamara');
+
+        if ($blocker === OpenPayments::NOT_PAYABLE) {
+            return $this->error('session_not_payable', 'This checkout session can no longer be paid.', 409, ['current_status' => $session->status]);
+        }
+
+        if ($blocker === OpenPayments::IN_PROGRESS) {
+            return $this->error('payment_in_progress', 'Another payment is already on this session.', 409);
         }
 
         try {
