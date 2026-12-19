@@ -708,7 +708,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 ### Phase M10 · App follows `[Mobile]`
 
 **M10.1 Stripe in the app** — needs 10.7
-- [ ] Stripe Payment Sheet (flutter_stripe) with the session's client secret, Apple Pay and Google Pay inside the sheet; then confirm with the server as other providers; cancel/decline handled with the existing messages; contract synced; tests + goldens of the payment choice
+- [x] Stripe Payment Sheet (flutter_stripe) with the session's client secret, Apple Pay and Google Pay inside the sheet; then confirm with the server as other providers; cancel/decline handled with the existing messages; contract synced; tests + goldens of the payment choice
 
 **M10.2 PayPal in the app** — needs 10.8
 - [ ] PayPal approval page in a secure in-app browser session (as store sign-in), return via the app's callback scheme, then confirm with the server; cancel handled; contract synced; tests

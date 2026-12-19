@@ -135,8 +135,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 10.5 | Portal | todo | main | oliv | Needs 10.4. Staff apps dashboard + bell notifications. |
 | 10.6 | Portal | todo | main | oliv | Needs 10.4. Messages and information requests. |
 | 10.7 | API | merged | main | oliv + yottocode-app | On main (20 Dec; ade8c3e, 98757ae, ea3ee36; app b978b2c). QA PASS + follow-ups (expired session, amount errors, webhook secret required, Stripe guide). PaymentIntent initialize, verify, webhook, reconciler. 🔑 Real Stripe test-mode payment; register the webhook per client. |
-| 10.8 | API | in-progress | main | oliv + yottocode-app | PayPal for shoppers (server). |
-| M10.1 | Mobile | in-progress | main | yottocode-app | Needs 10.7. Stripe Payment Sheet. |
+| 10.8 | API | in-progress | main | oliv + yottocode-app | ea78e84; QA FAIL (webhook body re-encoded; cancel blocks other methods; return-page trampoline; token 401) → fixing. |
+| M10.1 | Mobile | merged | main | yottocode-app | On main (20 Dec; 3cbb717). QA PASS (small follow-ups queued). Stripe Payment Sheet with Apple/Google Pay, confirm, all error codes; Android FlutterFragmentActivity + AppCompat themes. 🔑 Android build + splash + other payment flows on a device; Apple Pay entitlement per client; 3DS return. |
 | M10.2 | Mobile | in-progress | main | yottocode-app | Needs 10.8. PayPal approval in a secure browser. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -465,3 +465,5 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-20 01:30 · 10.2 · App store accounts Setup step, invites + staff accept; QA PASS + follow-ups → merged · c9addca, 95e14d4
 2026-12-20 01:20 · 10.7 · Stripe for shoppers on the server; QA PASS + follow-ups → merged · ade8c3e, 98757ae, ea3ee36
 2026-12-20 01:25 · 10.3 · Submit my app, app_submissions, Submitted status; QA PASS (medium follow-up queued) → merged · 1df51b8
+2026-12-20 02:00 · M10.1 · Stripe Payment Sheet in the app; QA PASS → merged · 3cbb717
+2026-12-20 02:00 · 10.8 · PayPal server; QA FAIL (webhook verification body, cancel vs other methods) → fixing · ea78e84
