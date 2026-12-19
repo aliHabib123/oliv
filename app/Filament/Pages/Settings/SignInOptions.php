@@ -331,7 +331,15 @@ class SignInOptions extends Page implements HasForms
                             ->helperText('Step 2 of the Apple guide.')
                             ->visible($appleOn)
                             ->required($appleOn)
-                            ->rules([fn (): Closure => $format(OwnSignIn::APPLE_SERVICES_ID, 'A Services ID looks like com.yourstore.app.signin.')]),
+                            ->rules([
+                                fn (): Closure => $format(OwnSignIn::APPLE_SERVICES_ID, 'A Services ID looks like com.yourstore.app.signin.'),
+                                // Apple's Android return URL finds the app by its Services ID.
+                                fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                    if (filled($value) && SignInSettings::where('apple_services_id', trim((string) $value))->where('tenant_id', '!=', $this->tenant()->id)->exists()) {
+                                        $fail('Another app already uses this Services ID. Create one for this app, as step 2 of the guide shows.');
+                                    }
+                                },
+                            ]),
                         TextInput::make('apple_team_id')
                             ->label('Team ID')
                             ->placeholder('A1B2C3D4E5')

@@ -10,6 +10,7 @@ use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
 use App\Services\SignIn\OwnSignIn;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -224,6 +225,27 @@ class SignInOptionsPageTest extends TestCase
         openssl_pkey_export($rsa, $rsaPem);
         $this->assertNotNull(OwnSignIn::applePrivateKeyProblem($rsaPem));
         $this->assertNull(OwnSignIn::applePrivateKeyProblem(self::appleKey()));
+    }
+
+    public function test_a_services_id_belongs_to_one_app(): void
+    {
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active', 'commerce_platform' => 'fake']);
+        SignInSettings::for($other)->forceFill(['store_hosted_sign_in' => false, 'apple_services_id' => 'com.acme.app.signin'])->save();
+        $this->actingAs($this->makeClient($this->tenant));
+
+        Livewire::test(SignInOptions::class)
+            ->fillForm($this->apple(self::appleKey()))
+            ->call('save')
+            ->assertHasFormErrors(['apple_services_id']);
+
+        Livewire::test(SignInOptions::class)
+            ->fillForm(['apple_services_id' => 'com.acme.ios.signin'] + $this->apple(self::appleKey()))
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        // The database refuses a second one too.
+        $this->expectException(UniqueConstraintViolationException::class);
+        SignInSettings::for($this->tenant)->forceFill(['apple_services_id' => 'com.acme.app.signin'])->save();
     }
 
     public function test_the_apple_key_is_encrypted_and_never_sent_back(): void

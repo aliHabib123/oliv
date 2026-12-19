@@ -311,6 +311,7 @@ class CustomerController extends Controller
         $claims = count($parts) === 3 ? json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true) : null;
         $audience = is_array($claims) && is_string($claims['aud'] ?? null) ? $claims['aud'] : null;
 
+        // Services IDs are unique across clients (sign_in_settings index).
         $settings = $audience === null ? null : SignInSettings::query()
             ->where('apple_enabled', true)
             ->where('apple_services_id', $audience)
