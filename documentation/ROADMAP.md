@@ -498,10 +498,10 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [x] A refused or failed Shopify return (`error=access_denied`, bad state, missing scopes) lands back on the step with a plain message and a Try again button, not an error page; a short guide entry in the 5.5 guides covers the 2FA case
 
 **8.4 Industry and template picker `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.1, 8.5 (phone frame)
-- [ ] Two clear steps on one page: 1) industry as large cards (icon or image, name, examples like "Clothing, shoes, accessories"); 2) that industry's templates (up to 3) as real phone previews side by side, each with a name and "Best for …" line; selected state obvious; Preview opens a larger phone with the template's Home scrolled
-- [ ] Built for many industries: industries come from the themes table with a staff-set name, description, icon and order; staff can't publish more than 3 templates per industry; an industry with no template is hidden (8.1)
-- [ ] The same picker is used when the client changes template later (with the 3.22 confirm for sections that would hide)
-- [ ] Tests: industries listed in staff order, 3-template limit, choice saved, change-later confirm
+- [x] Two clear steps on one page: 1) industry as large cards (icon or image, name, examples like "Clothing, shoes, accessories"); 2) that industry's templates (up to 3) as real phone previews side by side, each with a name and "Best for …" line; selected state obvious; Preview opens a larger phone with the template's Home scrolled
+- [x] Built for many industries: industries come from the themes table with a staff-set name, description, icon and order; staff can't publish more than 3 templates per industry; an industry with no template is hidden (8.1)
+- [x] The same picker is used when the client changes template later (with the 3.22 confirm for sections that would hide)
+- [x] Tests: industries listed in staff order, 3-template limit, choice saved, change-later confirm
 
 **8.5 One editor layout: compact form left, fixed real phone right `[Portal]`** — Ali, 19 Dec; base for 8.6–8.10
 - [x] A shared editor layout used by every page that has a preview: the phone preview is fixed (sticky) on the right and always fully visible, scaled to fit the window height; the form scrolls on the left
