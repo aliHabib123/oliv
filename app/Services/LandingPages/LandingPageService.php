@@ -59,6 +59,9 @@ class LandingPageService
             return null;
         }
 
+        // Card 9.4 QA: never a picture "for" the default language (it is the image).
+        $page = StoredImage::withoutPicturesIn($page, $tenant->defaultLanguage());
+
         $sections = $this->served->visible(
             CountryTargeting::filter($tenant, $page['sections'], $context?->country),
             $page['theme'],

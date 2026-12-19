@@ -35,7 +35,7 @@ class InAppMessageFeed
                 InAppMessage::AUDIENCE_LANGUAGE => $message->audience_language === $language,
                 default => true,
             })
-            ->map(fn (InAppMessage $message): array => self::toContract($message))
+            ->map(fn (InAppMessage $message): array => self::toContract($message, $tenant->defaultLanguage()))
             ->values()
             ->all();
 
@@ -45,11 +45,11 @@ class InAppMessageFeed
     /**
      * @return array<string, mixed>
      */
-    public static function toContract(InAppMessage $message): array
+    public static function toContract(InAppMessage $message, ?string $defaultLanguage = null): array
     {
         $banner = $message->type === InAppMessage::TYPE_TOP_BANNER;
         // Card 9.4: only when the client set pictures for other languages (optional in the contract).
-        $pictures = $message->picturesForApp();
+        $pictures = $message->picturesForApp($defaultLanguage);
 
         return [
             'id' => $message->id,

@@ -213,11 +213,11 @@ class InAppMessage extends Model
 
     /**
      * Card 9.4: the pictures per language with their full address ({code: {url, ratio}}), or null when there
-     * are none or the message has no picture (the app falls back to it).
+     * are none or the message has no picture (the app falls back to it). Never one for $defaultLanguage.
      *
      * @return array<string, array{url: string, ratio: string}>|null
      */
-    public function picturesForApp(): ?array
+    public function picturesForApp(?string $defaultLanguage = null): ?array
     {
         if ($this->imageForApp() === null || ! is_array($this->image_by_language)) {
             return null;
@@ -228,7 +228,8 @@ class InAppMessage extends Model
         foreach ($this->image_by_language as $code => $picture) {
             $url = is_array($picture) ? StoredImage::url($picture['url'] ?? null) : null;
 
-            if (is_string($code) && $url !== null) {
+            // Card 9.4 QA: never the client's default language's (its picture is the image).
+            if (is_string($code) && $url !== null && $code !== $defaultLanguage) {
                 $pictures[$code] = ['url' => $url, 'ratio' => (string) ($picture['ratio'] ?? self::RATIO_NAMES[$this->type] ?? 'square')];
             }
         }

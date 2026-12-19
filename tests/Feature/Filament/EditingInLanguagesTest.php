@@ -594,4 +594,90 @@ class EditingInLanguagesTest extends TestCase
         $this->assertNotSame([], $validator->validate($section(['Arabic' => ['url' => 'https://cdn.example.com/a.jpg', 'ratio' => 'banner']]), $schema), 'Keys are language codes');
         $this->assertNotSame([], $validator->validate($section(['ar' => ['url' => 'a.jpg', 'ratio' => 'banner']]), $schema), 'Full addresses');
     }
+
+    // ---------- QA follow-up ----------
+
+    public function test_a_phone_in_a_regional_language_the_client_offers_gets_the_push_once(): void
+    {
+        $this->tenant->forceFill(['languages' => [['code' => 'en', 'name' => 'English'], ['code' => 'fr', 'name' => 'Français'], ['code' => 'fr-CA', 'name' => 'Français (Canada)']]])->save();
+        $this->withFirebase($this->tenant);
+        DeviceToken::registerToken(tenantId: $this->tenant->id, pushToken: 'phone-fr', platform: 'ios', language: 'fr');
+        DeviceToken::registerToken(tenantId: $this->tenant->id, pushToken: 'phone-ca', platform: 'ios', language: 'fr-CA');
+        DeviceToken::registerToken(tenantId: $this->tenant->id, pushToken: 'phone-be', platform: 'ios', language: 'fr-BE');
+
+        Livewire::test(SendNotification::class)
+            ->fillForm(['title' => ['en' => 'Sale', 'fr' => 'Soldes', 'fr-CA' => 'Aubaines'], 'message' => ['en' => 'Today']])
+            ->call('send')
+            ->assertHasNoFormErrors();
+
+        $sent = collect($this->fcmSent)->groupBy('token')->map(fn ($calls) => $calls->pluck('message.notification.title')->all())->all();
+        $this->assertSame(['phone-be' => ['Soldes'], 'phone-ca' => ['Aubaines'], 'phone-fr' => ['Soldes']], collect($sent)->sortKeys()->all(), 'Each phone once, the exact language first');
+
+        // The By language counts agree.
+        $audience = app(PushAudience::class);
+        $this->assertSame(2, $audience->count($this->tenant, PushAudience::LANGUAGE, ['language' => 'fr'])['devices']);
+        $this->assertSame(1, $audience->count($this->tenant, PushAudience::LANGUAGE, ['language' => 'fr-CA'])['devices']);
+    }
+
+    public function test_welcome_pictures_per_language_need_the_screens_own_picture(): void
+    {
+        $arabic = $this->picture("welcome-screens/{$this->tenant->id}/benefits-ar.jpg", 900, 1200);
+        $text = fn (string $en): array => ['en' => $en];
+        app(WelcomePublisher::class)->saveDraft($this->tenant, ['version' => 1, 'enabled' => true, 'preset' => 'benefits', 'screens' => [[
+            'title' => $text('Why us'), 'text' => $text('Three reasons'),
+            'items' => [['icon' => 'truck', 'title' => $text('Fast')], ['icon' => 'gift', 'title' => $text('Gifts')], ['icon' => 'star', 'title' => $text('Quality')]],
+        ]]]);
+
+        Livewire::test(WelcomeScreens::class)
+            ->set('data.screens.0.picture_for_ar', true)
+            ->set('data.screens.0.image_by_language.ar.url', ['x' => $arabic])
+            ->call('save')
+            ->assertHasErrors(['data.screens.0.image.url']);
+
+        $this->assertArrayNotHasKey('image_by_language', $this->tenant->refresh()->welcome_screens_draft['screens'][0]);
+    }
+
+    public function test_removing_the_landing_banner_picture_with_pictures_per_language_asks_for_it(): void
+    {
+        $banner = $this->picture("landing-pages/{$this->tenant->id}/banner.jpg");
+        $arabic = $this->picture("landing-pages/{$this->tenant->id}/banner-ar.jpg");
+        $content = self::contentOf(self::landingFixture('landing_page.back-to-school'));
+        $content['banner']['image'] = ['url' => $banner, 'ratio' => 'banner'];
+        $content['banner']['image_by_language'] = ['ar' => ['url' => $arabic, 'ratio' => 'banner']];
+        $page = $this->publishedPage($this->tenant, 'back-to-school', $content);
+
+        Livewire::test(EditLandingPage::class, ['record' => $page->id])
+            ->set('data.banner.image.url', [])
+            ->call('save')
+            ->assertHasErrors(['data.banner.image.url']);
+
+        $this->assertSame(['ar' => ['url' => $arabic, 'ratio' => 'banner']], $page->refresh()->editorContent()['banner']['image_by_language']);
+    }
+
+    public function test_a_picture_for_the_default_language_is_never_served(): void
+    {
+        // Pictures saved for Arabic, then Arabic became the default language.
+        $sections = $this->sections();
+        $sections[2]['props']['image_by_language'] = ['ar' => ['url' => "home-screen/{$this->tenant->id}/promo-ar.jpg", 'ratio' => 'banner']];
+        $this->home->update(['sections' => $sections]);
+        $arabic = $this->picture(InAppMessage::IMAGE_DIRECTORY."/{$this->tenant->id}/popup-ar.jpg", 400, 300);
+        InAppMessage::create(['tenant_id' => $this->tenant->id, 'type' => InAppMessage::TYPE_POPUP, 'title' => ['ar' => 'مرحبا', 'en' => 'Hi'],
+            'image' => ['url' => $this->picture(InAppMessage::IMAGE_DIRECTORY."/{$this->tenant->id}/popup.jpg", 400, 300), 'ratio' => 'landscape'],
+            'image_by_language' => ['ar' => ['url' => $arabic, 'ratio' => 'landscape']],
+            'audience' => InAppMessage::AUDIENCE_EVERYONE, 'frequency' => InAppMessage::FREQUENCY_ONCE, 'active' => true]);
+        $welcome = $this->picture("welcome-screens/{$this->tenant->id}/slide-ar.jpg", 900, 1200);
+        $this->welcomeDraft(['image_by_language' => ['ar' => ['url' => $welcome, 'ratio' => 'welcome']]]);
+        app(WelcomePublisher::class)->publish($this->tenant->refresh());
+
+        $headers = ['X-App-Key' => $this->tenant->app_key];
+        $this->assertArrayHasKey('image_by_language', collect($this->getJson('/api/v1/home', $headers)->json('sections'))->firstWhere('id', 'sec_promo')['props']);
+
+        $this->tenant->forceFill(['default_language' => 'ar'])->save();
+
+        $this->assertArrayNotHasKey('image_by_language', collect($this->getJson('/api/v1/home', $headers)->json('sections'))->firstWhere('id', 'sec_promo')['props']);
+        $this->assertArrayNotHasKey('image_by_language', $this->getJson('/api/v1/in-app-messages', $headers)->json('messages.0'));
+        $this->assertArrayNotHasKey('image_by_language', $this->getJson('/api/v1/welcome', $headers)->json('screens.0'));
+        $this->assertSame([], StoredImage::withoutPicturesIn(['image_by_language' => ['ar' => ['url' => 'x', 'ratio' => 'banner']]], 'ar'));
+        $this->assertSame(['image_by_language' => ['fr' => 1]], StoredImage::withoutPicturesIn(['image_by_language' => ['ar' => 1, 'fr' => 1]], 'ar'));
+    }
 }

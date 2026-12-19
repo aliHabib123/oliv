@@ -96,7 +96,8 @@ class WelcomeEditor
         $document = [];
 
         foreach (array_slice(array_values(array_filter($screens, 'is_array')), 0, self::screenCount($preset)) as $screen) {
-            $pictures = is_array($screen[StoredImage::PICTURES_BY_LANGUAGE] ?? null) && $screen[StoredImage::PICTURES_BY_LANGUAGE] !== []
+            // Card 9.4 QA: pictures per language only next to the screen's image (the editor asks for it first).
+            $pictures = is_array($screen[StoredImage::PICTURES_BY_LANGUAGE] ?? null) && $screen[StoredImage::PICTURES_BY_LANGUAGE] !== [] && is_array($screen['image'] ?? null)
                 ? [StoredImage::PICTURES_BY_LANGUAGE => $screen[StoredImage::PICTURES_BY_LANGUAGE]]
                 : [];
 
@@ -126,6 +127,20 @@ class WelcomeEditor
         }
 
         return ['version' => 1, 'enabled' => $enabled, 'preset' => $preset, 'screens' => $document];
+    }
+
+    /**
+     * Card 9.4 QA: the keys of the editor screens (validated state) that have pictures per language but no
+     * image of their own; shoppers in the other languages would have nothing to fall back to.
+     *
+     * @param  array<int|string, mixed>  $screens
+     * @return list<int|string>
+     */
+    public static function picturesWithoutImage(array $screens): array
+    {
+        return array_keys(array_filter($screens, fn (mixed $screen): bool => is_array($screen)
+            && is_array($screen[StoredImage::PICTURES_BY_LANGUAGE] ?? null) && $screen[StoredImage::PICTURES_BY_LANGUAGE] !== []
+            && ! is_array($screen['image'] ?? null)));
     }
 
     /**

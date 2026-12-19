@@ -113,7 +113,8 @@ class DeviceToken extends Model
 
     /**
      * Devices whose app is in this language (card 8.10): the code itself or a regional form of it
-     * (en matches en-GB). For the client's default language, also devices that never reported a
+     * (en matches en-GB), except a regional form the client offers as a language of its own (with fr
+     * and fr-CA, fr-CA phones are only fr-CA's: exact match first). For the client's default language, also devices that never reported a
      * language or report one the client doesn't offer (any more): the app shows those shoppers
      * the client's default language.
      *
@@ -126,8 +127,18 @@ class DeviceToken extends Model
                 ->orWhere('device_tokens.language', 'like', $code.'-%');
         };
 
-        return $query->where(function (Builder $query) use ($language, $clientLanguages, $isDefault, $matches): void {
-            $query->where(fn (Builder $query) => $matches($query, $language));
+        // Card 9.4 QA: a regional form the client offers itself (fr-CA next to fr) is its own group, so
+        // those phones are not also counted (or sent a push) as the base language.
+        $regional = array_values(array_filter($clientLanguages, fn (string $code): bool => str_starts_with($code, $language.'-')));
+
+        return $query->where(function (Builder $query) use ($language, $clientLanguages, $isDefault, $matches, $regional): void {
+            $query->where(function (Builder $query) use ($language, $matches, $regional): void {
+                $query->where(fn (Builder $query) => $matches($query, $language));
+
+                foreach ($regional as $code) {
+                    $query->whereNot(fn (Builder $query) => $matches($query, $code));
+                }
+            });
 
             if ($isDefault) {
                 $query->orWhereNull('device_tokens.language')

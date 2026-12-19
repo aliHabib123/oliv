@@ -76,7 +76,8 @@ class WelcomeScreens
 
         unset($welcome[CountryTargeting::KEY]);
 
-        return $welcome;
+        // Card 9.4 QA: never a picture "for" the default language (it is the image).
+        return StoredImage::withoutPicturesIn($welcome, $tenant->defaultLanguage());
     }
 
     /**

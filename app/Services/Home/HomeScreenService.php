@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Models\Theme;
 use App\Services\Commerce\Data\CommerceContext;
 use App\Services\Countries\CountryTargeting;
+use App\Support\StoredImage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -50,7 +51,8 @@ class HomeScreenService
             'home_layout' => $cached['home_layout'],
             'theme' => $cached['theme'],
             'sections' => $this->grids->resolve($this->served->visible(
-                CountryTargeting::filter($tenant, $cached['sections'], $context?->country),
+                // Card 9.4 QA: never a picture "for" the default language (it is the image).
+                StoredImage::withoutPicturesIn(CountryTargeting::filter($tenant, $cached['sections'], $context?->country), $tenant->defaultLanguage()),
                 $cached['theme'],
                 Carbon::now(),
                 ['tenant_id' => $tenant->id, 'home_tab_id' => $cached['layout_id'] ?? null],

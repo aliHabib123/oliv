@@ -164,6 +164,36 @@ class StoredImage
     }
 
     /**
+     * Card 9.4 QA: content as served, without pictures for $language in any image_by_language (the client's
+     * default language, whose picture is the image itself, e.g. after the default changed); a map left empty
+     * goes too.
+     */
+    public static function withoutPicturesIn(array $data, string $language): array
+    {
+        foreach ($data as $key => $value) {
+            if (! is_array($value)) {
+                continue;
+            }
+
+            if ($key === self::PICTURES_BY_LANGUAGE) {
+                unset($value[$language]);
+
+                if ($value === []) {
+                    unset($data[$key]);
+                } else {
+                    $data[$key] = $value;
+                }
+
+                continue;
+            }
+
+            $data[$key] = self::withoutPicturesIn($value, $language);
+        }
+
+        return $data;
+    }
+
+    /**
      * Applies $change to each contract image ({url, ratio} with string values) at any depth;
      * an image it turns into null is removed.
      */

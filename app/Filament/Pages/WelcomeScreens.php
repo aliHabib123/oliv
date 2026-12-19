@@ -374,6 +374,15 @@ class WelcomeScreens extends Page implements EditsOneLanguageAtATime
         }
 
         $state = $this->form->getState();
+
+        // Card 9.4 QA: a picture per language needs the screen's own picture (as in-app messages).
+        if (($screens = WelcomeEditor::picturesWithoutImage($state['screens'] ?? [])) !== []) {
+            throw ValidationException::withMessages(array_fill_keys(
+                array_map(fn (int|string $key): string => "data.screens.{$key}.image.url", $screens),
+                'Add this picture too: shoppers in your other languages see it.',
+            ));
+        }
+
         $document = WelcomeEditor::toDocument((bool) ($state['enabled'] ?? false), $this->preset, $state['screens'] ?? []);
 
         try {

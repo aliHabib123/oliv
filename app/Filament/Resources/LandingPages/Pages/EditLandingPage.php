@@ -537,6 +537,7 @@ class EditLandingPage extends Page implements EditsOneLanguageAtATime
 
         $errors = [
             ...$this->buttonErrors($state['banner']['cta'] ?? null, $tenant),
+            ...self::pictureErrors($state['banner'] ?? null),
             ...app(LandingPageValidator::class)->validate($publisher->normalize($content, $tenant), $tenant, $renaming ? $handle : null, $page),
         ];
 
@@ -596,6 +597,21 @@ class EditLandingPage extends Page implements EditsOneLanguageAtATime
             'starts_at' => $state['starts_at'] ?? null,
             'ends_at' => $state['ends_at'] ?? null,
         ];
+    }
+
+    /**
+     * Card 9.4 QA: pictures per language need the banner's own picture (as in-app messages): removing it
+     * while they are set asks for it instead of dropping them without a word.
+     *
+     * @return list<array{path: list<string|int>, message: string}>
+     */
+    private static function pictureErrors(mixed $banner): array
+    {
+        $pictures = is_array($banner) && is_array($banner[LanguagePictures::STATE] ?? null) ? $banner[LanguagePictures::STATE] : [];
+
+        return $pictures !== [] && ! is_array($banner['image'] ?? null)
+            ? [['path' => ['banner', 'image', 'url'], 'message' => 'Add this picture too: shoppers in your other languages see it.']]
+            : [];
     }
 
     /**
