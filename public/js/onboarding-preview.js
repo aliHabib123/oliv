@@ -25,6 +25,8 @@
             var firstTab = tabs.querySelector('.yc-brand-category-tab-on');
             var selectedPart = firstTab ? firstTab.getAttribute('data-yc-part') : null;
             var tiles = part('tiles');
+            // The tile's "Shop" word, in the client's language as the page drew it.
+            var shopWord = tiles.dataset.shop || 'Shop';
             var empty = part('empty');
             var list = form.querySelector('[data-wz-list]');
 
@@ -75,7 +77,7 @@
                     title.textContent = row.dataset.title;
                     var shop = document.createElement('span');
                     shop.className = 'yc-app-label yc-app-shop';
-                    shop.textContent = 'Shop';
+                    shop.textContent = shopWord;
                     over.appendChild(title);
                     over.appendChild(shop);
                     media.appendChild(over);

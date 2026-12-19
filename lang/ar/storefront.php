@@ -56,5 +56,7 @@ return [
         'delivery_fee' => 'رسوم التوصيل',
         'delivery_at_checkout' => 'عند الدفع',
         'place_order' => 'إتمام الطلب',
+        'shop_by_category' => 'تسوق حسب الفئة',
+        'shop' => 'تسوق',
     ],
 ];

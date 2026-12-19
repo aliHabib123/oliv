@@ -97,7 +97,7 @@ class WizardStepPreviewTest extends TestCase
             ->assertSee('data-wizard-preview="categories"', false)
             ->getContent();
 
-        preg_match('/data-wz="tiles">(.*?)<p class="yc-app-empty"/s', $html, $tiles);
+        preg_match('/data-wz="tiles"[^>]*>(.*?)<p class="yc-app-empty"/s', $html, $tiles);
         preg_match_all('/yc-app-tile yc-app-tile-category" data-id="([^"]+)"/', $tiles[1], $ids);
         $this->assertSame(['c3', 'c1'], $ids[1]);
 

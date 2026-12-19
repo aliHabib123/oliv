@@ -16,9 +16,9 @@
     <div class="yc-categories-view" lang="{{ $screen['locale'] }}">
         @include('components.branding-preview.home-header')
 
-        <div class="yc-app-section" dir="ltr" lang="en">
-            <h3 class="yc-app-title yc-app-pad">Shop by category</h3>
-            <div class="yc-app-row" data-wz="tiles">
+        <div class="yc-app-section">
+            <h3 class="yc-app-title yc-app-pad">{{ $w['shop_by_category'] }}</h3>
+            <div class="yc-app-row" data-wz="tiles" data-shop="{{ $w['shop'] }}">
                 @foreach ($categories as $category)
                     <div class="yc-app-tile yc-app-tile-category" data-id="{{ $category['id'] }}">
                         <div class="yc-app-media yc-app-ratio-tile">
@@ -27,7 +27,7 @@
                             @endif
                             <div class="yc-app-tile-over">
                                 <span class="yc-app-headline">{{ $category['title'] }}</span>
-                                <span class="yc-app-label yc-app-shop">Shop</span>
+                                <span class="yc-app-label yc-app-shop">{{ $w['shop'] }}</span>
                             </div>
                         </div>
                     </div>

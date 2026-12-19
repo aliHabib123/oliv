@@ -84,9 +84,10 @@ class CategoriesController extends Controller
             return back()->withInput()->withErrors(['selected_ids' => $e->getMessage()]);
         }
 
-        // Saved only once the categories are: a refused save changes nothing.
+        // Saved only once the categories are: a refused save changes nothing. The industry's default is
+        // stored as null, so the client keeps following their industry.
         if (($layout = HomeLayoutChoice::parse($validated['home_layout_mode'] ?? null)) !== null) {
-            $tenant->update(['home_layout_mode' => $layout]);
+            $tenant->update(['home_layout_mode' => HomeLayoutChoice::toStore($tenant, $layout)]);
         }
 
         return redirect()->to(StoreInfoController::signedShowUrl($tenant))

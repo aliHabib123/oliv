@@ -101,7 +101,7 @@ class BrandingPreview
         'log_in_register', 'welcome', 'log_in_to_continue', 'log_in', 'register', 'email_address', 'password',
         'log_in_button', 'forgot_password', 'tab_basket', 'tab_wishlist', 'add_to_basket', 'grocery_percent_off',
         'read_more', 'basket_title', 'coupon_code', 'enter_code', 'apply_code', 'order_summary', 'subtotal',
-        'delivery_fee', 'delivery_at_checkout', 'place_order',
+        'delivery_fee', 'delivery_at_checkout', 'place_order', 'shop_by_category', 'shop',
     ];
 
     public function __construct(private HomePreview $home) {}

@@ -28,9 +28,12 @@ class HomeLayoutChoice
         ],
         'per_category' => [
             'title' => 'A Home screen for each top-level category',
-            'text' => 'Shoppers switch between them with tabs at the top. Common in fashion.',
+            // Ends with the industry's examples, or this when it has none (perCategoryText()).
+            'text' => 'Shoppers switch between them with tabs at the top',
         ],
     ];
+
+    private const PER_CATEGORY_WITHOUT_EXAMPLES = '. Suits stores with clearly separate ranges.';
 
     /** The client's theme, or the default theme while they have none. */
     public static function theme(Tenant $tenant): ?Theme
@@ -69,10 +72,29 @@ class HomeLayoutChoice
 
         return array_map(fn (HomeLayoutMode $mode): array => [
             'value' => $mode->value,
-            ...self::ANSWERS[$mode->value],
+            'title' => self::ANSWERS[$mode->value]['title'],
+            'text' => $mode === HomeLayoutMode::PerCategory ? self::perCategoryText($theme) : self::ANSWERS[$mode->value]['text'],
             'tabs' => $mode === HomeLayoutMode::PerCategory,
             'recommended' => $theme !== null && $default === $mode ? 'Recommended for '.$theme->industryLabel() : null,
         ], HomeLayoutMode::cases());
+    }
+
+    /** "Shoppers switch between them with tabs at the top, like Men, Women and Kids." with the industry's examples. */
+    public static function perCategoryText(?Theme $theme): string
+    {
+        $examples = $theme?->topCategoryExamples();
+        $text = self::ANSWERS['per_category']['text'];
+
+        return $examples !== null ? $text.', like '.$examples.'.' : $text.self::PER_CATEGORY_WITHOUT_EXAMPLES;
+    }
+
+    /**
+     * What to store for an answer: null when it is the industry's default, so the client keeps following
+     * their industry (also after changing it); the answer itself only when it differs.
+     */
+    public static function toStore(Tenant $tenant, HomeLayoutMode $answer): ?HomeLayoutMode
+    {
+        return $answer === self::theme($tenant)?->default_home_layout_mode ? null : $answer;
     }
 
     /** A value sent by a form, if it is one of the answers. */

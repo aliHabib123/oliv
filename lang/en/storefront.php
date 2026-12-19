@@ -62,5 +62,8 @@ return [
         'delivery_fee' => 'Delivery Fee',
         'delivery_at_checkout' => 'At checkout',
         'place_order' => 'Place Order',
+        // Card 8.7: the Top-level categories phone's tiles (the starter templates' category section title; the app's 'shop').
+        'shop_by_category' => 'Shop by category',
+        'shop' => 'SHOP',
     ],
 ];

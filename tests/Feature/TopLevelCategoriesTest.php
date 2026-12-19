@@ -276,6 +276,55 @@ class TopLevelCategoriesTest extends TestCase
         $this->assertNull($tenant->fresh()->home_layout_mode);
     }
 
+    public function test_the_wizard_stores_the_industry_default_as_null_so_the_client_follows_their_industry(): void
+    {
+        $tenant = $this->wizardClient('fashion', HomeLayoutMode::Single);
+
+        $this->post(CategoriesController::signedSaveUrl($tenant), ['selected_ids' => ['c1'], 'home_layout_mode' => 'per_category'])
+            ->assertRedirectContains('/store-info');
+
+        $this->assertNull($tenant->fresh()->home_layout_mode, 'the default is not stored as a choice');
+        $this->assertSame('per_category', $this->servedLayout($tenant));
+
+        // Changing industry: the client follows the new industry's default.
+        $tenant->update(['theme_id' => Theme::where('key', 'grocery')->value('id')]);
+        $this->assertSame('single', $this->servedLayout($tenant->fresh()));
+    }
+
+    public function test_store_details_stores_the_industry_default_as_null_and_a_different_answer_as_itself(): void
+    {
+        $tenant = $this->portalClient('fashion', HomeLayoutMode::Single);
+
+        Livewire::test(StoreDetails::class)
+            ->call('loadCategoryCollections')
+            ->set('categoryIds', ['c-women'])
+            ->set('homeLayoutMode', 'per_category')
+            ->call('saveCategories')
+            ->assertNotified('Top-level categories saved');
+        $this->assertNull($tenant->fresh()->home_layout_mode);
+
+        auth()->user()->unsetRelation('tenant');
+        Livewire::test(StoreDetails::class)
+            ->call('loadCategoryCollections')
+            ->assertSet('homeLayoutMode', 'per_category')
+            ->set('homeLayoutMode', 'single')
+            ->call('saveCategories');
+        $this->assertSame(HomeLayoutMode::Single, $tenant->fresh()->home_layout_mode);
+    }
+
+    public function test_the_tabs_answer_names_the_industrys_examples(): void
+    {
+        $text = fn (string $industry): string => collect(HomeLayoutChoice::options(Theme::where('key', $industry)->first()))->firstWhere('value', 'per_category')['text'];
+
+        $this->assertSame('Shoppers switch between them with tabs at the top, like Men, Women and Kids.', $text('fashion'));
+        $this->assertSame('Shoppers switch between them with tabs at the top, like Fruit & veg, Dairy and Bakery.', $text('grocery'));
+        $this->assertSame('Shoppers switch between them with tabs at the top. Suits stores with clearly separate ranges.', HomeLayoutChoice::perCategoryText(new Theme));
+
+        $html = $this->wizardPage($this->wizardClient('grocery'));
+        $this->assertStringContainsString('like Fruit &amp; veg, Dairy and Bakery.', $html);
+        $this->assertStringNotContainsString('Common in fashion', $html);
+    }
+
     // ---- The phone ----
 
     public function test_the_wizard_phone_draws_the_ticked_categories_as_tabs_only_for_a_home_per_category(): void
@@ -294,6 +343,18 @@ class TopLevelCategoriesTest extends TestCase
         $script = file_get_contents(public_path('js/onboarding-preview.js'));
         $this->assertStringContainsString('[data-yc-home-tabs]', $script);
         $this->assertStringContainsString('input[name="home_layout_mode"]', $script);
+    }
+
+    public function test_the_category_tiles_use_the_apps_words_in_the_clients_language(): void
+    {
+        $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'theme_id' => Theme::where('key', 'fashion')->value('id'), 'languages' => [['code' => 'ar', 'name' => 'العربية']], 'default_language' => 'ar']);
+        $preview = app(WizardPreview::class)->topCategories($tenant, [['id' => 'a', 'title' => 'Women', 'image_url' => null]], HomeLayoutMode::PerCategory);
+        $html = view('onboarding.preview.categories', ['preview' => $preview])->render();
+
+        $this->assertStringContainsString('تسوق حسب الفئة', $html);
+        $this->assertStringContainsString('<span class="yc-app-label yc-app-shop">تسوق</span>', $html);
+        $this->assertStringContainsString('dir="rtl"', $html);
+        $this->assertStringNotContainsString('lang="en"', $html);
     }
 
     public function test_the_store_details_phone_follows_the_answer_before_saving(): void
@@ -341,26 +402,21 @@ class TopLevelCategoriesTest extends TestCase
 
     // ---- Setup ----
 
-    public function test_the_setup_step_needs_categories_and_a_layout_the_default_counts(): void
+    public function test_the_setup_step_is_done_once_top_level_categories_are_picked(): void
     {
         $tenant = Tenant::create(['name' => 'Acme', 'status' => 'active', 'theme_id' => Theme::where('key', 'grocery')->value('id')]);
         $status = fn (): array => collect(app(SetupChecklist::class)->steps($tenant->fresh()))->firstWhere('key', 'categories');
 
         $this->assertSame(SetupStatus::ToDo, $status()['status']);
-        $this->assertSame('Pick at least one top-level category and choose how your Home screen works.', $status()['missing']);
+        $this->assertSame('Pick at least one top-level category.', $status()['missing']);
         $this->assertSame('Top-level categories', $status()['title']);
 
-        // Categories picked, no answer yet: the industry's default is a layout.
+        // No answer yet: the industry's default is the layout, so picking categories finishes the step.
         $this->seedConfig($tenant, ['categories' => ['collection_ids' => ['c1']]]);
         $this->assertNull($tenant->fresh()->home_layout_mode);
         $this->assertSame(SetupStatus::Done, $status()['status']);
 
         $tenant->update(['home_layout_mode' => HomeLayoutMode::PerCategory]);
         $this->assertSame(SetupStatus::Done, $status()['status']);
-
-        // No answer and no default (an industry without one): not done yet.
-        $bare = (clone $tenant->fresh())->forceFill(['home_layout_mode' => null])->setRelation('theme', new Theme);
-        $this->assertFalse(SetupChecklist::homeLayoutSet($bare));
-        $this->assertTrue(SetupChecklist::homeLayoutSet($tenant->fresh()));
     }
 }

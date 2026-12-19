@@ -436,8 +436,9 @@ class StoreDetails extends AppConfigurationPage
             return;
         }
 
+        // The industry's default is stored as null, so the client keeps following their industry.
         if ($layout !== null) {
-            $tenant->update(['home_layout_mode' => $layout]);
+            $tenant->update(['home_layout_mode' => HomeLayoutChoice::toStore($tenant, $layout)]);
         }
 
         $this->categoryIds = $ids;
