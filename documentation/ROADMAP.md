@@ -536,7 +536,7 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [x] Landing preview, Grocery: banner button 40 pt pill with `lg` side padding and the button style; chips on `surface` colour, label size (12) weight 400; grid without block padding. Both themes: chip rows 52 pt
 - [x] Landing preview, Fashion product card: brand first (body+2, 500) then name (label, 300) when brands show, name only (2 lines) otherwise; compare-at price caption−1 (10, 600, muted) and price at label size in the price weight; "% off" pill at the bottom centre of the picture; iOS back chevron note
 - [x] Tests and screenshots per theme compared with the app goldens (test/goldens/welcome, test/goldens/screens/landing_*)
-- [ ] Grocery product card and Grocery category/brand tiles drawn like the app in every shared preview (landing, Home, Branding)
+- [x] Grocery product card and Grocery category/brand tiles drawn like the app in every shared preview (landing, Home, Branding)
 
 **8.10 Push notifications and in-app messages made friendly `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5; pulls in B6
 - [x] Push: audience as clear choices (Everyone, Shoppers signed in, One customer, by language) with an estimated device count; title and message with character counters; "When tapped, open" as a picker (product, collection, category, landing page, screen, web link) that writes `data.link` — the Custom Data JSON field is removed for clients (staff keep an advanced field); Send now or Schedule; Send a test to my device
