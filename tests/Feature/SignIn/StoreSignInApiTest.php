@@ -8,6 +8,7 @@ use App\Models\SignInSettings;
 use App\Services\Commerce\Data\HostedSignIn;
 use App\Services\Customer\CustomerSessions;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Customer\CustomerApiTestCase;
 
@@ -176,6 +177,40 @@ class StoreSignInApiTest extends CustomerApiTestCase
             CustomerSessions::$refreshWaitSeconds = 10;
             $lock->forceRelease();
         }
+    }
+
+    public function test_a_refresh_racing_a_logout_never_writes_credentials_back(): void
+    {
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+        $record = CustomerToken::sole();
+        // Another request signs the shopper out while this one refreshes.
+        $this->store->onRefresh = fn () => app(CustomerSessions::class)->revoke(CustomerToken::find($record->id));
+
+        $this->travel(2)->hours();
+        $this->assertError($this->customerApi('GET', 'profile', token: $token), 401, 'token_invalid');
+
+        $this->assertNotNull(CustomerToken::sole()->revoked_at);
+        $this->assertNull(DB::table('customer_tokens')->where('id', $record->id)->value('platform_token'));
+    }
+
+    public function test_renew_uses_the_stored_credentials_not_the_ones_read_earlier_in_the_request(): void
+    {
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+        $record = CustomerToken::sole();
+        $record->forceFill(['last_used_at' => now()->subHour()])->saveQuietly();
+
+        // While this request is under way, another one refreshes the store's credentials.
+        $refreshed = $this->store->sessionFor($this->customerId);
+        $this->store->hostedSessions[$refreshed] = now()->addHour()->toImmutable();
+        $this->store->onCustomer = function () use ($record, $refreshed): void {
+            $this->store->onCustomer = null;
+            CustomerToken::whereKey($record->id)->update(['platform_token' => Crypt::encryptString($refreshed)]);
+        };
+
+        $this->customerApi('POST', 'token/renew', token: $token)->assertOk();
+
+        $this->assertSame([$refreshed], $this->store->renewedTokens);
+        $this->assertSame($refreshed, CustomerToken::whereNull('revoked_at')->sole()->platform_token);
     }
 
     public function test_a_store_session_the_store_ended_is_signed_out(): void

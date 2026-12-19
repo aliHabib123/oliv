@@ -146,7 +146,12 @@ class CustomerController extends Controller
     public function renew(Request $request): JsonResponse
     {
         $tenant = $this->tenant($request);
-        $token = $this->token($request);
+        // Card 8.12: as stored now; another request may have refreshed the store's credentials.
+        $token = $this->token($request)->fresh();
+
+        if (! $token || $token->revoked_at !== null || $token->platform_token === null) {
+            throw new InvalidCustomerTokenException('The session has ended.');
+        }
 
         $access = $this->provider()->renewCustomerAccess($token->platform_token)
             ?? throw new InvalidCustomerTokenException('The store no longer accepts this session.');

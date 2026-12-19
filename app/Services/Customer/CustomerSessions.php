@@ -12,6 +12,7 @@ use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 /**
@@ -139,9 +140,20 @@ class CustomerSessions
                 return $current;
             }
 
-            if ($fresh !== null) {
-                $current->forceFill(['platform_token' => $fresh])->saveQuietly();
+            if ($fresh === null) {
+                return $current;
             }
+
+            // Only onto a session still live: a logout during the refresh keeps it empty.
+            $saved = CustomerToken::query()->whereKey($current->id)->whereNull('revoked_at')
+                ->update(['platform_token' => Crypt::encryptString($fresh)]);
+
+            if ($saved === 0) {
+                return null;
+            }
+
+            $current->platform_token = $fresh;
+            $current->syncOriginalAttribute('platform_token');
 
             return $current;
         });

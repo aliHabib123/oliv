@@ -140,6 +140,15 @@ class FakeCommerceProvider implements CommerceProvider
     /** Calls to refreshedCustomerToken(). */
     public int $refreshCalls = 0;
 
+    /** Runs inside refreshedCustomerToken() before it answers, e.g. to sign out meanwhile. */
+    public ?Closure $onRefresh = null;
+
+    /** Runs at the start of customer(), e.g. to change state while a request is under way. */
+    public ?Closure $onCustomer = null;
+
+    /** @var list<string> tokens passed to renewCustomerAccess() */
+    public array $renewedTokens = [];
+
     /** @var list<VerifiedEmail> identities passed to logInWithVerifiedEmail() */
     public array $verifiedLogins = [];
 
@@ -556,6 +565,7 @@ class FakeCommerceProvider implements CommerceProvider
     public function renewCustomerAccess(string $customerToken): ?CustomerAccess
     {
         $this->assertUp();
+        $this->renewedTokens[] = $customerToken;
 
         // Like Shopify: a hosted session is only extended; its access token is refreshed separately.
         if (isset($this->hostedSessions[$customerToken], $this->sessions[$customerToken])) {
@@ -580,6 +590,10 @@ class FakeCommerceProvider implements CommerceProvider
 
     public function customer(string $customerToken): ?Customer
     {
+        if ($this->onCustomer) {
+            ($this->onCustomer)($customerToken);
+        }
+
         $this->assertUp();
         $id = $this->sessions[$customerToken] ?? null;
 
@@ -791,6 +805,10 @@ class FakeCommerceProvider implements CommerceProvider
     public function refreshedCustomerToken(string $customerToken): ?string
     {
         $this->refreshCalls++;
+
+        if ($this->onRefresh) {
+            ($this->onRefresh)($customerToken);
+        }
 
         if (! $this->customerTokenRefreshDue($customerToken)) {
             return null;
