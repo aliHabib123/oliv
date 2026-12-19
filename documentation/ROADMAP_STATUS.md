@@ -104,9 +104,9 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.1 | Mobile | merged | main | yottocode-app | On main (19 Dec; f4011c9, d788b37, f2bec76). QA PASS (1443 tests + 138 goldens, analyze unchanged). single: no tab row, no ?category; per_category: tabs in catalog order; unknown → single; Grocery tabs under the search bar. 🔑 Device checks: both themes × both layouts, switch while open, first launch, Grocery header height on small phones. Details: card-notes/M8.1.md |
 | 8.9 | Portal | merged | main | oliv | On main (19 Dec; ad541f6, 19e8add, 0b5a3c3, 11ffa8e; 3 view moves landed in docs commit 8bd6087). QA FAIL (accessibility) → fixed (8.9 suites 116 pass). Shared BuildsSections for Home + landing pages, welcome slides as sortable panels, landing settings panel, app-accurate phones with real products. Details: card-notes/8.9.md |
 | 8.10 | Portal | in-progress | main | oliv | Needs 8.5. Pulls in B6. |
-| 8.11 | Portal | todo | main | oliv + yottocode-app | |
+| 8.11 | Portal | in-progress | main | oliv + yottocode-app | |
 | M8.2 | Mobile | todo | main | yottocode-app | Needs 8.11. |
-| 8.12 | API | todo | main | oliv + yottocode-app | Ali, 19 Dec: store's own social sign-in when it has it (Customer Account API), else ours (Google + Apple verified by the API). Feasibility note first. |
+| 8.12 | API | in-progress | main | oliv + yottocode-app | Ali, 19 Dec: store's own social sign-in when it has it (Customer Account API), else ours (Google + Apple verified by the API). Feasibility note first. |
 | M8.3 | Mobile | todo | main | yottocode-app | Needs 8.12. |
 | 8.13 | API | blocked 🔑 | main | oliv + yottocode-app | On hold (Ali, 19 Dec: not now). In-app checkout with our payment providers stays as today. Feasibility notes kept in the card. |
 | M8.4 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.13 (Ali, 19 Dec). |
@@ -421,3 +421,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 15:00 · 8.9 · welcome screens + landing pages on the new layout, shared section builder, app-accurate phones; QA FAIL (hover-only help) → fixed → merged · ad541f6, 19e8add, 11ffa8e
 2026-12-19 15:00 · tooling · ParaTest added (suite ~1 min), agents use --parallel; test cleanup + per-process test storage in progress · e71efc6, edabf2b
 2026-12-19 15:25 · M8.8 · app honours 8.9 editor output (order, hidden, cap), Skip size, RTL heart, welcome goldens; QA PASS → merged · b4d7f85, 38d8b18
+2026-12-19 15:35 · tooling · 16 low-value tests removed, 8 slimmed; every test process gets its own storage folder (two parallel runs both green) · 88e0c4d..1b6bf7c
