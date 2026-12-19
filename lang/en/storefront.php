@@ -12,6 +12,8 @@ return [
         'button_label' => 'Get started',
     ],
     'home' => [
+        // Card 8.16: Grocery's last Shop by category tile (show_view_all).
+        'view_all_categories' => 'View All Categories',
         'view_all' => 'View All',
         'shop' => 'Shop',
     ],

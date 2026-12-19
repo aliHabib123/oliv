@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Filament\Pages\Notifications;
+use App\Livewire\HomeScreenPreview;
 use App\Livewire\LandingPagePreview;
 use App\Livewire\WelcomeScreensPreview;
 use App\Models\AppConfiguration;
@@ -142,9 +144,159 @@ class PreviewsFollowAppTest extends TestCase
         $this->assertMatchesRegularExpression('/class="yc-landing-cta yc-grocery-button yc-grocery-button-md"[^>]*>\s*Shop backpacks/', $html);
         $this->assertStringContainsString('class="yc-landing-back"', $html);
         $this->assertStringNotContainsString('yc-landing-back-ios', $html);
-        // Grocery's own card: the "+" and the title, no Fashion pill or brand line.
-        $this->assertStringContainsString('yc-landing-add', $html);
+        // Grocery's own card, not Fashion's.
+        $this->assertStringContainsString('data-grocery-card', $html);
         $this->assertStringNotContainsString('yc-landing-card-brand', $html);
+        $this->assertStringNotContainsString('yc-landing-heart', $html);
+    }
+
+    // ---------- Grocery product card, categories and brands (shared drawing) ----------
+
+    private static function rail(string $layout = 'card'): array
+    {
+        return ['id' => 'sec_rail', 'type' => 'product_rail', 'version' => 1, 'visible' => true, 'props' => [
+            'title' => ['en' => 'New arrivals'], 'source' => ['type' => 'collection', 'value' => LandingPageStore::BACKPACKS],
+            'limit' => 6, 'layout' => $layout, 'see_all' => ['type' => 'collection', 'value' => LandingPageStore::BACKPACKS],
+        ]];
+    }
+
+    private static function categories(string $layout = 'carousel', int $columns = 4): array
+    {
+        return ['id' => 'sec_cats', 'type' => 'shop_by_category', 'version' => 1, 'visible' => true, 'props' => [
+            'title' => ['en' => 'Shop by category'], 'layout' => $layout, 'columns' => $columns, 'show_view_all' => true,
+            'items' => [
+                ['title' => ['en' => 'Backpacks'], 'image' => ['url' => 'https://cdn.example.com/b.jpg', 'ratio' => 'tile'], 'link' => ['type' => 'category', 'value' => LandingPageStore::BACKPACKS]],
+                ['title' => ['en' => 'Uniforms'], 'link' => ['type' => 'category', 'value' => LandingPageStore::UNIFORMS]],
+            ],
+        ]];
+    }
+
+    private static function brands(): array
+    {
+        return ['id' => 'sec_brands', 'type' => 'shop_by_brand', 'version' => 1, 'visible' => true, 'props' => [
+            'title' => ['en' => 'Top brands'],
+            'items' => [
+                ['title' => ['en' => 'Atelier Noor'], 'image' => ['url' => 'https://cdn.example.com/noor.png', 'ratio' => 'logo'], 'link' => ['type' => 'brand', 'value' => 'Atelier Noor']],
+                ['title' => ['en' => 'Sahara Studio'], 'link' => ['type' => 'brand', 'value' => 'Sahara Studio']],
+            ],
+        ]];
+    }
+
+    /** The rendered HTML without Livewire's block markers, so the order of elements can be read. */
+    private static function markup(string $html): string
+    {
+        return str_replace(['<!--[if BLOCK]><![endif]-->', '<!--[if ENDBLOCK]><![endif]-->'], '', $html);
+    }
+
+    public function test_grocery_landing_cards_are_the_apps_grocery_card(): void
+    {
+        $this->useTheme('grocery');
+        $this->brandedCanvasOnSale();
+
+        $html = self::markup(Livewire::test(LandingPagePreview::class, ['content' => self::landing()])->html());
+
+        $this->assertSame(2, substr_count($html, 'data-grocery-card'));
+        // On sale: the "% Off" label, the heart, the "+", then name, pack size, price and the old price, in that order.
+        $this->assertMatchesRegularExpression('/data-grocery-card>.*?<span class="yc-grocery-card-off">24% Off<\/span>.*?yc-grocery-card-heart.*?yc-grocery-card-add.*?<span class="yc-grocery-card-name">Atelier Noor Canvas backpack<\/span>\s*<span class="yc-grocery-card-unit"><bdi>S<\/bdi><\/span>\s*<span class="yc-grocery-card-price">AED 189.00<\/span>\s*<s class="yc-grocery-card-was">AED 249.00<\/s>/s', $html);
+        // Not on sale: no label and no old price.
+        $this->assertSame(1, substr_count($html, 'yc-grocery-card-off'));
+        $this->assertSame(1, substr_count($html, 'yc-grocery-card-was'));
+    }
+
+    public function test_grocery_home_rows_use_the_grocery_card_and_the_view_all_pill(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::rail()]])->html());
+
+        $this->assertMatchesRegularExpression('/class="yc-app-section yc-app-product-rail yc-app-grocery"/', $html);
+        $this->assertSame(3, substr_count($html, 'data-grocery-card'));
+        $this->assertStringContainsString('<span class="yc-grocery-view-all">View All</span>', $html);
+        $this->assertStringNotContainsString('class="yc-app-card', $html);
+    }
+
+    public function test_fashion_home_rows_keep_the_fashion_card(): void
+    {
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::rail(), self::categories(), self::brands()]])->html());
+
+        $this->assertStringNotContainsString('data-grocery-card', $html);
+        $this->assertStringNotContainsString('yc-app-grocery', $html);
+        $this->assertStringContainsString('class="yc-app-card', $html);
+        $this->assertStringContainsString('yc-app-tile-category', $html);
+        $this->assertStringContainsString('yc-app-tile-logo', $html);
+    }
+
+    public function test_grocery_categories_are_small_tiles_with_the_name_under_them(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::categories()]])->html());
+
+        $this->assertMatchesRegularExpression('/class="yc-grocery-categories yc-app-row" data-layout="carousel"/', $html);
+        $this->assertMatchesRegularExpression('/<div class="yc-grocery-category">\s*<div class="yc-grocery-category-media">\s*<img src="https:\/\/cdn.example.com\/b.jpg"[^>]*>\s*<\/div>\s*<span class="yc-grocery-category-name">Backpacks<\/span>/', $html);
+        // "View all" is the last tile, with the arrow and the app's words.
+        $this->assertMatchesRegularExpression('/yc-grocery-category-all.*yc-grocery-category-arrow.*<span class="yc-grocery-category-name">View All Categories<\/span>/s', $html);
+        $this->assertStringNotContainsString('yc-app-tile-category', $html);
+        $this->assertStringNotContainsString('yc-app-tile-over', $html);
+    }
+
+    public function test_grocery_categories_in_three_columns_are_cards_with_the_name_inside(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::categories('grid', 3)]])->html());
+
+        $this->assertMatchesRegularExpression('/class="yc-grocery-categories yc-grocery-categories-grid yc-app-pad yc-grocery-categories-cards" data-layout="grid" data-columns="3"/', $html);
+        $this->assertMatchesRegularExpression('/<div class="yc-grocery-category yc-grocery-category-card">\s*<div class="yc-grocery-category-media">\s*<img[^>]*>\s*<span class="yc-grocery-category-name">Backpacks<\/span>\s*<\/div>/', $html);
+    }
+
+    public function test_grocery_brands_are_white_logo_cards_without_a_name_under_them(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(HomeScreenPreview::class, ['sections' => [self::brands()]])->html());
+
+        $this->assertMatchesRegularExpression('/class="yc-grocery-brands yc-app-pad" data-layout="grid"/', $html);
+        $this->assertMatchesRegularExpression('/<div class="yc-grocery-brand">\s*<img src="https:\/\/cdn.example.com\/noor.png" alt="Atelier Noor"/', $html);
+        // Without a logo the name sits inside the card.
+        $this->assertMatchesRegularExpression('/<div class="yc-grocery-brand">\s*<span class="yc-grocery-brand-name">Sahara Studio<\/span>/', $html);
+        $this->assertStringNotContainsString('yc-app-tile-logo', $html);
+    }
+
+    public function test_grocery_landing_sections_use_the_grocery_drawing_too(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = self::markup(Livewire::test(LandingPagePreview::class, ['content' => self::landing(['sections' => [self::categories(), self::brands(), self::rail()]])])->html());
+
+        $this->assertStringContainsString('yc-grocery-categories', $html);
+        $this->assertStringContainsString('yc-grocery-brands', $html);
+        // The row's three backpacks and the grid's two Atelier Noor ones.
+        $this->assertSame(5, substr_count($html, 'data-grocery-card'));
+    }
+
+    public function test_in_app_message_buttons_are_the_grocery_pill_for_grocery_and_the_theme_button_otherwise(): void
+    {
+        $form = ['title' => ['en' => 'Winter sale'], 'message' => ['en' => 'Up to 50% off'], 'button_label' => ['en' => 'Shop now']];
+
+        $fashion = Livewire::test(Notifications::class)->fillForm($form)->html();
+        $this->assertMatchesRegularExpression('/class="yc-welcome-button yc-inapp-button"[^>]*>Shop now/', $fashion);
+
+        $this->useTheme('grocery');
+        $grocery = Livewire::test(Notifications::class)->fillForm($form)->html();
+        $this->assertMatchesRegularExpression('/class="yc-welcome-button yc-grocery-button yc-inapp-button"[^>]*>Shop now/', $grocery);
+    }
+
+    public function test_the_grocery_card_reads_the_theme_shadow_and_surface_variant(): void
+    {
+        $this->useTheme('grocery');
+
+        $html = Livewire::test(LandingPagePreview::class, ['content' => self::landing()])->html();
+
+        $this->assertStringContainsString('--yc-app-shadow-card: 0px 4px 7px -1px #6363630A', $html);
+        $this->assertStringContainsString('--yc-app-surface-variant: #E9E9E9', $html);
+        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+        $this->assertMatchesRegularExpression('/\.yc-grocery-card \{[^}]*box-shadow: var\(--yc-app-shadow-card/s', $css);
     }
 
     public function test_grocery_chips_sit_on_the_surface_at_the_label_size(): void

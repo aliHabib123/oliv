@@ -4,8 +4,12 @@
     Card 8.6 (Branding): $linkSections = false leaves out the section keys (Branding edits no section),
     and $colorParts (BrandingPreview::colorParts()) marks the buttons, prices, badges and banners with the
     key of the brand colour they follow, so hovering a colour field shows where it is used.
+    Card 8.16: Grocery (lib/Themes/grocery/sections) draws its own Shop by category (small white tiles, the name
+    under them; white cards in three columns), Shop by brand (white logo cards in three columns, no name) and
+    product rows (its product card, the "View All" pill), at its 16 pt gutter (.yc-app-grocery).
 --}}
 @php($data = $section['data'])
+@php($grocery = ($preview['grocery'] ?? false) && in_array($section['type'], ['shop_by_category', 'shop_by_brand', 'product_rail'], true))
 @php($linkSections ??= true)
 @php($colorPart = fn (string $role): string => filled($colorParts[$role] ?? null) ? ' data-yc-part="'.e($colorParts[$role]).'"' : '')
 
@@ -17,6 +21,7 @@
         'yc-app-section',
         'yc-app-' . str_replace('_', '-', $section['type']),
         'yc-app-section-muted' => $section['state'] !== null,
+        'yc-app-grocery' => $grocery,
     ])
 >
     @if ($section['note'])
@@ -76,6 +81,11 @@
 
         @case('shop_by_category')
         @case('shop_by_brand')
+            @if ($grocery)
+                @include('livewire.partials.grocery-grid-section')
+                @break
+            @endif
+
             @if ($data['title'])
                 <h3 class="yc-app-title yc-app-pad">{{ $data['title'] }}</h3>
             @endif
@@ -192,12 +202,16 @@
                     @endif
                 </h3>
                 @if ($data['see_all'])
-                    <span class="yc-app-link">{{ $preview['words']['view_all'] }}</span>
+                    <span @class(['yc-app-link' => ! $grocery, 'yc-grocery-view-all' => $grocery, 'yc-grocery-view-all-outlined' => $grocery && $data['background'] === 'sale_surface'])>{{ $preview['words']['view_all'] }}</span>
                 @endif
             </div>
 
             <div class="yc-app-row" data-layout="{{ $data['layout'] }}">
                 @foreach ($data['products'] as $product)
+                    @if ($grocery && $data['layout'] === 'card')
+                        @include('livewire.partials.grocery-product-card', ['product' => $product, 'words' => $preview['words'], 'placeholder' => $data['placeholder'], 'colorPart' => $colorPart])
+                        @continue
+                    @endif
                     <div @class(['yc-app-card', 'yc-app-card-compact' => $data['layout'] === 'compact', 'yc-app-card-placeholder' => $data['placeholder']])>
                         <div class="yc-app-media yc-app-ratio-tile">
                             @if ($product['image'])

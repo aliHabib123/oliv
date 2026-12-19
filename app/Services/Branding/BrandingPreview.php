@@ -319,7 +319,7 @@ class BrandingPreview
     {
         $money = fn (string $amount): Money => Money::fromDecimal($amount, $currency);
 
-        return array_map(fn (array $sample): array => [
+        return array_map(fn (array $sample): array => self::withOff([
             'title' => $sample['title'],
             'brand' => $sample['brand'],
             'price' => $currency.' '.$money($sample['price'])->toDecimal(),
@@ -331,7 +331,9 @@ class BrandingPreview
             'option' => $sample['option'],
             'values' => $sample['values'],
             'description' => $sample['description'],
-        ], self::SAMPLES[$industry] ?? self::SAMPLES['fashion']);
+            // Grocery's card line: the first pack size, as the app reads a size option.
+            'unit' => $industry === 'grocery' ? ($sample['values'][0] ?? null) : null,
+        ]), self::SAMPLES[$industry] ?? self::SAMPLES['fashion']);
     }
 
     /**
@@ -361,6 +363,15 @@ class BrandingPreview
             $hour >= 12 && $hour < 18 => 'greeting_afternoon',
             default => 'greeting_evening',
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $product
+     * @return array<string, mixed>
+     */
+    private static function withOff(array $product): array
+    {
+        return [...$product, 'off' => self::percentOff($product)];
     }
 
     /** The product's discount in whole percent ("20% OFF" on the product page, "20% off" on the cards), when it is on sale. */

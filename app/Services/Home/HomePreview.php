@@ -345,7 +345,7 @@ class HomePreview
         $tokens = $theme['tokens'] ?? [];
         $vars = [];
 
-        foreach (['primary', 'on_primary', 'secondary', 'on_secondary', 'background', 'surface', 'on_surface', 'text_primary', 'text_secondary', 'border', 'accent', 'sale', 'sale_surface', 'app_bar', 'on_app_bar'] as $name) {
+        foreach (['primary', 'on_primary', 'secondary', 'on_secondary', 'background', 'surface', 'surface_variant', 'on_surface', 'text_primary', 'text_secondary', 'border', 'accent', 'sale', 'sale_surface', 'app_bar', 'on_app_bar'] as $name) {
             $color = $tokens['colors'][$name] ?? null;
 
             if (is_string($color) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $color)) {
@@ -412,6 +412,14 @@ class HomePreview
             }
         }
 
+        // Card 8.16: the theme's card shadow (Grocery's product cards), as x y blur spread colour.
+        $card = $tokens['elevation']['card'] ?? null;
+
+        if (is_array($card) && is_string($card['color'] ?? null) && preg_match('/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/', $card['color'])) {
+            $length = fn (mixed $value): string => (is_int($value) || is_float($value) ? min(64, max(-64, $value)) : 0).'px';
+            $vars['--yc-app-shadow-card'] = implode(' ', [$length($card['x'] ?? 0), $length($card['y'] ?? 0), $length($card['blur'] ?? 0), $length($card['spread'] ?? 0), $card['color']]);
+        }
+
         // Card 8.16: the button text styles (theme v1.1, Grocery 14 and 12). Only the size: the app draws buttons
         // in the button weight (--yc-app-weight-button). Without them the app uses the label size.
         foreach (['button', 'button_small'] as $name) {
@@ -472,8 +480,9 @@ class HomePreview
     {
         $words = [];
 
-        foreach (['view_all', 'shop'] as $word) {
-            $key = "storefront.home.{$word}";
+        // Card 8.16: the product cards' "% off" (Fashion) and "% Off" (Grocery), Grocery's last category tile.
+        foreach (['view_all' => 'home', 'shop' => 'home', 'view_all_categories' => 'home', 'percent_off' => 'screens', 'grocery_percent_off' => 'screens'] as $word => $group) {
+            $key = "storefront.{$group}.{$word}";
             $words[$word] = ClientLanguages::translation($key, $locale) ?? (string) __($key, [], 'en');
         }
 

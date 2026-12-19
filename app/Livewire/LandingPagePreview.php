@@ -144,12 +144,10 @@ class LandingPagePreview extends Component
             'products' => array_map(fn (array $product): array => [
                 ...$product,
                 'name' => self::nameWithoutBrand($product),
-                'off' => BrandingPreview::percentOff($product),
             ], $products),
             'from' => $from,
             'placeholder' => $from === self::FROM_SAMPLES,
             'empty' => ['title' => $word('landing_no_products_title'), 'text' => $word('landing_no_products_subtitle')],
-            'percent_off' => $word('percent_off'),
         ];
     }
 

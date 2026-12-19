@@ -256,7 +256,8 @@ class HomeGroceryEditorTest extends TestCase
             ->assertSeeHtml('yc-app-card-compact')
             ->assertSee('01:30:00')
             ->assertSeeHtml('data-layout="grid"')
-            ->assertSeeHtml('yc-app-grid-cols-3')
+            // Card 8.16: Grocery's three-column categories are its own cards.
+            ->assertSeeHtml('yc-grocery-categories-cards')
             ->assertSee(['View All', 'Deals', 'Fruit', 'Bakery'])
             ->assertSeeHtml('--yc-app-sale-surface');
     }

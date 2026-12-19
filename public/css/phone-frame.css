@@ -1218,8 +1218,17 @@
     padding-block: 0;
 }
 
-/* The app's product card (product_card.dart): picture with rounded corners, the heart and the "% off" pill, then the
-   brand and name (or the name alone) and the prices, centred. */
+/* Fashion's product card (product_card.dart): picture with rounded corners, the heart and the "% off" pill, then the
+   brand and name (or the name alone) and the prices, centred. Grocery's grid cells hold .yc-grocery-card. */
+.yc-landing-cell {
+    display: flex;
+    min-width: 0;
+
+    & > .yc-grocery-card {
+        flex: 1 1 auto;
+    }
+}
+
 .yc-landing-card {
     display: flex;
     min-width: 0;
@@ -1262,16 +1271,6 @@
     transform: translate(-50%, 50%);
 }
 
-.yc-landing-grocery .yc-landing-card {
-    align-items: flex-start;
-    text-align: start;
-
-    & .yc-landing-card-media {
-        aspect-ratio: var(--yc-app-ratio-product, 1 / 1);
-        margin-bottom: var(--yc-app-space-sm, 8px);
-    }
-}
-
 .yc-landing-heart {
     position: absolute;
     top: 8px;
@@ -1291,22 +1290,6 @@
         height: 20px;
         fill: currentColor;
     }
-}
-
-.yc-landing-add {
-    position: absolute;
-    bottom: 8px;
-    inset-inline-end: 8px;
-    display: flex;
-    width: 32px;
-    height: 32px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    background-color: var(--yc-app-primary);
-    color: var(--yc-app-on-primary);
-    font-size: 20px;
-    line-height: 1;
 }
 
 .yc-landing-card-title,
@@ -1360,25 +1343,6 @@
     font-size: var(--yc-app-label-size, 12px);
     font-weight: var(--yc-app-weight-price, 600);
     color: var(--yc-app-role-price, var(--yc-app-text-primary));
-}
-
-/* Grocery's card keeps its own sizes (the title at body + 1, both prices at the caption size). */
-.yc-landing-grocery {
-    & .yc-landing-card-title {
-        font-size: calc(var(--yc-app-body-size, 14px) + 1px);
-    }
-
-    & .yc-landing-card-prices {
-        gap: 0 6px;
-        font-size: var(--yc-app-caption-size, 11px);
-        font-weight: 600;
-
-        & s,
-        & .yc-landing-card-price {
-            font-size: inherit;
-            font-weight: inherit;
-        }
-    }
 }
 
 /* The app's "No products here yet" under the chips. */
@@ -3949,4 +3913,316 @@ html[data-yc-brand-view="icon"] .yc-brand-splash-toggle:not([hidden]) {
 
 .yc-phone-screen.yc-inapp-screen [data-yc-part] {
     cursor: pointer;
+}
+
+/*
+ * Card 8.16: Grocery's product card (grocery_product_card.dart), shared by the product rows and the landing grid:
+ * a surface card (medium radius, the theme's card shadow); the picture fitted inside with sm around it at the
+ * theme's product ratio, the discount label at the top start, the 28 pt heart at the top end and the 32 pt "+" at
+ * the bottom end; under it the name (label, 400, two lines kept), the "origin • pack size" line (caption), sm, the
+ * price (body in the price weight and colour) and the old price (caption, struck). The text area keeps the room
+ * of every line, so cards in a row are as tall as in the app.
+ */
+.yc-grocery-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--yc-app-radius-md, 8px);
+    background-color: var(--yc-app-surface);
+    box-shadow: var(--yc-app-shadow-card, none);
+    text-align: start;
+}
+
+.yc-app-row > .yc-grocery-card {
+    flex: 0 0 167px;
+}
+
+/* Room for the card shadow under a row, as the app leaves it. */
+.yc-app-row:has(> .yc-grocery-card) {
+    gap: var(--yc-app-space-sm, 8px);
+    padding-bottom: var(--yc-app-space-sm, 8px);
+}
+
+.yc-grocery-card-media {
+    position: relative;
+    flex: none;
+    aspect-ratio: var(--yc-app-ratio-product, 9 / 8);
+    background-color: var(--yc-app-surface);
+
+    & > img {
+        position: absolute;
+        inset: var(--yc-app-space-sm, 8px);
+        width: calc(100% - 2 * var(--yc-app-space-sm, 8px));
+        height: calc(100% - 2 * var(--yc-app-space-sm, 8px));
+        object-fit: contain;
+    }
+}
+
+.yc-grocery-card-off {
+    position: absolute;
+    top: var(--yc-app-space-sm, 8px);
+    inset-inline-start: var(--yc-app-space-sm, 8px);
+    padding: var(--yc-app-space-xs, 4px) var(--yc-app-space-sm, 8px);
+    border-radius: var(--yc-app-radius-md, 8px);
+    background-color: var(--yc-app-sale-surface, var(--yc-app-surface));
+    color: var(--yc-app-sale);
+    font-size: var(--yc-app-caption-size, 10px);
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.yc-grocery-card-heart,
+.yc-grocery-card-add {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+
+    & svg {
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
+    }
+}
+
+.yc-grocery-card-heart {
+    top: var(--yc-app-space-sm, 8px);
+    inset-inline-end: var(--yc-app-space-sm, 8px);
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border: 1px solid var(--yc-app-border);
+    background-color: var(--yc-app-surface);
+    color: var(--yc-app-text-primary);
+}
+
+.yc-grocery-card-add {
+    bottom: var(--yc-app-space-sm, 8px);
+    inset-inline-end: var(--yc-app-space-sm, 8px);
+    width: 32px;
+    height: 32px;
+    background-color: var(--yc-app-role-button, var(--yc-app-primary));
+    color: var(--yc-app-on-role-button, var(--yc-app-on-primary));
+}
+
+.yc-grocery-card-info {
+    display: flex;
+    min-height: calc(2 * 1.33 * var(--yc-app-label-size, 12px) + var(--yc-app-space-xs, 4px) / 2 + 2 * 1.2 * var(--yc-app-caption-size, 10px) + var(--yc-app-space-sm, 8px) + 1.29 * var(--yc-app-body-size, 14px));
+    box-sizing: content-box;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--yc-app-space-xs, 4px) var(--yc-app-space-sm, 8px) var(--yc-app-space-sm, 8px);
+    color: var(--yc-app-text-primary);
+}
+
+.yc-grocery-card-name {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: 400;
+    line-height: 1.33;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.yc-grocery-card-unit,
+.yc-grocery-card-was {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--yc-app-caption-size, 10px);
+    line-height: 1.2;
+    color: var(--yc-app-text-secondary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.yc-grocery-card-unit {
+    margin-top: calc(var(--yc-app-space-xs, 4px) / 2);
+}
+
+.yc-grocery-card-price {
+    margin-top: var(--yc-app-space-sm, 8px);
+    font-size: var(--yc-app-body-size, 14px);
+    font-weight: var(--yc-app-weight-price, 800);
+    line-height: 1.29;
+    color: var(--yc-app-role-price, var(--yc-app-text-primary));
+    white-space: nowrap;
+}
+
+.yc-grocery-card-placeholder .yc-grocery-card-info {
+    gap: var(--yc-app-space-xs, 4px);
+    align-items: stretch;
+}
+
+/*
+ * Card 8.16: Grocery's sections (lib/Themes/grocery/sections) sit at its 16 pt gutter (lg), the title in the title
+ * style with md under it, and "View All" as a pill (surface variant; outlined on the sale band).
+ */
+.yc-app-grocery {
+    --yc-app-gutter: var(--yc-app-space-lg, 16px);
+
+    gap: var(--yc-app-space-md, 12px);
+
+    & .yc-app-pad,
+    & .yc-app-row {
+        padding-inline: var(--yc-app-gutter);
+    }
+
+    & .yc-app-rail {
+        gap: var(--yc-app-space-md, 12px);
+    }
+
+    & .yc-app-rail-head {
+        align-items: center;
+        min-height: 32px;
+    }
+}
+
+.yc-grocery-view-all {
+    display: inline-flex;
+    flex: none;
+    height: 32px;
+    align-items: center;
+    padding-inline: var(--yc-app-space-md, 12px);
+    border-radius: 9999px;
+    background-color: var(--yc-app-surface-variant, var(--yc-app-border));
+    color: var(--yc-app-text-primary);
+    font-size: var(--yc-app-button-small-size, var(--yc-app-label-size, 12px));
+    font-weight: var(--yc-app-weight-button, 800);
+    white-space: nowrap;
+}
+
+.yc-grocery-view-all-outlined {
+    border: 1px solid var(--yc-app-text-primary);
+    background-color: var(--yc-app-surface);
+}
+
+/* Shop by category: 82 pt white tiles (large radius, the picture fitted inside with xs around), the name under
+   them (label, 400, two lines); a row, or a grid of four. */
+.yc-grocery-categories {
+    gap: var(--yc-app-space-sm, 8px);
+}
+
+.yc-grocery-category {
+    display: flex;
+    flex: 0 0 82px;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--yc-app-space-xs, 4px);
+}
+
+.yc-grocery-category-media {
+    position: relative;
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+    aspect-ratio: var(--yc-app-ratio-tile, 1 / 1);
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: var(--yc-app-space-xs, 4px);
+    border-radius: var(--yc-app-radius-lg, 12px);
+    background-color: var(--yc-app-surface);
+
+    & > img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.yc-grocery-category-name {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: 400;
+    line-height: 1.33;
+    color: var(--yc-app-text-primary);
+    text-align: center;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.yc-grocery-category-arrow {
+    display: flex;
+    color: var(--yc-app-text-secondary);
+
+    & svg {
+        width: 32px;
+        height: 32px;
+        fill: currentColor;
+    }
+}
+
+.yc-grocery-categories-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--yc-app-space-md, 12px) var(--yc-app-space-sm, 8px);
+}
+
+/* Three columns: white cards at the wide tile ratio, the name inside under the picture. */
+.yc-grocery-categories-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: var(--yc-app-space-sm, 8px);
+}
+
+.yc-grocery-category-card .yc-grocery-category-media {
+    aspect-ratio: var(--yc-app-ratio-tile-wide, 7 / 5);
+    flex-direction: column;
+    gap: calc(var(--yc-app-space-xs, 4px) / 2);
+    padding: var(--yc-app-space-xs, 4px) var(--yc-app-space-xs, 4px) calc(var(--yc-app-space-xs, 4px) + 2px);
+    border-radius: var(--yc-app-radius-md, 8px);
+
+    & > img {
+        min-height: 0;
+        flex: 1 1 0;
+    }
+
+    & .yc-grocery-category-arrow svg {
+        width: 24px;
+        height: 24px;
+    }
+}
+
+/* Shop by brand: three columns of white logo cards (medium radius, md around the logo), the name only without one. */
+.yc-grocery-brands {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--yc-app-space-sm, 8px);
+}
+
+.yc-grocery-brand {
+    display: flex;
+    box-sizing: border-box;
+    aspect-ratio: 109 / 100;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: var(--yc-app-space-md, 12px);
+    border-radius: var(--yc-app-radius-md, 8px);
+    background-color: var(--yc-app-surface);
+
+    & > img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.yc-grocery-brand-name {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--yc-app-label-size, 12px);
+    font-weight: var(--yc-app-label-weight, 800);
+    line-height: 1.33;
+    color: var(--yc-app-text-primary);
+    text-align: center;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
 }

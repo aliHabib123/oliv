@@ -3,6 +3,7 @@
 namespace App\Services\Home;
 
 use App\Models\Tenant;
+use App\Services\Branding\BrandingPreview;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Data\Brand;
@@ -147,11 +148,11 @@ class CatalogLookup
     /**
      * A product as the previews draw a card (product rows, the Branding phone, the landing page grid).
      *
-     * @return array{title: string, brand: ?string, price: ?string, compare_at: ?string, image: ?string, amount: ?int, compare_amount: ?int, currency: ?string, option: ?string, values: list<string>, description: string}
+     * @return array{title: string, brand: ?string, price: ?string, compare_at: ?string, image: ?string, amount: ?int, compare_amount: ?int, currency: ?string, option: ?string, values: list<string>, description: string, unit: ?string, off: ?int}
      */
     public static function productCard(Product $product): array
     {
-        return [
+        $card = [
             'title' => $product->title,
             'brand' => $product->brand,
             'price' => self::money($product->minPrice),
@@ -170,7 +171,51 @@ class CatalogLookup
             // Card 8.6: the product page's description (plain text, the app shows 3 lines).
             'description' => mb_substr(trim($product->description), 0, 600),
             'currency' => $product->minPrice?->currency,
+            // Card 8.16: Grocery's card line under the name ("Oman • 1 kg").
+            'unit' => self::unitLine($product),
         ];
+        // Card 8.16: the cards' discount pill ("24% off" / "24% Off").
+        $card['off'] = BrandingPreview::percentOff($card);
+
+        return $card;
+    }
+
+    /** Store fields read as the origin and the pack size, as the app reads them (product_pack_info.dart). */
+    private const ORIGIN_KEYS = ['origin', 'country_of_origin', 'origin_country'];
+
+    private const PACK_SIZE_KEYS = ['pack_size', 'net_weight', 'unit_size'];
+
+    private const SIZE_OPTIONS = ['size', 'pack size', 'weight', 'net weight', 'volume', 'pack', 'unit'];
+
+    /**
+     * Grocery's card line: "origin • pack size", either alone, or null. The pack size is the first variant's,
+     * else the product's pack size field, else its size option, else its title unless it is the platform's
+     * "Default Title" (the app's ProductPackInfo.fromCommerce).
+     */
+    public static function unitLine(Product $product): ?string
+    {
+        $field = function (array $values, array $keys): ?string {
+            foreach ($keys as $key) {
+                foreach ($values as $name => $value) {
+                    if (is_string($value) && strtolower(trim((string) $name)) === $key && trim($value) !== '') {
+                        return trim($value);
+                    }
+                }
+            }
+
+            return null;
+        };
+
+        $variant = $product->variants[0] ?? null;
+        $title = trim((string) $variant?->title);
+        $pack = trim((string) $variant?->packSize) ?: null;
+        $pack ??= $field($product->attributes, self::PACK_SIZE_KEYS)
+            ?? $field($variant?->options ?? [], self::SIZE_OPTIONS)
+            ?? ($title === '' || in_array(strtolower($title), ['default title', 'default'], true) ? null : $title);
+
+        $parts = array_filter([$field($product->attributes, self::ORIGIN_KEYS), $pack]);
+
+        return $parts === [] ? null : implode(' • ', $parts);
     }
 
     /**

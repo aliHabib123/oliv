@@ -8,6 +8,7 @@ return [
         'button_label' => 'ابدأ الآن',
     ],
     'home' => [
+        'view_all_categories' => 'عرض جميع الفئات',
         'view_all' => 'عرض الكل',
         'shop' => 'تسوق',
     ],

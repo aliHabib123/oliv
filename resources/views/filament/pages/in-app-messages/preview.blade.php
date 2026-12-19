@@ -4,7 +4,8 @@
     per type is the one contracts/in-app-messages/v1 describes for the app (card M8.6): top banner =
     the app's in-app push banner card (surface, radius lg, spacing sm around and md inside, picture or
     bell at the start); pop-up = centred card over a scrim; bottom sheet = sheet with a handle;
-    full screen = the picture behind a dark gradient. Buttons are the theme's 48 pt primary button.
+    full screen = the picture behind a dark gradient. Buttons are the theme's 48 pt primary button (the app's
+    ThemePrimaryButton): Grocery's is its pill (.yc-grocery-button, card 8.16).
     Styles: public/css/phone-frame.css (.yc-inapp-*).
 --}}
 @php
@@ -66,7 +67,7 @@
                             <span class="yc-inapp-message">{{ $p['message'] }}</span>
                         @endif
                         @if ($hasButton)
-                            <span class="yc-welcome-button yc-inapp-button">{{ $p['button'] ?? 'Button' }}</span>
+                            <span @class(['yc-welcome-button', 'yc-grocery-button' => $p['grocery'], 'yc-inapp-button'])>{{ $p['button'] ?? 'Button' }}</span>
                         @endif
                     </div>
                 </div>
@@ -90,7 +91,7 @@
                                 <span class="yc-inapp-message">{{ $p['message'] }}</span>
                             @endif
                             @if ($hasButton)
-                                <span class="yc-welcome-button yc-inapp-button">{{ $p['button'] ?? 'Button' }}</span>
+                                <span @class(['yc-welcome-button', 'yc-grocery-button' => $p['grocery'], 'yc-inapp-button'])>{{ $p['button'] ?? 'Button' }}</span>
                             @endif
                         </div>
                     </div>

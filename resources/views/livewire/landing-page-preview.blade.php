@@ -4,7 +4,8 @@
     dark title bar), the banner, the sections (shared with the Home screen preview), the category and brand
     chip rows (none picked, as the page opens) and the first products in two columns, or the app's
     "No products here yet". Layout and look live in public/css/phone-frame.css (.yc-landing-*).
-    Card 8.16: Grocery's banner button is its 40 pt pill (.yc-grocery-button-md, grocery_buttons.dart); Fashion's
+    Card 8.16: Grocery's banner button is its 40 pt pill (.yc-grocery-button-md, grocery_buttons.dart) and its grid
+    the shared Grocery product card (partials/grocery-product-card); Fashion's
     card (product_card.dart) shows the brand then the name when the client shows brands, the name on two lines
     otherwise, and the "% off" pill on the picture. The phone is an iPhone, so Fashion's back button is the iOS
     chevron (Flutter's BackButton); Grocery always draws the arrow (GroceryBackButton).
@@ -89,23 +90,23 @@
                     @else
                         <div class="yc-landing-grid">
                             @foreach ($preview['products'] as $product)
+                                @if ($preview['grocery'])
+                                    <div class="yc-landing-cell" data-landing-product>
+                                        @include('livewire.partials.grocery-product-card', ['product' => $product, 'words' => $preview['words']])
+                                    </div>
+                                    @continue
+                                @endif
                                 <div class="yc-landing-card" data-landing-product>
                                     <div class="yc-landing-card-media">
                                         @if ($product['image'])
                                             <img src="{{ $product['image'] }}" alt="" loading="lazy">
                                         @endif
-                                        @if ($preview['grocery'])
-                                            <span class="yc-landing-add" aria-hidden="true">+</span>
-                                        @else
-                                            @if ($product['off'])
-                                                <span class="yc-landing-off">{{ $product['off'] }}{{ $preview['percent_off'] }}</span>
-                                            @endif
-                                            <span class="yc-landing-heart">{!! $heart !!}</span>
+                                        @if ($product['off'])
+                                            <span class="yc-landing-off">{{ $product['off'] }}{{ $preview['words']['percent_off'] }}</span>
                                         @endif
+                                        <span class="yc-landing-heart">{!! $heart !!}</span>
                                     </div>
-                                    @if ($preview['grocery'])
-                                        <span class="yc-landing-card-title">{{ $product['title'] }}</span>
-                                    @elseif ($preview['show_brands'])
+                                    @if ($preview['show_brands'])
                                         <span class="yc-landing-card-brand">{{ $product['brand'] }}</span>
                                         <span class="yc-landing-card-name">{{ $product['name'] }}</span>
                                     @else
