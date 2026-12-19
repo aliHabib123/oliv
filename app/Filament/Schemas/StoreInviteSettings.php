@@ -83,7 +83,9 @@ class StoreInviteSettings
             ->label($store->label().': not received')
             ->icon('heroicon-o-arrow-uturn-left')
             ->color('warning')
-            ->visible(fn (Tenant $record): bool => TenantResource::isStaff() && SetupChecklist::storeInvite($record, $store)['status'] !== SetupStatus::NeedsAttention)
+            // Only an invite the client sent and we haven't accepted: accepted stays accepted, and a store
+            // the client hasn't invited us to yet has nothing to send back.
+            ->visible(fn (Tenant $record): bool => TenantResource::isStaff() && SetupChecklist::storeInvite($record, $store)['status'] === SetupStatus::Waiting)
             ->modalHeading($store->label().' invite not received')
             ->modalDescription('The client\'s invite for this store goes back to them with your reason, and they send it again.')
             ->schema([
@@ -98,7 +100,6 @@ class StoreInviteSettings
             ->action(function (Tenant $record, array $data) use ($store): void {
                 $record->forceFill([
                     $store->invitedColumn() => null,
-                    $store->acceptedColumn() => null,
                     $store->problemColumn() => trim((string) $data['reason']),
                 ])->save();
 

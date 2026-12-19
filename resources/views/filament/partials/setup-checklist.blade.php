@@ -86,12 +86,13 @@
                                                             color="gray"
                                                             outlined
                                                             icon="heroicon-m-check"
+                                                            :aria-label="'I\'ve invited YottoCode to '.$store['name']"
                                                         >
                                                             I've invited YottoCode
                                                         </x-filament::button>
                                                     @endif
                                                     @if ($store['guide'])
-                                                        <x-filament::link :href="$store['guide']" target="_blank" size="sm" color="gray" icon="heroicon-o-question-mark-circle">How to invite us</x-filament::link>
+                                                        <x-filament::link :href="$store['guide']" target="_blank" size="sm" color="gray" icon="heroicon-o-question-mark-circle">How to invite us<span class="sr-only"> to {{ $store['name'] }} (opens in a new tab)</span></x-filament::link>
                                                     @endif
                                                 </div>
                                             @endif

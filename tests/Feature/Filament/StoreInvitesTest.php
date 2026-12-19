@@ -284,6 +284,32 @@ class StoreInvitesTest extends TestCase
             ->assertActionVisible(self::staffAction('googleInviteAccepted'));
     }
 
+    public function test_only_a_sent_invite_waiting_for_us_can_be_sent_back(): void
+    {
+        // Apple accepted, Google never sent: neither can be sent back.
+        $this->tenant->forceFill(['apple_invited_at' => now(), 'apple_invite_accepted_at' => now()])->save();
+
+        $this->asStaff()
+            ->assertActionDoesNotExist(self::staffAction('appleInviteNotReceived'))
+            ->assertActionDoesNotExist(self::staffAction('googleInviteNotReceived'))
+            ->assertActionVisible(self::staffAction('googleInviteAccepted'));
+
+        $this->tenant->forceFill(['google_invited_at' => now()])->save();
+        $this->asStaff()->assertActionVisible(self::staffAction('googleInviteNotReceived'));
+    }
+
+    public function test_the_store_buttons_and_guide_links_name_their_store(): void
+    {
+        $this->completeCriticalSetup($this->tenant);
+        $this->actingAs($this->owner);
+
+        $this->get(Setup::getUrl())->assertOk()
+            ->assertSee('aria-label="I&#039;ve invited YottoCode to Apple Developer"', false)
+            ->assertSee('aria-label="I&#039;ve invited YottoCode to Google Play Console"', false)
+            ->assertSee('<span class="sr-only"> to Apple Developer (opens in a new tab)</span>', false)
+            ->assertSee('<span class="sr-only"> to Google Play Console (opens in a new tab)</span>', false);
+    }
+
     public function test_a_reason_is_required_to_send_an_invite_back(): void
     {
         $this->tenant->forceFill(['google_invited_at' => now()])->save();
