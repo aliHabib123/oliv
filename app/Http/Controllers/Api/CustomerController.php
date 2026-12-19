@@ -154,7 +154,7 @@ class CustomerController extends Controller
         return $this->session($tenant, $access, replaces: $token);
     }
 
-    #[OA\Post(path: '/v1/customer/logout', tags: ['Customer'], summary: 'Sign out (revokes the token)', description: 'An already invalid token still answers 200.', security: [['XAppKey' => []]])]
+    #[OA\Post(path: '/v1/customer/logout', tags: ['Customer'], summary: 'Sign out (revokes the token)', description: 'An already invalid token still answers 200. With X-Device-ID, the shopper\'s cart on that device is dropped: the bag starts empty for the next shopper.', security: [['XAppKey' => []]])]
     #[OA\Parameter(ref: '#/components/parameters/CustomerToken')]
     #[OA\Response(response: 200, description: 'Signed out', content: new OA\JsonContent(ref: '#/components/schemas/CustomerAck'))]
     public function logout(Request $request): JsonResponse
@@ -170,6 +170,11 @@ class CustomerController extends Controller
             }
 
             $this->sessions->revoke($token);
+
+            // Card 8.12: the device's cart carries the shopper's identity; a guest starts a new one.
+            if (filled($device = $request->header('X-Device-ID'))) {
+                Cart::where('tenant_id', $token->tenant_id)->where('customer_id', $token->customer_id)->where('device_id', $device)->delete();
+            }
         }
 
         return $this->ack($request, 'logged_out');

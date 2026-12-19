@@ -1995,7 +1995,7 @@
                     "Customer"
                 ],
                 "summary": "Sign out (revokes the token)",
-                "description": "An already invalid token still answers 200.",
+                "description": "An already invalid token still answers 200. With X-Device-ID, the shopper's cart on that device is dropped: the bag starts empty for the next shopper.",
                 "operationId": "fb7f1de5b419df9f66a20680e6ce69c9",
                 "parameters": [
                     {

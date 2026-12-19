@@ -162,6 +162,48 @@ class StoreSignInApiTest extends CustomerApiTestCase
         $this->assertError($this->customerApi('POST', 'delete', [], $token), 422, 'validation_failed');
     }
 
+    public function test_after_sign_out_a_guest_gets_none_of_the_shoppers_cart(): void
+    {
+        $headers = ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => 'device-1'];
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+        $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers + ['X-Customer-Token' => $token])->assertOk();
+        $signedInCart = array_key_first($this->store->carts);
+        $this->assertNotNull($this->store->cartBuyers[$signedInCart]);
+
+        $this->customerApi('POST', 'logout', token: $token, headers: ['X-Device-ID' => 'device-1'])->assertOk();
+
+        $this->getJson('/api/v1/cart', $headers)->assertOk()->assertJsonPath('data', null);
+        $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers)->assertOk()->assertJsonPath('data.total_quantity', 1);
+        $guestCart = array_key_last($this->store->carts);
+        $this->assertNotSame($signedInCart, $guestCart);
+        $this->assertNull($this->store->cartBuyers[$guestCart]);
+    }
+
+    public function test_a_guest_or_another_shopper_never_carries_on_a_signed_in_shoppers_cart(): void
+    {
+        $headers = ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => 'device-1'];
+        $add = fn (array $extra = []) => $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers + $extra)->assertOk();
+        $token = $this->customerApi('POST', 'store-login', $this->code())->json('token');
+        $add(['X-Customer-Token' => $token]);
+        $first = array_key_last($this->store->carts);
+
+        // The app forgot to call logout: the guest still gets a new cart, not the shopper's.
+        $this->getJson('/api/v1/cart', $headers)->assertOk()->assertJsonPath('data', null);
+        $add();
+        $guest = array_key_last($this->store->carts);
+        $this->assertNotSame($first, $guest);
+        $this->assertNull($this->store->cartBuyers[$guest]);
+
+        // Another shopper signs in on the device after the first one used a cart: a new cart too.
+        $add(['X-Customer-Token' => $token]);
+        $mine = array_key_last($this->store->carts);
+        $this->assertSame($guest, $mine, 'a guest cart is adopted at sign-in');
+        [$otherToken] = $this->signIn(email: 'omar@example.com');
+        $add(['X-Customer-Token' => $otherToken]);
+        $this->assertNotSame($mine, array_key_last($this->store->carts));
+        $this->assertNotSame($this->store->cartBuyers[$mine], $this->store->cartBuyers[array_key_last($this->store->carts)]);
+    }
+
     public function test_the_signed_in_shopper_is_put_on_a_cart_started_as_a_guest(): void
     {
         $headers = ['X-App-Key' => $this->tenant->app_key, 'X-Device-ID' => 'device-1'];

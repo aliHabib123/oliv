@@ -206,12 +206,14 @@ class CustomerDeviceLinkTest extends CustomerApiTestCase
         $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers + ['X-Customer-Token' => $token])->assertOk();
         $this->assertSame($customerId, Cart::sole()->customer_id);
 
-        // A shared device: the next guest (or another shopper) takes the cart over.
-        $this->getJson('/api/v1/cart', $headers)->assertOk();
-        $this->assertNull(Cart::sole()->customer_id);
+        // A shared device (card 8.12): the next guest or shopper never carries on this shopper's cart.
+        $first = Cart::sole()->shopify_cart_id;
+        $this->getJson('/api/v1/cart', $headers)->assertOk()->assertJsonPath('data', null);
+        $this->assertSame(0, Cart::count());
 
         [$otherToken, $otherId] = $this->signIn(email: 'omar@example.com');
         $this->postJson('/api/v1/cart/add', ['product_id' => 'fake-product-1', 'variant_id' => 'fake-product-1-v1'], $headers + ['X-Customer-Token' => $otherToken])->assertOk();
         $this->assertSame($otherId, Cart::sole()->customer_id);
+        $this->assertNotSame($first, Cart::sole()->shopify_cart_id);
     }
 }

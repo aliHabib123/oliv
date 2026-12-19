@@ -37,7 +37,7 @@ class CartService
         $provider = $this->provider($tenant, $customerInfo);
         $token = $customerInfo['shopify_token'] ?? null;
         $lines = [new CartLineInput($variantId, $quantity)];
-        $cart = $this->findCart($tenant, $customerInfo);
+        $cart = $this->deviceCart($tenant, $customerInfo);
 
         try {
             $this->identifyBuyer($provider, $cart, $customerInfo);
@@ -81,7 +81,7 @@ class CartService
 
     public function getCart(Tenant $tenant, array $customerInfo): ?StoreCart
     {
-        $cart = $this->findCart($tenant, $customerInfo);
+        $cart = $this->deviceCart($tenant, $customerInfo);
 
         if (! $cart) {
             return null;
@@ -112,7 +112,7 @@ class CartService
      */
     public function clearCart(Tenant $tenant, array $customerInfo): ?StoreCart
     {
-        $cart = $this->findCart($tenant, $customerInfo);
+        $cart = $this->deviceCart($tenant, $customerInfo);
 
         if (! $cart) {
             return null;
@@ -191,7 +191,7 @@ class CartService
      */
     private function requireCart(Tenant $tenant, array $customerInfo): array
     {
-        $cart = $this->findCart($tenant, $customerInfo);
+        $cart = $this->deviceCart($tenant, $customerInfo);
 
         if (! $cart) {
             throw new \Exception('Cart not found');
@@ -209,8 +209,26 @@ class CartService
     }
 
     /**
-     * Card 8.12: a cart started before the shopper signed in (or by someone else on this device)
-     * gets the signed-in shopper put on it once, so the store's checkout opens signed in.
+     * Card 8.12: the device's cart, if this shopper may use it. A cart a signed-in shopper used is
+     * never carried on by a guest or another shopper (the store cart holds that shopper's identity
+     * for checkout): its link is dropped and the next add starts a new store cart.
+     */
+    private function deviceCart(Tenant $tenant, array $customerInfo): ?Cart
+    {
+        $cart = $this->findCart($tenant, $customerInfo);
+
+        if ($cart && $cart->customer_id !== null && $cart->customer_id !== ($customerInfo['customer_id'] ?? null)) {
+            $cart->delete();
+
+            return null;
+        }
+
+        return $cart;
+    }
+
+    /**
+     * Card 8.12: a guest's cart gets the shopper who signs in put on it, so the store's checkout opens
+     * signed in; again after their store session was refreshed (the cart holds the old token).
      *
      * @throws NotFoundException when the store cart is gone
      */
@@ -218,7 +236,7 @@ class CartService
     {
         $customerId = $customerInfo['customer_id'] ?? null;
 
-        if ($cart && $customerId !== null && $cart->customer_id !== $customerId) {
+        if ($cart && $customerId !== null && ($cart->customer_id === null || ! empty($customerInfo['token_refreshed']))) {
             $provider->identifyCartBuyer($cart->shopify_cart_id, $customerInfo['shopify_token'] ?? null);
         }
     }
