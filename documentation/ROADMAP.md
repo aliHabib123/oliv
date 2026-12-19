@@ -646,10 +646,10 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] Tests: switch shows one language's inputs and saves all languages unchanged, missing counts, copy from default, per-language picture saved and served with the default as fallback
 
 **9.5 Payment providers per country `[Portal]` `[API]`** — Ali, 19 Dec ("each merchant is responsible for his setup"); needs 9.1, after 9.3
-- [ ] Each payment provider gets "Show in": All countries (default) / Only these countries / All except, picked from the client's offered countries (9.1); stored per gateway
-- [ ] `/v1/payment-settings` (and wallets, which follow their provider) only list providers allowed in the shopper's country; checkout session, wallet-pay and Tamara initialize refuse a provider not allowed there (422, clear code in the existing error contracts)
-- [ ] The PSP currency lists (9.1) become advice only: no automatic hiding by currency; the portal warns when a provider is shown in a country whose currency it usually doesn't support ("Tabby usually doesn't support EUR — check your Tabby account"); PayPal is no longer hidden for AED/SAR
-- [ ] Tests: show-in modes, serving per country, refusals, warning shown not blocking; existing 9.1 currency tests updated to the new rule
+- [x] Each payment provider gets "Show in": All countries (default) / Only these countries / All except, picked from the client's offered countries (9.1); stored per gateway
+- [x] `/v1/payment-settings` (and wallets, which follow their provider) only list providers allowed in the shopper's country; checkout session, wallet-pay and Tamara initialize refuse a provider not allowed there (422, clear code in the existing error contracts)
+- [x] The PSP currency lists (9.1) become advice only: no automatic hiding by currency; the portal warns when a provider is shown in a country whose currency it usually doesn't support ("Tabby usually doesn't support EUR — check your Tabby account"); PayPal is no longer hidden for AED/SAR
+- [x] Tests: show-in modes, serving per country, refusals, warning shown not blocking; existing 9.1 currency tests updated to the new rule
 
 ### Phase M9 · App follows `[Mobile]`
 

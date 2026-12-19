@@ -126,7 +126,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M9.3 | Mobile | in-progress | main | yottocode-app | Needs 9.3. |
 | 9.4 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 250e5da, fcdb4de, a1a5a76). QA PASS + follow-up. Editing-language switch on every editor, missing counts + dots, copy from default, pictures per language (contracts additive), push title/message per language. Deploy: migrate (2027_01_11). 🔑 Confirm push written per language. Details: card-notes/9.4.md |
 | M9.4 | Mobile | merged | main | yottocode-app | On main (19 Dec; ff969db, 3611710, faa9569, 5f7d8b6). QA PASS (1845 + 198 goldens). Pictures per language with fallback, live switch, ratio always from the default image. 🔑 Device check with an Arabic picture set. |
-| 9.5 | Portal | in-progress | main | oliv + yottocode-app | After 9.3. Ali, 19 Dec: per-provider Show in (all / only / except countries); currency lists become warnings only. |
+| 9.5 | Portal | merged | main | oliv + yottocode-app | On main (19 Dec; 7c1d3ae, 725fbbb, 84e9d99, bdb2f0b). QA FAIL (Tap/APS start points) → fixed (3178 pass). Show in all/only/except per provider; payment-settings filtered by country; 422 provider_not_available_in_country on session, wallet-pay, Tamara, Tabby, Tap, APS; currency lists only warn; providers shown nowhere flagged. Deploy: migrate (2027_01_13). Details: card-notes/9.5.md |
 | M9.5 | Mobile | in-progress | main | yottocode-app | Needs 9.5. |
 
 ## Mobile baseline (24 Nov 2026, Flutter 3.50.1, branch `ms-branch-new`)
@@ -447,3 +447,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 20:40 · M9.1 · countries from the store in the app; QA PASS + follow-up (Tabby address, no invented city, cart country, decimals) → merged · 0154732, a22cf0a
 2026-12-19 20:40 · M9.2 · French, Spanish, Italian in the app; QA PASS → merged · 961e290, 1560744
 2026-12-19 20:50 · M9.4 · pictures per language in the app; QA PASS + ratio fix → merged · faa9569, 5f7d8b6
+2026-12-19 21:00 · 9.5 · payment providers per country (merchant-chosen), currency lists as warnings; QA FAIL (Tap/APS) → fixed → merged · 7c1d3ae, 84e9d99, bdb2f0b
