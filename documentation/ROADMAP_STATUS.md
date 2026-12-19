@@ -108,8 +108,8 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | M8.2 | Mobile | todo | main | yottocode-app | Needs 8.11. |
 | 8.12 | API | todo | main | oliv + yottocode-app | Ali, 19 Dec: store's own social sign-in when it has it (Customer Account API), else ours (Google + Apple verified by the API). Feasibility note first. |
 | M8.3 | Mobile | todo | main | yottocode-app | Needs 8.12. |
-| 8.13 | API | todo | main | oliv + yottocode-app | Shopify checkout option (Checkout Kit). Feasibility first; signed-in checkout depends on 8.12's token findings. |
-| M8.4 | Mobile | todo | main | yottocode-app | Needs 8.13. |
+| 8.13 | API | blocked 🔑 | main | oliv + yottocode-app | On hold (Ali, 19 Dec: not now). In-app checkout with our payment providers stays as today. Feasibility notes kept in the card. |
+| M8.4 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.13 (Ali, 19 Dec). |
 | 8.14 | API | blocked 🔑 | main | oliv | On hold (Ali, 19 Dec: not now). The app's own wishlist keeps working; Swym sync and guest wishlist wait. 8.15's back-in-stock / price-drop pushes use the existing wishlist. |
 | 8.15 | Portal | todo | main | oliv + yottocode-app | Automated pushes via FCM, included in every plan (Ali, 19 Dec). |
 | M8.5 | Mobile | todo | main | yottocode-app | Needs 8.15. |
@@ -413,3 +413,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 11:00 · 8.6 · live Branding phone on wizard + Branding page, five views drawn from the app (Fashion + Grocery), colour links; QA FAIL (logo tint, Grocery screens; then basket header, stepper, description) → fixed → PASS → merged · da8cd9c, 4313a03, 459654f, 677d6fc
 2026-12-19 12:00 · 8.7 · home_layout contract (both repos), Top-level categories naming + examples, one-Home-or-tabs choice with live phone; QA PASS + follow-up (hint, Arabic tiles, setup rule, default as null) → merged · 418d1a0, cf597c2, 1b029ef; app 1a712bd, a33a3b8
 2026-12-19 12:40 · 8.14, M8.7 · put on hold by Ali (wishlist sync + guest wishlist); existing wishlist unchanged
+2026-12-19 12:50 · 8.13, M8.4 · put on hold by Ali (Shopify checkout in the app); in-app checkout unchanged
