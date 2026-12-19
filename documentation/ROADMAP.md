@@ -516,9 +516,9 @@ App side (Ali, 19 Dec: "make sure the changes are applied in the mobile app as w
 - [x] A toggle under the phone switches between Home, Product and Cart screens and the app icon on a home screen, so every branding choice can be seen where it shows
 
 **8.7 Top-level categories and Home layout `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5
-- [ ] The step and page are called **Top-level categories**, with a short description under the title ("The first groups shoppers see and browse from, like Men, Women and Kids, or Fruit & veg, Dairy and Bakery") and industry-specific examples; the client ticks and orders their Shopify collections (as 6.16) and the phone shows them as they will appear
-- [ ] Then one question with two picture cards: **One Home screen for everyone** or **A Home screen for each top-level category** (shoppers switch with tabs at the top, common in fashion). Default from the industry (Fashion: one per category; Grocery: one for everyone); saved on the client and served in `/v1/home` (contract updated)
-- [ ] Tests: choice saved and served, default per industry, phone preview data
+- [x] The step and page are called **Top-level categories**, with a short description under the title ("The first groups shoppers see and browse from, like Men, Women and Kids, or Fruit & veg, Dairy and Bakery") and industry-specific examples; the client ticks and orders their Shopify collections (as 6.16) and the phone shows them as they will appear
+- [x] Then one question with two picture cards: **One Home screen for everyone** or **A Home screen for each top-level category** (shoppers switch with tabs at the top, common in fashion). Default from the industry (Fashion: one per category; Grocery: one for everyone); saved on the client and served in `/v1/home` (contract updated)
+- [x] Tests: choice saved and served, default per industry, phone preview data
 
 **8.8 Home screen editor: one Home or tabs, and an easier builder `[Portal]` `[API]`** — Ali, 19 Dec; needs 8.5, 8.7; app side M8.1
 - [ ] The editor follows the 8.7 choice: one Home shows no tab bar; per-category shows one tab per top-level category (named after the category, not Shopify collection handles like "Automated Collection" or "Hydrogen"), each with a status badge
@@ -576,6 +576,7 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 
 **M8.1 One Home or tabs** — needs 8.8
 - [ ] The app reads the Home layout from `/v1/home` (contract synced): one Home shows no top tab bar; per-category shows the tabs in the client's order; goldens for both
+- [ ] A missing or unknown `home_layout` value falls back to one Home (log a warning) instead of a FormatException that blanks Home (from 8.7 QA); contract test updated. Decide and draw the Grocery + tabs design (tabs under Grocery's search bar) and match the portal preview
 
 **M8.2 Analytics events** — needs 8.11
 - [ ] Firebase Analytics added; the GA4 e-commerce events from 8.11 logged with the right parameters; off when the client turns analytics off; debug view check documented
