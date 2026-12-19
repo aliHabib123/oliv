@@ -3,8 +3,8 @@
 namespace App\Enums;
 
 /**
- * Where a client's app is on its way to the stores (card 5.3). Staff set it on the Client form;
- * the client sees it on their Overview and their owner gets an email on every change
+ * Where a client's app is on its way to the stores (card 5.3). The client moves it from Setting up to
+ * Submitted ("Submit my app", card 10.3); staff set the rest on the Client form. The client sees it on their Overview and their owner gets an email on every change
  * (App\Services\AppStatusChanger, the one place that changes it).
  *
  * Words shown to the client (portal and email) live in lang/{en,ar}/app_status.php.
@@ -12,7 +12,8 @@ namespace App\Enums;
 enum AppStatus: string
 {
     case SettingUp = 'setting_up';
-    case ReadyToPublish = 'ready_to_publish';
+    /** Card 10.3: the client finished Setup and pressed "Submit my app" (App\Services\AppSubmitter). */
+    case Submitted = 'submitted';
     case Building = 'building';
     case InReview = 'in_review';
     case NeedsAction = 'needs_action';
@@ -21,7 +22,7 @@ enum AppStatus: string
     public const DEFAULT = self::SettingUp;
 
     /** The usual order an app moves through; "Needs your action" can happen at any point. */
-    public const STEPS = [self::SettingUp, self::ReadyToPublish, self::Building, self::InReview, self::Live];
+    public const STEPS = [self::SettingUp, self::Submitted, self::Building, self::InReview, self::Live];
 
     public function label(?string $locale = null): string
     {
@@ -39,10 +40,19 @@ enum AppStatus: string
     {
         return match ($this) {
             self::SettingUp => 'gray',
-            self::ReadyToPublish, self::Building, self::InReview => 'info',
+            self::Submitted, self::Building, self::InReview => 'info',
             self::NeedsAction => 'warning',
             self::Live => 'success',
         };
+    }
+
+    /**
+     * Card 10.3: the app has been submitted (or is further along), so changes to what goes into the
+     * build (app name, icon, splash, Firebase, sign-in) only reach shoppers with the next app version.
+     */
+    public function hasBuild(): bool
+    {
+        return $this !== self::SettingUp;
     }
 
     public function needsReason(): bool

@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\AppStatus;
 use App\Enums\StoreAccount;
+use App\Filament\Concerns\SubmitsApp;
 use App\Filament\Guides\Guide;
 use App\Filament\Guides\GuideLink;
 use App\Filament\Navigation\NavigationGroups;
@@ -35,6 +36,8 @@ use Illuminate\Support\HtmlString;
  */
 class Setup extends Page
 {
+    use SubmitsApp;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
 
     protected static ?string $navigationLabel = 'Setup';

@@ -36,7 +36,7 @@ final class SetupLock
 
     /**
      * Whether the signed-in user is held on Setup: a client user (not staff) whose app is still
-     * Setting up and whose critical steps aren't all done. Once the app reaches Ready to publish
+     * Setting up and whose critical steps aren't all done. Once the app is submitted
      * (or later) the portal never locks again; a step that breaks shows as needing attention on
      * Setup and on the Overview (ClientSetupAttention). Decided once per request.
      */

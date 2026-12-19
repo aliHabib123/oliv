@@ -36,7 +36,11 @@ class AppAssetsSettings
             ->key('app-assets')
             ->description('Used when the client\'s app is built. The client can also upload these on their Branding page.')
             ->visible(fn (string $operation): bool => TenantResource::isStaff() && $operation === 'edit')
-            ->schema(self::fields($folder))
+            ->schema([
+                // Card 10.3: the icon and splash go into the app build.
+                NewBuildNotice::make(fn (?Tenant $record): ?Tenant => $record, 'app-assets-new-build-notice', staff: true),
+                ...self::fields($folder),
+            ])
             ->columns(2)
             ->columnSpanFull();
     }

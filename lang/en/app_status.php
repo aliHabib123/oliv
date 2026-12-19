@@ -6,9 +6,9 @@ return [
         'label' => 'Setting up',
         'description' => 'We are getting your app ready: connecting your store and setting up your content and branding.',
     ],
-    'ready_to_publish' => [
-        'label' => 'Ready to publish',
-        'description' => 'Your app is set up. We will start building it for the App Store and Google Play.',
+    'submitted' => [
+        'label' => 'Submitted to YottoCode',
+        'description' => 'You sent us your app. We check your setup and start building it for the App Store and Google Play.',
     ],
     'building' => [
         'label' => 'Building',

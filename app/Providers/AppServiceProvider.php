@@ -12,7 +12,7 @@ use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Countries\ClientCountriesMemo;
 use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
-use App\Services\PublishChecklist;
+use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatusMemo;
 use BladeUI\Icons\Factory as IconFactory;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
@@ -92,8 +92,8 @@ class AppServiceProvider extends ServiceProvider
             ? Password::min(8)->letters()->numbers()->uncompromised()
             : Password::min(8));
 
-        // Card 5.4: Setting up → Ready to publish once the client's checklist is done.
-        PublishChecklist::watch();
+        // Card 8.2: a save that can change a Setup step forgets the client's step statuses.
+        SetupChecklist::watch();
 
         RateLimiter::for('commerce-scoped-search', fn (Request $request) => $request->filled('collection_id') || $request->filled('collection_slug')
             ? Limit::perMinute(config('commerce.rate_limits.scoped_search'))->by(self::clientKey($request).'|'.$request->ip())

@@ -33,8 +33,11 @@ class ClientStoreResetTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** Tables with a tenant_id that a reset keeps: the team's logins and the plan. */
-    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases'];
+    /**
+     * Tables with a tenant_id that a reset keeps: the team's logins, the plan, and (card 10.3) the
+     * history of app submissions, whose open one the reset closes.
+     */
+    private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases', 'app_submissions'];
 
     private FakeCommerceProvider $store;
 
@@ -92,7 +95,7 @@ class ClientStoreResetTest extends TestCase
             'firebase_ios_config' => '<plist/>',
             'app_icon' => Tenant::APP_ASSETS_DIRECTORY."/{$tenant->id}/icon.png",
         ])->save();
-        app(AppStatusChanger::class)->change($tenant, AppStatus::ReadyToPublish);
+        app(AppStatusChanger::class)->change($tenant, AppStatus::Submitted);
 
         $this->seedEveryTable($tenant);
 

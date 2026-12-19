@@ -4,12 +4,16 @@ namespace App\Services;
 
 use App\Enums\StoreAccount;
 use App\Filament\Resources\TenantResource;
+use App\Models\AppSubmission;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Notifications\AppSubmittedToStaff;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 
 /**
  * Problems staff must act on: logged as critical and sent to every staff user (super_admin)
@@ -42,23 +46,32 @@ class StaffAlerts
     }
 
     /**
-     * Card 5.4: the client finished the Ready to publish checklist, so their app can be built. Sent
-     * once per move to Ready to publish (PublishChecklist decides that under a lock), not per window.
+     * Card 10.3: the client pressed "Submit my app". Every staff user gets the bell notification
+     * and an email (queued). Sent once per submission (AppSubmitter refuses a second open one).
      */
-    public function clientReadyToPublish(Tenant $tenant): void
+    public function clientSubmittedApp(Tenant $tenant, AppSubmission $submission): void
     {
-        Log::info('Client ready to publish', ['tenant_id' => $tenant->id]);
+        Log::info('Client submitted their app', ['tenant_id' => $tenant->id, 'submission_id' => $submission->id]);
 
-        $this->notifyStaff("ready-to-publish:{$tenant->id}", Notification::make()
-            ->title('App ready to publish')
-            ->body(sprintf('Client "%s" finished the Ready to publish checklist. Build their app, then set its status to Building on the client.', $tenant->name))
+        $url = TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin');
+        $by = $submission->submitter?->email;
+
+        $this->notifyStaff("app-submitted:{$submission->id}", Notification::make()
+            ->title('App submitted')
+            ->body(sprintf('Client "%s" submitted their app%s. Review their setup and start the build, then move its status on the client.', $tenant->name, $by ? " ({$by})" : ''))
             ->success()
             ->actions([
                 Action::make('openClient')
                     ->label('Open client')
-                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->url($url)
                     ->markAsRead(),
             ]));
+
+        try {
+            NotificationFacade::send($this->staff(), new AppSubmittedToStaff($tenant->name, $by, $submission->platforms, $url));
+        } catch (\Throwable $e) {
+            Log::error('Staff alert: could not email staff about a submitted app', ['tenant_id' => $tenant->id, 'error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -139,13 +152,17 @@ class StaffAlerts
             ]));
     }
 
+    /** @return Collection<int, User> every staff user (super_admin) */
+    private function staff(): Collection
+    {
+        return User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get();
+    }
+
     /** Every staff user (super_admin) gets it in the admin panel's notifications. */
     private function notifyStaff(string $key, Notification $notification): void
     {
         try {
-            $staff = User::whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->get();
-
-            $notification->sendToDatabase($staff);
+            $notification->sendToDatabase($this->staff());
         } catch (\Throwable $e) {
             Log::error('Staff alert: could not notify staff in the admin panel', ['key' => $key, 'error' => $e->getMessage()]);
         }

@@ -340,10 +340,12 @@ class StoreInvitesTest extends TestCase
         $this->chooseSignIn($this->tenant);
         $this->publishHome($this->tenant);
         $this->tenant->forceFill(['apple_invited_at' => now(), 'apple_invite_accepted_at' => now(), 'google_invited_at' => now()])->save();
-        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+        $this->assertFalse(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
 
         $this->asStaff()->callAction(self::staffAction('googleInviteAccepted'));
 
-        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
+        // Card 10.3: the client can submit now; nothing moves until they do.
+        $this->assertTrue(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
+        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
     }
 }

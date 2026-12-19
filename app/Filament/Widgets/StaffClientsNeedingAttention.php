@@ -30,12 +30,12 @@ class StaffClientsNeedingAttention extends Widget
         return TenantResource::getUrl('edit', ['record' => $id]);
     }
 
-    /** Problems in red, to-dos in amber; a client ready to publish (card 5.4) is news, in blue. */
+    /** Problems in red, to-dos in amber; a submitted app (card 10.3) is news, in blue. */
     public static function reasonColor(string $key): string
     {
         return match ($key) {
             'orders', 'checkout', 'past_due', 'shopify' => 'danger',
-            'ready' => 'info',
+            'submitted' => 'info',
             default => 'warning',
         };
     }

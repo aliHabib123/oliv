@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Settings;
 use App\Filament\Forms\Components\MissingUpload;
 use App\Filament\Schemas\AppAssetsSettings;
 use App\Filament\Schemas\Components\EditorLayout;
+use App\Filament\Schemas\NewBuildNotice;
 use App\Filament\Schemas\ThemePicker;
 use App\Models\Tenant;
 use App\Services\Branding\BrandingPreview;
@@ -97,6 +98,9 @@ class Branding extends AppConfigurationPage
         return $schema
             ->statePath('data')
             ->components([
+                // Card 10.3: the app name, icon and splash go into the app build.
+                NewBuildNotice::make(fn (): Tenant => $this->tenant()),
+
                 Section::make('Branding')
                     ->description('The name, logo and colors shoppers see.')
                     ->columns(2)

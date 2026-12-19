@@ -28,4 +28,4 @@
     <li><strong>Discard draft</strong> throws away changes you haven’t published.</li>
 </ol>
 <x-guide.screenshot label="The Save draft, Publish and Discard draft buttons" />
-<p class="yc-guide-note">Your Home screen must be published before your app is ready to publish.</p>
+<p class="yc-guide-note">Your Home screen must be published before you can submit your app.</p>

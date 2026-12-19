@@ -6,7 +6,7 @@
                 <p class="yc-setup-progress-count">{{ $done }} of {{ $total }} steps done</p>
                 <p class="yc-setup-progress-note">
                     @if ($done === $total)
-                        Everything is in place. We build your app next and tell you when it's in the stores.
+                        Everything is in place.
                     @elseif ($criticalLeft > 0)
                         {{ $criticalLeft }} {{ \Illuminate\Support\Str::plural('step', $criticalLeft) }} left before you can edit the rest of your app.
                     @else
@@ -16,6 +16,8 @@
             </div>
             <progress class="yc-setup-progress-bar" value="{{ $done }}" max="{{ $total }}" aria-label="Setup progress">{{ $done }} of {{ $total }} steps done</progress>
         </div>
+
+        @include('filament.partials.submit-app')
 
         @if ($notices !== [])
             <div class="yc-setup-attention" role="alert">

@@ -231,7 +231,7 @@ class SetupLockTest extends TestCase
     public function test_once_past_setting_up_the_portal_never_locks_and_a_broken_step_needs_attention(): void
     {
         $this->completeCriticalSetup($this->tenant);
-        $this->tenant->forceFill(['app_status' => AppStatus::ReadyToPublish->value])->save();
+        $this->tenant->forceFill(['app_status' => AppStatus::Submitted->value])->save();
         // Later the store is disconnected and the icon file goes missing.
         $this->tenant->update(['shopify_admin_token' => null]);
         Storage::disk('public')->delete($this->tenant->app_icon);

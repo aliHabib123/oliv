@@ -19,7 +19,7 @@ use Filament\Schemas\Components\View;
  * App status on the Client form (card 5.3), staff only, next to Firebase and the app icon: where
  * the client's app is on its way to the stores. EditTenant saves it through AppStatusChanger, which
  * emails the client's owner on a change. Above it, the client's Setup list (card 8.2, read-only):
- * when every step is done, Setting up moves to Ready to publish on its own (card 5.4).
+ * when every step is done the client presses "Submit my app", which moves Setting up to Submitted (card 10.3).
  */
 class AppStatusSettings
 {
@@ -27,11 +27,11 @@ class AppStatusSettings
     {
         return Section::make('App status')
             ->key('app-status')
-            ->description('The client sees this on their Overview. Their owner gets an email in the client\'s language whenever it changes. Setting up moves to Ready to publish by itself once every step of the client\'s Setup list is done, and staff are notified. Only YottoCode staff can change it.')
+            ->description('The client sees this on their Overview. Their owner gets an email in the client\'s language whenever it changes. The client moves Setting up to Submitted with "Submit my app" once every step of their Setup list is done, and staff are notified. Only YottoCode staff can change it.')
             ->visible(fn (string $operation): bool => TenantResource::isStaff() && $operation === 'edit')
             ->schema([
                 // Card 8.2: the client's Setup list as they see it, without their buttons; all done
-                // moves Setting up to Ready to publish.
+                // lets the client submit their app (card 10.3).
                 View::make('filament.partials.setup-checklist')
                     ->key('setup-checklist')
                     ->viewData(fn (Tenant $record): array => ['interactive' => false, 'steps' => array_map(

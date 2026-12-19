@@ -12,15 +12,10 @@ use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Notifications\AppStatusChanged;
 use App\Services\AppStatusChanger;
-use App\Services\Overview\StaffOverview;
-use App\Services\PublishChecklist;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
-use Filament\Notifications\DatabaseNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -32,10 +27,10 @@ use Tests\TestCase;
 
 /**
  * Card 5.4, merged into the Setup list by card 8.2: the done rules that came from the "Ready to
- * publish" checklist (SetupChecklist), and the automatic Setting up → Ready to publish move once
- * every Setup step is done, which tells staff once.
+ * publish" checklist (SetupChecklist). Card 10.3: finishing Setup moves nothing on its own; the
+ * client submits their app (SubmitAppTest).
  */
-class PublishChecklistTest extends TestCase
+class SetupDoneRulesTest extends TestCase
 {
     use CompletesSetup;
     use MakesPortalUsers;
@@ -301,18 +296,18 @@ class PublishChecklistTest extends TestCase
         $this->assertTrue($this->states()['branding']);
     }
 
-    public function test_a_client_with_an_invalid_splash_is_not_moved_to_ready_to_publish(): void
+    public function test_a_client_with_an_invalid_splash_is_not_ready_to_publish(): void
     {
         $this->allButAppAssets($this->tenant);
         Storage::disk('public')->put($icon = $this->tenant->appAssetsFolder().'/icon.png', AppAssetsSettingsTest::png(1024, 1024));
         Storage::disk('public')->put($splash = $this->tenant->appAssetsFolder().'/small-splash.png', AppAssetsSettingsTest::png(400, 400));
         $this->tenant->forceFill(['app_icon' => $icon, 'app_splash' => $splash])->save();
 
-        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+        $this->assertFalse(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
 
-        // A new upload always gets a new file name, so the save re-runs the check.
+        // A new upload always gets a new file name, so the save forgets the earlier answer.
         $this->appAssets($this->tenant->fresh());
-        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
+        $this->assertTrue(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
     }
 
     public function test_staff_overview_has_no_client_checklist(): void
@@ -343,42 +338,7 @@ class PublishChecklistTest extends TestCase
             ->assertSee('data-step="branding" data-state="locked"', false);
     }
 
-    public function test_the_last_step_moves_setting_up_to_ready_to_publish_and_tells_staff_once(): void
-    {
-        Notification::fake();
-        $this->allButAppAssets($this->tenant);
-        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
-
-        $this->appAssets($this->tenant);
-
-        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
-        Notification::assertSentToTimes($this->owner, AppStatusChanged::class, 1);
-        Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
-        Notification::assertSentTo($this->staff, DatabaseNotification::class, fn (DatabaseNotification $notification): bool => $notification->data['title'] === 'App ready to publish'
-            && str_contains($notification->data['body'], 'Acme'));
-        Notification::assertNotSentTo($this->owner, DatabaseNotification::class);
-
-        // Later saves don't send anything again.
-        $this->settings($this->tenant, ['basic' => ['app_name' => 'Acme Store']]);
-        $this->gatewayThatPassed($this->tenant);
-        $this->appAssets($this->tenant->fresh());
-        $this->assertFalse(app(PublishChecklist::class)->promoteIfReady($this->tenant->id));
-
-        Notification::assertSentToTimes($this->owner, AppStatusChanged::class, 1);
-        Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
-    }
-
-    public function test_a_real_staff_notification_lands_in_the_panel(): void
-    {
-        $this->allButAppAssets($this->tenant);
-        $this->appAssets($this->tenant);
-
-        $this->assertSame(1, $this->staff->notifications()->count());
-        $this->assertSame(0, $this->owner->notifications()->count());
-        $this->assertStringContainsString('App ready to publish', $this->staff->notifications()->first()->data['title']);
-    }
-
-    public function test_any_step_can_be_the_last_one(): void
+    public function test_any_step_can_be_the_last_one_and_nothing_moves_on_its_own(): void
     {
         Notification::fake();
         $this->appAssets($this->tenant);
@@ -392,13 +352,15 @@ class PublishChecklistTest extends TestCase
         $this->chooseAnalytics($this->tenant);
         $this->chooseSignIn($this->tenant);
         $this->publishHome($this->tenant);
-        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+        $this->assertFalse(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
 
         // Firebase, saved by staff on the Client form, is the last step here (it also finishes analytics, which waits for it).
         $this->connectFirebase($this->tenant);
+        $this->assertTrue(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
 
-        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
-        Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
+        // Card 10.3: the client submits; finishing Setup changes no status and tells nobody.
+        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+        Notification::assertNothingSent();
     }
 
     public function test_saving_store_details_in_the_portal_can_finish_setup(): void
@@ -424,87 +386,12 @@ class PublishChecklistTest extends TestCase
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
-        Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
-    }
-
-    public function test_a_failing_check_does_not_break_the_save_and_the_next_save_retries(): void
-    {
-        Notification::fake();
-        $this->allButAppAssets($this->tenant);
-        $real = app(PublishChecklist::class);
-        $this->app->instance(PublishChecklist::class, new class($real) extends PublishChecklist
-        {
-            public function __construct(private PublishChecklist $real) {}
-
-            public function promoteIfReady(int $tenantId): bool
-            {
-                throw new \RuntimeException('Mail server down');
-            }
-        });
-        Exceptions::fake();
-
-        $this->appAssets($this->tenant);
-
-        Exceptions::assertReported(fn (\RuntimeException $e): bool => $e->getMessage() === 'Mail server down');
-        $this->assertNotNull($this->tenant->fresh()->app_icon, 'the save itself went through');
+        // The save forgot the earlier answer: the same request now reads every step done.
+        $this->assertTrue(app(SetupChecklist::class)->readyToPublish($this->tenant->fresh()));
         $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
-
-        // The next watched save runs the check again.
-        $this->app->instance(PublishChecklist::class, $real);
-        $this->settings($this->tenant, ['basic' => ['app_name' => 'Acme Store']]);
-        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
-        Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
     }
 
-    public function test_only_setting_up_moves_and_never_backwards(): void
-    {
-        Notification::fake();
-
-        foreach ([AppStatus::Building, AppStatus::NeedsAction, AppStatus::Live] as $status) {
-            $tenant = Tenant::create(['name' => 'Client '.$status->value, 'status' => 'active']);
-            app(AppStatusChanger::class)->change($tenant, $status, 'Send us your invite.');
-
-            $this->allButAppAssets($tenant);
-            $this->appAssets($tenant);
-
-            $this->assertSame($status, $tenant->fresh()->appStatus());
-        }
-
-        Notification::assertNotSentTo($this->staff, DatabaseNotification::class);
-    }
-
-    public function test_staff_saving_the_client_form_does_not_undo_the_move(): void
-    {
-        Notification::fake();
-        $this->allButAppAssets($this->tenant);
-        $this->actingAs($this->staff);
-        $form = Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
-            ->assertSet('data.app_status', 'setting_up');
-
-        // The checklist completes while the form is open; saving it leaves the status picker as it opened.
-        $this->appAssets($this->tenant);
-        $form->call('save')->assertHasNoFormErrors();
-
-        $this->assertSame(AppStatus::ReadyToPublish, $this->tenant->fresh()->appStatus());
-        Notification::assertSentToTimes($this->owner, AppStatusChanged::class, 1);
-
-        // A status staff do pick still applies.
-        $form->set('data.app_status', 'building')->call('save')->assertHasNoFormErrors();
-        $this->assertSame(AppStatus::Building, $this->tenant->fresh()->appStatus());
-    }
-
-    public function test_staff_see_a_ready_client_in_clients_needing_attention(): void
-    {
-        $this->allButAppAssets($this->tenant);
-        $this->appAssets($this->tenant);
-
-        $reasons = collect(app(StaffOverview::class)->needingAttention())->firstWhere('id', $this->tenant->id)['reasons'] ?? [];
-
-        $this->assertContains('ready', array_column($reasons, 'key'));
-    }
-
-    public function test_each_client_has_its_own_setup_and_move(): void
+    public function test_each_client_has_its_own_setup(): void
     {
         Notification::fake();
         $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
@@ -513,11 +400,8 @@ class PublishChecklistTest extends TestCase
         $this->allButAppAssets($other);
         $this->appAssets($other);
 
-        $this->assertSame(AppStatus::ReadyToPublish, $other->fresh()->appStatus());
-        $this->assertSame(AppStatus::SettingUp, $this->tenant->fresh()->appStatus());
+        $this->assertTrue(app(SetupChecklist::class)->readyToPublish($other->fresh()));
         $this->assertSame(array_fill_keys(SetupChecklist::STEPS, false), $this->states());
-        Notification::assertNotSentTo($this->owner, AppStatusChanged::class);
-        Notification::assertSentToTimes($otherOwner, AppStatusChanged::class, 1);
 
         // Each client's Overview shows its own progress only.
         $this->actingAs($this->owner);

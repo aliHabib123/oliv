@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * An app icon or splash image (cards 5.1, 6.1), checked from the file's bytes, on upload (Client
- * form, Branding) and again by the "Ready to publish" checklist on the stored file.
+ * form, Branding) and again by the Setup list (SetupChecklist) on the stored file.
  *
  *  - icon: what the App Store and Play Store take, a square PNG of at least 1024 px with no
  *    transparency;

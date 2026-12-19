@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AppStatus;
+use App\Models\AppSubmission;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\AppStatusChanged;
@@ -15,8 +16,8 @@ use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 
 /**
- * The one place a client's app status changes (card 5.3): staff on the Client form now, and the
- * automatic Setting up → Ready to publish step later (card 5.4). On a real change it saves the
+ * The one place a client's app status changes (card 5.3): staff on the Client form, and the client's
+ * "Submit my app" (Setting up → Submitted, card 10.3, AppSubmitter). On a real change it saves the
  * status and queues an email to the client's owners in the client's default language.
  */
 class AppStatusChanger
@@ -44,7 +45,12 @@ class AppStatusChanger
             'app_status_changed_at' => now(),
         ])->save();
 
-        // The staff attention list shows Ready to publish and Needs your action clients (cards 5.4, 6.2).
+        // Card 10.3: back to Setting up (the client submits again when ready) or live: the submission is over.
+        if (in_array($status, [AppStatus::SettingUp, AppStatus::Live], true)) {
+            AppSubmission::closeFor($tenant->id);
+        }
+
+        // The staff attention list shows Submitted and Needs your action clients (cards 6.2, 10.3).
         DB::afterCommit(fn () => Cache::forget(StaffOverview::ATTENTION_KEY));
 
         $this->notifyOwners($tenant, $status, $reason);
@@ -58,6 +64,9 @@ class AppStatusChanger
      */
     public function restart(Tenant $tenant): void
     {
+        // Card 10.3: the client submits again once they have set up their app again.
+        AppSubmission::closeFor($tenant->id);
+
         if ($tenant->appStatus() === AppStatus::DEFAULT && $tenant->app_status_reason === null) {
             return;
         }

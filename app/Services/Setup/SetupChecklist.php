@@ -6,6 +6,7 @@ use App\Enums\AppStatus;
 use App\Enums\HomeLayoutMode;
 use App\Enums\StoreAccount;
 use App\Models\AppConfiguration;
+use App\Models\HomeTab;
 use App\Models\PaymentGateway;
 use App\Models\SignInSettings;
 use App\Models\Tenant;
@@ -23,8 +24,8 @@ use Illuminate\Support\Arr;
  * Critical steps come first and are done one after the other: while the app is Setting up, a
  * critical step stays locked until the ones before it are done, and until all of them are done
  * the rest of the portal waits (SetupLock). Once the app has moved on, nothing locks again. The before-publish steps open once the critical ones are done and can be
- * done in any order. When every step is done the app is ready to publish (readyToPublish(), used
- * by PublishChecklist to move Setting up → Ready to publish).
+ * done in any order. When every step is done the app is ready to publish (readyToPublish()): the
+ * client can press "Submit my app" (AppSubmitter, card 10.3).
  *
  * Read by the Setup page, the Overview's Setup progress, the staff Client form, the sign-in
  * redirect and the onboarding wizard's resume point (OnboardingLink::stepsDone()).
@@ -138,9 +139,49 @@ class SetupChecklist
 
     // ---- Statuses ----
 
+    /** Client columns behind a Setup step: saving one of these forgets the client's statuses. */
+    private const TENANT_FIELDS = [
+        'name',
+        'shopify_shop_domain',
+        'shopify_admin_token',
+        'app_icon',
+        'app_splash',
+        'firebase_service_account',
+        'firebase_android_config',
+        'firebase_ios_config',
+        'firebase_invited_at',
+        // Card 10.2: the store account invites (StoreAccount::columns()).
+        'apple_invited_at',
+        'apple_invite_accepted_at',
+        'apple_invite_problem',
+        'google_invited_at',
+        'google_invite_accepted_at',
+        'google_invite_problem',
+    ];
+
+    /**
+     * Forget a client's statuses after every save that can change a step (the client, its app
+     * settings, home screen tabs, payment providers and sign-in settings), so the rest of the
+     * request reads the new answer. Registered once by AppServiceProvider.
+     */
+    public static function watch(): void
+    {
+        Tenant::saved(function (Tenant $tenant): void {
+            if ($tenant->wasChanged(self::TENANT_FIELDS)) {
+                self::forget($tenant->id);
+            }
+        });
+        AppConfiguration::saved(fn (AppConfiguration $configuration) => self::forget($configuration->tenant_id));
+        HomeTab::saved(fn (HomeTab $tab) => self::forget($tab->tenant_id));
+        HomeTab::deleted(fn (HomeTab $tab) => self::forget($tab->tenant_id));
+        PaymentGateway::saved(fn (PaymentGateway $gateway) => self::forget($gateway->tenant_id));
+        PaymentGateway::deleted(fn (PaymentGateway $gateway) => self::forget($gateway->tenant_id));
+        SignInSettings::saved(fn (SignInSettings $settings) => self::forget($settings->tenant_id));
+    }
+
     /**
      * Forget the statuses worked out for a client in this request, after something a step reads
-     * changed (PublishChecklist::watch() calls this on every save that can change a step).
+     * changed (watch() calls this on every save that can change a step).
      */
     public static function forget(int $tenantId): void
     {

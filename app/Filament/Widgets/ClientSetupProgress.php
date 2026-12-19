@@ -2,21 +2,31 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Concerns\SubmitsApp;
 use App\Filament\Pages\Setup;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
+use Filament\Actions\Concerns\InteractsWithActions;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Widgets\Widget;
 
 /**
- * Client Overview "Setup" (card 8.2, replacing card 5.4's Ready to publish lines): how far the
- * client is through their Setup list, the next step, and a button to the Setup page, where the one
- * list is. Shown to every client role, under "Your app", until the app is live.
+ * Client Overview "Setup" (card 8.2): how far the
+ * client is through their Setup list, the next step, a button to the Setup page, where the one
+ * list is, and "Submit my app" (card 10.3). Shown to every client role, under "Your app", until the app is live.
  */
-class ClientSetupProgress extends Widget
+class ClientSetupProgress extends Widget implements HasActions, HasSchemas
 {
     use ChecksWidgetAccess;
+    use InteractsWithActions;
+    use InteractsWithSchemas;
+
+    // Card 10.3: "Submit my app" under the progress.
+    use SubmitsApp;
 
     protected static ?int $sort = 0;
 

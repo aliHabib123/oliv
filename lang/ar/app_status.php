@@ -6,9 +6,9 @@ return [
         'label' => 'قيد الإعداد',
         'description' => 'نجهّز تطبيقك الآن: نربط متجرك ونُعِدّ المحتوى والهوية البصرية.',
     ],
-    'ready_to_publish' => [
-        'label' => 'جاهز للنشر',
-        'description' => 'اكتمل إعداد تطبيقك، وسنبدأ ببنائه لمتجرَي App Store وGoogle Play.',
+    'submitted' => [
+        'label' => 'أُرسل إلى YottoCode',
+        'description' => 'أرسلت إلينا تطبيقك. سنراجع إعداداتك ونبدأ ببنائه لمتجرَي App Store وGoogle Play.',
     ],
     'building' => [
         'label' => 'قيد البناء',

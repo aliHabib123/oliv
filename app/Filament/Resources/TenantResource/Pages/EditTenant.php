@@ -167,9 +167,8 @@ class EditTenant extends EditRecord
         $reason = $data['app_status_reason'] ?? null;
         unset($data['app_status'], $data['app_status_reason']);
 
-        // Left as the form opened: the status may have moved on its own since (card 5.4: e.g. this
-        // save's app icon completes the Ready to publish checklist), and an untouched picker must
-        // not move it back.
+        // Left as the form opened: the status may have moved since (card 10.3: e.g. the client
+        // submitted their app while this form was open), and an untouched picker must not move it back.
         $untouched = $status !== null && $this->appStatusOnOpen !== null
             && $this->appStatusOnOpen[0] === $status->value
             && (! $status->needsReason() || $this->appStatusOnOpen[1] === $reason);

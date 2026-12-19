@@ -6,8 +6,10 @@
                 <p class="yc-setup-progress-note">
                     @if ($next)
                         Next: {{ $next['title'] }}.
+                    @elseif ($done === $total)
+                        Everything is in place.
                     @else
-                        Everything is in place. We build your app next.
+                        Waiting for YottoCode to finish a step.
                     @endif
                 </p>
             </div>
@@ -16,5 +18,9 @@
                 {{ $next ? 'Continue setup' : 'View setup' }}
             </x-filament::button>
         </div>
+
+        @include('filament.partials.submit-app')
     </x-filament::section>
+
+    <x-filament-actions::modals />
 </x-filament-widgets::widget>

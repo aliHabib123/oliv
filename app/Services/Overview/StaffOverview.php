@@ -192,9 +192,9 @@ class StaffOverview
                     }
                 }
 
-                // Card 5.4: the client finished their checklist; staff build the app next.
-                if ($client['app_status'] === AppStatus::ReadyToPublish->value) {
-                    $reasons[] = ['key' => 'ready', 'text' => 'App ready to publish'.($client['app_status_changed_at'] ? ' since '.$client['app_status_changed_at']->format('j M Y') : '')];
+                // Card 10.3: the client submitted their app; staff review it and build it next.
+                if ($client['app_status'] === AppStatus::Submitted->value) {
+                    $reasons[] = ['key' => 'submitted', 'text' => 'App submitted'.($client['app_status_changed_at'] ? ' on '.$client['app_status_changed_at']->format('j M Y') : '').'. Review it and start the build'];
                 }
 
                 // Card 8.2: the client invited us to their Firebase project; staff save the key and files.

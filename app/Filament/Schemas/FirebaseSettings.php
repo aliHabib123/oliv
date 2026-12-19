@@ -41,6 +41,8 @@ class FirebaseSettings
             ->schema([
                 // Card 5.5: the steps the client follows to create the project and add us as Owner.
                 GuideLink::inForm(Guide::Firebase, 'guide-firebase', label: 'Guide for the client'),
+                // Card 10.3: the app files go into the app build.
+                NewBuildNotice::make(fn (?Tenant $record): ?Tenant => $record, 'firebase-new-build-notice', staff: true),
                 Text::make(fn (?Tenant $record): string => self::serverKeySummary($record)),
                 Text::make(fn (?Tenant $record): string => self::androidSummary($record)),
                 Text::make(fn (?Tenant $record): string => self::iosSummary($record)),

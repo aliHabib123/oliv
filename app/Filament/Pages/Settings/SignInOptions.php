@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Settings;
 
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\NewBuildNotice;
 use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Services\Push\Firebase\FirebaseFiles;
@@ -210,6 +211,8 @@ class SignInOptions extends Page implements HasForms
         }
 
         return $schema->components([
+            // Card 10.3: sign-in goes into the app build.
+            NewBuildNotice::make(fn (): Tenant => $this->tenant()),
             View::make('filament.pages.settings.sign-in-status')
                 ->viewData(fn (): array => $this->statusViewData()),
             $this->getFormContentComponent(),
