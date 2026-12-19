@@ -170,7 +170,8 @@ class CustomerDeviceLinkTest extends CustomerApiTestCase
 
         $this->assertNull($this->device()->customer_id);
         $this->assertSame(0, KnownCustomer::count());
-        $this->assertNull(Cart::sole()->customer_id);
+        // Card 8.12: the shopper's carts go with the account.
+        $this->assertSame(0, Cart::count());
     }
 
     public function test_an_expired_session_stops_counting_as_signed_in(): void
