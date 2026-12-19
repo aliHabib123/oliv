@@ -10,10 +10,13 @@ use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\StoreCountry;
 use App\Services\Commerce\Data\StoreMarkets;
 use App\Services\Countries\ClientCountries;
+use App\Services\Countries\StoreMarketsCheck;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\Commerce\FakeCommerceProvider;
 use Tests\TestCase;
@@ -175,5 +178,27 @@ class StoreMarketsTest extends TestCase
         ClientCountries::forget($this->tenant->id);
 
         $this->assertFalse(ClientCountries::hasStored($this->tenant));
+    }
+
+    public function test_two_first_writes_at_once_end_with_one_row(): void
+    {
+        // Another request creates the client's row right after this one looked for it.
+        $raced = false;
+        DB::listen(function (QueryExecuted $query) use (&$raced) {
+            if (! $raced && str_starts_with($query->sql, 'select') && str_contains($query->sql, '"country_settings"')) {
+                $raced = true;
+                DB::table('country_settings')->insert(['tenant_id' => $this->tenant->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        $this->assertNotNull(app(StoreMarketsCheck::class)->check($this->tenant));
+        $this->assertTrue($raced);
+        $this->assertSame(1, CountrySettings::where('tenant_id', $this->tenant->id)->count());
+        $this->assertSame(['AE', 'SA'], ClientCountries::codesOf($this->tenant));
+
+        // The client's pick goes through the same write.
+        ClientCountries::offer($this->tenant, ['SA'], 'SA');
+        $this->assertSame(1, CountrySettings::where('tenant_id', $this->tenant->id)->count());
+        $this->assertSame(['SA'], ClientCountries::codesOf($this->tenant));
     }
 }

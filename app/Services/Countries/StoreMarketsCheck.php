@@ -63,12 +63,11 @@ class StoreMarketsCheck
         ], $markets->countries);
 
         $codes = array_column($countries, 'code');
-        $settings = CountrySettings::for($tenant);
-        $settings->forceFill([
+        CountrySettings::saveFor($tenant, [
             'store_countries' => $countries,
             'store_default_country' => in_array($markets->defaultCountry, $codes, true) ? $markets->defaultCountry : null,
             'store_checked_at' => now(),
-        ])->save();
+        ]);
 
         return $markets;
     }

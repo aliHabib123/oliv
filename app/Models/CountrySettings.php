@@ -37,6 +37,15 @@ class CountrySettings extends Model
         return self::where('tenant_id', $tenant->id)->first() ?? (new self)->forceFill(['tenant_id' => $tenant->id]);
     }
 
+    /**
+     * Saves these values on the client's row, creating it when there is none. Two first saves at once
+     * end with one row (the second updates it) instead of a unique-key error.
+     */
+    public static function saveFor(Tenant $tenant, array $values): self
+    {
+        return static::unguarded(fn () => static::updateOrCreate(['tenant_id' => $tenant->id], $values));
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);

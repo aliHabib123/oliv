@@ -151,7 +151,7 @@ class ClientCountries
             throw new InvalidArgumentException('Pick a default country from your store\'s countries.');
         }
 
-        CountrySettings::for($tenant)->forceFill(['offered_countries' => $codes, 'default_country' => $default])->save();
+        CountrySettings::saveFor($tenant, ['offered_countries' => $codes, 'default_country' => $default]);
     }
 
     /** The flag emoji of an ISO 3166-1 alpha-2 code ("AE" => "🇦🇪"). */
