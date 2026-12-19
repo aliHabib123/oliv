@@ -33,13 +33,15 @@ class TapController extends Controller
         path: '/v1/payments/tap/hash',
         tags: ['Payment'],
         summary: 'Generate HMAC-SHA256 hash for Tap SDK authentication',
+        description: 'For a checkout session (card 9.5): the session must belong to the client, be payable (pending or payment_initiated, not expired), and Tap must be shown in the session\'s country.',
         security: [['AppKey' => []]]
     )]
     #[OA\RequestBody(
         required: true,
         content: new OA\JsonContent(
-            required: ['amount', 'currency'],
+            required: ['session_id', 'amount', 'currency'],
             properties: [
+                new OA\Property(property: 'session_id', type: 'string', format: 'uuid', description: 'The checkout session the card payment is for'),
                 new OA\Property(property: 'amount', type: 'string', example: '118.00', description: 'Payment amount (formatted to 2 decimal places)'),
                 new OA\Property(property: 'currency', type: 'string', example: 'AED', description: 'ISO currency code (3 letters)'),
                 new OA\Property(property: 'transaction_reference', type: 'string', example: 'yottocode_1776077904637', description: 'Unique transaction reference from the app'),
@@ -49,6 +51,9 @@ class TapController extends Controller
     )]
     #[OA\Response(response: 200, description: 'Hash generated successfully')]
     #[OA\Response(response: 400, description: 'Gateway not configured')]
+    #[OA\Response(response: 404, description: 'Session not found')]
+    #[OA\Response(response: 409, description: 'Session not in a payable state (current_status), or expired')]
+    #[OA\Response(response: 422, description: 'Validation error, or error "provider_not_available_in_country" with country (card 9.5): the client does not show Tap in the session\'s country; hide Tap.')]
     public function hash(Request $request): JsonResponse
     {
         $tenant = $request->attributes->get('tenant');
@@ -57,11 +62,26 @@ class TapController extends Controller
         }
 
         $validated = $request->validate([
+            'session_id' => 'required|string',
             'amount' => 'required|string',
             'currency' => 'required|string|size:3',
             'transaction_reference' => 'nullable|string',
             'post_url' => 'nullable|string',
         ]);
+
+        $session = $this->sessionService->findByUuid($tenant, $validated['session_id']);
+        if (! $session) {
+            return response()->json(['ok' => false, 'error' => 'Session not found'], 404);
+        }
+
+        $payable = $session->isInState(CheckoutSession::STATUS_PENDING) || $session->isInState(CheckoutSession::STATUS_PAYMENT_INITIATED);
+        if (! $payable || $session->expires_at?->isPast()) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Session is not in valid state for payment',
+                'current_status' => $payable ? CheckoutSession::STATUS_EXPIRED : $session->status,
+            ], 409);
+        }
 
         $gateway = $tenant->paymentGateways()
             ->where('gateway_type', 'tap')
@@ -73,6 +93,11 @@ class TapController extends Controller
                 'ok' => false,
                 'error' => 'Tap payment not configured for this tenant',
             ], 400);
+        }
+
+        // Card 9.5: the client must show Tap in the session's country.
+        if (! $gateway->isShownIn($session->country)) {
+            return response()->json((new ProviderNotAvailableInCountryException($session->country, PaymentGatewayType::TAP->getLabel()))->toResponse(), 422);
         }
 
         try {

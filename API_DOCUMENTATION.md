@@ -622,6 +622,7 @@ Content-Type: application/json
 **Request Body:**
 ```json
 {
+  "session_id": "550e8400-e29b-41d4-a716-446655440000",
   "amount": "118.00",
   "currency": "AED",
   "transaction_reference": "yottocode_1776077904637",
@@ -630,6 +631,7 @@ Content-Type: application/json
 ```
 
 **Parameters:**
+- `session_id` (required): The checkout session the card payment is for. It must belong to the client and be payable (pending or payment_initiated, not expired), else 404 / 409.
 - `amount` (required): Payment amount formatted to 2 decimal places (e.g., "118.00")
 - `currency` (required): 3-letter ISO currency code uppercase (e.g., "AED")
 - `transaction_reference` (optional): Unique transaction reference from the app (e.g., "yottocode_1776077904637")
@@ -641,6 +643,11 @@ Content-Type: application/json
   "ok": true,
   "hash": "a1b2c3d4e5f6..."
 }
+```
+
+**422** `provider_not_available_in_country` (card 9.5): the client doesn't show Tap in the session's country; hide Tap.
+```json
+{ "ok": false, "error": "provider_not_available_in_country", "message": "Tap Payments is not available in DE.", "country": "DE" }
 ```
 
 **Error Response:**

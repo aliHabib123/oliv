@@ -3888,6 +3888,7 @@
                     "Payment"
                 ],
                 "summary": "Generate HMAC-SHA256 hash for Tap SDK authentication",
+                "description": "For a checkout session (card 9.5): the session must belong to the client, be payable (pending or payment_initiated, not expired), and Tap must be shown in the session's country.",
                 "operationId": "8a7a3cd65291f349115b3d7f8c3f0bf2",
                 "requestBody": {
                     "required": true,
@@ -3895,10 +3896,16 @@
                         "application/json": {
                             "schema": {
                                 "required": [
+                                    "session_id",
                                     "amount",
                                     "currency"
                                 ],
                                 "properties": {
+                                    "session_id": {
+                                        "description": "The checkout session the card payment is for",
+                                        "type": "string",
+                                        "format": "uuid"
+                                    },
                                     "amount": {
                                         "description": "Payment amount (formatted to 2 decimal places)",
                                         "type": "string",
@@ -3931,6 +3938,15 @@
                     },
                     "400": {
                         "description": "Gateway not configured"
+                    },
+                    "404": {
+                        "description": "Session not found"
+                    },
+                    "409": {
+                        "description": "Session not in a payable state (current_status), or expired"
+                    },
+                    "422": {
+                        "description": "Validation error, or error \"provider_not_available_in_country\" with country (card 9.5): the client does not show Tap in the session's country; hide Tap."
                     }
                 },
                 "security": [

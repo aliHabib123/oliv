@@ -22,7 +22,7 @@ use Tests\TestCase;
 /**
  * Card 9.5: "Show in" on each payment provider. /v1/payment-settings lists only the providers shown in
  * the shopper's country (wallets follow their provider), and a checkout session, wallet-pay, Tamara and
- * Tabby initialize, Tap initialize and the APS SDK token refuse a provider not shown in the session's country (provider_not_available_in_country).
+ * Tabby initialize, Tap initialize and hash and the APS SDK token refuse a provider not shown in the session's country (provider_not_available_in_country).
  * Ali's example: a client selling in Lebanon, the UAE, Saudi Arabia and Germany shows Tabby only in the UAE
  * and Saudi Arabia.
  */
@@ -263,6 +263,49 @@ class PaymentProvidersPerCountryTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(CheckoutSession::STATUS_PENDING, $session->fresh()->status);
         $this->assertSame(0, $session->paymentTransactions()->count());
+    }
+
+    private function tapHash(?CheckoutSession $session, ?Tenant $tenant = null): TestResponse
+    {
+        return $this->postJson('/api/v1/payments/tap/hash', array_filter([
+            'session_id' => $session?->session_uuid,
+            'amount' => '60.00',
+            'currency' => $session?->currency ?? 'EUR',
+            'transaction_reference' => 'yottocode_1',
+            'post_url' => '',
+        ], fn ($value) => $value !== null), ['X-App-Key' => ($tenant ?? $this->tenant)->app_key]);
+    }
+
+    public function test_tap_hash_refuses_a_session_in_a_country_tap_isnt_shown_in(): void
+    {
+        PaymentGateway::where('gateway_type', 'tap')->update(['show_in' => PaymentGateway::SHOW_IN_ONLY, 'show_in_countries' => ['AE']]);
+
+        $this->tapHash($this->checkoutSession('DE'))
+            ->assertUnprocessable()
+            ->assertExactJson(['ok' => false, 'error' => 'provider_not_available_in_country', 'message' => 'Tap Payments is not available in DE.', 'country' => 'DE']);
+
+        $this->tapHash($this->checkoutSession('AE', 'AED'))->assertOk()->assertJsonPath('ok', true)->assertJsonStructure(['hash']);
+        Http::assertNothingSent();
+    }
+
+    public function test_tap_hash_needs_a_payable_session_of_the_client(): void
+    {
+        $this->tapHash(null)->assertUnprocessable()->assertJsonValidationErrors('session_id');
+
+        $other = Tenant::create(['name' => 'Other', 'status' => 'active']);
+        $this->tapHash($this->checkoutSession('AE', 'AED'), $other)->assertNotFound();
+
+        $expired = $this->checkoutSession('AE', 'AED');
+        $expired->update(['expires_at' => now()->subMinute()]);
+        $this->tapHash($expired)->assertStatus(409)->assertJsonPath('current_status', CheckoutSession::STATUS_EXPIRED)->assertJsonMissingPath('hash');
+
+        $failed = $this->checkoutSession('AE', 'AED');
+        $failed->update(['status' => CheckoutSession::STATUS_FAILED]);
+        $this->tapHash($failed)->assertStatus(409)->assertJsonPath('current_status', CheckoutSession::STATUS_FAILED);
+
+        $started = $this->checkoutSession('AE', 'AED');
+        $started->update(['status' => CheckoutSession::STATUS_PAYMENT_INITIATED]);
+        $this->tapHash($started)->assertOk()->assertJsonStructure(['hash']);
     }
 
     public function test_aps_sdk_token_refuses_a_session_in_a_country_aps_isnt_shown_in(): void
