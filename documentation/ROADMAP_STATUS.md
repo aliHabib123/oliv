@@ -113,7 +113,7 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 | 8.14 | API | blocked 🔑 | main | oliv | On hold (Ali, 19 Dec: not now). The app's own wishlist keeps working; Swym sync and guest wishlist wait. 8.15's back-in-stock / price-drop pushes use the existing wishlist. |
 | 8.15 | Portal | blocked 🔑 | main | oliv + yottocode-app | On hold (Ali, 19 Dec: not now). Manual push sending is unchanged. Included in every plan when it resumes. |
 | M8.5 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.15 (Ali, 19 Dec). |
-| M8.6 | Mobile | in-progress | main | yottocode-app | Needs 8.10. |
+| M8.6 | Mobile | merged | main | yottocode-app | On main (19 Dec; f79c9b4, 4d9c89e, 8a2f4fb + cleanup). QA PASS + follow-up (1612 tests + 160 goldens). Push destinations in all app states, language re-sent on switch, in-app messages (4 types, branded, once/every open, blocked in welcome + checkout). 🔑 Device checks + full-screen button contrast in card-notes/M8.6.md |
 | M8.7 | Mobile | blocked 🔑 | main | yottocode-app | On hold with 8.14 (Ali, 19 Dec). |
 | M8.8 | Mobile | merged | main | yottocode-app | On main (19 Dec; b4d7f85, 38d8b18). QA PASS (1449 tests + 144 goldens, analyze 373). App shows everything 8.9 produces; Skip matches its button; product card heart mirrors in Arabic; 12 welcome goldens. Portal differences → 8.16. 🔑 Confirm Skip size; device checks in card-notes/M8.8.md |
 | 8.16 | Portal | in-progress | main | oliv | Needs 8.9, M8.8. Portal welcome/landing previews follow the app (6 differences found in M8.8). |
@@ -425,3 +425,4 @@ Work is committed **locally on `main`** in both repos (since 5 Dec 2026; the Bra
 2026-12-19 16:00 · 8.11 · Analytics page, Setup step, app-config analytics, build export, event spec; QA PASS (spec corrected) → merged · 9647a6d, 686e410
 2026-12-19 16:25 · 8.10 · push page + in-app messages (stored, served, branded preview), contracts push/v1 + in-app-messages/v1; QA PASS + follow-up (chunkById, http(s) links, picture shape, file cleanup, languages) → merged · 72465d3, b7704da, 28c1835
 2026-12-19 16:55 · M8.2 · app analytics (gate, 10 GA4 events, build tool), contract sync; QA PASS + follow-up (server quantities, silent merge, item_category, product ids, empty lists) → merged · 217cede, e2afe23
+2026-12-19 17:05 · M8.6 · push destinations + in-app messages in the app; QA PASS + follow-up (resume after session refresh, no show in background, latest load wins, dead checkout screens removed) → merged · f79c9b4, 4d9c89e, 8a2f4fb

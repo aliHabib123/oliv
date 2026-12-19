@@ -599,8 +599,8 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [ ] Shoppers can turn marketing pushes off in the app's settings (sent to the API; 8.15 skips them); order updates stay on
 
 **M8.6 Push and in-app message destinations** — needs 8.10
-- [ ] Every "When tapped, open" destination from 8.10's picker opens the right screen from a push (closed, background, foreground) and from an in-app message button: product, collection, category, landing page, app screen, web link; unknown types open Home, never crash (contract synced)
-- [ ] In-app messages (top banner, pop-up, bottom sheet, full screen) use the client's branding (colours, fonts, radius) exactly as the 8.10 preview shows; goldens per type
+- [x] Every "When tapped, open" destination from 8.10's picker opens the right screen from a push (closed, background, foreground) and from an in-app message button: product, collection, category, landing page, app screen, web link; unknown types open Home, never crash (contract synced)
+- [x] In-app messages (top banner, pop-up, bottom sheet, full screen) use the client's branding (colours, fonts, radius) exactly as the 8.10 preview shows; goldens per type
 
 **M8.7 Wishlist on the device and in sync** — needs 8.14
 - [ ] Guests can save items (kept on the device); on sign-in they are merged into the account wishlist; the wishlist shows the same items as the web store when the client uses Swym (through our API, no Swym SDK in the app)
