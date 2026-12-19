@@ -27,7 +27,8 @@ class TopLevelTabs
     ) {}
 
     /**
-     * store_read is false when the store couldn't be read: the list then comes from saved tabs.
+     * store_read is false when the store couldn't be read (any failure): the list then comes from the last
+     * list read, else from saved tabs.
      *
      * @return array{categories: list<array{handle: string, title: string, gid: string|null}>, store_read: bool}
      */
@@ -40,8 +41,10 @@ class TopLevelTabs
             try {
                 $menu = HomeStoreHealth::read(fn () => $this->categories->menuCategories($tenant));
             } catch (\Throwable $exception) {
-                // An outage marks the store down for a while; any other failure reads as "no categories".
-                $menu = HomeStoreHealth::failed($tenant->id, $exception, ['while' => 'loading home screen tabs']) ? null : [];
+                // Any failed read is "not read" (an outage also marks the store down for a while): a failure
+                // must never look like a store without categories (card 8.8 QA).
+                HomeStoreHealth::failed($tenant->id, $exception, ['while' => 'loading home screen tabs']);
+                $menu = null;
             }
         }
 
@@ -63,7 +66,13 @@ class TopLevelTabs
         ], $menu);
 
         $categories = $this->inChosenOrder($menu, $chosen);
-        Cache::put(self::cacheKey($tenant->id), $categories, self::LAST_READ_TTL);
+
+        // Only a real list stands in later; an empty answer is never kept as the last list.
+        if ($categories !== []) {
+            Cache::put(self::cacheKey($tenant->id), $categories, self::LAST_READ_TTL);
+        } else {
+            self::forget($tenant->id);
+        }
 
         return ['categories' => $categories, 'store_read' => true];
     }
@@ -94,6 +103,15 @@ class TopLevelTabs
 
     /** How long the last list read from the store stands in while the store can't be read. */
     public const LAST_READ_TTL = 7 * 24 * 3600;
+
+    /**
+     * Drops the last list read from the store, when the client's categories change (StoreCategories::remember(),
+     * used by Store details, the sign-up step and the sync from the store), so Setup counts the new ones at once.
+     */
+    public static function forget(int $tenantId): void
+    {
+        Cache::forget(self::cacheKey($tenantId));
+    }
 
     private static function cacheKey(int $tenantId): string
     {

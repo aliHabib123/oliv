@@ -7,8 +7,10 @@ use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Data\Collection;
 use App\Services\Commerce\Exceptions\UnauthorizedException;
+use App\Services\Home\TopLevelTabs;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -123,6 +125,9 @@ class StoreCategories
         $full['basic'] = array_merge($full['basic'] ?? [], ['sync_level_0_categories' => true]);
         $config->config = $full;
         $config->save();
+
+        // Card 8.8 QA: the Home editor's and Setup's last list of top-level categories is out of date now.
+        DB::afterCommit(fn () => TopLevelTabs::forget($tenant->id));
     }
 
     /**

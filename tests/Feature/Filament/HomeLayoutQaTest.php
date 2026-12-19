@@ -9,9 +9,12 @@ use App\Models\HomeTab;
 use App\Models\Tenant;
 use App\Models\Theme;
 use App\Models\User;
+use App\Services\Categories\StoreCategories;
+use App\Services\CategorySyncService;
 use App\Services\Commerce\CachingCommerceProvider;
 use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Home\HomeStoreHealth;
+use App\Services\Home\TopLevelTabs;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupStatus;
 use Database\Seeders\StarterPresetSeeder;
@@ -153,15 +156,27 @@ class HomeLayoutQaTest extends TestCase
         $this->assertTrue($women->fresh()->isLive());
     }
 
-    public function test_the_migration_shows_published_hidden_category_tabs(): void
+    public function test_a_tab_the_client_hid_stays_hidden_until_they_publish_it(): void
     {
-        $hidden = $this->tab('women', 'Women picks', ['status' => 'inactive', 'published_at' => now()->subWeek()]);
-        $draft = $this->tab('men', 'Men picks', ['status' => 'inactive', 'published_at' => null]);
+        // Hidden on purpose before 8.8: shoppers browsing Women get the Home, the editor offers to publish it.
+        $women = $this->tab('women', 'Women picks', ['status' => 'inactive', 'published_at' => now()->subWeek()]);
+        $this->tab('men', 'Men picks');
 
-        (require base_path('database/migrations/2027_01_02_100000_show_published_hidden_home_tabs.php'))->up();
+        $this->assertSame('Home picks', $this->served('women')['title']);
+        $this->assertSame(HomeTab::STATE_DRAFT, $women->fresh()->editorState());
+        $this->assertFalse($women->fresh()->isLive());
+        $this->assertSame(1, app(HomeLayoutSwitch::class)->publishedTabs($this->tenant, [
+            ['handle' => 'women', 'gid' => 'gid://shopify/Collection/1'], ['handle' => 'men', 'gid' => 'gid://shopify/Collection/2'],
+        ]));
 
-        $this->assertSame('active', $hidden->fresh()->status);
-        $this->assertSame('inactive', $draft->fresh()->status, 'never published: still hidden');
+        Livewire::test(HomeScreen::class)
+            ->assertSet('activeTab', 'women')
+            ->assertSee('Draft changes')
+            ->call('publish')
+            ->assertNotified('Women published');
+
+        $this->assertTrue($women->fresh()->isLive());
+        $this->assertSame('Women picks', $this->served('women')['title']);
     }
 
     // ---------- 2. Tabs matched by collection id, then handle ----------
@@ -269,6 +284,42 @@ class HomeLayoutQaTest extends TestCase
         $this->assertSame('per_category', $this->served()['home_layout']);
     }
 
+    public function test_a_failed_store_read_never_publishes_a_switch(): void
+    {
+        $this->tenant->update(['home_layout_mode' => HomeLayoutMode::Single]);
+        $page = Livewire::test(HomeScreen::class)
+            ->callAction('switchToTabs', ['starts' => ['women' => HomeLayoutSwitch::START_COPY, 'men' => HomeLayoutSwitch::START_COPY]])
+            ->assertHasNoActionErrors()
+            ->call('publish');
+        // Men gets published elsewhere: the switch is ready, waiting for the next publish.
+        HomeTab::where('tenant_id', $this->tenant->id)->where('category_handle', 'men')->firstOrFail()
+            ->forceFill(['status' => 'active', 'published_at' => now(), 'draft_sections' => null])->save();
+
+        // A read that fails without being an outage (a bad answer) is "not read", not "no categories".
+        $this->mock(CategorySyncService::class)->shouldReceive('menuCategories')->andThrow(new \RuntimeException('Unexpected menu answer'));
+
+        Livewire::test(HomeScreen::class)
+            ->assertSet('storeRead', false)
+            ->assertSet('categories', fn (array $categories): bool => array_column($categories, 'handle') === ['women', 'men'])
+            ->call('publish');
+
+        $this->assertTrue(app(HomeLayoutSwitch::class)->pending($this->tenant->fresh()));
+        $this->assertSame('single', $this->served()['home_layout']);
+    }
+
+    public function test_an_empty_menu_is_never_kept_as_the_last_list(): void
+    {
+        app(TopLevelTabs::class)->for($this->tenant);
+        $this->setMenu([]);
+
+        $this->assertSame([], app(TopLevelTabs::class)->for($this->tenant)['categories']);
+        HomeStoreHealth::markDown($this->tenant->id, 'test outage');
+
+        // During an outage the stand-in is the saved tabs, not an empty "last list".
+        $this->tab('women', 'Women picks');
+        $this->assertSame(['women'], array_column(app(TopLevelTabs::class)->for($this->tenant)['categories'], 'handle'));
+    }
+
     // ---------- 5. Setup counts the editor's categories ----------
 
     public function test_a_chosen_collection_removed_from_the_store_does_not_hold_setup(): void
@@ -290,6 +341,20 @@ class HomeLayoutQaTest extends TestCase
         $this->setMenu([['Women', 'women', 1], ['Men', 'men', 2], ['Kids', 'kids', 3]]);
         $this->assertSame('not_started', Livewire::test(HomeScreen::class)->instance()->tabsViewData()['tabs'][2]['state']);
         $this->assertSame(SetupStatus::ToDo, $this->setupStep());
+    }
+
+    public function test_saving_categories_drops_the_last_list_so_setup_sees_them(): void
+    {
+        $this->tab('women', 'Women picks');
+        $this->tab('men', 'Men picks');
+        app(StoreCategories::class)->remember($this->tenant, ['gid://shopify/Collection/1', 'gid://shopify/Collection/2']);
+        app(TopLevelTabs::class)->for($this->tenant);
+        $this->assertSame(SetupStatus::Done, $this->setupStep());
+
+        // Kids is added (Store details, the sign-up step and the sync all save through StoreCategories).
+        app(StoreCategories::class)->remember($this->tenant, ['gid://shopify/Collection/1', 'gid://shopify/Collection/2', 'gid://shopify/Collection/3']);
+
+        $this->assertSame(SetupStatus::ToDo, $this->setupStep(), 'Setup sees Kids without the editor being opened');
     }
 
     // ---------- 6. Edit what shoppers see now ----------
