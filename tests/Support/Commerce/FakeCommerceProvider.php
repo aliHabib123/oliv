@@ -39,6 +39,7 @@ use App\Services\Commerce\Data\StoreSettings;
 use App\Services\Commerce\Data\StoreSignIn;
 use App\Services\Commerce\Data\Variant;
 use App\Services\Commerce\Data\VerifiedEmail;
+use App\Services\Commerce\Exceptions\AccountExistsException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
 use App\Services\Commerce\Exceptions\NotFoundException;
@@ -537,8 +538,14 @@ class FakeCommerceProvider implements CommerceProvider
     {
         $this->assertUp();
         $this->verifiedLogins[] = $identity;
-        $id = $this->customerIdByEmail($identity->email)
-            ?? $this->seedCustomer($identity->email, '', ['first_name' => $identity->firstName, 'last_name' => $identity->lastName]);
+        $id = $this->customerIdByEmail($identity->email);
+
+        // An account with a password whose email was never verified isn't handed over.
+        if ($id !== null && $this->accounts[$id]['password'] !== '' && ! ($this->accounts[$id]['email_verified'] ?? false)) {
+            throw new AccountExistsException('An unverified password account has this email.');
+        }
+
+        $id ??= $this->seedCustomer($identity->email, '', ['first_name' => $identity->firstName, 'last_name' => $identity->lastName]);
 
         return new CustomerAccess($this->sessionFor($id), CarbonImmutable::now()->addDays(30)->startOfSecond());
     }

@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "account_exists_sign_in_with_password",
+  "message": "An account with this email already exists. Sign in with your email and password."
+}

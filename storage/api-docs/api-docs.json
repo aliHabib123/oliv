@@ -2204,7 +2204,7 @@
                         }
                     },
                     "409": {
-                        "description": "sign_in_not_offered",
+                        "description": "sign_in_not_offered, or account_exists_sign_in_with_password (an unverified password account has this email: sign in with the password)",
                         "content": {
                             "application/json": {
                                 "schema": {

@@ -21,6 +21,7 @@ use App\Services\Commerce\Data\CustomerAddress;
 use App\Services\Commerce\Data\CustomerSignup;
 use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\HostedSignInCode;
+use App\Services\Commerce\Exceptions\AccountExistsException;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\IdCodec;
@@ -252,7 +253,7 @@ class CustomerController extends Controller
     #[OA\Response(response: 200, description: 'Signed in', content: new OA\JsonContent(ref: '#/components/schemas/CustomerSession'))]
     #[OA\Response(response: 401, description: 'invalid_credentials', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
     #[OA\Response(response: 403, description: 'email_unverified', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
-    #[OA\Response(response: 409, description: 'sign_in_not_offered', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
+    #[OA\Response(response: 409, description: 'sign_in_not_offered, or account_exists_sign_in_with_password (an unverified password account has this email: sign in with the password)', content: new OA\JsonContent(ref: '#/components/schemas/CustomerError'))]
     public function socialLogin(Request $request, SocialTokenVerifier $verifier): JsonResponse
     {
         $tenant = $this->tenant($request);
@@ -281,7 +282,13 @@ class CustomerController extends Controller
             return CustomerError::make($request, 'email_unverified', 403);
         }
 
-        return $this->session($tenant, $this->provider()->logInWithVerifiedEmail($identity), signIn: $provider);
+        try {
+            $access = $this->provider()->logInWithVerifiedEmail($identity);
+        } catch (AccountExistsException) {
+            return CustomerError::make($request, 'account_exists_sign_in_with_password', 409);
+        }
+
+        return $this->session($tenant, $access, signIn: $provider);
     }
 
     /**

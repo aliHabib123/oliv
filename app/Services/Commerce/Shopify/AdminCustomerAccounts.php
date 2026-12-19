@@ -10,6 +10,7 @@ use App\Services\Commerce\Data\CustomerUpdate;
 use App\Services\Commerce\Data\Order;
 use App\Services\Commerce\Data\Page;
 use App\Services\Commerce\Data\VerifiedEmail;
+use App\Services\Commerce\Exceptions\AccountExistsException;
 use App\Services\Commerce\Exceptions\CommerceException;
 use App\Services\Commerce\Exceptions\InvalidCustomerTokenException;
 use App\Services\Commerce\Exceptions\InvalidInputException;
@@ -57,6 +58,12 @@ final class AdminCustomerAccounts
     /**
      * The customer with this email (Shopify search, then an exact, case-insensitive match), or a new
      * one with the names given. Returns the customer id.
+     *
+     * An existing customer is only used when nobody holds a password for it (not ENABLED: created
+     * by an order or by staff, invited, declined) or Shopify verified its email. Otherwise anyone
+     * could sign up with the shopper's email first and be handed their Google or Apple sign-in.
+     *
+     * @throws AccountExistsException
      */
     public function findOrCreate(VerifiedEmail $identity): string
     {
@@ -65,6 +72,10 @@ final class AdminCustomerAccounts
 
         foreach ($nodes as $node) {
             if (is_array($node) && ! empty($node['id']) && mb_strtolower((string) Arr::get($node, 'defaultEmailAddress.emailAddress')) === $email) {
+                if (($node['state'] ?? null) === 'ENABLED' && ($node['verifiedEmail'] ?? false) !== true) {
+                    throw new AccountExistsException('An unverified password account has this email.');
+                }
+
                 return $node['id'];
             }
         }

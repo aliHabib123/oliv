@@ -121,7 +121,7 @@ class SocialSignInApiTest extends CustomerApiTestCase
 
     public function test_google_signs_in_an_existing_customer_by_verified_email(): void
     {
-        $existing = $this->store->seedCustomer('sara.ali@example.com', 'web-password', ['first_name' => 'Sara', 'last_name' => 'Ali']);
+        $existing = $this->store->seedCustomer('sara.ali@example.com', 'web-password', ['first_name' => 'Sara', 'last_name' => 'Ali', 'email_verified' => true]);
 
         $response = $this->assertContract($this->google($this->googleToken())->assertOk(), 'session');
 
@@ -157,6 +157,20 @@ class SocialSignInApiTest extends CustomerApiTestCase
     public function test_apple_on_android_signs_in_with_the_services_id(): void
     {
         $this->customerApi('POST', 'social-login', ['provider' => 'apple', 'id_token' => $this->appleToken(['aud' => self::SERVICES_ID]), 'nonce' => 'raw-nonce-1'])->assertOk();
+    }
+
+    public function test_an_unverified_password_account_is_never_handed_over(): void
+    {
+        // Someone signed up with the shopper's email and a password, and never verified it.
+        $attacker = $this->store->seedCustomer('sara.ali@example.com', 'attacker-password');
+
+        $this->assertError($this->google($this->googleToken()), 409, 'account_exists_sign_in_with_password');
+        $this->assertSame(0, CustomerToken::count());
+        $this->assertSame([], array_filter($this->store->sessions, fn (string $id) => $id === $attacker));
+
+        // An account nobody holds a password for (e.g. created by an order) is linked.
+        $this->store->accounts[$attacker]['password'] = '';
+        $this->google($this->googleToken())->assertOk()->assertJsonPath('customer.id', $attacker);
     }
 
     public function test_an_unverified_email_is_refused(): void

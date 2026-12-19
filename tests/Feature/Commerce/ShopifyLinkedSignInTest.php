@@ -6,7 +6,9 @@ use App\Models\Tenant;
 use App\Services\Commerce\CommerceManager;
 use App\Services\Commerce\Contracts\CommerceProvider;
 use App\Services\Commerce\Data\VerifiedEmail;
+use App\Services\Commerce\Exceptions\AccountExistsException;
 use App\Services\Commerce\Shopify\AccountSession;
+use App\Services\Commerce\Shopify\AdminCustomerQueries;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -68,7 +70,7 @@ class ShopifyLinkedSignInTest extends TestCase
     {
         $this->answers['AdminCustomerByEmail'] = ['data' => ['customers' => ['nodes' => [
             ['id' => 'gid://shopify/Customer/1', 'defaultEmailAddress' => ['emailAddress' => 'sara.ali@example.com.evil']],
-            ['id' => self::CUSTOMER, 'defaultEmailAddress' => ['emailAddress' => 'Sara.Ali@example.com']],
+            ['id' => self::CUSTOMER, 'state' => 'ENABLED', 'verifiedEmail' => true, 'defaultEmailAddress' => ['emailAddress' => 'Sara.Ali@example.com']],
         ]]]];
 
         $access = $this->provider()->logInWithVerifiedEmail(new VerifiedEmail('sara.ali@example.com', 'Sara'));
@@ -80,6 +82,28 @@ class ShopifyLinkedSignInTest extends TestCase
         $session = AccountSession::decode($access->token);
         $this->assertSame([AccountSession::LINKED, self::CUSTOMER, 'sara.ali@example.com', null], [$session->kind, $session->customerId, $session->email, $session->cartToken()]);
         $this->assertEqualsWithDelta(now()->addDays(30)->getTimestamp(), $access->expiresAt->getTimestamp(), 5);
+    }
+
+    public function test_an_unverified_password_account_is_refused_and_accounts_without_a_password_are_linked(): void
+    {
+        $answer = fn (string $state, bool $verified) => ['data' => ['customers' => ['nodes' => [
+            ['id' => self::CUSTOMER, 'state' => $state, 'verifiedEmail' => $verified, 'defaultEmailAddress' => ['emailAddress' => 'sara.ali@example.com']],
+        ]]]];
+        $this->answers['AdminCustomerByEmail'] = $answer('ENABLED', false);
+
+        try {
+            $this->provider()->logInWithVerifiedEmail(new VerifiedEmail('sara.ali@example.com'));
+            $this->fail('Expected AccountExistsException');
+        } catch (AccountExistsException) {
+        }
+
+        $this->assertStringContainsString('state verifiedEmail', AdminCustomerQueries::FIND_BY_EMAIL);
+        $this->assertSame([], $this->calls('AdminCustomerCreate'));
+
+        foreach (['DISABLED', 'INVITED', 'DECLINED'] as $state) {
+            $this->answers['AdminCustomerByEmail'] = $answer($state, false);
+            $this->assertSame(self::CUSTOMER, AccountSession::decode($this->provider()->logInWithVerifiedEmail(new VerifiedEmail('sara.ali@example.com'))->token)->customerId, $state);
+        }
     }
 
     public function test_a_new_customer_is_created_with_the_names_given(): void

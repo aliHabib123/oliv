@@ -142,7 +142,7 @@ class CustomerV1ContractTest extends TestCase
             ->map(fn ($f) => self::read('fixtures/customer-v1/'.basename($f))->error)->unique()->values()->all();
 
         $this->assertEqualsCanonicalizing(
-            ['token_missing', 'token_invalid', 'invalid_credentials', 'validation_failed', 'rate_limited', 'not_found', 'wishlist_full', 'sign_in_not_offered', 'email_unverified'],
+            ['token_missing', 'token_invalid', 'invalid_credentials', 'validation_failed', 'rate_limited', 'not_found', 'wishlist_full', 'sign_in_not_offered', 'email_unverified', 'account_exists_sign_in_with_password'],
             $codes,
         );
     }

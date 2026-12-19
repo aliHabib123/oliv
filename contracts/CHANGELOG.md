@@ -22,6 +22,9 @@ Additive, customer stays v1. App side: card M8.3.
   convention); the app then calls social-login.
 - Fixtures: `requests/social_login.google.json`, `requests/social_login.apple-first-time.json`,
   `session.social-apple.json`, `error.email-unverified.json`.
+- QA: new error `409 account_exists_sign_in_with_password` when an unverified account made with a password has the
+  email (never taken over by Google or Apple; the app offers email and password sign-in). Fixture
+  `error.account-exists.json`.
 
 ## 2026-12-19 — customer v1: the store's own sign-in, `sign_in` (card 8.12)
 

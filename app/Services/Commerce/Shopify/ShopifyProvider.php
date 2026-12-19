@@ -613,7 +613,8 @@ class ShopifyProvider implements CommerceProvider
 
     /**
      * Shopify can't issue a customer session without the password on every plan (Multipass is
-     * Plus only), so the session is ours: the customer, found or created through the Admin API.
+     * Plus only), so the session is ours: the customer, found or created through the Admin API
+     * (AdminCustomerAccounts::findOrCreate() refuses unverified password accounts).
      */
     public function logInWithVerifiedEmail(VerifiedEmail $identity): CustomerAccess
     {

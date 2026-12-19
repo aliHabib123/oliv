@@ -128,7 +128,7 @@ final class AdminCustomerQueries
     public const FIND_BY_EMAIL = <<<'GRAPHQL'
         query AdminCustomerByEmail($query: String!) {
             customers(first: 5, query: $query) {
-                nodes { id defaultEmailAddress { emailAddress } }
+                nodes { id state verifiedEmail defaultEmailAddress { emailAddress } }
             }
         }
     GRAPHQL;

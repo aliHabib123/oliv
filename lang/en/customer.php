@@ -15,6 +15,7 @@ return [
         'landing_page_not_found' => 'This page is no longer available.',
         'sign_in_not_offered' => 'This way of signing in isn\'t available for this store.',
         'email_unverified' => 'Your email address isn\'t verified. Verify it with your account provider, or sign in another way.',
+        'account_exists_sign_in_with_password' => 'An account with this email already exists. Sign in with your email and password.',
     ],
 
     'input' => [
