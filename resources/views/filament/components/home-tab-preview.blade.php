@@ -6,11 +6,21 @@
             Livewire.on('preview-updated', (eventData) => {
                 const data = Array.isArray(eventData) ? eventData[0]?.data : eventData.data;
                 this.isUpdating = true;
-                this.layoutData = Array.isArray(data) ? [...data] : [];
+                this.layoutData = data && typeof data === 'object' ? data : [];
                 this.$nextTick(() => {
                     this.isUpdating = false;
                 });
             });
+        },
+
+        // The builder's items, in order, each with its key (the builder item key, or the position):
+        // the phone part of an item is data-yc-part=section-<key>, matching the form (card 8.5).
+        get blocks() {
+            const data = this.layoutData || [];
+
+            return Array.isArray(data)
+                ? data.map((block, index) => ({ ...block, key: String(index) }))
+                : Object.entries(data).map(([key, block]) => ({ ...block, key }));
         },
 
         getImageUrl(imageUrl) {
@@ -146,14 +156,14 @@
         };
     @endphp
 
-    <x-filament::section>
-        <div class="yc-preview">
+    {{-- No card around the phone: it gets the whole preview column (card 8.5). --}}
+    <div class="yc-preview">
             <x-phone-frame :plain="true">
                     <div class="phone-scroll" style="flex: 1 1 auto; min-height: 0; overflow-y: scroll; overflow-x: hidden; background: #f9fafb; transition: opacity 0.2s; -webkit-overflow-scrolling: touch;" :style="isUpdating ? 'opacity: 0.6' : ''">
-                        <template x-if="layoutData && layoutData.length > 0">
+                        <template x-if="blocks.length > 0">
                             <div style="display: flex; flex-direction: column; gap: 1rem; padding: 1rem;">
-                                <template x-for="(block, blockIndex) in layoutData" :key="blockIndex">
-                                    <div>
+                                <template x-for="(block, blockIndex) in blocks" :key="block.key">
+                                    <div :data-yc-part="'section-' + block.key">
                         <template x-if="block.type === 'banner'">
                             <div style="position: relative; width: 100%; border-radius: 0.5rem; overflow: hidden;">
                                 <template x-if="getImageUrl(block.data?.image_url)">
@@ -217,7 +227,7 @@
                             </div>
                         </template>
 
-                        <template x-if="!layoutData || layoutData.length === 0">
+                        <template x-if="blocks.length === 0">
                             <div style="text-align: center; padding: 3rem 1rem; color: #9ca3af;">
                                 <svg style="width: 4rem; height: 4rem; margin: 0 auto 0.75rem; color: #d1d5db;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
                                 <p style="font-family: 'Montserrat', sans-serif; font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem;">No content yet</p>
@@ -226,12 +236,11 @@
                         </template>
                     </div>
             </x-phone-frame>
-        </div>
 
         <div style="margin-top: 1rem; padding: 0.75rem; background: #eff6ff; border-radius: 0.375rem; border-left: 4px solid #3b82f6;">
             <p style="font-family: 'Montserrat', sans-serif; font-size: 0.75rem; color: #1e40af;">
                 <strong>Tip:</strong> Changes are reflected in real-time. The preview updates automatically as you edit.
             </p>
         </div>
-    </x-filament::section>
+    </div>
 </div>

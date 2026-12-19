@@ -1,50 +1,7 @@
 <x-filament-panels::page>
-    <style>
-        .tb-layout {
-            display: flex;
-            flex-direction: column;
-            gap: 1.5rem;
-            align-items: flex-start;
-        }
-
-        .tb-editor {
-            flex: 1 1 0%;
-            min-width: 0;
-        }
-
-        .tb-preview {
-            width: 100%;
-            flex: 0 0 auto;
-            align-self: flex-start;
-        }
-
-        .tb-preview-scroll {
-            width: 100%;
-        }
-
-        @media (min-width: 1024px) {
-            .tb-layout {
-                flex-direction: row;
-            }
-
-            .tb-preview {
-                width: 520px;
-                position: sticky;
-                top: 4.5rem;
-                margin-top: 2.2rem;
-                overflow: visible;
-            }
-
-            .tb-preview-scroll {
-                max-height: calc(100vh - 6.7rem);
-                overflow-y: auto;
-                overscroll-behavior: contain;
-            }
-        }
-    </style>
-
+    {{-- Card 8.5: the shared editor layout (form left, phone right, level with the title); no page-own layout. --}}
     <form wire:submit="save">
-        <div class="space-y-4">
+        <x-editor-layout :lift="true" label="Preview">
             <div class="bg-white rounded-lg shadow p-4">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
@@ -68,24 +25,9 @@
                 </div>
             </div>
 
-            <div class="tb-layout">
-                <div class="tb-editor">
-                    {{ $this->form }}
-                </div>
+            {{ $this->form }}
 
-                <div class="tb-preview">
-                    <div class="tb-preview-scroll">
-                        <livewire:home-tab-preview
-                            :layoutData="$this->data['layout_data'] ?? []"
-                            :tenant="null"
-                            :sampleSet="$sampleSet"
-                            :key="'preset-editor-preview-' . ($this->presetId ?? 'none')"
-                        />
-                    </div>
-                </div>
-            </div>
-
-            <div class="pt-4">
+            <div>
                 <button
                     type="submit"
                     class="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -93,6 +35,15 @@
                     Save
                 </button>
             </div>
-        </div>
+
+            <x-slot:preview>
+                <livewire:home-tab-preview
+                    :layoutData="$this->data['layout_data'] ?? []"
+                    :tenant="null"
+                    :sampleSet="$sampleSet"
+                    :key="'preset-editor-preview-' . ($this->presetId ?? 'none')"
+                />
+            </x-slot:preview>
+        </x-editor-layout>
     </form>
 </x-filament-panels::page>

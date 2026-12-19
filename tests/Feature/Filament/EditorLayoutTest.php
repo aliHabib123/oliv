@@ -10,6 +10,7 @@ use App\Http\Controllers\Onboarding\CategoriesController;
 use App\Http\Controllers\Onboarding\StoreInfoController;
 use App\Models\HomeTab;
 use App\Models\LandingPage;
+use App\Models\Preset;
 use App\Models\Tenant;
 use App\Services\LandingPages\LandingPagePublisher;
 use App\Services\Shopify\ShopifyAdminService;
@@ -248,7 +249,7 @@ class EditorLayoutTest extends TestCase
 
         $this->signIn();
         $html = $this->get('/admin/store-details')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/class="yc-editor"[^>]*data-store-categories|data-store-categories[^>]*class="yc-editor"/', $html);
+        $this->assertMatchesRegularExpression('/class="yc-editor[^"]*"[^>]*data-store-categories|data-store-categories[^>]*class="yc-editor[^"]*"/', $html);
     }
 
     public function test_the_portal_loads_the_layout_script(): void
@@ -283,9 +284,42 @@ class EditorLayoutTest extends TestCase
 
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path())) as $file) {
             if ($file->isFile()) {
-                $this->assertDoesNotMatchRegularExpression('/yc-wizard-layout|yc-home-preview/', (string) file_get_contents($file->getPathname()), $file->getPathname());
+                $this->assertDoesNotMatchRegularExpression('/yc-wizard-layout|yc-home-preview|tb-layout|tb-preview/', (string) file_get_contents($file->getPathname()), $file->getPathname());
             }
         }
+
+        // Views: a live preview component sits only in the shared layout's preview slot, and no view makes
+        // its own sticky column.
+        foreach (['views/filament', 'views/onboarding', 'views/livewire', 'views/components'] as $dir) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path($dir))) as $file) {
+                if (! str_ends_with($file->getFilename(), '.blade.php')) {
+                    continue;
+                }
+
+                $view = (string) file_get_contents($file->getPathname());
+
+                $this->assertDoesNotMatchRegularExpression('/position:\s*sticky|\bsticky\b/', $view, $file->getPathname());
+
+                $outsideSlots = preg_replace('/<x-slot:preview>.*?<\/x-slot:preview>/s', '', $view);
+                $this->assertDoesNotMatchRegularExpression('/<livewire:[\w.-]*-preview\b/', $outsideSlots, $file->getPathname().' has a preview outside the editor layout');
+            }
+        }
+    }
+
+    public function test_the_staff_preset_editor_uses_the_shared_layout_with_linked_keys(): void
+    {
+        $this->actingAs($this->makeStaff());
+        $preset = Preset::create(['name' => 'Spring', 'theme_id' => $this->tenant->theme_id, 'is_active' => true, 'layout_json' => json_encode([
+            ['type' => 'banner', 'data' => ['title' => 'SALE']],
+        ])]);
+
+        $html = $this->get('/admin/preset-editor?preset='.$preset->id)->assertOk()->getContent();
+
+        $this->assertSharedLayout($html);
+        $this->assertMatchesRegularExpression('/data-yc-editor\s+data-yc-editor-lift/', $html);
+        $this->assertStringContainsString('data-yc-part-items="section-"', $html, 'builder items are keyed');
+        $this->assertStringContainsString(':data-yc-part="\'section-\' + block.key"', $html, 'phone parts use the same keys');
+        $this->assertStringNotContainsString('<style>', substr($html, strpos($html, 'class="yc-editor"'), 200));
     }
 
     // ---------- Compact form: one group open at a time ----------
@@ -392,6 +426,53 @@ class EditorLayoutTest extends TestCase
         preg_match_all('/data-yc-part="([^"]+)"/', $chunk, $matches);
 
         return array_values(array_unique($matches[1]));
+    }
+
+    // ---------- Accessibility and empty previews (QA) ----------
+
+    public function test_the_sheet_makes_the_rest_of_the_page_inert_while_open(): void
+    {
+        $js = (string) file_get_contents(public_path('js/editor-layout.js'));
+
+        $this->assertStringContainsString("sibling.setAttribute('inert', '')", $js);
+        $this->assertStringContainsString("el.removeAttribute('inert')", $js);
+        $this->assertMatchesRegularExpression('/function open\(button\) \{.*?inertOutside\(col\);.*?\n    \}/s', $js, 'opening makes the page inert');
+        $this->assertMatchesRegularExpression('/function close\(\) \{.*?restoreInert\(\);.*?\n    \}/s', $js, 'closing restores it');
+        $this->assertStringContainsString("!sibling.hasAttribute('inert')", $js, 'leaves elements that were already inert alone');
+    }
+
+    public function test_the_step_indicator_names_every_step_for_screen_readers_and_marks_the_current_one(): void
+    {
+        foreach ([true, false] as $compact) {
+            $html = view('onboarding.partials.steps', ['current' => 2, 'compact' => $compact])->render();
+
+            $this->assertSame(1, substr_count($html, 'aria-current="step"'));
+            $this->assertMatchesRegularExpression('/aria-current="step"\s*>.*?<span class="text-gray-900 sr-only sm:not-sr-only">Branding<\/span>/s', $html, 'current name: on screen from 640px, always for screen readers');
+            $this->assertStringNotContainsString('hidden sm:inline', $html, 'no name hidden from screen readers');
+
+            foreach (['Connect store', 'Template', 'Categories', 'Store info', 'Finish'] as $other) {
+                $this->assertMatchesRegularExpression('/<span class="sr-only'.($compact ? '' : ' sm:not-sr-only').'">'.$other.'<\/span>/', $html, $other);
+            }
+        }
+    }
+
+    public function test_an_empty_preview_leaves_no_empty_column_or_preview_button(): void
+    {
+        $html = Blade::render('<x-editor-layout><p>Form</p><x-slot:preview>  </x-slot:preview></x-editor-layout>');
+
+        $this->assertStringContainsString('class="yc-editor yc-editor-no-preview"', $html);
+        $this->assertStringNotContainsString('data-yc-editor-preview', $html);
+        $this->assertStringNotContainsString('data-yc-editor-open', $html);
+
+        $css = (string) file_get_contents(public_path('css/phone-frame.css'));
+        $this->assertMatchesRegularExpression('/\.yc-editor\.yc-editor-no-preview \{\s*grid-template-columns: minmax\(0, 40rem\);/', $css);
+
+        // Store details > Categories before the collections load: the form alone.
+        $this->signIn();
+        $html = $this->get('/admin/store-details')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/class="yc-editor yc-editor-no-preview"[^>]*data-store-categories|data-store-categories[^>]*class="yc-editor yc-editor-no-preview"/', $html);
+        $this->assertStringNotContainsString('data-yc-editor-preview', $html);
+        $this->assertStringNotContainsString('data-yc-editor-open', $html);
     }
 
     // ---------- Saving still works from the top bar ----------

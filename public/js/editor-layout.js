@@ -14,8 +14,9 @@
  *    Focusing a field outlines its part of the phone (and scrolls the phone to it); clicking a part
  *    of the phone opens its group in the form and scrolls to it.
  * 4. Small screens (below 1024px): the preview is a sheet. [data-yc-editor-open] (or
- *    ycEditorLayout.open(button)) opens it; the Close button, Esc or a click on the backdrop closes
- *    it and focus goes back to the button that opened it.
+ *    ycEditorLayout.open(button)) opens it; the rest of the page is inert while it is open; the
+ *    Close button, Esc or a click on the backdrop closes it and focus goes back to the button
+ *    that opened it.
  *
  * Plain script, no build step: the portal loads it with a head hook (AdminPanelProvider) and the
  * sign-up pages through partials/yottocode-head.
@@ -242,6 +243,13 @@
             }
 
             if (node.matches(ITEM)) {
+                // A builder that keys its items by item key: data-yc-part-items="prefix" on the builder.
+                var keyed = node.matches('.fi-fo-builder-item') ? node.closest('[data-yc-part-items]') : null;
+
+                if (keyed && node.getAttribute('x-sortable-item')) {
+                    return keyed.getAttribute('data-yc-part-items') + node.getAttribute('x-sortable-item');
+                }
+
                 var markers = node.querySelectorAll('[data-yc-part]');
 
                 for (var i = 0; i < markers.length; i++) {
@@ -297,6 +305,16 @@
         var form = document.querySelector('[data-yc-editor] .yc-editor-form');
         var marker = form ? form.querySelector('[data-yc-part="' + escapeKey(key) + '"]') : null;
 
+        if (!marker && form) {
+            form.querySelectorAll('[data-yc-part-items]').forEach(function (builder) {
+                var prefix = builder.getAttribute('data-yc-part-items');
+
+                if (!marker && key.indexOf(prefix) === 0) {
+                    marker = builder.querySelector('.fi-fo-builder-item[x-sortable-item="' + escapeKey(key.slice(prefix.length)) + '"]');
+                }
+            });
+        }
+
         if (!marker) {
             return null;
         }
@@ -334,6 +352,27 @@
     // ---------- 4. Preview sheet on small screens ----------
 
     var opener = null;
+    var madeInert = [];
+
+    // While the sheet is open everything else on the page is inert (no focus, no clicks, hidden from
+    // screen readers): the other children of each element on the way from the sheet up to <body>.
+    function inertOutside(col) {
+        for (var el = col; el && el !== document.body; el = el.parentElement) {
+            Array.prototype.forEach.call(el.parentElement ? el.parentElement.children : [], function (sibling) {
+                if (sibling !== el && !sibling.hasAttribute('inert') && !/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(sibling.tagName)) {
+                    sibling.setAttribute('inert', '');
+                    madeInert.push(sibling);
+                }
+            });
+        }
+    }
+
+    function restoreInert() {
+        madeInert.forEach(function (el) {
+            el.removeAttribute('inert');
+        });
+        madeInert = [];
+    }
 
     function sheetOpen() {
         return root.classList.contains(SHEET_OPEN);
@@ -350,6 +389,7 @@
         root.classList.add(SHEET_OPEN);
         col.setAttribute('role', 'dialog');
         col.setAttribute('aria-modal', 'true');
+        inertOutside(col);
         queueFit();
 
         var close = col.querySelector('[data-yc-editor-close]');
@@ -365,6 +405,7 @@
         var col = column();
 
         root.classList.remove(SHEET_OPEN);
+        restoreInert();
 
         if (col) {
             col.removeAttribute('role');

@@ -285,6 +285,11 @@
         top: var(--yc-editor-top, 1rem);
     }
 
+    /* Nothing to preview yet: the form alone, no empty column. */
+    .yc-editor.yc-editor-no-preview {
+        grid-template-columns: minmax(0, 40rem);
+    }
+
     .yc-editor[data-yc-editor-lift] > .yc-editor-preview {
         margin-top: calc(-1 * var(--yc-editor-lift, 0px));
     }

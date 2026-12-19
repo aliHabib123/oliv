@@ -6,6 +6,7 @@ use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Forms\Components\MissingUpload;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\Presets\PresetResource;
+use App\Filament\Schemas\Components\EditorLayout;
 use App\Models\Preset;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -150,6 +151,11 @@ class PresetEditor extends Page implements HasForms
                     ->label('Preset content')
                     ->addActionLabel('Add section')
                     ->hiddenLabel()
+                    // Card 8.5: one section open at a time; each item's key links it to its part of the phone
+                    // (data-yc-part="section-<item key>", see home-tab-preview).
+                    ->collapsible()
+                    ->collapsed(EditorLayout::onlyFirstItemOpen())
+                    ->extraAttributes(['data-yc-part-items' => 'section-'])
                     ->live(onBlur: false)
                     ->afterStateUpdated(function (): void {
                         $this->dispatch('preview-updated', data: $this->data['layout_data'] ?? []);
