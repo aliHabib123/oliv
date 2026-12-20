@@ -35,6 +35,7 @@ use App\Services\Setup\SetupStepClosed;
 use App\Support\Onboarding\OnboardingLink;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -398,6 +399,47 @@ class SetupEditingTest extends TestCase
 
         $this->actingAs($otherOwner);
         $this->saveBranding('Other New')->assertNotified(SetupStepClosed::TITLE);
+    }
+
+    /** QA: staff closing the steps between the client's check and the write: the write is refused, nothing lands. */
+    public function test_a_save_after_staff_closed_the_reopened_step_is_refused(): void
+    {
+        $this->send();
+        $reopening = app(SetupEditing::class)->reopen($this->tenant, ['branding'], 'New logo', $this->staff);
+        $editing = app(SetupEditing::class);
+
+        // The client's request already read the step as reopened; staff close it right after (a raw
+        // write, so nothing tells this request).
+        $this->assertTrue($editing->access($this->tenant, 'branding')->reopened());
+        DB::table('setup_reopenings')->where('id', $reopening->id)->update(['closed_at' => now(), 'closed_reason' => SetupReopening::CLOSED_STAFF]);
+
+        $written = false;
+
+        try {
+            $editing->saving($this->owner, $this->tenant, 'branding', function () use (&$written): void {
+                $written = true;
+            });
+            $this->fail('The save landed after the step was closed.');
+        } catch (SetupStepClosed) {
+        }
+
+        $this->assertFalse($written);
+        $this->assertNull($reopening->fresh()->changed_steps);
+    }
+
+    public function test_the_branding_page_refuses_a_save_once_staff_closed_the_step_after_it_loaded(): void
+    {
+        $this->send();
+        $reopening = app(SetupEditing::class)->reopen($this->tenant, ['branding'], 'New logo', $this->staff);
+        $this->actingAs($this->owner);
+
+        $page = Livewire::test(Branding::class)->assertFormFieldEnabled('basic.app_name');
+
+        DB::table('setup_reopenings')->where('id', $reopening->id)->update(['closed_at' => now(), 'closed_reason' => SetupReopening::CLOSED_STAFF]);
+
+        $page->set('data.basic.app_name', 'Too late')->call('save')->assertNotified(SetupStepClosed::TITLE);
+        $this->assertSame('Acme', $this->appName());
+        $this->assertNull($reopening->fresh()->changed_steps);
     }
 
     public function test_answering_the_request_closes_the_steps_and_tells_staff_what_changed(): void

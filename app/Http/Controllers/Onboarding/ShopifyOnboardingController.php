@@ -10,6 +10,7 @@ use App\Jobs\RegisterStoreWebhooks;
 use App\Models\Tenant;
 use App\Services\Commerce\Shopify\ShopifyGrantedScopes;
 use App\Services\Setup\SetupEditing;
+use App\Services\Setup\SetupStepClosed;
 use App\Services\Shopify\ShopifyConnectException;
 use App\Services\Shopify\ShopifyConnectFlow;
 use App\Services\Shopify\ShopifyOAuthService;
@@ -188,15 +189,28 @@ class ShopifyOnboardingController extends Controller
 
         $storefrontToken = $this->oauth->createStorefrontToken($shop, $tokens['access_token']);
 
-        $this->oauth->storeCredentials($tenant, $shop, $tokens, $storefrontToken);
+        $connect = function () use ($tenant, $shop, $tokens, $storefrontToken): void {
+            $this->oauth->storeCredentials($tenant, $shop, $tokens, $storefrontToken);
 
-        // Now on the platform app: a leftover custom app's secret would reject the platform-signed webhooks (card 3.16).
-        if (filled($tenant->shopify_client_secret) || filled($tenant->shopify_client_id)) {
-            Log::info('Shopify OAuth connect: custom app credentials cleared', ['tenant_id' => $tenant->id]);
+            // Now on the platform app: a leftover custom app's secret would reject the platform-signed webhooks (card 3.16).
+            if (filled($tenant->shopify_client_secret) || filled($tenant->shopify_client_id)) {
+                Log::info('Shopify OAuth connect: custom app credentials cleared', ['tenant_id' => $tenant->id]);
+            }
+
+            $tenant->forceFill(['shopify_connected_at' => now(), 'shopify_client_secret' => null, 'shopify_client_id' => null])->save();
+        };
+
+        // Card 10.12: saved with the step's check (a reopened store step records the change); while
+        // the step is closed the same store may still be connected again, never another.
+        try {
+            app(SetupEditing::class)->saving($request->user(), $tenant, 'shopify', $connect);
+        } catch (SetupStepClosed) {
+            if (ShopifyConnectFlow::otherShopRefused($tenant, $shop, $request->user())) {
+                return $this->failRedirect($session, 'other_shop_closed', ShopifyConnectFlow::otherShopMessage($tenant));
+            }
+
+            $connect();
         }
-
-        $tenant->forceFill(['shopify_connected_at' => now(), 'shopify_client_secret' => null, 'shopify_client_id' => null])->save();
-        app(SetupEditing::class)->recordChange($request->user(), $tenant, 'shopify');
         RegisterStoreWebhooks::dispatch($tenant->id);
         CheckStoreSignIn::dispatch($tenant->id);
         CheckStoreMarkets::dispatch($tenant->id);

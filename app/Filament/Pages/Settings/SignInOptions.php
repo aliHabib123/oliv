@@ -211,10 +211,18 @@ class SignInOptions extends Page implements HasForms
         }
 
         $settings->saved_at = now();
-        $settings->save();
+
+        // Card 10.12: checked again and saved together, so staff closing the step meanwhile wins.
+        try {
+            app(SetupEditing::class)->saving(auth()->user(), $this->tenant(), 'sign_in', fn () => $settings->save());
+        } catch (SetupStepClosed $e) {
+            $this->settings = null;
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return;
+        }
 
         $this->data['apple_private_key'] = null;
-        app(SetupEditing::class)->recordChange(auth()->user(), $this->tenant(), 'sign_in');
 
         Notification::make()->success()->title('Sign-in options saved')->send();
     }
@@ -225,7 +233,14 @@ class SignInOptions extends Page implements HasForms
             return;
         }
 
-        $signIn = app(StoreSignInCheck::class)->check($this->tenant());
+        try {
+            $signIn = app(SetupEditing::class)->saving(auth()->user(), $this->tenant(), 'sign_in', fn () => app(StoreSignInCheck::class)->check($this->tenant()));
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return;
+        }
+
         $this->settings = null;
 
         $signIn === null

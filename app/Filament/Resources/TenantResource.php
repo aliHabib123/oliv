@@ -14,6 +14,7 @@ use App\Models\Tenant;
 use App\Services\Billing\ClientStatus;
 use App\Services\ClientLanguages;
 use App\Services\Commerce\Exceptions\CommerceException;
+use App\Services\Shopify\ShopifyConnectFlow;
 use BackedEnum;
 use Closure;
 use Filament\Actions;
@@ -67,6 +68,8 @@ class TenantResource extends Resource
                 ->maxLength(255)
                 ->disabled(fn (): bool => ! static::isStaff())
                 ->dehydrated(fn (): bool => static::isStaff())
+                // Card 10.12 QA: stored as the connect flow stores it ("acme.myshopify.com"), so every check compares like with like.
+                ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? ShopifyConnectFlow::canonicalDomain($state) : null)
                 ->rule(fn (Get $get, ?Tenant $record) => static::uniqueActiveShopDomain($get, $record)),
 
             // Shopify keys and the client's status are staff-only: hidden (and so never saved)
@@ -331,7 +334,7 @@ class TenantResource extends Resource
     public static function uniqueActiveShopDomain(Get $get, ?Tenant $record): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
-            $domain = strtolower(trim((string) $value));
+            $domain = ShopifyConnectFlow::canonicalDomain((string) $value);
             $status = $get('status') ?? $record?->status ?? 'active';
 
             if ($domain === '' || $status !== 'active') {

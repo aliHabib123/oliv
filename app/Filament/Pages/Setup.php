@@ -243,11 +243,12 @@ class Setup extends Page
             return;
         }
 
-        // One write wins when the button is pressed twice at once; only that one tells staff.
-        $changed = Tenant::whereKey($tenant->id)
+        // One write wins when the button is pressed twice at once; only that one tells staff. Card
+        // 10.12: checked again with the write, so staff closing the step meanwhile wins.
+        $changed = $this->savingStep($tenant, 'app_stores', fn (): int => Tenant::whereKey($tenant->id)
             ->whereNull($store->invitedColumn())
             ->whereNull($store->acceptedColumn())
-            ->update([$store->invitedColumn() => now(), $store->problemColumn() => null]);
+            ->update([$store->invitedColumn() => now(), $store->problemColumn() => null]));
 
         if ($changed === 0) {
             return;
@@ -265,6 +266,22 @@ class Setup extends Page
     }
 
     /** Card 10.12: a step sent to YottoCode is refused on the server, with a notice; true when refused. */
+    /**
+     * Card 10.12: the write, only while the step is open (SetupEditing::saving()); 0 rows when refused.
+     *
+     * @param  callable(): int  $write
+     */
+    private function savingStep(Tenant $tenant, string $step, callable $write): int
+    {
+        try {
+            return app(SetupEditing::class)->saving(auth()->user(), $tenant, $step, $write);
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return 0;
+        }
+    }
+
     private function refuseClosed(Tenant $tenant, string $step): bool
     {
         try {
@@ -324,7 +341,7 @@ class Setup extends Page
         }
 
         // One write wins when the button is pressed twice at once; only that one tells staff.
-        $changed = Tenant::whereKey($tenant->id)->whereNull('firebase_invited_at')->update(['firebase_invited_at' => now()]);
+        $changed = $this->savingStep($tenant, 'firebase', fn (): int => Tenant::whereKey($tenant->id)->whereNull('firebase_invited_at')->update(['firebase_invited_at' => now()]));
 
         if ($changed === 0) {
             return;

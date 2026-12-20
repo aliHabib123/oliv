@@ -118,29 +118,49 @@ class SetupEditing
     }
 
     /**
-     * The client saved a reopened step: remembered on the reopening, for staff's bell when it closes.
-     * Staff's own changes and changes to steps that were never closed aren't.
+     * Runs a change to a Setup step only while the step is open, and remembers a client's change to
+     * a reopened step on its reopening (for staff's bell when it closes). The check and the change
+     * happen together: in one transaction, with the reopening that opens the step locked and read
+     * again, so staff closing it in between can't let the change land (nor have it go unrecorded).
+     * Staff are never refused and their changes aren't recorded. A null step is never closed.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $change
+     * @return T
+     *
+     * @throws SetupStepClosed with what the client reads; nothing was changed
      */
-    public function recordChange(?User $user, Tenant $tenant, string $step): void
+    public function saving(?User $user, Tenant $tenant, ?string $step, callable $change): mixed
     {
-        if ($user === null || $user->hasRole('super_admin')) {
-            return;
+        if ($step === null || $user?->hasRole('super_admin')) {
+            return $change();
         }
 
-        $reopening = $this->access($tenant, $step)->reopening;
+        return DB::transaction(function () use ($user, $tenant, $step, $change): mixed {
+            // Read again now, not from earlier in the request.
+            $this->forget($tenant->id);
+            $access = $this->access($tenant, $step);
 
-        if ($reopening === null) {
-            return;
-        }
-
-        DB::transaction(function () use ($reopening, $step): void {
-            $row = SetupReopening::whereKey($reopening->id)->lockForUpdate()->first();
-
-            if ($row === null || ! $row->isOpen() || in_array($step, $row->changed_steps ?? [], true)) {
-                return;
+            if ($access->closed()) {
+                throw new SetupStepClosed($access);
             }
 
-            $row->forceFill(['changed_steps' => [...($row->changed_steps ?? []), $step]])->save();
+            $reopening = $access->reopening === null ? null : SetupReopening::whereKey($access->reopening->id)->lockForUpdate()->first();
+
+            if ($access->reopening !== null && ($reopening === null || ! $reopening->isOpen())) {
+                $this->forget($tenant->id);
+
+                throw new SetupStepClosed($this->access($tenant, $step));
+            }
+
+            $result = $change();
+
+            if ($reopening !== null && $user !== null && ! in_array($step, $reopening->changed_steps ?? [], true)) {
+                $reopening->forceFill(['changed_steps' => [...($reopening->changed_steps ?? []), $step]])->save();
+            }
+
+            return $result;
         });
     }
 

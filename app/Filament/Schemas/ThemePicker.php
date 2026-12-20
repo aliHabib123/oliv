@@ -207,20 +207,17 @@ class ThemePicker
                     return;
                 }
 
-                // Card 10.12: the template went into the build the client sent to YottoCode.
+                $changesIndustry = self::currentThemeId($client) !== $preset->theme_id;
+
                 try {
-                    app(SetupEditing::class)->guard(auth()->user(), $client, 'template');
+                    // Card 10.12: the template went into the build the client sent to YottoCode; checked
+                    // and applied together, so staff closing the step meanwhile wins.
+                    $filled = app(SetupEditing::class)->saving(auth()->user(), $client, 'template', fn (): bool => app(StarterHome::class)->apply($client, $preset));
                 } catch (SetupStepClosed $e) {
                     Notification::make()->title(SetupStepClosed::TITLE)->body($e->getMessage())->danger()->send();
                     $action->cancelParentActions();
 
                     return;
-                }
-
-                $changesIndustry = self::currentThemeId($client) !== $preset->theme_id;
-
-                try {
-                    $filled = app(StarterHome::class)->apply($client, $preset);
                 } catch (StarterHomeException) {
                     Notification::make()
                         ->title('This template can\'t be used right now')
@@ -233,7 +230,6 @@ class ThemePicker
 
                 // The page re-renders with the new industry.
                 $client->unsetRelation('theme');
-                app(SetupEditing::class)->recordChange(auth()->user(), $client, 'template');
 
                 Notification::make()
                     ->title('Template changed to '.$preset->name)

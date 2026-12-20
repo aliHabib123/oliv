@@ -361,7 +361,8 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
         }
 
         try {
-            $result = app(CategorySyncService::class)->syncCategories($tenant);
+            // Card 10.12: checked again and run together, so staff closing the step meanwhile wins.
+            $result = app(SetupEditing::class)->saving(auth()->user(), $tenant, 'categories', fn (): array => app(CategorySyncService::class)->syncCategories($tenant));
 
             if ($result['empty'] ?? false) {
                 Notification::make()
@@ -374,8 +375,6 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
             }
 
             if ($result['success']) {
-                app(SetupEditing::class)->recordChange(auth()->user(), $tenant, 'categories');
-
                 Notification::make()
                     ->title('Categories updated')
                     ->body($result['message'])
@@ -390,6 +389,8 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
                     ->danger()
                     ->send();
             }
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
         } catch (\Throwable $e) {
             Notification::make()
                 ->title('Update failed')
@@ -481,7 +482,18 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
         }
 
         try {
-            app(StoreCategories::class)->save($tenant, $ids);
+            // Card 10.12: checked again and saved together, so staff closing the step meanwhile wins.
+            $switched = app(SetupEditing::class)->saving(auth()->user(), $tenant, 'categories', function () use ($tenant, $ids, $layout): bool {
+                app(StoreCategories::class)->save($tenant, $ids);
+
+                // The industry's default is stored as null, so the client keeps following their industry. A new
+                // layout is a draft until the client publishes it in the Home screen editor (card 8.8).
+                return $layout !== null && app(HomeLayoutSwitch::class)->choose($tenant, $layout);
+            });
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return;
         } catch (StoreCategoriesException $e) {
             Notification::make()->danger()->title('Top-level categories not saved')
                 ->body($e->getMessage().' Your categories are unchanged.')->send();
@@ -489,12 +501,7 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
             return;
         }
 
-        // The industry's default is stored as null, so the client keeps following their industry. A new
-        // layout is a draft until the client publishes it in the Home screen editor (card 8.8).
-        $switched = $layout !== null && app(HomeLayoutSwitch::class)->choose($tenant, $layout);
-
         $this->categoryIds = $ids;
-        app(SetupEditing::class)->recordChange(auth()->user(), $tenant, 'categories');
 
         $notification = Notification::make()->success()->title('Top-level categories saved');
 

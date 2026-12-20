@@ -460,6 +460,44 @@ class ShopifyReconnectTest extends TestCase
             ->assertRedirectContains('https://acme.myshopify.com/admin/oauth/authorize');
     }
 
+    /** QA: a domain saved as typed ("https://Acme.myshopify.com", "acme") is still the same store. */
+    public function test_a_domain_saved_as_typed_reconnects_to_the_same_store_and_refuses_another(): void
+    {
+        $owner = $this->user('owner');
+        $this->sendAppToYottoCode($this->tenant, $owner);
+
+        foreach (['https://Acme.myshopify.com/', 'acme', ' ACME.myshopify.com '] as $saved) {
+            $this->tenant->forceFill(['shopify_shop_domain' => $saved, 'shopify_admin_token' => null])->save();
+            $tenant = $this->tenant->fresh();
+
+            $this->assertFalse(ShopifyConnectFlow::otherShopRefused($tenant, 'acme.myshopify.com', $owner), $saved);
+            $this->assertTrue(ShopifyConnectFlow::otherShopRefused($tenant, 'acme-new.myshopify.com', $owner), $saved);
+
+            session()->forget(ShopifyConnectFlow::SESSION_KEY);
+            $this->assertStringStartsWith(
+                'https://acme.myshopify.com/admin/oauth/authorize',
+                app(ShopifyConnectFlow::class)->begin(session()->driver(), $tenant, 'acme', $owner, StoreDetails::getUrl()),
+            );
+        }
+
+        $this->assertSame(
+            sprintf(ShopifyConnectFlow::OTHER_SHOP_CLOSED, 'acme.myshopify.com', 'acme.myshopify.com'),
+            ShopifyConnectFlow::otherShopMessage($this->tenant->fresh()),
+        );
+    }
+
+    public function test_staff_save_the_shop_domain_as_the_connect_flow_stores_it(): void
+    {
+        $this->actingAs($this->user('super_admin'));
+
+        Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->fillForm(['shopify_shop_domain' => 'https://Acme-Two.myshopify.com/admin'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('acme-two.myshopify.com', $this->tenant->fresh()->shopify_shop_domain);
+    }
+
     public function test_staff_may_still_move_a_sent_app_to_another_store(): void
     {
         $this->sendAppToYottoCode($this->tenant, $this->user('owner'));

@@ -189,6 +189,24 @@ abstract class AppConfigurationPage extends Page implements HasForms
 
         $state = $this->prepareForStorage($this->form->getState());
 
+        // Card 10.12: checked again and written together, so staff closing the step meanwhile wins.
+        try {
+            app(SetupEditing::class)->saving(auth()->user(), $this->tenant(), $step, fn () => $this->write($state));
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title($this->savedMessage())
+            ->success()
+            ->send();
+    }
+
+    /** Writes this page's keys (and afterSave()'s values) from the form state. */
+    private function write(array $state): void
+    {
         $configuration = $this->configuration();
         $config = $configuration->config ?? [];
 
@@ -212,15 +230,6 @@ abstract class AppConfigurationPage extends Page implements HasForms
         $configuration->save();
 
         $this->afterSave($state);
-
-        if ($step !== null) {
-            app(SetupEditing::class)->recordChange(auth()->user(), $this->tenant(), $step);
-        }
-
-        Notification::make()
-            ->title($this->savedMessage())
-            ->success()
-            ->send();
     }
 
     /**

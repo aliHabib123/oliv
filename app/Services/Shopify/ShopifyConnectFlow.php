@@ -109,16 +109,30 @@ class ShopifyConnectFlow
      */
     public static function otherShopRefused(Tenant $tenant, string $shop, ?User $user): bool
     {
-        $current = (string) $tenant->shopify_shop_domain;
+        $current = self::canonicalDomain($tenant->shopify_shop_domain);
 
         return $current !== ''
-            && strtolower($current) !== strtolower($shop)
+            && $current !== self::canonicalDomain($shop)
             && ! app(SetupEditing::class)->mayEdit($user, $tenant, 'shopify');
     }
 
     public static function otherShopMessage(Tenant $tenant): string
     {
-        return sprintf(self::OTHER_SHOP_CLOSED, $tenant->shopify_shop_domain, $tenant->shopify_shop_domain);
+        $current = self::canonicalDomain($tenant->shopify_shop_domain);
+
+        return sprintf(self::OTHER_SHOP_CLOSED, $current, $current);
+    }
+
+    /**
+     * A shop domain as the connect flow stores it ("acme.myshopify.com"), however it was typed or
+     * saved ("https://Acme.myshopify.com/", "acme"); anything that isn't a myshopify.com domain is
+     * compared lower-cased and trimmed. Empty for none.
+     */
+    public static function canonicalDomain(?string $domain): string
+    {
+        $domain = (string) $domain;
+
+        return app(ShopifyOAuthService::class)->normalizeShopDomain($domain) ?? strtolower(trim($domain));
     }
 
     /** One active client per shop: the domain decides whose data a signed shop webhook touches. */
