@@ -709,6 +709,10 @@ Same rule as above: no shopper-facing portal change ships without the app showin
 - [x] An optional "Store listing" section on Setup (shown as Optional, never counted in steps left or readiness, never blocks "Submit my app") and its own page: app name on the stores, subtitle, short and full description per allowed language, keywords, category, support email/URL, privacy policy URL, marketing URL; optional assets (screenshots per device size, Play feature graphic) checked on upload and stored privately; a few plain questions (does the app collect personal data beyond sign-in and orders, any age restrictions); prefilled where we can (app name, support email, store languages); saved per client with "last updated"
 - [x] Staff see it on the client (read-only summary + download of the assets and an export of the text per store, ready to paste or for fastlane later); a staff bell when a client fills or changes it after submitting; tests (optional never blocks, access per client, validation and limits, export)
 
+**10.10 Staff choose which Setup steps are required `[Portal]`** — Ali, 20 Dec: "skip payments for now" so the submit flow can be tested without a payment provider; staff decide which steps block "Submit my app"
+- [ ] A staff-only "Setup rules" page: each before-publish step (Payments, Firebase, App store accounts, Analytics, Sign-in, Home screen) set Required or Optional, with a line on what the build or store review loses when it is skipped; the five first steps stay required (the portal and the build need them); every change saved with who and when; default: all required (today's behaviour)
+- [ ] An Optional step shows on the client's Setup as "Optional", is left out of steps left, the progress count and readiness, never blocks "Submit my app" and never locks anything; staff Apps board and Client page read the same rule; tests (optional step doesn't block submit, required again blocks, client can't change it); `documentation/APP_BUILD_REQUIREMENTS.md` lists what each step feeds into the build
+
 ### Phase M10 · App follows `[Mobile]`
 
 **M10.1 Stripe in the app** — needs 10.7
