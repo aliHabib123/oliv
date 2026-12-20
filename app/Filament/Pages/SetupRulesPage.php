@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Navigation\NavigationGroups;
+use App\Models\SetupStepRuleChange;
 use App\Models\User;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupRules;
@@ -111,6 +112,10 @@ class SetupRulesPage extends Page implements HasForms
                         ->required()
                         ->helperText('If optional and skipped: '.lcfirst(self::IF_SKIPPED[$step]))
                         ->extraFieldWrapperAttributes(['class' => 'yc-setup-rule', 'data-step' => $step]), SetupRules::CAN_BE_OPTIONAL)),
+
+                View::make('filament.pages.setup-rules.history')
+                    ->key('setup-rules-history')
+                    ->viewData(fn (): array => ['changes' => $this->historyRows()]),
             ]);
     }
 
@@ -155,16 +160,36 @@ class SetupRulesPage extends Page implements HasForms
             ->send();
     }
 
+    /** How many changes the history under the switches shows. */
+    public const HISTORY = 5;
+
     /** "Last changed by Sara on 3 Jan 2027, 14:05", or that nothing was changed yet. */
     private function lastChangeText(): string
     {
-        $change = app(SetupRules::class)->lastChange();
+        $change = app(SetupRules::class)->recentChanges(1)->first();
 
         if ($change === null) {
             return 'Every step is required. Nobody has changed these rules yet.';
         }
 
-        return 'Last changed by '.($change->updater?->name ?? 'a former staff member').' on '.$change->updated_at->format('j M Y, H:i').'.';
+        return 'Last changed by '.self::changerName($change).' on '.$change->created_at->format('j M Y, H:i').'.';
+    }
+
+    /** @return list<array{who: string, step: string, from: string, to: string, when: string}> newest first */
+    private function historyRows(): array
+    {
+        return app(SetupRules::class)->recentChanges(self::HISTORY)->map(fn (SetupStepRuleChange $change): array => [
+            'who' => self::changerName($change),
+            'step' => SetupChecklist::title($change->step),
+            'from' => $change->required ? 'Optional' : 'Required',
+            'to' => $change->required ? 'Required' : 'Optional',
+            'when' => $change->created_at->format('j M Y, H:i'),
+        ])->all();
+    }
+
+    private static function changerName(SetupStepRuleChange $change): string
+    {
+        return $change->changer?->name ?? 'A former staff member';
     }
 
     /** @return list<array{key: string, title: string, why: string}> */

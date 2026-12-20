@@ -9,6 +9,7 @@ use App\Filament\Widgets\ClientSetupProgress;
 use App\Models\AppSubmission;
 use App\Models\PaymentGateway;
 use App\Models\SetupStepRule;
+use App\Models\SetupStepRuleChange;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Apps\SetupProgress;
@@ -132,6 +133,41 @@ class SetupRulesTest extends TestCase
         $this->assertTrue($rule->updated_at->equalTo(SetupStepRule::sole()->updated_at));
 
         Carbon::setTestNow();
+    }
+
+    public function test_every_change_is_kept_and_the_latest_show_under_the_switches(): void
+    {
+        $this->staff->update(['name' => 'Sara']);
+        $other = $this->makeStaff();
+        $other->update(['name' => 'Omar']);
+
+        Carbon::setTestNow(Carbon::parse('2027-01-21 10:30:00'));
+        $this->saveRules(['payments' => 'optional', 'analytics' => 'optional']);
+        Carbon::setTestNow(Carbon::parse('2027-01-22 09:00:00'));
+        // Only the step whose rule changes gets an entry.
+        Livewire::actingAs($other)->test(SetupRulesPage::class)
+            ->fillForm(['steps' => ['payments' => 'required', 'analytics' => 'optional']])
+            ->call('save');
+        Carbon::setTestNow();
+
+        $this->assertSame(
+            [['payments', false, $this->staff->id], ['analytics', false, $this->staff->id], ['payments', true, $other->id]],
+            SetupStepRuleChange::orderBy('id')->get()->map(fn (SetupStepRuleChange $change): array => [$change->step, $change->required, $change->changed_by])->all(),
+        );
+
+        // A removed staff member's changes stay, without a name.
+        $this->staff->delete();
+        $this->assertSame(3, SetupStepRuleChange::count());
+
+        $this->actingAs($other)->get(SetupRulesPage::getUrl())->assertOk()
+            ->assertSee('Last changed by Omar on 22 Jan 2027, 09:00.')
+            ->assertSee('Recent changes')
+            ->assertSeeInOrder(['Payments', 'Optional → Required', 'Omar, 22 Jan 2027, 09:00', 'Analytics', 'Required → Optional', 'A former staff member, 21 Jan 2027, 10:30']);
+    }
+
+    public function test_the_history_starts_empty(): void
+    {
+        $this->actingAs($this->staff)->get(SetupRulesPage::getUrl())->assertOk()->assertSee('No changes yet. Every step is required.');
     }
 
     // ---- Critical steps stay required ----
@@ -289,6 +325,46 @@ class SetupRulesTest extends TestCase
         }
 
         Livewire::actingAs($this->staff)->test(Apps::class)->assertSee('Every step done')->assertDontSee('Missing: Payments');
+    }
+
+    public function test_the_generation_comes_from_the_database_so_a_cleared_cache_never_brings_back_old_progress(): void
+    {
+        $this->completeAllButPayments($this->tenant);
+        $this->assertSame(0, app(SetupRules::class)->generation());
+
+        $old = app(SetupProgress::class)->forTenants([$this->tenant->fresh()])[$this->tenant->id];
+        $this->assertSame(['Payments'], $old['missing']);
+        $oldKey = SetupProgress::key($this->tenant->id);
+
+        $this->saveRules(['payments' => 'optional']);
+        $this->assertSame(SetupStepRuleChange::max('id'), app(SetupRules::class)->generation());
+        $this->assertNotSame($oldKey, SetupProgress::key($this->tenant->id));
+
+        // Whatever the cache loses (here: everything but the old entry), the old rules' progress is never read again.
+        cache()->flush();
+        cache()->put($oldKey, $old, SetupProgress::TTL);
+        app(SetupRules::class)->forget();
+
+        $this->assertSame([], app(SetupProgress::class)->forTenants([$this->tenant->fresh()])[$this->tenant->id]['missing']);
+    }
+
+    public function test_progress_is_cached_under_the_generation_of_the_rules_it_was_worked_out_with(): void
+    {
+        $this->completeAllButPayments($this->tenant);
+        // This request has read the rules (all required, generation 0).
+        $this->assertSame(0, app(SetupRules::class)->generation());
+
+        // Another request saves while this one is still working: written straight to the tables.
+        SetupStepRule::create(['step' => 'payments', 'required' => false]);
+        SetupStepRuleChange::create(['step' => 'payments', 'required' => false]);
+
+        // Worked out with the rules this request read, so stored under their generation, not the new one.
+        app(SetupProgress::class)->forTenants([$this->tenant->fresh()]);
+        $this->assertSame(['Payments'], cache()->get(SetupProgress::key($this->tenant->id, 0))['missing']);
+
+        // The next request reads the new rules and works it out again.
+        app(SetupRules::class)->forget();
+        $this->assertSame([], app(SetupProgress::class)->forTenants([$this->tenant->fresh()])[$this->tenant->id]['missing']);
     }
 
     public function test_a_payment_provider_added_later_still_ticks_the_optional_step(): void

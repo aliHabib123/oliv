@@ -4,6 +4,7 @@ namespace App\Services\Apps;
 
 use App\Models\Tenant;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupRules;
 
 /**
  * Card 10.5: each client's Setup progress (SetupChecklist: steps done and what is missing) for the
@@ -13,17 +14,17 @@ use App\Services\Setup\SetupChecklist;
  * model (a stored icon file that went missing).
  *
  * Card 10.10: which steps count is the staff's Setup rules, the same for every client, so every key
- * carries a generation that a rule save replaces (forgetAll()) instead of forgetting each client.
+ * carries the rules' generation (SetupRules::generation(), the latest rule change's id, from the
+ * database): a rule save moves every client to new keys instead of forgetting each one, and losing
+ * cache entries can never bring back progress worked out under older rules.
  */
 class SetupProgress
 {
     public const TTL = 3600;
 
-    private const GENERATION = 'setup-progress:generation';
-
-    public static function key(int $tenantId, ?string $generation = null): string
+    public static function key(int $tenantId, ?int $generation = null): string
     {
-        $generation ??= self::generation();
+        $generation ??= app(SetupRules::class)->generation();
 
         return "setup-progress:{$generation}:{$tenantId}";
     }
@@ -31,17 +32,6 @@ class SetupProgress
     public static function forget(int $tenantId): void
     {
         cache()->forget(self::key($tenantId));
-    }
-
-    /** Every client's progress is worked out again on its next read (the Setup rules changed). */
-    public static function forgetAll(): void
-    {
-        cache()->forever(self::GENERATION, bin2hex(random_bytes(8)));
-    }
-
-    private static function generation(): string
-    {
-        return (string) cache()->get(self::GENERATION, '0');
     }
 
     /**
@@ -56,7 +46,9 @@ class SetupProgress
             return [];
         }
 
-        $generation = self::generation();
+        // Read with the rules compute() uses (one snapshot per request, SetupRules), before any of
+        // it is worked out, so progress is only ever stored under the rules it was worked out with.
+        $generation = app(SetupRules::class)->generation();
         $cached = cache()->many($tenants->keys()->map(fn (int $id): string => self::key($id, $generation))->all());
         $progress = [];
         $fresh = [];
