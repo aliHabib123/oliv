@@ -7,7 +7,6 @@ use App\Filament\Pages\Setup;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Services\Setup\SetupChecklist;
-use App\Services\Setup\SetupStatus;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
@@ -47,8 +46,8 @@ class ClientSetupProgress extends Widget implements HasActions, HasSchemas
         $next = array_values(array_filter($steps, fn (array $step): bool => $step['current']))[0] ?? null;
 
         return [
-            'done' => count(array_filter($steps, fn (array $step): bool => $step['status'] === SetupStatus::Done)),
-            'total' => count($steps),
+            // Card 10.10: required steps only.
+            ...SetupChecklist::count($steps),
             'next' => $next,
             'url' => Setup::getUrl(),
         ];

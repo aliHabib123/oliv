@@ -27,6 +27,10 @@ use Illuminate\Support\Arr;
  * done in any order. When every step is done the app is ready to publish (readyToPublish()): the
  * client can press "Submit my app" (AppSubmitter, card 10.3).
  *
+ * Card 10.10: staff can make before-publish steps optional for every client (SetupRules). An
+ * optional step still shows, with its button, but is never the current step and is not counted in
+ * progress, steps left or readiness; once done it shows as done.
+ *
  * Read by the Setup page, the Overview's Setup progress, the staff Client form, the sign-in
  * redirect and the onboarding wizard's resume point (OnboardingLink::stepsDone()).
  */
@@ -36,7 +40,8 @@ class SetupChecklist
     public const CRITICAL = ['shopify', 'template', 'branding', 'categories', 'store_details'];
 
     /**
-     * Needed before we publish, in any order, once the critical steps are done.
+     * Needed before we publish, in any order, once the critical steps are done. Staff can make any
+     * of them optional (SetupRules).
      */
     public const BEFORE_PUBLISH = ['payments', 'firebase', 'app_stores', 'analytics', 'sign_in', 'home_screen'];
 
@@ -45,7 +50,7 @@ class SetupChecklist
     /**
      * Every step in order, with its words, status and where it stands in the order.
      *
-     * @return list<array{key: string, number: int, critical: bool, title: string, what: string, why: string, minutes: int, status: SetupStatus, missing: ?string, locked: bool, current: bool}>
+     * @return list<array{key: string, number: int, critical: bool, optional: bool, title: string, what: string, why: string, minutes: int, status: SetupStatus, missing: ?string, locked: bool, current: bool}>
      */
     public function steps(Tenant $tenant): array
     {
@@ -54,6 +59,7 @@ class SetupChecklist
         // Steps wait for the ones before them only on the first setup (card 10.4: every platform
         // Setting up, never submitted); after that a step that breaks later just needs attention.
         $inOrder = $tenant->inFirstSetup();
+        $optionalSteps = app(SetupRules::class)->optional();
 
         $steps = [];
         $earlierCriticalOpen = false;
@@ -63,11 +69,14 @@ class SetupChecklist
             [$status, $missing] = $statuses[$key];
             $critical = in_array($key, self::CRITICAL, true);
             $done = $status === SetupStatus::Done;
+            $optional = in_array($key, $optionalSteps, true);
 
             // A done step is never locked: it shows as done whatever happened before it. A step
-            // waiting for YottoCode is never the current one: the client has done their part.
+            // waiting for YottoCode is never the current one: the client has done their part; nor is
+            // an optional one. An optional step still opens with the others (its page is behind the
+            // Setup lock until the critical steps are done) but locks nothing itself.
             $locked = $inOrder && ! $done && ($critical ? $earlierCriticalOpen : ! $criticalComplete);
-            $current = ! $done && ! $locked && ! $currentFound && ! in_array($status, [SetupStatus::Waiting, SetupStatus::NeedsFirebase], true);
+            $current = ! $done && ! $locked && ! $optional && ! $currentFound && ! in_array($status, [SetupStatus::Waiting, SetupStatus::NeedsFirebase], true);
             $currentFound = $currentFound || $current;
 
             if ($critical && ! $done) {
@@ -78,6 +87,7 @@ class SetupChecklist
                 'key' => $key,
                 'number' => $index + 1,
                 'critical' => $critical,
+                'optional' => $optional,
                 ...self::WORDS[$key],
                 'status' => $status,
                 'missing' => $done ? null : $missing,
@@ -89,27 +99,73 @@ class SetupChecklist
         return $steps;
     }
 
+    /** A step's title as the client sees it ("Payments"). */
+    public static function title(string $key): string
+    {
+        return self::WORDS[$key]['title'];
+    }
+
     /** Whether every critical step is done: until then the client finishes Setup first. */
     public function criticalComplete(Tenant $tenant): bool
     {
         return $this->allDone($this->statuses($tenant), self::CRITICAL);
     }
 
-    /** Every step done: the app is ready to publish. */
+    /** Every required step done (card 10.10: optional ones don't count): the app is ready to publish. */
     public function readyToPublish(Tenant $tenant): bool
     {
-        return $this->allDone($this->statuses($tenant), self::STEPS);
+        return $this->allDone($this->statuses($tenant), $this->requiredSteps());
     }
 
-    /** @return array{done: int, total: int} */
+    /**
+     * Required steps done, of all required steps (card 10.10: optional ones don't count).
+     *
+     * @return array{done: int, total: int}
+     */
     public function progress(Tenant $tenant): array
     {
-        $statuses = $this->statuses($tenant);
+        $statuses = array_intersect_key($this->statuses($tenant), array_flip($this->requiredSteps()));
 
         return [
             'done' => count(array_filter($statuses, fn (array $status): bool => $status[0] === SetupStatus::Done)),
             'total' => count($statuses),
         ];
+    }
+
+    /**
+     * The same count as progress(), from a list steps() returned: required steps done, of all required steps.
+     *
+     * @param  list<array{optional: bool, status: SetupStatus}>  $steps
+     * @return array{done: int, total: int}
+     */
+    public static function count(array $steps): array
+    {
+        $required = array_filter($steps, fn (array $step): bool => ! $step['optional']);
+
+        return [
+            'done' => count(array_filter($required, fn (array $step): bool => $step['status'] === SetupStatus::Done)),
+            'total' => count($required),
+        ];
+    }
+
+    /**
+     * The titles of the required steps not done yet, in order (steps left; the Apps page's "Missing").
+     *
+     * @param  list<array{optional: bool, status: SetupStatus, title: string}>  $steps
+     * @return list<string>
+     */
+    public static function left(array $steps): array
+    {
+        return array_values(array_map(
+            fn (array $step): string => $step['title'],
+            array_filter($steps, fn (array $step): bool => ! $step['optional'] && $step['status'] !== SetupStatus::Done),
+        ));
+    }
+
+    /** @return list<string> every step but the ones staff made optional (SetupRules) */
+    private function requiredSteps(): array
+    {
+        return array_values(array_diff(self::STEPS, app(SetupRules::class)->optional()));
     }
 
     // ---- Done rules shared with the onboarding wizard (OnboardingLink::stepsDone) ----

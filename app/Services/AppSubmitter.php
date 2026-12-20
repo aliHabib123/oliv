@@ -9,7 +9,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
-use App\Services\Setup\SetupStatus;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,16 +37,14 @@ class AppSubmitter
     }
 
     /**
-     * The titles of the Setup steps that aren't done yet, in order ("N steps left: …").
+     * The titles of the required Setup steps that aren't done yet, in order ("N steps left: …").
+     * Card 10.10: a step staff made optional is never left.
      *
      * @return list<string>
      */
     public function stepsLeft(Tenant $tenant): array
     {
-        return array_values(array_map(
-            fn (array $step): string => $step['title'],
-            array_filter($this->setup->steps($tenant), fn (array $step): bool => $step['status'] !== SetupStatus::Done),
-        ));
+        return SetupChecklist::left($this->setup->steps($tenant));
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Services\Countries\ClientCountriesMemo;
 use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupRules;
 use App\Services\Setup\SetupStatusMemo;
 use BladeUI\Icons\Factory as IconFactory;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
@@ -53,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(NavigationManager::class, fn (): NavigationManager => new SetupLockedNavigation);
         // Card 8.2: the Setup statuses of one request; cleared between queue jobs and requests.
         $this->app->scoped(SetupStatusMemo::class);
+        // Card 10.10: staff's Setup rules, read once per request.
+        $this->app->scoped(SetupRules::class);
         // Card 9.3 QA: a client's countries, read once per request; cleared between queue jobs and requests.
         $this->app->scoped(ClientCountriesMemo::class);
 

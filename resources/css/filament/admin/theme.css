@@ -3799,4 +3799,94 @@
     .yc-store-listing-text {
         white-space: pre-line;
     }
+
+    /* Card 10.10: a Setup step staff made optional (client Setup list) and the staff Setup rules page. */
+    .yc-setup-step-optional-note {
+        margin-top: 0.5rem;
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-setup-rules {
+        display: grid;
+        gap: 1.5rem;
+    }
+
+    .yc-setup-rules-changed {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-setup-rules-changed-icon {
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+    }
+
+    .yc-setup-rules-list {
+        display: grid;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        list-style: none;
+        padding: 0;
+    }
+
+    .yc-setup-rules-row {
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: var(--radius-xl);
+        background-color: var(--color-gray-50);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+            background-color: rgb(255 255 255 / 0.03);
+        }
+    }
+
+    .yc-setup-rules-row-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.625rem;
+    }
+
+    .yc-setup-rules-row-title {
+        font-family: var(--font-heading);
+        font-size: 0.9375rem;
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-setup-rules-row-why {
+        margin-top: 0.25rem;
+        font-size: 0.8125rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* Each before-publish step: title, Required/Optional, and what is lost if it is skipped. */
+    .yc-setup-rule {
+        & .fi-fo-field-label-content {
+            font-family: var(--font-heading);
+            font-weight: 800;
+        }
+    }
 }

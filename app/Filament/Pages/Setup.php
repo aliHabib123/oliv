@@ -20,6 +20,7 @@ use App\Models\Tenant;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
 use App\Services\Setup\SetupLock;
+use App\Services\Setup\SetupRules;
 use App\Services\Setup\SetupStatus;
 use App\Services\StaffAlerts;
 use App\Services\StoreListing\StoreListings;
@@ -81,7 +82,10 @@ class Setup extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Do these steps in order. The first five get your app ready to edit; the rest are needed before we publish it.';
+        // Card 10.10: staff may have made some of the later steps optional.
+        return app(SetupRules::class)->optional() === []
+            ? 'Do these steps in order. The first five get your app ready to edit; the rest are needed before we publish it.'
+            : 'Do these steps in order. The first five get your app ready to edit; the rest are needed before we publish it, unless marked Optional.';
     }
 
     /**
@@ -301,12 +305,11 @@ class Setup extends Page
         }
 
         $steps = self::stepsFor(OverviewAccess::tenant());
-        $done = count(array_filter($steps, fn (array $step): bool => $step['status'] === SetupStatus::Done));
 
         return [
             'steps' => $steps,
-            'done' => $done,
-            'total' => count($steps),
+            // Card 10.10: required steps only.
+            ...SetupChecklist::count($steps),
             'criticalLeft' => count(array_filter($steps, fn (array $step): bool => $step['critical'] && $step['status'] !== SetupStatus::Done)),
             'notices' => PaymentGatewayResource::countryNotices(OverviewAccess::tenant()),
             // Card 10.6: staff's open requests, answered on Messages.

@@ -46,6 +46,7 @@ class PortalSidebarTest extends TestCase
         'Overview',
         'Clients',
         'Apps',
+        'Setup rules',
         '# Content library',
         'Industries',
         'Presets',

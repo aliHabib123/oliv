@@ -6,7 +6,7 @@
     $interactive ??= false;
     $parts = [
         ['heading' => 'Get your app ready', 'note' => 'Done in order. Each step opens when the one before it is done.', 'steps' => array_values(array_filter($steps, fn ($step) => $step['critical']))],
-        ['heading' => 'Before we publish', 'note' => 'Any order, once the steps above are done.', 'steps' => array_values(array_filter($steps, fn ($step) => ! $step['critical']))],
+        ['heading' => 'Before we publish', 'note' => 'Any order, once the steps above are done.'.(collect($steps)->contains('optional', true) ? ' Steps marked Optional aren\'t needed to submit your app.' : ''), 'steps' => array_values(array_filter($steps, fn ($step) => ! $step['critical']))],
     ];
 @endphp
 
@@ -24,7 +24,7 @@
                     @php
                         $state = $step['locked'] ? 'locked' : $step['status']->value;
                     @endphp
-                    <li class="yc-setup-step" data-step="{{ $step['key'] }}" data-state="{{ $state }}"@if ($step['current']) data-current="true" aria-current="step"@endif>
+                    <li class="yc-setup-step" data-step="{{ $step['key'] }}" data-state="{{ $state }}"@if ($step['current']) data-current="true" aria-current="step"@endif{!! ($step['optional'] ?? false) ? ' data-optional="true"' : '' !!}>
                         <span class="yc-setup-step-marker" aria-hidden="true">
                             @if ($step['status'] === \App\Services\Setup\SetupStatus::Done)
                                 <x-filament::icon icon="heroicon-m-check" class="yc-setup-step-marker-icon" />
@@ -46,6 +46,10 @@
                                 @else
                                     <x-filament::badge :color="$step['status']->color()" class="yc-setup-step-status">{{ $step['status']->label() }}</x-filament::badge>
                                 @endif
+                                @if ($step['optional'] ?? false)
+                                    {{-- Card 10.10: staff made this step optional for now; it keeps its button. --}}
+                                    <x-filament::badge color="gray" class="yc-setup-step-optional">Optional</x-filament::badge>
+                                @endif
                                 @if ($step['current'])
                                     <span class="yc-setup-step-next">Next step</span>
                                 @endif
@@ -57,6 +61,10 @@
                                 <x-filament::icon icon="heroicon-m-clock" class="yc-setup-step-time-icon" />
                                 About {{ $step['minutes'] }} min
                             </p>
+
+                            @if (($step['optional'] ?? false) && $step['status'] !== \App\Services\Setup\SetupStatus::Done)
+                                <p class="yc-setup-step-optional-note">Not needed to submit your app. You can still do it now or later.</p>
+                            @endif
 
                             @if ($step['locked'])
                                 <p class="yc-setup-step-missing">{{ $step['critical'] ? 'Opens when the steps before it are done.' : 'Opens when the first '.count(\App\Services\Setup\SetupChecklist::CRITICAL).' steps are done.' }}</p>
