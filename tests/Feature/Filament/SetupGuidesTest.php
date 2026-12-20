@@ -6,6 +6,7 @@ use App\Enums\PaymentGatewayType;
 use App\Filament\Guides\Guide;
 use App\Filament\Pages\Setup;
 use App\Filament\Pages\SetupGuides;
+use App\Filament\Pages\YourApp;
 use App\Filament\Resources\PaymentGatewayResource\Pages\CreatePaymentGateway;
 use App\Filament\Resources\PaymentGatewayResource\Pages\ListPaymentGateways;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
@@ -222,10 +223,11 @@ class SetupGuidesTest extends TestCase
             ->assertSee('How to set this up');
     }
 
-    public function test_the_overview_links_the_store_account_guides_and_setup_links_the_step_guides(): void
+    public function test_your_app_links_the_store_account_guides_and_setup_links_the_step_guides(): void
     {
+        // Card 10.11: the guides moved from the Overview to the "Your app" page's side panel.
         $this->actingAs($this->makeClient($this->tenant))
-            ->get('/admin')
+            ->get(YourApp::getUrl())
             ->assertOk()
             ->assertSee('Before we can publish your app')
             ->assertSee(e(Guide::DeveloperAccounts->url()), false)
@@ -239,10 +241,15 @@ class SetupGuidesTest extends TestCase
             ->assertSee(e(SetupGuides::getUrl().'#payments'), false);
     }
 
-    public function test_an_editor_overview_has_no_guide_links(): void
+    public function test_an_editor_overview_and_your_app_have_no_guide_links(): void
     {
         $this->actingAs($this->member('editor'))
             ->get('/admin')
+            ->assertOk()
+            ->assertDontSee('Before we can publish your app')
+            ->assertDontSee('admin/guides', false);
+
+        $this->get(YourApp::getUrl())
             ->assertOk()
             ->assertDontSee('Before we can publish your app')
             ->assertDontSee('admin/guides', false);
@@ -253,7 +260,7 @@ class SetupGuidesTest extends TestCase
         $this->tenant->forceFill(['app_status' => 'live'])->save();
 
         $this->actingAs($this->makeClient($this->tenant))
-            ->get('/admin')
+            ->get(YourApp::getUrl())
             ->assertOk()
             ->assertDontSee('Before we can publish your app');
     }

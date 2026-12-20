@@ -5,6 +5,7 @@ namespace Tests\Feature\Filament;
 use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
 use App\Filament\Pages\Setup;
+use App\Filament\Pages\YourApp;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Filament\Schemas\StoreReset;
@@ -43,8 +44,8 @@ use Tests\TestCase;
 /**
  * Card 10.4: a status per platform with a timeline. Staff move each platform (or both) on the
  * Client form with a note, a test link or the store's reason, and "Start build"; the overall status
- * is worked out from both; the client sees both timelines on the Overview and approves a test
- * version or reports a problem with it.
+ * is worked out from both; the client sees both timelines (on the "Your app" page since card 10.11)
+ * and approves a test version or reports a problem with it.
  */
 class PlatformStatusTest extends TestCase
 {
@@ -307,8 +308,13 @@ class PlatformStatusTest extends TestCase
         $this->actingAs($this->owner);
 
         Livewire::test(ClientAppStatus::class)
-            ->assertSeeHtml('data-platform="ios" data-status="building"')
-            ->assertSeeHtml('data-platform="android" data-status="setting_up"')
+            ->assertSeeHtml('data-track="ios" data-status="building"')
+            ->assertSeeHtml('data-track="android" data-status="setting_up"');
+
+        // Card 10.11: the timelines are on the "Your app" page.
+        Livewire::test(YourApp::class)
+            ->assertSeeHtml('data-track="ios" data-status="building"')
+            ->assertSeeHtml('data-track="android" data-status="setting_up"')
             ->assertSee('Your iOS build is under way.')
             ->assertSee('YottoCode')
             ->assertDontSee($this->staff->email)
@@ -360,7 +366,7 @@ class PlatformStatusTest extends TestCase
         Notification::assertSentTo($this->staff, StaffEmail::class, fn (StaffEmail $mail): bool => str_contains($mail->lines[0], 'The cart button does nothing.'));
         Notification::assertSentToTimes($this->staff, DatabaseNotification::class, 1);
 
-        Livewire::test(ClientAppStatus::class)->assertSee('Problem reported')->assertSee('The cart button does nothing.');
+        Livewire::test(YourApp::class)->assertSee('Problem reported')->assertSee('The cart button does nothing.');
     }
 
     public function test_only_the_owner_and_admins_answer_a_test_version(): void

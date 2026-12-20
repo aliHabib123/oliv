@@ -1970,7 +1970,7 @@
         gap: 0.375rem;
     }
 
-    /* ---------- App status on the client's Overview (card 5.3: App\Filament\Widgets\ClientAppStatus) ---------- */
+    /* ---------- App status per platform (card 5.3; since card 10.11 the staff Client form, partials/app-platforms; shared bits on "Your app") ---------- */
 
     /* Card 10.4: one card per platform, side by side on wide screens. */
     .yc-app-status-platforms {
@@ -2075,12 +2075,6 @@
         &:where(.dark, .dark *) {
             color: var(--color-gray-300);
         }
-    }
-
-    .yc-app-status-current {
-        display: grid;
-        gap: 0.5rem;
-        margin-bottom: 1.25rem;
     }
 
     .yc-app-status-current-head {
@@ -2197,6 +2191,592 @@
 
         [data-state='upcoming'] > & {
             color: var(--color-gray-500);
+        }
+    }
+
+    /* ---------- "Your app" page and the Overview summary (card 10.11: App\Filament\Pages\YourApp, App\Services\AppTracking) ---------- */
+
+    .yc-track {
+        display: grid;
+        gap: 1.5rem;
+    }
+
+    /* Where the app is and whose turn it is. */
+    .yc-track-hero {
+        display: grid;
+        gap: 0.75rem;
+        padding: 1.25rem 1.5rem;
+        border: 1px solid var(--color-primary-100);
+        border-radius: var(--radius-xl);
+        background-color: var(--yc-light-blue);
+        box-shadow: var(--yc-shadow-card);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.08);
+            background-color: rgb(91 195 245 / 0.06);
+        }
+
+        &[data-turn='client'] {
+            border-inline-start: 4px solid var(--color-warning-500);
+        }
+    }
+
+    .yc-track-hero-headline {
+        font-family: var(--font-heading);
+        font-size: 1.375rem;
+        font-weight: 800;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        color: var(--color-primary-900);
+
+        @media (min-width: 48rem) {
+            font-size: 1.625rem;
+        }
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-track-hero-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+    }
+
+    .yc-track-hero-note {
+        font-size: 0.875rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    /* "Your turn" / "With YottoCode" / "With the store" / "Live". */
+    .yc-track-turn {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.125rem 0.625rem;
+        border-radius: 9999px;
+        font-family: var(--font-heading);
+        font-size: 0.75rem;
+        font-weight: 700;
+        white-space: nowrap;
+        background-color: var(--color-primary-100);
+        color: var(--color-primary-800);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(91 195 245 / 0.15);
+            color: var(--yc-blue);
+        }
+
+        &[data-turn='client'] {
+            background-color: var(--color-warning-100);
+            color: var(--color-warning-800);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(245 158 11 / 0.15);
+                color: var(--color-warning-300);
+            }
+        }
+
+        &[data-turn='live'] {
+            background-color: var(--color-success-100);
+            color: var(--color-success-800);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(34 197 94 / 0.15);
+                color: var(--color-success-300);
+            }
+        }
+    }
+
+    /* Timeline, with the side panel next to it on wide screens and under it on a phone. */
+    .yc-track-layout {
+        display: grid;
+        gap: 1.5rem;
+        align-items: start;
+
+        @media (min-width: 64rem) {
+            grid-template-columns: minmax(0, 1fr) 20rem;
+        }
+    }
+
+    .yc-track-main {
+        display: grid;
+        gap: 1.25rem;
+        min-width: 0;
+    }
+
+    .yc-track-tabs {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .yc-track-timeline,
+    .yc-track-history,
+    .yc-track-card {
+        padding: 1.25rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: var(--radius-xl);
+        background-color: var(--color-white);
+        box-shadow: var(--yc-shadow-card);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+            background-color: var(--color-gray-900);
+        }
+    }
+
+    .yc-track-timeline-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+    }
+
+    .yc-track-timeline-name {
+        font-family: var(--font-heading);
+        font-size: 1.0625rem;
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-track-phase {
+        margin-top: 1.25rem;
+    }
+
+    .yc-track-phase-title {
+        margin-bottom: 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-primary-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--yc-blue);
+        }
+    }
+
+    /* One step: a round marker on a vertical line, then its title and details. */
+    .yc-track-step {
+        position: relative;
+        display: grid;
+        grid-template-columns: 2rem minmax(0, 1fr);
+        gap: 0.75rem;
+        padding-bottom: 1rem;
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: 2.25rem;
+            bottom: 0.25rem;
+            inset-inline-start: calc(1rem - 1px);
+            width: 2px;
+            border-radius: 9999px;
+            background-color: var(--color-gray-200);
+        }
+
+        &:last-child {
+            padding-bottom: 0;
+
+            &::before {
+                display: none;
+            }
+        }
+
+        &[data-state='done']::before {
+            background-color: var(--yc-blue-strong);
+        }
+
+        &:where(.dark, .dark *)::before {
+            background-color: rgb(255 255 255 / 0.1);
+        }
+
+        &:where(.dark, .dark *)[data-state='done']::before {
+            background-color: var(--yc-blue-strong);
+        }
+    }
+
+    .yc-track-marker {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        border: 2px solid var(--color-gray-300);
+        border-radius: 9999px;
+        font-family: var(--font-heading);
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: var(--color-gray-500);
+        background-color: var(--color-white);
+
+        &:where(.dark, .dark *) {
+            border-color: var(--color-gray-600);
+            color: var(--color-gray-400);
+            background-color: var(--color-gray-900);
+        }
+
+        [data-state='done'] > & {
+            border-color: var(--yc-blue-strong);
+            background-color: var(--yc-blue-strong);
+            color: var(--color-white);
+        }
+
+        [data-state='current'] > & {
+            border-color: var(--yc-blue);
+            background-color: var(--color-primary-50);
+            color: var(--color-primary-700);
+            box-shadow: var(--yc-glow);
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(91 195 245 / 0.15);
+                color: var(--yc-blue);
+            }
+        }
+
+        [data-side='needs_action'] > & {
+            border-color: var(--color-warning-500);
+            background-color: var(--color-warning-50);
+            color: var(--color-warning-700);
+            box-shadow: none;
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(245 158 11 / 0.15);
+                color: var(--color-warning-300);
+            }
+        }
+
+        [data-side='rejected'] > & {
+            border-color: var(--color-danger-500);
+            background-color: var(--color-danger-50);
+            color: var(--color-danger-700);
+            box-shadow: none;
+
+            &:where(.dark, .dark *) {
+                background-color: rgb(239 68 68 / 0.15);
+                color: var(--color-danger-300);
+            }
+        }
+    }
+
+    .yc-track-marker-icon {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    .yc-track-step-body {
+        display: grid;
+        gap: 0.25rem;
+        min-width: 0;
+        padding-top: 0.3125rem;
+    }
+
+    .yc-track-step-title {
+        font-family: var(--font-heading);
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+
+        [data-state='upcoming'] & {
+            font-weight: 600;
+            color: var(--color-gray-500);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-400);
+            }
+        }
+    }
+
+    .yc-track-step-meta {
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* The current step, opened up. */
+    .yc-track-current {
+        display: grid;
+        gap: 0.75rem;
+        margin-top: 0.5rem;
+        padding: 1rem;
+        border: 1px solid var(--color-primary-200);
+        border-radius: var(--radius-lg);
+        background-color: var(--yc-light-blue);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(91 195 245 / 0.25);
+            background-color: rgb(91 195 245 / 0.06);
+        }
+
+        [data-side='needs_action'] & {
+            border-color: var(--color-warning-300);
+
+            &:where(.dark, .dark *) {
+                border-color: rgb(245 158 11 / 0.4);
+            }
+        }
+
+        [data-side='rejected'] & {
+            border-color: var(--color-danger-300);
+
+            &:where(.dark, .dark *) {
+                border-color: rgb(239 68 68 / 0.4);
+            }
+        }
+
+        .yc-app-status-platform-test {
+            background-color: var(--color-white);
+
+            &:where(.dark, .dark *) {
+                background-color: var(--color-gray-900);
+            }
+        }
+    }
+
+    .yc-track-current-badge {
+        justify-self: start;
+    }
+
+    .yc-track-current-now {
+        font-size: 0.9375rem;
+        color: var(--color-gray-800);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-100);
+        }
+    }
+
+    /* Staff's note with the change. */
+    .yc-track-note {
+        padding: 0.625rem 0.875rem;
+        border-inline-start: 3px solid var(--yc-blue);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-white);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.04);
+        }
+    }
+
+    .yc-track-note-heading,
+    .yc-track-card-heading {
+        font-family: var(--font-heading);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-track-note-text {
+        margin-top: 0.25rem;
+        font-size: 0.875rem;
+        white-space: pre-line;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    /* What comes next · How long it takes. */
+    .yc-track-facts {
+        display: grid;
+        gap: 0.75rem;
+
+        @media (min-width: 40rem) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        dt {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--color-gray-500);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-400);
+            }
+        }
+
+        dd {
+            margin-top: 0.125rem;
+            font-size: 0.875rem;
+            color: var(--color-gray-800);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-gray-100);
+            }
+        }
+    }
+
+    .yc-track-test-row {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    /* "Full history", closed until opened. */
+    .yc-track-history {
+        padding-block: 1rem;
+
+        &[open] > .yc-track-history-summary {
+            margin-bottom: 1rem;
+        }
+    }
+
+    .yc-track-history-summary {
+        cursor: pointer;
+        font-family: var(--font-heading);
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--yc-blue-strong);
+            outline-offset: 2px;
+            border-radius: var(--radius-md);
+        }
+    }
+
+    .yc-track-aside {
+        display: grid;
+        gap: 1rem;
+        align-content: start;
+    }
+
+    .yc-track-card {
+        display: grid;
+        gap: 0.5rem;
+        padding: 1rem 1.125rem;
+    }
+
+    .yc-track-card-text {
+        font-size: 0.8125rem;
+        color: var(--color-gray-600);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-track-card-list {
+        display: grid;
+        gap: 0.375rem;
+    }
+
+    /* The Overview summary: one row per platform (or both), with a nine-step bar. */
+    .yc-track-summary {
+        display: grid;
+        gap: 0.75rem;
+        margin-top: 0.25rem;
+    }
+
+    .yc-track-summary-row {
+        display: grid;
+        gap: 0.625rem;
+        padding: 0.875rem 1rem;
+        border: 1px solid var(--color-gray-200);
+        border-radius: var(--radius-lg);
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+        }
+    }
+
+    .yc-track-summary-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+    }
+
+    .yc-track-summary-name {
+        font-family: var(--font-heading);
+        font-size: 0.9375rem;
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-track-summary-progress {
+        display: grid;
+        gap: 0.375rem;
+    }
+
+    .yc-track-summary-bar {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        gap: 3px;
+        max-width: 28rem;
+    }
+
+    .yc-track-summary-segment {
+        height: 0.375rem;
+        border-radius: 9999px;
+        background-color: var(--color-gray-200);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(255 255 255 / 0.1);
+        }
+
+        &[data-state='done'] {
+            background-color: var(--yc-blue-strong);
+        }
+
+        &[data-state='current'] {
+            background-color: var(--yc-blue);
+            box-shadow: var(--yc-glow);
+        }
+
+        &[data-side='needs_action'] {
+            background-color: var(--color-warning-500);
+        }
+
+        &[data-side='rejected'] {
+            background-color: var(--color-danger-500);
+        }
+    }
+
+    .yc-track-summary-step {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-200);
+        }
+    }
+
+    .yc-track-summary-next {
+        font-size: 0.875rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
         }
     }
 
@@ -2874,34 +3454,6 @@
     /* ---------- Setup guides (card 5.5) ---------- */
 
     /* "Your app": the guides for the accounts the client opens before we publish. */
-    .yc-app-status-guides {
-        margin-top: 1.25rem;
-        padding-top: 1rem;
-        border-top: 1px solid var(--color-gray-200);
-
-        &:where(.dark, .dark *) {
-            border-color: rgb(255 255 255 / 0.1);
-        }
-
-        & ul {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem 1.5rem;
-            margin-top: 0.5rem;
-        }
-    }
-
-    .yc-app-status-guides-heading {
-        font-family: var(--font-heading);
-        font-size: 0.8125rem;
-        font-weight: 700;
-        color: var(--color-gray-950);
-
-        &:where(.dark, .dark *) {
-            color: var(--color-white);
-        }
-    }
-
     .yc-guide-link {
         display: flex;
         flex-wrap: wrap;

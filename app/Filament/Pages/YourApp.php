@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Enums\AppStatus;
+use App\Filament\Concerns\AnswersTestVersion;
+use App\Filament\Guides\Guide;
+use App\Filament\Navigation\NavigationGroups;
+use App\Filament\Resources\TenantResource;
+use App\Filament\Widgets\Concerns\OverviewAccess;
+use App\Models\ClientRequest;
+use App\Services\AppTracking;
+use App\Services\TestVersionFeedback;
+use BackedEnum;
+use Filament\Pages\Page;
+
+/**
+ * "Your app" (card 10.11): where the client's app is on its way to the App Store and Google Play,
+ * written for the client. A headline of where it is and whose turn it is; one timeline of the nine
+ * steps in three phases (AppTracking), as one "iOS and Android" timeline or a tab per platform; the
+ * current step opened up with what is happening, what comes next, the usual time and the client's
+ * action (test version: Approve / Report a problem, AnswersTestVersion; Needs your action: the
+ * reason and Reply; Rejected: the store's reason and what we do next); a side panel with open
+ * requests, Message us, the account guides and the optional Store listing; "Full history" closed.
+ *
+ * Every client role sees it (as the Overview's summary); staff are sent to the Clients list and
+ * keep the platforms on the Client form (AppStatusSettings). The sidebar item has a dot when the
+ * client has something to do. Status emails link here (AppStatusChanged).
+ */
+class YourApp extends Page
+{
+    use AnswersTestVersion;
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-device-phone-mobile';
+
+    protected static ?string $slug = 'your-app';
+
+    /** Right under Overview (-2), above Messages (0). */
+    protected static ?int $navigationSort = -1;
+
+    protected string $view = 'filament.pages.your-app';
+
+    public static function getNavigationLabel(): string
+    {
+        return __('app_status.tracking.title');
+    }
+
+    public function getTitle(): string
+    {
+        return __('app_status.tracking.title');
+    }
+
+    public function getSubheading(): ?string
+    {
+        return __('app_status.tracking.subheading');
+    }
+
+    /** Staff open it too, to be sent to the Clients list (as on every client page); they never see it. */
+    public static function canAccess(): bool
+    {
+        return NavigationGroups::isStaff() || OverviewAccess::canSeeLiveContent();
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return OverviewAccess::canSeeLiveContent();
+    }
+
+    public function mount(): void
+    {
+        if (NavigationGroups::isStaff()) {
+            $this->redirect(TenantResource::getUrl());
+        }
+    }
+
+    /**
+     * A dot when the client has something to do: a test version to answer (owner and admins), our
+     * Needs your action, or a request from us that isn't answered yet.
+     */
+    public static function getNavigationBadge(): ?string
+    {
+        return self::clientHasSomethingToDo() ? '●' : null;
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return self::clientHasSomethingToDo() ? __('app_status.tracking.nav_badge') : null;
+    }
+
+    public static function clientHasSomethingToDo(): bool
+    {
+        if (! OverviewAccess::canSeeLiveContent()) {
+            return false;
+        }
+
+        $tenant = OverviewAccess::tenant();
+
+        return AppTracking::clientHasSomethingToDo($tenant, TestVersionFeedback::mayAnswer(auth()->user(), $tenant))
+            || ClientRequest::open()->where('tenant_id', $tenant->id)->exists();
+    }
+
+    protected function getViewData(): array
+    {
+        if (! OverviewAccess::canSeeLiveContent()) {
+            return ['app' => null];
+        }
+
+        $tenant = OverviewAccess::tenant();
+        $live = $tenant->appStatus() === AppStatus::Live;
+
+        return [
+            'app' => app(AppTracking::class)->forClient($tenant),
+            'mayAnswer' => TestVersionFeedback::mayAnswer(auth()->user(), $tenant),
+            'requests' => ClientRequest::open()->where('tenant_id', $tenant->id)->orderBy('id')->get(),
+            // Card 5.5: what the client sets up outside YottoCode before we can publish, until the app is live.
+            'guides' => $live ? [] : array_values(array_filter(
+                [Guide::DeveloperAccounts, Guide::Firebase],
+                fn (Guide $guide): bool => $guide->canRead(),
+            )),
+            // Card 10.9: optional, for the roles that may edit it.
+            'storeListing' => StoreListing::canAccess() ? StoreListing::getUrl() : null,
+            'setupUrl' => Setup::shownToClient() ? Setup::getUrl() : null,
+            'messagesUrl' => Messages::getUrl(),
+        ];
+    }
+}

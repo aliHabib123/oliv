@@ -4,7 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
-use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\YourApp;
 use App\Services\ClientLanguages;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -63,7 +63,8 @@ class AppStatusChanged extends Notification implements ShouldQueue
                 'reason' => $this->reason,
                 'note' => $this->note,
                 'testLink' => $this->testLink,
-                'url' => Dashboard::getUrl(panel: 'admin'),
+                // Card 10.11: the client's "Your app" page, with the timeline and the test version buttons.
+                'url' => YourApp::getUrl(panel: 'admin'),
                 'supportEmail' => $supportEmail,
             ]);
     }

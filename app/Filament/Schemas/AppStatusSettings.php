@@ -41,7 +41,7 @@ class AppStatusSettings
     {
         return Section::make('App status')
             ->key('app-status')
-            ->description('Each platform has its own status. The client sees both, with their timelines, on their Overview, and their owner gets an email in the client\'s language on every change. Submitted to YottoCode comes only from the client\'s "Submit my app", and the client approves a test version themselves. Only YottoCode staff can change it.')
+            ->description('Each platform has its own status. The client sees both, with their timelines, on their "Your app" page (a summary on their Overview), and their owner gets an email in the client\'s language on every change. Submitted to YottoCode comes only from the client\'s "Submit my app", and the client approves a test version themselves. Only YottoCode staff can change it.')
             ->visible(fn (string $operation): bool => TenantResource::isStaff() && $operation === 'edit')
             ->schema([
                 // Card 8.2: the client's Setup list as they see it, without their buttons; all done
@@ -64,7 +64,7 @@ class AppStatusSettings
                 // Card 10.4: both platforms with their timelines, as the client sees them (no buttons).
                 View::make('filament.partials.app-platforms')
                     ->key('app-platforms')
-                    ->viewData(fn (Tenant $record): array => ['platforms' => app(AppTimeline::class)->forStaff($record), 'interactive' => false]),
+                    ->viewData(fn (Tenant $record): array => ['platforms' => app(AppTimeline::class)->forStaff($record)]),
 
                 Actions::make([
                     self::changeStatusAction(),

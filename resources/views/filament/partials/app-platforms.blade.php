@@ -1,9 +1,8 @@
 {{--
     Card 10.4: each platform of the client's app (App\Services\AppTimeline): status, reason or test
-    link, the usual steps and the timeline. The client's Overview shows it with the test version
-    buttons ($interactive, App\Filament\Widgets\ClientAppStatus); the staff Client form without.
+    link, the usual steps and the timeline, on the staff Client form (App\Filament\Schemas\AppStatusSettings).
+    The client sees their app on the "Your app" page instead (card 10.11, filament.pages.your-app).
 --}}
-@php($interactive ??= false)
 <div class="yc-app-status-platforms">
     @foreach ($platforms as $platform)
         @php($key = $platform['platform']->value)
@@ -29,12 +28,6 @@
                     <x-filament::link :href="$platform['testLink']" target="_blank" rel="noopener" icon="heroicon-o-arrow-top-right-on-square">
                         Install the {{ $platform['label'] }} test version<span class="sr-only"> (opens in a new tab)</span>
                     </x-filament::link>
-                    @if ($interactive)
-                        <div class="yc-app-status-platform-test-actions">
-                            {{ ($this->approveTestVersionAction)(['platform' => $key]) }}
-                            {{ ($this->reportTestProblemAction)(['platform' => $key]) }}
-                        </div>
-                    @endif
                 </div>
             @endif
 

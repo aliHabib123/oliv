@@ -18,6 +18,7 @@ class PortalSidebarTest extends TestCase
     private const CLIENT_SIDEBAR = [
         'Setup', // card 8.2, until the app is live
         'Overview',
+        'Your app', // card 10.11
         'Messages', // card 10.6
         '# Storefront',
         'Home screen',

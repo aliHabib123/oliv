@@ -10,20 +10,14 @@ use App\Models\Tenant;
 use App\Support\ClientTime;
 
 /**
- * Card 10.4: each platform of a client's app as the Overview (client) and the Client form (staff)
- * show it: its status, what it means, the reason or test link, the usual steps, and its timeline,
- * newest first. Dates in the client's time zone.
+ * Card 10.4: each platform of a client's app as the Client form (staff) shows it: its status, what
+ * it means, the reason or test link, the usual steps, and its timeline, newest first. Dates in the
+ * client's time zone. The client's own view is AppTracking (card 10.11), which shares who().
  */
 class AppTimeline
 {
     /** Timeline entries shown per platform. */
     public const LIMIT = 20;
-
-    /** @return list<array<string, mixed>> */
-    public function forClient(Tenant $tenant): array
-    {
-        return $this->build($tenant, staff: false);
-    }
 
     /** @return list<array<string, mixed>> */
     public function forStaff(Tenant $tenant): array
@@ -76,7 +70,7 @@ class AppTimeline
     }
 
     /** Staff see names; the client sees their own team by name and staff as "YottoCode". */
-    private function who(AppStatusEvent $event, bool $staff): ?string
+    public function who(AppStatusEvent $event, bool $staff): ?string
     {
         $user = $event->user;
 

@@ -35,8 +35,8 @@ class Messages extends Page
 
     protected static ?string $slug = 'messages';
 
-    /** After Setup (-3) and Overview (-2). */
-    protected static ?int $navigationSort = -1;
+    /** After Setup (-3), Overview (-2) and Your app (-1). */
+    protected static ?int $navigationSort = 0;
 
     protected string $view = 'filament.pages.messages';
 

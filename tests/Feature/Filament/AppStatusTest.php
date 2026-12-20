@@ -3,6 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Enums\AppStatus;
+use App\Filament\Pages\YourApp;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Resources\TenantResource\Pages\EditTenant;
 use App\Filament\Widgets\ClientAppStatus;
@@ -185,7 +186,7 @@ class AppStatusTest extends TestCase
             $this->assertStringContainsString('مرحبًا Owner،', $html);
             $this->assertStringContainsString('ما نحتاجه منك:', $html);
             $this->assertStringContainsString('أرسل لنا دعوة حساب مطوّري Apple.', $html);
-            $this->assertStringContainsString('افتح لوحة التحكم', $html);
+            $this->assertStringContainsString('تابِع تطبيقك', $html);
             $this->assertStringNotContainsString('Your app', $html);
 
             return true;
@@ -301,7 +302,10 @@ class AppStatusTest extends TestCase
             ->assertSee('Needs your action')
             ->assertSee('What we need from you')
             ->assertSee('Send us your Apple developer account invite.')
-            ->assertSee('In store review');
+            ->assertSee('Track your app');
+
+        // Card 10.11: every step, with the store review, is on the "Your app" page.
+        $this->get(YourApp::getUrl())->assertOk()->assertSee('In store review')->assertSee('Send us your Apple developer account invite.');
 
         // The owner's own Client page has no status control, and posted state is dropped.
         $this->get(TenantResource::getUrl('edit', ['record' => $this->tenant]))
@@ -316,16 +320,19 @@ class AppStatusTest extends TestCase
         Notification::assertSentToTimes($this->owner, AppStatusChanged::class, 1);
     }
 
-    public function test_the_current_step_is_marked_on_the_overview(): void
+    public function test_the_current_step_is_marked_on_the_your_app_page_and_the_overview_counts_it(): void
     {
         Notification::fake();
         app(AppStatusChanger::class)->change($this->tenant, AppStatus::Building);
         $this->actingAs($this->owner);
 
-        Livewire::test(ClientAppStatus::class)
+        Livewire::test(YourApp::class)
             ->assertSee('Building')
             ->assertSeeHtml('data-status="building"')
             ->assertSeeHtml('aria-current="step"');
+        Livewire::test(ClientAppStatus::class)
+            ->assertSeeHtml('data-status="building"')
+            ->assertSee('Step 4 of 9');
     }
 
     public function test_staff_see_the_section_and_the_column_but_not_the_client_widget(): void

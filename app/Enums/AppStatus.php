@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use Illuminate\Support\Facades\Lang;
+
 /**
  * Where a client's app is on its way to the stores, per platform (card 10.4, was one status for
  * both in card 5.3). The client moves a platform from Setting up to Submitted to YottoCode
@@ -44,10 +46,48 @@ enum AppStatus: string
     /** The label; with a platform, its own wording where it has one ("Submitted to the App Store"). */
     public function label(?string $locale = null, ?AppPlatform $platform = null): string
     {
-        $key = "app_status.{$this->value}.label_{$platform?->value}";
-
-        return (string) ($platform !== null && __($key, [], $locale) !== $key ? __($key, [], $locale) : __("app_status.{$this->value}.label", [], $locale));
+        return (string) $this->text('label', $platform, $locale);
     }
+
+    /**
+     * One of the status's words in lang/{en,ar}/app_status.php (label, headline, next, usual,
+     * upcoming); with a platform, its own wording where it has one (`<key>_ios`), else the shared
+     * one. Null when the status has none (e.g. no usual time for Test version ready).
+     */
+    public function text(string $key, ?AppPlatform $platform = null, ?string $locale = null): ?string
+    {
+        foreach ($platform !== null ? ["{$key}_{$platform->value}", $key] : [$key] as $candidate) {
+            $path = "app_status.{$this->value}.{$candidate}";
+
+            if (Lang::has($path, $locale)) {
+                return (string) __($path, [], $locale);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Card 10.11: whose turn it is at this status. "client": the client has something to do
+     * (finish Setup, try the test version, answer us); "store": Apple or Google are reviewing;
+     * "live": nothing left; "yottocode": we are working on it.
+     */
+    public function turn(): string
+    {
+        return match ($this) {
+            self::SettingUp, self::TestReady, self::NeedsAction => 'client',
+            self::StoreSubmitted, self::InReview => 'store',
+            self::Live => 'live',
+            default => 'yottocode',
+        };
+    }
+
+    /** Card 10.11: the three phases of the usual steps, in order (keys of app_status.tracking.phases). */
+    public const PHASES = [
+        'preparing' => [self::SettingUp, self::Submitted, self::Reviewing],
+        'building' => [self::Building, self::TestReady, self::Approved],
+        'publishing' => [self::StoreSubmitted, self::InReview, self::Live],
+    ];
 
     /** What the status means for the client, in plain words. */
     public function description(?string $locale = null): string
