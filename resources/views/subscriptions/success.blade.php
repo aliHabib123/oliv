@@ -14,7 +14,7 @@
 <body class="bg-gray-50 flex flex-col" style="min-height: 100vh; margin: 0;">
     <header class="bg-white shadow-sm py-4" style="position: fixed; top: 0; left: 0; right: 0; z-index: 20; width: 100vw;">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-[22px] w-auto mx-auto">
+            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-[30px] w-auto mx-auto">
         </div>
     </header>
 

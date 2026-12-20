@@ -219,7 +219,7 @@ class PlansSeederTest extends TestCase
                 ->get(route('subscriptions.index'))
                 ->assertOk()
                 ->assertSeeInOrder(['Starter', 'Growth', 'Scale'])
-                ->assertSee('id="total-amount">AED 27,489</span>', false)
+                ->assertSee('id="total-amount">AED 28,479</span>', false)
                 ->assertSee('<input type="hidden" name="pricing_country" id="pricing_country_input" value="AE">', false);
         }
     }
@@ -273,8 +273,7 @@ class PlansSeederTest extends TestCase
                 '<strong class="font-semibold text-gray-900">10,000</strong> monthly users',
                 'Everything in Growth, plus',
                 '<strong class="font-semibold text-gray-900">50,000</strong> monthly users',
-                'id="total-amount">AED 27,489</span>',
-                'id="due-today">AED 28,479</span>',
+                'id="total-amount">AED 28,479</span>',
             ], false)
             ->assertSeeInOrder(['id="extras"', 'Extra work', 'We open your store accounts', 'Extra store review round'], false)
             ->assertDontSee('id="addons"', false)

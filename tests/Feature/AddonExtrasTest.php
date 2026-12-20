@@ -142,14 +142,15 @@ class AddonExtrasTest extends TestCase
         $this->assertSame(1, $loyalty['quantity']);
     }
 
-    public function test_payment_page_puts_extras_in_due_today_not_the_monthly_total(): void
+    public function test_payment_page_total_includes_the_extras_and_set_up_fee(): void
     {
         $this->get(SubscriptionController::paymentUrl($this->signUp('monthly', [$this->loyalty->id => 1, $this->extraWork->id => 2])))
             ->assertOk()
             ->assertSee('Extra work (2 hours), one time:')
             ->assertSee('AED 371.10')
-            // 1,299 + 99 a month; due today adds the 990 set-up fee and 2 × 185.55 of extra work.
-            ->assertSee('AED 1,398/month')
+            // One total: 1,299 + 99 for the month, the 990 set-up fee and 2 × 185.55 of extra work.
+            ->assertDontSee('/month')
+            ->assertDontSee('Due today')
             ->assertSee('AED 2,759');
     }
 
@@ -263,7 +264,8 @@ class AddonExtrasTest extends TestCase
             ->assertDontSee('id="addon-toggle-'.$this->onRequest->id.'"', false)
             ->assertSee('id="addon-toggle-'.$this->storeAccounts->id.'"', false)
             ->assertDontSee('Not in AE')
-            ->assertSee('Due today');
+            ->assertSee('id="total-amount"', false)
+            ->assertDontSee('Due today');
     }
 
     #[DataProvider('periods')]

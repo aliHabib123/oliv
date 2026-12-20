@@ -24,7 +24,7 @@
                 </svg>
                 Back
             </a>
-            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-[22px] w-auto">
+            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-[30px] w-auto">
         </div>
     </header>
 
@@ -89,7 +89,7 @@
             </div>
 
             <!-- Plans, side by side -->
-            <fieldset class="grid grid-cols-1 md:grid-cols-{{ min(3, max(1, $plans->count())) }} gap-6 mb-8">
+            <fieldset class="flex flex-col gap-6 mb-8">
                 <legend class="sr-only">Plan</legend>
                 @foreach($plans as $plan)
                     @php
@@ -99,7 +99,7 @@
                             ? $offer['yearly_free_months'].' '.Str::plural('month', $offer['yearly_free_months']).' free'
                             : ($offer['yearly_saving_percent'] > 0 ? 'You save '.$offer['yearly_saving_percent'].'%' : null);
                     @endphp
-                    <label data-plan-card="{{ $plan->id }}" class="relative bg-white rounded-lg shadow-lg p-6 cursor-pointer border-2 transition flex flex-col"
+                    <label data-plan-card="{{ $plan->id }}" class="relative bg-white rounded-lg shadow-lg p-6 cursor-pointer border-2 transition grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-6"
                            style="border-color: {{ $plan->is($package) ? '#2aabee' : 'transparent' }};">
                         <input type="radio" name="package_id" value="{{ $plan->id }}" form="registration-form" class="sr-only" @checked($plan->is($package))>
 
@@ -107,6 +107,8 @@
                             <span class="absolute -top-3 left-6 text-xs font-semibold text-white rounded-full px-3 py-1" style="background-color: #2aabee;">Most popular</span>
                         @endif
 
+                        {{-- Each plan is one row: name, price and button on the left, what it includes on the right. --}}
+                        <div class="flex flex-col">
                         <h3 class="text-xl font-bold text-gray-900">{{ $plan->name }}</h3>
                         @if($plan->description)
                             <p class="text-sm text-gray-600 mt-1">{{ $plan->description }}</p>
@@ -127,9 +129,11 @@
                               style="{{ $plan->is($package) ? 'background-color: #2aabee; border-color: #2aabee; color: #fff;' : 'border-color: #2aabee; color: #186288;' }}">
                             {{ $plan->is($package) ? 'Selected' : 'Choose '.$plan->name }}
                         </span>
+                        </div>
 
                         @if($plan->featureList())
-                            <p class="text-base font-semibold text-gray-900 mt-6 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
+                            <div class="md:border-l md:border-gray-100 md:pl-6">
+                            <p class="text-base font-semibold text-gray-900 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
                             <ul class="space-y-3">
                                 @foreach($plan->featureList() as $feature)
                                     <li class="flex items-start">
@@ -141,6 +145,7 @@
                                     </li>
                                 @endforeach
                             </ul>
+                            </div>
                         @endif
                     </label>
                 @endforeach
@@ -226,13 +231,9 @@
                                 <span class="text-lg font-bold text-gray-900">Total</span>
                                 <div class="text-right">
                                     <div class="text-2xl font-bold text-gray-900">
-                                        <span id="total-amount">{{ $money($yearly ? $chosen['yearly'] : $chosen['monthly']) }}</span><span class="text-base text-gray-600" id="billing-period">{{ $yearly ? '/year' : '/month' }}</span>
+                                        <span id="total-amount">{{ $money(($yearly ? $chosen['yearly'] : $chosen['monthly']) + $chosen['setup_fee']) }}</span>
                                     </div>
                                 </div>
-                            </div>
-                            <div id="due-today-line" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} justify-between items-center mt-2 text-sm">
-                                <span class="text-gray-600">Due today (incl. one-time charges)</span>
-                                <span class="font-semibold text-gray-900" id="due-today">{{ $money(($yearly ? $chosen['yearly'] : $chosen['monthly']) + $chosen['setup_fee']) }}</span>
                             </div>
                             <p class="text-xs text-gray-500 mt-3">Prices before VAT. After your first 12 months, cancel with 30 days notice.</p>
                         </div>
@@ -447,7 +448,6 @@
                 label.style.fontWeight = chosen ? '500' : '400';
                 label.setAttribute('aria-pressed', chosen ? 'true' : 'false');
             });
-            document.getElementById('billing-period').textContent = yearly ? '/year' : '/month';
             document.querySelectorAll('[data-monthly-only]').forEach((element) => element.hidden = yearly);
             document.querySelectorAll('[data-yearly-only]').forEach((element) => element.hidden = !yearly);
 
@@ -496,9 +496,8 @@
                 }
             });
 
-            document.getElementById('total-amount').textContent = money(recurring);
-            document.getElementById('due-today').textContent = money(recurring + oneTime);
-            show('due-today-line', oneTime > 0);
+            // One total: the plan, add-ons, set-up fee and extras, everything paid today.
+            document.getElementById('total-amount').textContent = money(recurring + oneTime);
         }
 
         function updateSelectedAddonsInput() {

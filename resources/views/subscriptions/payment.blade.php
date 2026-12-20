@@ -11,7 +11,7 @@
 <body class="bg-gray-50 flex flex-col" style="min-height: 100vh; margin: 0;">
     <header class="bg-white shadow-sm py-4" style="position: fixed; top: 0; left: 0; right: 0; z-index: 20; width: 100vw;">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-[22px] w-auto mx-auto">
+            <img src="{{ asset('img/yottocode-logo.svg') }}" alt="YottoCode" class="h-[30px] w-auto mx-auto">
         </div>
     </header>
 
@@ -45,7 +45,6 @@
                                 $total += $lineTotal;
                             }
                         }
-                        $periodLabel = $subscription->billing_period === 'yearly' ? 'year' : 'month';
                     @endphp
 
                     @if($subscription->billing_period === 'yearly' && $yearlySaving > 0)
@@ -62,6 +61,12 @@
                             <span class="text-green-600">-{{ $currencyLabel }} {{ number_format($discount, 2) }}</span>
                         </div>
                     @endif
+
+                    {{-- The plan's own price for the period, so the one total below adds up. --}}
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-gray-600 text-sm">{{ $subscription->package->name }} ({{ $subscription->billing_period === 'yearly' ? 'yearly' : 'monthly' }}):</span>
+                        <span class="text-gray-700">{{ $currencyLabel }} {{ number_format($packagePricing['price'], 2) }}</span>
+                    </div>
 
                     @foreach($addonLines as $line)
                         <div class="flex justify-between items-center mb-2">
@@ -81,14 +86,8 @@
 
                     <div class="flex justify-between items-center border-t border-gray-200 pt-4 mt-4">
                         <span class="text-lg font-bold text-gray-900">Total:</span>
-                        <span class="text-2xl font-bold" style="color: #2aabee;">{{ $currencyLabel }} {{ number_format($total, 0) }}/{{ $periodLabel }}</span>
+                        <span class="text-2xl font-bold" style="color: #2aabee;">{{ $currencyLabel }} {{ number_format($total + $oneTimeTotal, 0) }}</span>
                     </div>
-                    @if($oneTimeTotal > 0)
-                        <div class="flex justify-between items-center mt-2">
-                            <span class="text-gray-600 text-sm">Due today (incl. one-time charges):</span>
-                            <span class="font-semibold text-gray-900">{{ $currencyLabel }} {{ number_format($total + $oneTimeTotal, 0) }}</span>
-                        </div>
-                    @endif
                     <p class="text-xs text-gray-500 mt-3">After your first 12 months, cancel with 30 days notice.</p>
                 </div>
 

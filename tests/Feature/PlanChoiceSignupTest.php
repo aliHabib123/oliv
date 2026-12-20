@@ -128,8 +128,7 @@ class PlanChoiceSignupTest extends TestCase
             '<span class="font-medium text-gray-900" id="summary-base">AED 29,988</span>',
             '<span class="font-medium text-green-600" id="discount-amount">-AED 2,499</span>',
             '<span class="font-medium text-gray-900" id="summary-setup">AED 990</span>',
-            '<span id="total-amount">AED 27,489</span><span class="text-base text-gray-600" id="billing-period">/year</span>',
-            '<span class="font-semibold text-gray-900" id="due-today">AED 28,479</span>',
+            '<span id="total-amount">AED 28,479</span>',
         ], false);
     }
 
@@ -147,7 +146,7 @@ class PlanChoiceSignupTest extends TestCase
     {
         $this->get('/subscriptions?plan=scale&billing=monthly')
             ->assertOk()
-            ->assertSee('alt="YottoCode" class="h-[22px] w-auto"', false)
+            ->assertSee('alt="YottoCode" class="h-[30px] w-auto"', false)
             ->assertSee($this->billingInput('monthly'), false)
             ->assertSeeInOrder([
                 '<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-8">',
@@ -157,7 +156,7 @@ class PlanChoiceSignupTest extends TestCase
                 '</fieldset>',
                 '<aside id="signup-panel" class="xl:sticky xl:top-20 xl:self-start xl:mt-12">',
                 'Order Summary',
-                '<span id="total-amount">AED 3,950</span><span class="text-base text-gray-600" id="billing-period">/month</span>',
+                '<span id="total-amount">AED 4,940</span>',
                 'id="registration-form"',
                 'Complete Registration',
                 '</aside>',
@@ -171,8 +170,8 @@ class PlanChoiceSignupTest extends TestCase
             ->assertSee($this->planRadio('growth').' checked>', false)
             ->assertSee($this->billingInput('yearly'), false)
             ->assertSee('role="switch" aria-checked="true"', false)
-            ->assertSee('id="total-amount">AED 27,489</span>', false)
-            ->assertSee('id="due-today">AED 28,479</span>', false);
+            ->assertSee('id="total-amount">AED 28,479</span>', false)
+            ->assertDontSee('Due today');
     }
 
     public static function preselects(): array
@@ -188,15 +187,15 @@ class PlanChoiceSignupTest extends TestCase
     }
 
     #[DataProvider('preselects')]
-    public function test_the_query_preselects_plan_and_period(string $plan, string $billing, string $chosen, string $period, string $price, string $dueToday): void
+    public function test_the_query_preselects_plan_and_period(string $plan, string $billing, string $chosen, string $period, string $price, string $total): void
     {
         $this->get('/subscriptions?plan='.$plan.'&billing='.$billing)
             ->assertOk()
             ->assertSee($this->planRadio($chosen).' checked>', false)
             ->assertSee($this->billingInput($period), false)
             ->assertSee('role="switch" aria-checked="'.($period === 'yearly' ? 'true' : 'false').'"', false)
-            ->assertSee('<span id="total-amount">'.$price.'</span><span class="text-base text-gray-600" id="billing-period">/'.($period === 'yearly' ? 'year' : 'month').'</span>', false)
-            ->assertSee('id="due-today">'.$dueToday.'</span>', false);
+            ->assertSee($price.'</span> <span class="text-gray-600">/'.($period === 'yearly' ? 'year' : 'month').'</span>', false)
+            ->assertSee('<span id="total-amount">'.$total.'</span>', false);
     }
 
     public function test_the_plan_id_still_preselects(): void
@@ -336,7 +335,7 @@ class PlanChoiceSignupTest extends TestCase
                 'id="extras"', 'Extras', 'Paid once, with your first payment.', 'We open your store accounts', 'id="addon-toggle-'.$accounts->id.'" data-addon-id="'.$accounts->id.'" aria-pressed="false"', 'AED 370 <span class="text-sm font-medium text-gray-500">one time</span>',
                 'id="addons"', 'Add-ons', 'Paid with your plan, every month (or once a year on a yearly plan).', 'Extra analytics', 'id="addon-toggle-'.$analytics->id.'"', 'AED 1,100 <span class="text-sm font-medium text-gray-500">/year</span>',
                 'Optional add-ons, priced on request:', 'subject=Price%20for%20Watermark%20removal', 'Watermark removal',
-                'Order Summary', 'Due today', 'Your Details', 'Complete Registration',
+                'Order Summary', 'Total', 'Your Details', 'Complete Registration',
             ], false)
             ->assertDontSee('id="addon-toggle-'.$watermark->id.'"', false);
     }
@@ -363,8 +362,7 @@ class PlanChoiceSignupTest extends TestCase
 
         $this->get('/subscriptions?plan=starter&billing=yearly')
             ->assertOk()
-            ->assertSee('id="total-amount">AED 14,289</span>', false)
-            ->assertSee('id="due-today">AED 15,279</span>', false)
+            ->assertSee('id="total-amount">AED 15,279</span>', false)
             ->assertSee("const currencyLabel = 'AED'", false)
             ->assertSee('United Arab Emirates (AED)')
             ->assertDontSee('د.إ');

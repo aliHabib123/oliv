@@ -165,7 +165,7 @@ class PlanPricingTest extends TestCase
         // No discount line and no saving claimed for Starter; Growth still saves.
         $this->get(route('subscriptions.index', ['plan' => $this->starter->id]))
             ->assertOk()
-            ->assertSee('id="total-amount">AED 15,588</span>', false)
+            ->assertSee('id="total-amount">AED 16,578</span>', false)
             ->assertSee('id="yearly-discount-line" class="hidden', false)
             ->assertSee('rotate(-6deg);">Save up to 8%</span>', false)
             ->assertSee('1 month free');
@@ -230,7 +230,7 @@ class PlanPricingTest extends TestCase
     {
         $this->get(route('subscriptions.index', ['billing' => 'monthly']))
             ->assertOk()
-            ->assertSee('id="total-amount">AED 1,299</span>', false)
+            ->assertSee('id="total-amount">AED 2,289</span>', false)
             ->assertSee('<input type="radio" name="package_id" value="'.$this->starter->id.'" form="registration-form" class="sr-only" checked>', false)
             ->assertSee('id="summary-base">AED 1,299</span>', false);
 
