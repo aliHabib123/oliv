@@ -9,6 +9,8 @@ use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Models\ClientRequest;
+use App\Models\Tenant;
+use App\Models\User;
 use App\Services\AppTracking;
 use App\Services\TestVersionFeedback;
 use BackedEnum;
@@ -94,14 +96,25 @@ class YourApp extends Page
 
     public static function clientHasSomethingToDo(): bool
     {
-        if (! OverviewAccess::canSeeLiveContent()) {
-            return false;
-        }
+        return OverviewAccess::canSeeLiveContent() && self::somethingToDoFor(auth()->user());
+    }
 
-        $tenant = OverviewAccess::tenant();
+    /**
+     * Worked out once per request and user (the sidebar asks for the badge and its tooltip on every
+     * page), from the client the signed-in user already has loaded.
+     */
+    private static function somethingToDoFor(User $user): bool
+    {
+        return once(function () use ($user): bool {
+            $tenant = $user->tenant;
 
-        return AppTracking::clientHasSomethingToDo($tenant, TestVersionFeedback::mayAnswer(auth()->user(), $tenant))
-            || ClientRequest::open()->where('tenant_id', $tenant->id)->exists();
+            if (! $tenant instanceof Tenant) {
+                return false;
+            }
+
+            return AppTracking::clientHasSomethingToDo($tenant, TestVersionFeedback::mayAnswer($user, $tenant))
+                || ClientRequest::open()->where('tenant_id', $tenant->id)->exists();
+        });
     }
 
     protected function getViewData(): array
@@ -111,11 +124,12 @@ class YourApp extends Page
         }
 
         $tenant = OverviewAccess::tenant();
+        $mayAnswer = TestVersionFeedback::mayAnswer(auth()->user(), $tenant);
         $live = $tenant->appStatus() === AppStatus::Live;
 
         return [
-            'app' => app(AppTracking::class)->forClient($tenant),
-            'mayAnswer' => TestVersionFeedback::mayAnswer(auth()->user(), $tenant),
+            'app' => app(AppTracking::class)->forClient($tenant, $mayAnswer),
+            'mayAnswer' => $mayAnswer,
             'requests' => ClientRequest::open()->where('tenant_id', $tenant->id)->orderBy('id')->get(),
             // Card 5.5: what the client sets up outside YottoCode before we can publish, until the app is live.
             'guides' => $live ? [] : array_values(array_filter(

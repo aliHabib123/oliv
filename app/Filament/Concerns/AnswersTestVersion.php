@@ -17,49 +17,49 @@ use Filament\Notifications\Notification;
  * at Test version ready, on the Overview's "Your app" summary (ClientAppStatus) and the "Your app"
  * page (YourApp). Owner and admins of the signed-in user's own client only; TestVersionFeedback
  * checks everything again under a lock. Rendered with the platform as the argument:
- * {{ ($this->approveTestVersionAction)(['platform' => 'ios']) }}.
+ * {{ ($this->approveTestVersionAction)(['platform' => 'ios']) }}. Words in lang/{en,ar}/app_status.php (tracking.test).
  */
 trait AnswersTestVersion
 {
     public function approveTestVersionAction(): Action
     {
         return Action::make('approveTestVersion')
-            ->label('Approve test version')
+            ->label(__('app_status.tracking.test.approve'))
             ->icon('heroicon-m-check')
             ->color('success')
-            ->extraAttributes(fn (array $arguments): array => ['aria-label' => 'Approve the '.$this->testPlatform($arguments)->label().' test version'])
+            ->extraAttributes(fn (array $arguments): array => ['aria-label' => __('app_status.tracking.test.approve_aria', ['platform' => $this->testPlatform($arguments)->label()])])
             ->visible(fn (array $arguments): bool => $this->mayAnswerTest($arguments))
             ->requiresConfirmation()
-            ->modalHeading(fn (array $arguments): string => 'Approve the '.$this->testPlatform($arguments)->label().' test version?')
-            ->modalDescription('We submit this version of your app to the store next. Only approve it once you have checked it.')
-            ->modalSubmitActionLabel('Approve')
+            ->modalHeading(fn (array $arguments): string => __('app_status.tracking.test.approve_heading', ['platform' => $this->testPlatform($arguments)->label()]))
+            ->modalDescription(__('app_status.tracking.test.approve_description'))
+            ->modalSubmitActionLabel(__('app_status.tracking.test.approve_submit'))
             ->action(function (array $arguments): void {
                 $this->answerTest(fn (TestVersionFeedback $feedback) => $feedback->approve(OverviewAccess::tenant()->fresh(), $this->testPlatform($arguments), auth()->user()),
-                    'Test version approved', 'Thanks. We submit your app to the store next and email you as it moves on.');
+                    __('app_status.tracking.test.approved_title'), __('app_status.tracking.test.approved_body'));
             });
     }
 
     public function reportTestProblemAction(): Action
     {
         return Action::make('reportTestProblem')
-            ->label('Report a problem')
+            ->label(__('app_status.tracking.test.report'))
             ->icon('heroicon-m-exclamation-triangle')
             ->color('gray')
-            ->extraAttributes(fn (array $arguments): array => ['aria-label' => 'Report a problem with the '.$this->testPlatform($arguments)->label().' test version'])
+            ->extraAttributes(fn (array $arguments): array => ['aria-label' => __('app_status.tracking.test.report_aria', ['platform' => $this->testPlatform($arguments)->label()])])
             ->visible(fn (array $arguments): bool => $this->mayAnswerTest($arguments))
-            ->modalHeading(fn (array $arguments): string => 'Report a problem with the '.$this->testPlatform($arguments)->label().' test version')
-            ->modalDescription('Tell us what is wrong. We fix it and send you a new test version.')
-            ->modalSubmitActionLabel('Send to YottoCode')
+            ->modalHeading(fn (array $arguments): string => __('app_status.tracking.test.report_heading', ['platform' => $this->testPlatform($arguments)->label()]))
+            ->modalDescription(__('app_status.tracking.test.report_description'))
+            ->modalSubmitActionLabel(__('app_status.tracking.test.report_submit'))
             ->schema([
                 Textarea::make('problem')
-                    ->label('What is wrong?')
+                    ->label(__('app_status.tracking.test.report_field'))
                     ->required()
                     ->rows(4)
                     ->maxLength(2000),
             ])
             ->action(function (array $arguments, array $data): void {
                 $this->answerTest(fn (TestVersionFeedback $feedback) => $feedback->reportProblem(OverviewAccess::tenant()->fresh(), $this->testPlatform($arguments), auth()->user(), (string) $data['problem']),
-                    'Problem sent', 'Thanks. We look at it and send you a new test version.');
+                    __('app_status.tracking.test.reported_title'), __('app_status.tracking.test.reported_body'));
             });
     }
 
@@ -88,7 +88,7 @@ trait AnswersTestVersion
         try {
             $do(app(TestVersionFeedback::class));
         } catch (TestFeedbackRefused $e) {
-            Notification::make()->warning()->title('Not sent')->body($e->getMessage())->send();
+            Notification::make()->warning()->title(__('app_status.tracking.test.not_sent'))->body($e->getMessage())->send();
 
             return;
         }

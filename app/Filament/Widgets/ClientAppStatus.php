@@ -47,10 +47,11 @@ class ClientAppStatus extends Widget implements HasActions, HasSchemas
     protected function getViewData(): array
     {
         $tenant = OverviewAccess::tenant();
+        $mayAnswer = TestVersionFeedback::mayAnswer(auth()->user(), $tenant);
 
         return [
-            'app' => app(AppTracking::class)->forClient($tenant),
-            'mayAnswer' => TestVersionFeedback::mayAnswer(auth()->user(), $tenant),
+            'app' => app(AppTracking::class)->forClient($tenant, $mayAnswer),
+            'mayAnswer' => $mayAnswer,
             // Card 10.6: what staff asked for and the client hasn't answered yet.
             'requests' => ClientRequest::open()->where('tenant_id', $tenant->id)->orderBy('id')->get(),
             'trackUrl' => YourApp::getUrl(),

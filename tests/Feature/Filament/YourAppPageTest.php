@@ -18,7 +18,9 @@ use App\Services\Messages\ClientRequests;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Once;
 use Livewire\Livewire;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\Support\MovesAppToStore;
@@ -65,6 +67,14 @@ class YourAppPageTest extends TestCase
         $this->flushSession();
 
         return $this->actingAs($user);
+    }
+
+    /** The sidebar badge as a new request works it out (it is kept for the rest of a request). */
+    private function badge(): ?string
+    {
+        Once::flush();
+
+        return YourApp::getNavigationBadge();
     }
 
     private function member(string $role): User
@@ -193,6 +203,11 @@ class YourAppPageTest extends TestCase
 
         $this->actingAs($this->member('editor'));
         Livewire::test(YourApp::class)
+            // Only the owner or an admin can act: an editor isn't told it's their turn.
+            ->assertSee('Waiting for your account owner or an admin to try the Android test version')
+            ->assertSee('With your account owner')
+            ->assertSeeHtml('data-turn="owner"')
+            ->assertDontSee('Your turn')
             ->assertSee('Install the Android test version')
             ->assertSee('Your account owner or an admin approves the test version or reports a problem.')
             ->assertActionHidden(TestAction::make('approveTestVersion')->arguments(['platform' => 'android']))
@@ -202,6 +217,39 @@ class YourAppPageTest extends TestCase
             ->assertSeeHtml('<details class="yc-track-history">')
             ->assertSee('Problem reported')
             ->assertSee('The cart button does nothing.');
+    }
+
+    public function test_a_test_version_for_both_platforms_is_the_owners_turn_and_waits_on_them_for_an_editor(): void
+    {
+        $this->change(AppStatus::TestReady, testLink: self::TEST_LINK);
+
+        $this->actingAs($this->owner);
+        Livewire::test(YourApp::class)
+            ->assertSee('Your turn: try the test version')
+            ->assertSeeHtml('data-turn="client"');
+        Livewire::test(ClientAppStatus::class)->assertSee('Your turn');
+
+        $this->actingAs($this->member('editor'));
+        Livewire::test(YourApp::class)
+            ->assertSee('Waiting for your account owner or an admin to try the test version')
+            ->assertSeeHtml('data-turn="owner"')
+            ->assertDontSee('Your turn');
+        Livewire::test(ClientAppStatus::class)
+            ->assertSee('With your account owner')
+            ->assertDontSee('Your turn');
+    }
+
+    public function test_the_test_version_words_are_in_arabic(): void
+    {
+        $this->change(AppStatus::TestReady, platforms: [AppPlatform::Ios], testLink: self::TEST_LINK);
+        app()->setLocale('ar');
+        $this->actingAs($this->owner);
+
+        Livewire::test(YourApp::class)
+            ->assertSee('دورك: جرّب النسخة التجريبية على iOS')
+            ->assertSeeHtml('aria-label="وافق على النسخة التجريبية على iOS"')
+            ->callAction(TestAction::make('approveTestVersion')->arguments(['platform' => 'ios']))
+            ->assertNotified('تمت الموافقة على النسخة التجريبية');
     }
 
     public function test_needs_your_action_shows_the_reason_a_reply_and_keeps_the_step_reached(): void
@@ -288,7 +336,7 @@ class YourAppPageTest extends TestCase
             ->assertSee('We\'re building your app')
             ->assertDontSee('Secret reason of the other client.');
         Livewire::test(ClientAppStatus::class)->assertDontSee('Secret reason of the other client.');
-        $this->assertNull(YourApp::getNavigationBadge());
+        $this->assertNull($this->badge());
     }
 
     public function test_staff_get_no_client_actions(): void
@@ -300,7 +348,7 @@ class YourAppPageTest extends TestCase
         $this->assertFalse((fn (): bool => $this->mayAnswerTest(['platform' => 'ios']))->call(new YourApp));
         $this->assertFalse((fn (): bool => $this->mayAnswerTest(['platform' => 'ios']))->call(new ClientAppStatus));
 
-        $this->assertNull(YourApp::getNavigationBadge());
+        $this->assertNull($this->badge());
         $this->assertSame(AppStatus::TestReady, $this->tenant->fresh()->platforms()['ios']->status);
     }
 
@@ -309,22 +357,46 @@ class YourAppPageTest extends TestCase
     public function test_the_sidebar_dot_shows_when_it_is_the_clients_turn(): void
     {
         $this->actingAs($this->owner);
-        $this->assertNull(YourApp::getNavigationBadge());
+        $this->assertNull($this->badge());
 
         $this->change(AppStatus::Building);
-        $this->assertNull(YourApp::getNavigationBadge());
+        $this->assertNull($this->badge());
 
         $this->change(AppStatus::TestReady, platforms: [AppPlatform::Ios], testLink: self::TEST_LINK);
-        $this->assertNotNull(YourApp::getNavigationBadge());
+        $this->assertNotNull($this->badge());
         $this->assertSame('Something for you to do', YourApp::getNavigationBadgeTooltip());
+        $this->assertNotNull($this->badge());
         $this->get(YourApp::getUrl())->assertOk()->assertSee('Something for you to do');
 
         // An editor can't answer a test version: no dot for them.
         $this->actingAs($this->member('editor'));
-        $this->assertNull(YourApp::getNavigationBadge());
+        $this->assertNull($this->badge());
 
         $this->change(AppStatus::NeedsAction, platforms: [AppPlatform::Android], reason: 'Accept the Google Play invite.');
+        $this->assertNotNull($this->badge());
+    }
+
+    public function test_the_dot_is_worked_out_once_per_request(): void
+    {
+        $this->change(AppStatus::TestReady, platforms: [AppPlatform::Ios], testLink: self::TEST_LINK);
+        $this->actingAs($this->owner);
+        Once::flush();
+
+        DB::enableQueryLog();
         $this->assertNotNull(YourApp::getNavigationBadge());
+        $first = count(DB::getQueryLog());
+
+        YourApp::getNavigationBadgeTooltip();
+        YourApp::getNavigationBadge();
+        YourApp::getNavigationBadgeTooltip();
+        $this->assertSame($first, count(DB::getQueryLog()), 'The badge and its tooltip are worked out once.');
+        // The client the user already has, its two platforms and the open requests.
+        $this->assertLessThanOrEqual(4, $first);
+        DB::disableQueryLog();
+
+        // Another user in the same process gets their own answer.
+        $this->actingAs($this->member('editor'));
+        $this->assertNull(YourApp::getNavigationBadge());
     }
 
     public function test_an_open_request_puts_the_dot_on(): void
@@ -332,11 +404,11 @@ class YourAppPageTest extends TestCase
         $this->actingAs($this->owner);
         $this->change(AppStatus::Building);
         $request = app(ClientRequests::class)->open($this->tenant->fresh(), $this->staff, ClientRequest::KIND_ANSWER, 'Which countries do you ship to?');
-        $this->assertNotNull(YourApp::getNavigationBadge());
+        $this->assertNotNull($this->badge());
 
         $request->forceFill(['status' => ClientRequest::ANSWERED])->save();
         $this->change(AppStatus::Building);
-        $this->assertNull(YourApp::getNavigationBadge());
+        $this->assertNull($this->badge());
     }
 
     // ---- Overview summary ----

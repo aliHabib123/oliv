@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
  * one track per platform once they differ. Each track has the nine usual steps in three phases
  * (AppStatus::PHASES) as done (date, who), current or upcoming; a side state (Needs your action,
  * Rejected) keeps the step the platform had reached as its current one. Above them: one headline
- * of where the app is and whose turn it is. Below: every change, newest first. Words come from
+ * of where the app is and whose turn it is (for an editor, a test version waits on the owner or an admin). Below: every change, newest first. Words come from
  * lang/{en,ar}/app_status.php; dates in the client's time zone; staff show as "YottoCode".
  */
 class AppTracking
@@ -29,7 +29,7 @@ class AppTracking
     /**
      * @return array{headline: string, turn: string, changedAt: ?string, combined: bool, selected: string, tracks: list<array<string, mixed>>, history: list<array<string, mixed>>}
      */
-    public function forClient(Tenant $tenant): array
+    public function forClient(Tenant $tenant, bool $mayAnswerTests = true): array
     {
         $timezone = $tenant->timezoneName();
         $rows = $tenant->platforms();
@@ -55,18 +55,20 @@ class AppTracking
         $tracks = [];
 
         foreach ($groups as $key => $members) {
-            $tracks[] = $this->track((string) $key, $members, $positions[$members[0]->platform->value], $byPlatform, $timezone);
+            $tracks[] = $this->track((string) $key, $members, $positions[$members[0]->platform->value], $byPlatform, $timezone, $mayAnswerTests);
         }
 
         $lead = $this->lead($tracks);
         $changed = collect($rows)->map(fn (AppPlatformStatus $row) => $row->changed_at)->filter()->max();
 
         return [
-            'headline' => $lead['status']->text('headline', $lead['platform']),
+            'headline' => $lead['turn'] === 'owner'
+                ? ($lead['platform'] ? __('app_status.tracking.waiting_owner_platform', ['platform' => $lead['platform']->label()]) : __('app_status.tracking.waiting_owner'))
+                : $lead['status']->text('headline', $lead['platform']),
             'turn' => $lead['turn'],
             'changedAt' => ClientTime::format($changed, $timezone, 'j M Y'),
             'combined' => $combined,
-            'selected' => (collect($tracks)->firstWhere('turn', 'client') ?? $tracks[0])['key'],
+            'selected' => (collect($tracks)->firstWhere('turn', 'client') ?? collect($tracks)->firstWhere('turn', 'owner') ?? $tracks[0])['key'],
             'tracks' => $tracks,
             'history' => $events->take(self::HISTORY_LIMIT)->map(fn (AppStatusEvent $event): array => [
                 'kind' => $event->kind,
@@ -123,10 +125,11 @@ class AppTracking
 
     /**
      * @param  list<AppPlatformStatus>  $members  one platform, or both when they stand together
+     * @param  bool  $mayAnswerTests  the signed-in user answers test versions (owner, admin); else it is "owner"'s turn
      * @param  Collection<string, Collection<int, AppStatusEvent>>  $byPlatform
      * @return array<string, mixed>
      */
-    private function track(string $key, array $members, int $position, Collection $byPlatform, string $timezone): array
+    private function track(string $key, array $members, int $position, Collection $byPlatform, string $timezone, bool $mayAnswerTests): array
     {
         $first = $members[0];
         $status = $first->status;
@@ -176,7 +179,8 @@ class AppTracking
             'side' => $side,
             'reason' => $side ? $first->reason : null,
             'note' => $latest?->status === $status ? $latest->note : null,
-            'turn' => $status->turn(),
+            // A test version is the owner's or an admin's to answer: for anyone else it waits on them.
+            'turn' => $status === AppStatus::TestReady && ! $mayAnswerTests ? 'owner' : $status->turn(),
             'position' => $position,
             'stepNumber' => $position + 1,
             'stepCount' => count(AppStatus::STEPS),
@@ -232,8 +236,8 @@ class AppTracking
     }
 
     /**
-     * The track the headline speaks for: one where it's the client's turn, else a rejected one,
-     * else the one furthest behind.
+     * The track the headline speaks for: one where it's the user's turn, else one waiting for their
+     * account owner, else a rejected one, else the one furthest behind.
      *
      * @param  list<array<string, mixed>>  $tracks
      * @return array<string, mixed>
@@ -241,6 +245,7 @@ class AppTracking
     private function lead(array $tracks): array
     {
         return collect($tracks)->firstWhere('turn', 'client')
+            ?? collect($tracks)->firstWhere('turn', 'owner')
             ?? collect($tracks)->first(fn (array $track): bool => $track['status'] === AppStatus::Rejected)
             ?? collect($tracks)->sortBy('position')->first();
     }
