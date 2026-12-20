@@ -59,9 +59,10 @@ class StoreListing extends Page implements EditsOneLanguageAtATime, HasForms
 
     public const OPTIONAL_NOTE = 'Optional: help us prepare your store page. Anything you leave empty, we\'ll write for you.';
 
-    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-device-phone-mobile';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-newspaper';
 
-    protected static string|UnitEnum|null $navigationGroup = NavigationGroups::SETTINGS;
+    /** Card 10.12: in the "Your app" group, after Setup and Progress. */
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroups::YOUR_APP;
 
     protected static ?string $navigationLabel = 'Store listing';
 
@@ -69,7 +70,7 @@ class StoreListing extends Page implements EditsOneLanguageAtATime, HasForms
 
     protected static ?string $slug = 'store-listing';
 
-    protected static ?int $navigationSort = 9;
+    protected static ?int $navigationSort = 3;
 
     public ?array $data = [];
 

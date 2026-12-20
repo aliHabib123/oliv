@@ -31,6 +31,7 @@ use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\HtmlString;
+use UnitEnum;
 
 /**
  * Setup (card 8.2): the client's numbered list from a new account to an app we can publish
@@ -51,8 +52,10 @@ class Setup extends Page
 
     protected static ?string $slug = 'setup';
 
-    /** Above Overview (-2). */
-    protected static ?int $navigationSort = -3;
+    /** Card 10.12: first in the "Your app" group, above Progress and Store listing. */
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroups::YOUR_APP;
+
+    protected static ?int $navigationSort = 1;
 
     protected string $view = 'filament.pages.setup';
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\AppStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
 use Tests\TestCase;
@@ -15,11 +16,14 @@ class PortalSidebarTest extends TestCase
     use MakesPortalUsers;
     use RefreshDatabase;
 
+    /** Card 10.12: Overview and Messages on top, then the "Your app" group first. */
     private const CLIENT_SIDEBAR = [
-        'Setup', // card 8.2, until the app is live
         'Overview',
-        'Your app', // card 10.11
         'Messages', // card 10.6
+        '# Your app',
+        'Setup', // card 8.2, until the app is live
+        'Progress', // card 10.11, the "Your app" page
+        'Store listing', // card 10.9, optional
         '# Storefront',
         'Home screen',
         'Welcome screens',
@@ -39,7 +43,6 @@ class PortalSidebarTest extends TestCase
         'Extras',
         'Sign-in options',
         'Languages',
-        'Store listing', // card 10.9, optional
         'Team',
     ];
 
@@ -90,6 +93,28 @@ class PortalSidebarTest extends TestCase
         $response = $this->actingAs($this->makeClient())->get('/admin')->assertOk();
 
         $this->assertSame(self::CLIENT_SIDEBAR, $this->sidebar($response));
+    }
+
+    /** Card 10.12: Setup keeps its progress ring inside the "Your app" group. */
+    public function test_your_app_group_keeps_the_setup_ring(): void
+    {
+        $response = $this->actingAs($this->makeClient())->get('/admin')->assertOk();
+
+        $this->assertSame(['Overview', 'Messages', '# Your app', 'Setup', 'Progress', 'Store listing', '# Storefront'], array_slice($this->sidebar($response), 0, 7));
+        $response->assertSee('class="yc-setup-ring"', false);
+    }
+
+    /** Card 10.12: once the app is live the group holds Progress and Store listing. */
+    public function test_your_app_group_drops_setup_once_live(): void
+    {
+        $user = $this->makeClient();
+        $user->tenant->forceFill(['app_status' => AppStatus::Live->value])->save();
+        $this->actingAs($user);
+
+        $this->assertSame(
+            ['Overview', 'Messages', '# Your app', 'Progress', 'Store listing', '# Storefront'],
+            array_slice($this->sidebar($this->get('/admin')->assertOk()), 0, 6),
+        );
     }
 
     public function test_admin_role_gets_the_client_sidebar_without_team(): void

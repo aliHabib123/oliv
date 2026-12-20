@@ -110,6 +110,8 @@ return [
     // Card 10.11: the client's "Your app" page and the Overview summary.
     'tracking' => [
         'title' => 'Your app',
+        // Card 10.12: the page's sidebar item, under the "Your app" group.
+        'nav_label' => 'Progress',
         'subheading' => 'Where your app is on its way to the App Store and Google Play.',
         'turn' => [
             'client' => 'Your turn',

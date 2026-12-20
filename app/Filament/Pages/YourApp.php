@@ -15,6 +15,7 @@ use App\Services\AppTracking;
 use App\Services\TestVersionFeedback;
 use BackedEnum;
 use Filament\Pages\Page;
+use UnitEnum;
 
 /**
  * "Your app" (card 10.11): where the client's app is on its way to the App Store and Google Play,
@@ -37,14 +38,17 @@ class YourApp extends Page
 
     protected static ?string $slug = 'your-app';
 
-    /** Right under Overview (-2), above Messages (0). */
-    protected static ?int $navigationSort = -1;
+    /** Card 10.12: "Progress" in the "Your app" group, after Setup and before Store listing. */
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroups::YOUR_APP;
+
+    protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.pages.your-app';
 
+    /** Card 10.12: the sidebar says "Progress" under the "Your app" group; the page title stays "Your app". */
     public static function getNavigationLabel(): string
     {
-        return __('app_status.tracking.title');
+        return __('app_status.tracking.nav_label');
     }
 
     public function getTitle(): string

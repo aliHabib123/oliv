@@ -7,12 +7,15 @@ namespace App\Filament\Navigation;
  * page and resource only registers navigation for its own audience; Filament hides
  * a group with no items, so one ordered list serves both sidebars.
  *
- * Client: Overview · Storefront · Marketing · Insights · Settings
+ * Client: Overview · Messages · Your app · Storefront · Marketing · Insights · Settings
  * Staff:  Overview · Clients · Content library · Billing · System
  */
 final class NavigationGroups
 {
     // Client
+    /** Card 10.12: Setup, Progress (the "Your app" tracking page) and Store listing, first among the groups. */
+    public const YOUR_APP = 'Your app';
+
     public const STOREFRONT = 'Storefront';
 
     public const MARKETING = 'Marketing';
@@ -34,6 +37,7 @@ final class NavigationGroups
     public static function ordered(): array
     {
         return [
+            self::YOUR_APP,
             self::STOREFRONT,
             self::MARKETING,
             self::INSIGHTS,

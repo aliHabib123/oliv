@@ -101,17 +101,19 @@ class YourAppPageTest extends TestCase
         $this->assertFalse(YourApp::shouldRegisterNavigation());
     }
 
-    public function test_the_sidebar_lists_your_app_right_under_overview_for_clients_only(): void
+    /** Card 10.12: "Progress" in the "Your app" group, between Setup and Store listing. */
+    public function test_the_sidebar_lists_the_page_as_progress_in_the_your_app_group_for_clients_only(): void
     {
         $this->actingAs($this->owner);
         $html = $this->get(Dashboard::getUrl())->assertOk()->getContent();
 
         preg_match_all('~fi-sidebar-item-label[^>]*>\s*([^<]+?)\s*<~', $html, $matches);
         $labels = $matches[1];
-        $at = array_search('Your app', $labels, true);
+        $at = array_search('Progress', $labels, true);
         $this->assertNotFalse($at);
-        $this->assertSame('Overview', $labels[$at - 1]);
-        $this->assertSame('Messages', $labels[$at + 1]);
+        $this->assertSame('Setup', $labels[$at - 1]);
+        $this->assertSame('Store listing', $labels[$at + 1]);
+        $this->assertNotContains('Your app', $labels);
 
         $this->signIn($this->staff);
         $this->get(TenantResource::getUrl())->assertOk()->assertDontSee(YourApp::getUrl());
