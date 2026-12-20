@@ -99,7 +99,7 @@ class PlanChoiceSignupTest extends TestCase
             'AED 1,299</span> <span class="text-gray-600">/month',
             'AED 14,289</span> <span class="text-gray-600">/year',
             '1 month free',
-            'Plus one-time set-up fee: <span class="font-semibold">AED 990</span>',
+            '+ AED 990 one-time set-up fee',
             'Choose Starter',
             'Starter includes',
             '<strong class="font-semibold text-gray-900">5,000</strong> monthly users',
@@ -125,9 +125,11 @@ class PlanChoiceSignupTest extends TestCase
 
         // Growth paid yearly: 12 x 2,499 = 29,988 less the yearly discount of 2,499 is 27,489, plus the 990 setup today.
         $response->assertSeeInOrder([
-            '<span class="font-medium text-gray-900" id="summary-base">AED 29,988</span>',
-            '<span class="font-medium text-green-600" id="discount-amount">-AED 2,499</span>',
-            '<span class="font-medium text-gray-900" id="summary-setup">AED 990</span>',
+            'id="summary-base">AED 29,988</span>',
+            'id="discount-amount">-AED 2,499</span>',
+            'One time',
+            'Set-up fee',
+            'id="summary-setup">AED 990</span>',
             '<span id="total-amount">AED 28,479</span>',
         ], false);
     }

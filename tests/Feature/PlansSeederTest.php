@@ -266,7 +266,7 @@ class PlansSeederTest extends TestCase
             ->assertSeeInOrder([
                 'Starter',
                 'AED 1,299</span>',
-                'Plus one-time set-up fee: <span class="font-semibold">AED 990</span>',
+                '+ AED 990 one-time set-up fee',
                 'Starter includes',
                 '<strong class="font-semibold text-gray-900">5,000</strong> monthly users',
                 'Everything in Starter, plus',

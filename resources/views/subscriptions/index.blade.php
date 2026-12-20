@@ -123,7 +123,7 @@
                             <p class="text-sm font-semibold text-green-600 mt-1" data-yearly-only{!! $yearly ? '' : ' hidden' !!}>{{ $planSaving }}</p>
                         @endif
                         @if($offer['setup_fee'] > 0)
-                            <p class="text-sm text-gray-700 mt-1">Plus one-time set-up fee: <span class="font-semibold">{{ $money($offer['setup_fee']) }}</span></p>
+                            <p class="text-sm font-semibold mt-1" style="color: #007ec1;">+ {{ $money($offer['setup_fee']) }} one-time set-up fee</p>
                         @endif
 
                         <span data-plan-button class="mt-4 block text-center py-2 px-4 rounded-lg font-semibold text-sm border transition"
@@ -208,23 +208,26 @@
                     <div class="bg-white rounded-lg shadow-lg p-6 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
                         <h2 class="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
 
-                        <div class="space-y-3 mb-6">
-                            <div class="flex justify-between text-sm">
-                                <span class="text-gray-600" id="summary-plan">{{ $package->name }}</span>
-                                <span class="font-medium text-gray-900" id="summary-base">{{ $money($yearly ? $chosen['monthly'] * 12 : $chosen['monthly']) }}</span>
+                        {{-- Small type, the label shrinks and the price never wraps, so each line stays on one line. --}}
+                        <div class="space-y-2.5 mb-6 text-[13px]">
+                            <div class="flex justify-between gap-3">
+                                <span class="min-w-0 text-gray-600" id="summary-plan">{{ $package->name }}</span>
+                                <span class="shrink-0 whitespace-nowrap font-medium text-gray-900" id="summary-base">{{ $money($yearly ? $chosen['monthly'] * 12 : $chosen['monthly']) }}</span>
                             </div>
 
-                            <div id="yearly-discount-line" class="{{ $yearly && $chosen['monthly'] * 12 > $chosen['yearly'] ? 'flex' : 'hidden' }} justify-between text-sm">
-                                <span class="text-green-600">Yearly discount</span>
-                                <span class="font-medium text-green-600" id="discount-amount">-{{ $money(max(0, $chosen['monthly'] * 12 - $chosen['yearly'])) }}</span>
+                            <div id="yearly-discount-line" class="{{ $yearly && $chosen['monthly'] * 12 > $chosen['yearly'] ? 'flex' : 'hidden' }} justify-between gap-3">
+                                <span class="min-w-0 text-green-600">Yearly discount</span>
+                                <span class="shrink-0 whitespace-nowrap font-medium text-green-600" id="discount-amount">-{{ $money(max(0, $chosen['monthly'] * 12 - $chosen['yearly'])) }}</span>
                             </div>
 
-                            <div id="addons-list" class="space-y-3 empty:hidden"></div>
-                            <div id="one-time-list" class="space-y-3 empty:hidden"></div>
-                            <div id="setup-fee-summary" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} justify-between text-sm">
-                                <span class="text-gray-600">One-time set-up fee</span>
-                                <span class="font-medium text-gray-900" id="summary-setup">{{ $money($chosen['setup_fee']) }}</span>
+                            <div id="addons-list" class="space-y-2.5 empty:hidden"></div>
+                            {{-- Paid once, with the first payment: one heading instead of "one time" on every line. --}}
+                            <p id="one-time-heading" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} pt-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">One time</p>
+                            <div id="setup-fee-summary" class="{{ $chosen['setup_fee'] > 0 ? 'flex' : 'hidden' }} justify-between gap-3">
+                                <span class="min-w-0 text-gray-600">Set-up fee</span>
+                                <span class="shrink-0 whitespace-nowrap font-medium text-gray-900" id="summary-setup">{{ $money($chosen['setup_fee']) }}</span>
                             </div>
+                            <div id="one-time-list" class="space-y-2.5 empty:hidden"></div>
                         </div>
 
                         <div class="border-t border-gray-200 pt-4 mb-4">
@@ -426,8 +429,8 @@
 
         function summaryLine(label, amount) {
             const line = document.createElement('div');
-            line.className = 'flex justify-between text-sm';
-            line.innerHTML = '<span class="text-gray-600"></span><span class="font-medium text-gray-900"></span>';
+            line.className = 'flex justify-between gap-3';
+            line.innerHTML = '<span class="min-w-0 text-gray-600"></span><span class="shrink-0 whitespace-nowrap font-medium text-gray-900"></span>';
             line.children[0].textContent = label;
             line.children[1].textContent = money(amount);
             return line;
@@ -488,7 +491,7 @@
                 if (addon.oneTime) {
                     const amount = addon.monthly * quantity;
                     oneTime += amount;
-                    const label = addon.hourly ? `${addon.name} (${quantity} ${quantity === 1 ? 'hour' : 'hours'}), one time` : `${addon.name}, one time`;
+                    const label = addon.hourly ? `${addon.name} · ${quantity} h` : addon.name;
                     oneTimeList.append(summaryLine(label, amount));
                 } else {
                     const amount = yearly ? addon.yearly : addon.monthly;
@@ -496,6 +499,8 @@
                     addonsList.append(summaryLine(addon.name, amount));
                 }
             });
+
+            show('one-time-heading', oneTime > 0);
 
             // One total: the plan, add-ons, set-up fee and extras, everything paid today.
             document.getElementById('total-amount').textContent = money(recurring + oneTime);
