@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PlanLayout;
 use App\Models\Addon;
 use App\Models\Package;
 use App\Models\StripeWebhookEvent;
@@ -76,6 +77,9 @@ class SubscriptionController extends Controller
         // What prices are shown with (the currency's code unless the font has its sign).
         $currencyLabel = $country?->priceLabel() ?? '';
 
+        // Plans side by side or one per row, as staff chose (Sign-up page settings).
+        $planLayout = PlanLayout::current();
+
         return view('subscriptions.index', compact(
             'plans',
             'offers',
@@ -89,7 +93,8 @@ class SubscriptionController extends Controller
             'country',
             'addonPricing',
             'addonYearlyPricing',
-            'currencyLabel'
+            'currencyLabel',
+            'planLayout'
         ));
     }
 

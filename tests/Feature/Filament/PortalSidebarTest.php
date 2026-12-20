@@ -60,6 +60,7 @@ class PortalSidebarTest extends TestCase
         'Add-ons',
         'Plan pricing',
         'Add-on pricing',
+        'Sign-up page',
         '# System',
         'Users',
         'Privacy requests',

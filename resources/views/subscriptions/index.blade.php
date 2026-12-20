@@ -89,7 +89,8 @@
             </div>
 
             <!-- Plans, side by side -->
-            <fieldset class="flex flex-col gap-6 mb-8">
+            @php $rows = $planLayout === \App\Enums\PlanLayout::Rows; @endphp
+            <fieldset data-plan-layout="{{ $planLayout->value }}" class="{{ $rows ? 'flex flex-col' : 'grid grid-cols-1 md:grid-cols-'.min(3, max(1, $plans->count())) }} gap-6 mb-8">
                 <legend class="sr-only">Plan</legend>
                 @foreach($plans as $plan)
                     @php
@@ -99,7 +100,7 @@
                             ? $offer['yearly_free_months'].' '.Str::plural('month', $offer['yearly_free_months']).' free'
                             : ($offer['yearly_saving_percent'] > 0 ? 'You save '.$offer['yearly_saving_percent'].'%' : null);
                     @endphp
-                    <label data-plan-card="{{ $plan->id }}" class="relative bg-white rounded-lg shadow-lg p-6 cursor-pointer border-2 transition grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-6"
+                    <label data-plan-card="{{ $plan->id }}" class="relative bg-white rounded-lg shadow-lg p-6 cursor-pointer border-2 transition {{ $rows ? 'grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-6' : 'flex flex-col' }}"
                            style="border-color: {{ $plan->is($package) ? '#2aabee' : 'transparent' }};">
                         <input type="radio" name="package_id" value="{{ $plan->id }}" form="registration-form" class="sr-only" @checked($plan->is($package))>
 
@@ -107,7 +108,7 @@
                             <span class="absolute -top-3 left-6 text-xs font-semibold text-white rounded-full px-3 py-1" style="background-color: #2aabee;">Most popular</span>
                         @endif
 
-                        {{-- Each plan is one row: name, price and button on the left, what it includes on the right. --}}
+                        {{-- In rows: name, price and button on the left, what it includes on the right. --}}
                         <div class="flex flex-col">
                         <h3 class="text-xl font-bold text-gray-900">{{ $plan->name }}</h3>
                         @if($plan->description)
@@ -132,7 +133,7 @@
                         </div>
 
                         @if($plan->featureList())
-                            <div class="md:border-l md:border-gray-100 md:pl-6">
+                            <div class="{{ $rows ? 'md:border-l md:border-gray-100 md:pl-6' : 'mt-6' }}">
                             <p class="text-base font-semibold text-gray-900 mb-3">{{ $previous ? 'Everything in '.$previous->name.', plus' : $plan->name.' includes' }}</p>
                             <ul class="space-y-3">
                                 @foreach($plan->featureList() as $feature)
