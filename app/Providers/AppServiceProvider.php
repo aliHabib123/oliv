@@ -13,6 +13,7 @@ use App\Services\Countries\ClientCountriesMemo;
 use App\Services\Home\StarterHome;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupEditing;
 use App\Services\Setup\SetupRules;
 use App\Services\Setup\SetupStatusMemo;
 use BladeUI\Icons\Factory as IconFactory;
@@ -56,6 +57,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SetupStatusMemo::class);
         // Card 10.10: staff's Setup rules, read once per request.
         $this->app->scoped(SetupRules::class);
+        // Card 10.12: which Setup steps a client may change, read once per request.
+        $this->app->scoped(SetupEditing::class);
         // Card 9.3 QA: a client's countries, read once per request; cleared between queue jobs and requests.
         $this->app->scoped(ClientCountriesMemo::class);
 
@@ -97,6 +100,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Card 8.2: a save that can change a Setup step forgets the client's step statuses.
         SetupChecklist::watch();
+        // Card 10.12: a status, submission or reopening saved forgets which steps are closed.
+        SetupEditing::watch();
 
         RateLimiter::for('commerce-scoped-search', fn (Request $request) => $request->filled('collection_id') || $request->filled('collection_slug')
             ? Limit::perMinute(config('commerce.rate_limits.scoped_search'))->by(self::clientKey($request).'|'.$request->ip())

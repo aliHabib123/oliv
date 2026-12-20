@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Services\AppStatusChanger;
 use App\Services\AppTimeline;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupEditing;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -51,6 +52,8 @@ class AppStatusSettings
                     ->viewData(fn (Tenant $record): array => ['interactive' => false, 'steps' => array_map(
                         fn (array $step): array => [
                             ...$step,
+                            // Card 10.12: "Sent to YottoCode" or "Reopened by YottoCode", as the client sees it.
+                            'access' => app(SetupEditing::class)->access($record, $step['key']),
                             'guide' => GuideLink::forChecklistLine($step['key']),
                             // Card 10.2: each store account's own status (accepted on App store accounts above).
                             ...($step['key'] === 'app_stores' ? ['stores' => Setup::stores($record, buttons: false)] : []),
@@ -66,10 +69,14 @@ class AppStatusSettings
                     ->key('app-platforms')
                     ->viewData(fn (Tenant $record): array => ['platforms' => app(AppTimeline::class)->forStaff($record)]),
 
+                // Card 10.12: the steps reopened for the client after submitting, and how they closed.
+                SetupReopenSteps::view(),
+
                 Actions::make([
                     self::changeStatusAction(),
                     self::startBuildAction(),
                     self::runBuildWorkflowAction(),
+                    SetupReopenSteps::closeAction(),
                 ])->key('app-status-actions'),
             ])
             ->columns(1)
@@ -117,6 +124,9 @@ class AppStatusSettings
                     ->rows(3)
                     ->maxLength(1000)
                     ->required(fn (Get $get): bool => $get('status') === AppStatus::Rejected->value),
+                // Card 10.12: Needs your action can reopen Setup steps, with the reason as the client's line.
+                SetupReopenSteps::field()
+                    ->visible(fn (Get $get): bool => $get('status') === AppStatus::NeedsAction->value),
             ])
             ->action(function (Tenant $record, array $data, Action $action): void {
                 $platforms = self::platforms($data['platform'] ?? 'both');
@@ -129,6 +139,17 @@ class AppStatusSettings
                 }
 
                 self::move($record, $status, $platforms, $data, $action);
+
+                // Card 10.12: the ticked steps open for the client until they send their changes.
+                $steps = array_values((array) ($data['reopen_steps'] ?? []));
+
+                if ($status === AppStatus::NeedsAction && $steps !== []) {
+                    try {
+                        app(SetupEditing::class)->reopen($record, $steps, (string) ($data['reason'] ?? ''), auth()->user());
+                    } catch (InvalidArgumentException $e) {
+                        Notification::make()->danger()->title('Steps not reopened')->body($e->getMessage())->send();
+                    }
+                }
             });
     }
 

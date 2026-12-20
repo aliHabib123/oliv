@@ -22,6 +22,7 @@ use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\Feature\Filament\Concerns\MakesPortalUsers;
+use Tests\Feature\Filament\Concerns\SendsAppToYottoCode;
 use Tests\TestCase;
 
 /**
@@ -33,6 +34,7 @@ class ShopifyReconnectTest extends TestCase
 {
     use MakesPortalUsers;
     use RefreshDatabase;
+    use SendsAppToYottoCode;
 
     private Tenant $tenant;
 
@@ -385,5 +387,88 @@ class ShopifyReconnectTest extends TestCase
 
         $this->get($this->callbackUrl('newcomer.myshopify.com', session(ShopifyConnectFlow::SESSION_KEY)['state']))
             ->assertRedirectContains('/onboarding/'.$new->id.'/template');
+    }
+
+    // ---------- Card 10.12: after submitting, the same store only ----------
+
+    public function test_after_submitting_the_reconnect_button_shows_only_to_fix_a_broken_connection(): void
+    {
+        $owner = $this->user('owner');
+        $this->sendAppToYottoCode($this->tenant, $owner);
+        $this->actingAs($owner);
+
+        $this->get(StoreDetails::getUrl())->assertOk()
+            ->assertSee('Sent to YottoCode')
+            ->assertDontSee('Reconnect Shopify');
+
+        $this->tenant->forceFill(['shopify_admin_token' => null])->save();
+        $owner->unsetRelation('tenant');
+
+        $this->get(StoreDetails::getUrl())->assertOk()->assertSee('Reconnect Shopify');
+    }
+
+    public function test_after_submitting_a_broken_connection_reconnects_the_same_store_but_never_another(): void
+    {
+        Queue::fake();
+        $this->fakeShopify();
+        $owner = $this->user('owner');
+        $this->sendAppToYottoCode($this->tenant, $owner);
+        $this->tenant->forceFill(['shopify_admin_token' => null])->save();
+        $this->actingAs($owner);
+
+        Livewire::test(StoreDetails::class)
+            ->callAction($this->action(), data: ['shop_domain' => 'acme-new'])
+            ->assertNotified('Shopify was not reconnected')
+            ->assertNoRedirect();
+        $this->assertNull(session(ShopifyConnectFlow::SESSION_KEY));
+
+        $this->startFromStoreDetails($owner, 'acme');
+        $this->get($this->callbackUrl('acme.myshopify.com', session(ShopifyConnectFlow::SESSION_KEY)['state']))
+            ->assertRedirect(StoreDetails::getUrl());
+
+        $tenant = $this->tenant->fresh();
+        $this->assertSame('acme.myshopify.com', $tenant->shopify_shop_domain);
+        $this->assertSame('shpat_new', $tenant->shopify_admin_token);
+    }
+
+    public function test_the_callback_refuses_a_different_store_once_the_app_was_sent(): void
+    {
+        $this->fakeShopify();
+        $owner = $this->user('owner');
+
+        // Started before submitting, finished after.
+        $this->startFromStoreDetails($owner, 'acme-new');
+        $state = session(ShopifyConnectFlow::SESSION_KEY)['state'];
+        $this->sendAppToYottoCode($this->tenant, $owner);
+
+        $response = $this->get($this->callbackUrl('acme-new.myshopify.com', $state))->assertRedirect(StoreDetails::getUrl());
+
+        $this->assertContains('Shopify was not reconnected', $this->notificationTitles($response));
+        $this->assertSame('acme.myshopify.com', $this->tenant->fresh()->shopify_shop_domain);
+        Http::assertNothingSent();
+    }
+
+    public function test_the_sign_up_connect_refuses_a_different_store_once_the_app_was_sent(): void
+    {
+        $this->sendAppToYottoCode($this->tenant, $this->user('owner'));
+        $this->tenant->forceFill(['shopify_admin_token' => null])->save();
+
+        $this->post(ShopifyOnboardingController::signedConnectUrl($this->tenant), ['shop_domain' => 'acme-new'])
+            ->assertSessionHasErrors(['shop_domain' => sprintf(ShopifyConnectFlow::OTHER_SHOP_CLOSED, 'acme.myshopify.com', 'acme.myshopify.com')]);
+
+        $this->post(ShopifyOnboardingController::signedConnectUrl($this->tenant), ['shop_domain' => 'acme'])
+            ->assertRedirectContains('https://acme.myshopify.com/admin/oauth/authorize');
+    }
+
+    public function test_staff_may_still_move_a_sent_app_to_another_store(): void
+    {
+        $this->sendAppToYottoCode($this->tenant, $this->user('owner'));
+        $this->actingAs($this->user('super_admin'));
+
+        $redirect = Livewire::test(EditTenant::class, ['record' => $this->tenant->getRouteKey()])
+            ->callAction($this->action(), data: ['shop_domain' => 'acme-new'])
+            ->effects['redirect'] ?? null;
+
+        $this->assertStringStartsWith('https://acme-new.myshopify.com/admin/oauth/authorize', (string) $redirect);
     }
 }

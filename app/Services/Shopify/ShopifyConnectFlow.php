@@ -4,6 +4,7 @@ namespace App\Services\Shopify;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Setup\SetupEditing;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -27,6 +28,9 @@ class ShopifyConnectFlow
 
     public const SHOP_TAKEN = 'This Shopify store is already connected to another client. Contact support.';
 
+    /** Card 10.12: the store step is closed after submitting; only the same store can be connected again. */
+    public const OTHER_SHOP_CLOSED = 'Your app was sent to YottoCode with %s, so it can\'t move to a different store now. Reconnect %s, or ask us in Messages if you need to change stores.';
+
     public function __construct(
         private ShopifyOAuthService $oauth,
     ) {}
@@ -45,6 +49,11 @@ class ShopifyConnectFlow
 
         if (! $shop) {
             throw new ShopifyConnectException(self::INVALID_DOMAIN);
+        }
+
+        // Card 10.12: said early; the callback checks it again.
+        if (self::otherShopRefused($tenant, $shop, $portalUser ?? auth()->user())) {
+            throw new ShopifyConnectException(self::otherShopMessage($tenant));
         }
 
         if (blank(config('services.shopify.client_id')) || blank(config('services.shopify.client_secret'))) {
@@ -91,6 +100,25 @@ class ShopifyConnectFlow
     public static function forgetFailure(Session $session): void
     {
         $session->forget(self::FAILURE_KEY);
+    }
+
+    /**
+     * Card 10.12: while the client's store step is closed (sent to YottoCode, SetupEditing) a broken
+     * connection can be fixed by connecting the same store again, never by moving to a different one.
+     * Staff are never refused.
+     */
+    public static function otherShopRefused(Tenant $tenant, string $shop, ?User $user): bool
+    {
+        $current = (string) $tenant->shopify_shop_domain;
+
+        return $current !== ''
+            && strtolower($current) !== strtolower($shop)
+            && ! app(SetupEditing::class)->mayEdit($user, $tenant, 'shopify');
+    }
+
+    public static function otherShopMessage(Tenant $tenant): string
+    {
+        return sprintf(self::OTHER_SHOP_CLOSED, $tenant->shopify_shop_domain, $tenant->shopify_shop_domain);
     }
 
     /** One active client per shop: the domain decides whose data a signed shop webhook touches. */

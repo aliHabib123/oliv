@@ -7,6 +7,7 @@ use App\Filament\Resources\PaymentGatewayResource;
 use App\Filament\Widgets\Concerns\ChecksWidgetAccess;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupEditing;
 use App\Services\Setup\SetupStatus;
 use Filament\Widgets\Widget;
 
@@ -55,11 +56,20 @@ class ClientSetupAttention extends Widget
     {
         $tenant = OverviewAccess::tenant();
 
+        $editing = app(SetupEditing::class);
+
         return [
-            'steps' => array_map(fn (array $step): array => [
-                ...$step,
-                'action' => Setup::action($step['key'], $tenant, $step['status']),
-            ], self::broken()),
+            'steps' => array_map(function (array $step) use ($tenant, $editing): array {
+                $access = $editing->access($tenant, $step['key']);
+
+                return [
+                    ...$step,
+                    // Card 10.12: a step sent to YottoCode is fixed by asking us (the store: by connecting it again).
+                    'action' => Setup::opens($access, $step)
+                        ? Setup::action($step['key'], $tenant, $step['status'])
+                        : ['url' => $access->askUrl(), 'label' => 'Ask for a change', 'external' => false],
+                ];
+            }, self::broken()),
             'notices' => PaymentGatewayResource::countryNotices($tenant),
             'setupUrl' => Setup::shownToClient() ? Setup::getUrl() : null,
         ];

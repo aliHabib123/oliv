@@ -23,8 +23,11 @@
                 @foreach ($part['steps'] as $step)
                     @php
                         $state = $step['locked'] ? 'locked' : $step['status']->value;
+                        // Card 10.12: sent to YottoCode (closed) or reopened by YottoCode.
+                        $access = $step['access'] ?? null;
+                        $editing = $access?->closed() ? 'closed' : ($access?->reopened() ? 'reopened' : null);
                     @endphp
-                    <li class="yc-setup-step" data-step="{{ $step['key'] }}" data-state="{{ $state }}"@if ($step['current']) data-current="true" aria-current="step"@endif{!! ($step['optional'] ?? false) ? ' data-optional="true"' : '' !!}>
+                    <li class="yc-setup-step" data-step="{{ $step['key'] }}" data-state="{{ $state }}"@if ($step['current']) data-current="true" aria-current="step"@endif{!! ($step['optional'] ?? false) ? ' data-optional="true"' : '' !!}{!! $editing ? ' data-editing="'.$editing.'"' : '' !!}>
                         <span class="yc-setup-step-marker" aria-hidden="true">
                             @if ($step['status'] === \App\Services\Setup\SetupStatus::Done)
                                 <x-filament::icon icon="heroicon-m-check" class="yc-setup-step-marker-icon" />
@@ -43,8 +46,13 @@
                                 </h3>
                                 @if ($step['locked'])
                                     <x-filament::badge color="gray" icon="heroicon-m-lock-closed" class="yc-setup-step-status">Locked</x-filament::badge>
+                                @elseif ($editing === 'closed')
+                                    <x-filament::badge color="gray" icon="heroicon-m-lock-closed" class="yc-setup-step-status">{{ $access->label() }}</x-filament::badge>
                                 @else
                                     <x-filament::badge :color="$step['status']->color()" class="yc-setup-step-status">{{ $step['status']->label() }}</x-filament::badge>
+                                @endif
+                                @if ($editing === 'reopened')
+                                    <x-filament::badge color="warning" icon="heroicon-m-lock-open" class="yc-setup-step-reopened">{{ $access->label() }}</x-filament::badge>
                                 @endif
                                 @if ($step['optional'] ?? false)
                                     {{-- Card 10.10: staff made this step optional for now; it keeps its button. --}}
@@ -64,6 +72,10 @@
 
                             @if (($step['optional'] ?? false) && $step['status'] !== \App\Services\Setup\SetupStatus::Done)
                                 <p class="yc-setup-step-optional-note">Not needed to submit your app. You can still do it now or later.</p>
+                            @endif
+
+                            @if ($editing === 'reopened')
+                                <p class="yc-setup-step-reopened-note">{{ $access->message() }}</p>
                             @endif
 
                             @if ($step['locked'])
@@ -116,6 +128,19 @@
                                     {{-- Staff view: no buttons, only the guide to send the client. --}}
                                 @elseif ($step['locked'])
                                     {{-- Locked: no button; the badge and the note above say when it opens. --}}
+                                @elseif ($editing === 'closed' && ! $step['action'])
+                                    {{-- Card 10.12: sent to YottoCode; a change goes through a message to us. --}}
+                                    <x-filament::button
+                                        tag="a"
+                                        :href="$access->askUrl()"
+                                        color="gray"
+                                        outlined
+                                        icon="heroicon-m-chat-bubble-left-right"
+                                        class="yc-setup-step-button"
+                                        :aria-label="'Ask for a change to '.$step['title']"
+                                    >
+                                        Ask for a change
+                                    </x-filament::button>
                                 @elseif (($step['action']['wire'] ?? null) !== null)
                                     <x-filament::button
                                         :wire:click="$step['action']['wire']"

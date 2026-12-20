@@ -301,13 +301,18 @@ class Tenant extends Model
      */
     public function inFirstSetup(): bool
     {
-        if ($this->platformsSettingUp() !== array_values(AppPlatform::cases())) {
-            return false;
-        }
+        return $this->platformsSettingUp() === array_values(AppPlatform::cases()) && ! $this->submittedSinceReset();
+    }
 
+    /**
+     * The client pressed "Submit my app" since the store was last reset (or ever, without a reset):
+     * the current run has been sent to YottoCode. Card 10.12 closes Setup from here on (SetupEditing).
+     */
+    public function submittedSinceReset(): bool
+    {
         $resetAt = AppStatusEvent::where('tenant_id', $this->id)->where('kind', AppStatusEvent::KIND_RESET)->max('created_at');
 
-        return ! AppSubmission::where('tenant_id', $this->id)
+        return AppSubmission::where('tenant_id', $this->id)
             ->when($resetAt !== null, fn ($query) => $query->where('submitted_at', '>', $resetAt))
             ->exists();
     }

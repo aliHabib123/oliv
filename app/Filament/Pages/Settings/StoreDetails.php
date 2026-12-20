@@ -7,6 +7,7 @@ use App\Filament\Contracts\EditsOneLanguageAtATime;
 use App\Filament\Forms\Components\LocalizedTextInput;
 use App\Filament\Pages\Concerns\EditsInLanguages;
 use App\Filament\Pages\HomeScreen;
+use App\Filament\Schemas\SetupStepNotice;
 use App\Filament\Schemas\ShopifyConnection;
 use App\Filament\Schemas\StoreReset;
 use App\Models\Tenant;
@@ -17,6 +18,8 @@ use App\Services\ClientLanguages;
 use App\Services\Home\HomeLayoutChoice;
 use App\Services\Home\HomeLayoutSwitch;
 use App\Services\Onboarding\WizardPreview;
+use App\Services\Setup\SetupEditing;
+use App\Services\Setup\SetupStepClosed;
 use App\Support\ClientTime;
 use App\Support\LocalizedText;
 use BackedEnum;
@@ -48,6 +51,12 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
     protected static ?string $slug = 'store-details';
 
     protected static ?int $navigationSort = 2;
+
+    /**
+     * Card 10.12: closed after submitting (open again once the app is live). The categories, and the
+     * Shopify connection, follow their own steps (categories, shopify).
+     */
+    protected static ?string $setupStep = 'store_details';
 
     /**
      * Card 6.16: the category picker. Collections are loaded when the section appears (wire:init),
@@ -162,6 +171,9 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
         return $schema
             ->statePath('data')
             ->components([
+                // Card 10.12: closed after submitting, or reopened by YottoCode.
+                $this->setupStepNotice(),
+
                 // Card 6.3: connection state and "Reconnect Shopify"; nothing here is saved with the form.
                 ShopifyConnection::make(fn (): Tenant => $this->tenant(), fn (): string => static::getUrl()),
 
@@ -267,11 +279,15 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
                 Section::make(HomeLayoutChoice::TITLE)
                     ->description(fn (): string => HomeLayoutChoice::description(HomeLayoutChoice::theme($this->tenant())))
                     ->schema([
+                        // Card 10.12: the categories have their own Setup step.
+                        SetupStepNotice::make('categories', fn (): Tenant => $this->tenant()),
+
                         View::make('filament.pages.settings.store-categories')
                             ->viewData(fn (): array => $this->categoryViewData()),
 
                         Text::make('Changed your category menu in Shopify itself? Press "Update categories from Shopify" to bring those changes in here. You don\'t need this after saving above.')
-                            ->color('neutral'),
+                            ->color('neutral')
+                            ->hidden(fn (): bool => $this->categoriesClosed()),
 
                         Actions::make([
                             Action::make('syncCategories')
@@ -282,7 +298,7 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
                                 ->modalHeading('Update categories from Shopify?')
                                 ->modalDescription('Use this only if you changed your category menu in Shopify itself. Your categories here will be replaced by what the menu in Shopify has.')
                                 ->action(fn () => $this->syncCategories()),
-                        ]),
+                        ])->hidden(fn (): bool => $this->categoriesClosed()),
                     ]),
 
                 // Tabs at the top of Home, and a Home per category, are the Top-level categories question (card 8.7).
@@ -316,9 +332,33 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
             ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null);
     }
 
+    /** Card 10.12: the categories step is closed for the signed-in client user (never for staff). */
+    public function categoriesClosed(): bool
+    {
+        return ! app(SetupEditing::class)->mayEdit(auth()->user(), $this->tenant(), 'categories');
+    }
+
+    /** Card 10.12: refuses a change to closed categories, with a notice; true when refused. */
+    private function refuseClosedCategories(): bool
+    {
+        try {
+            app(SetupEditing::class)->guard(auth()->user(), $this->tenant(), 'categories');
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return true;
+        }
+
+        return false;
+    }
+
     public function syncCategories(): void
     {
         $tenant = $this->tenant();
+
+        if ($this->refuseClosedCategories()) {
+            return;
+        }
 
         try {
             $result = app(CategorySyncService::class)->syncCategories($tenant);
@@ -334,6 +374,8 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
             }
 
             if ($result['success']) {
+                app(SetupEditing::class)->recordChange(auth()->user(), $tenant, 'categories');
+
                 Notification::make()
                     ->title('Categories updated')
                     ->body($result['message'])
@@ -417,6 +459,10 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
             return;
         }
 
+        if ($this->refuseClosedCategories()) {
+            return;
+        }
+
         // The ticked ids come from the browser: only non-empty strings are used.
         $ticked = array_values(array_filter((array) $this->categoryIds, fn (mixed $id): bool => is_string($id) && $id !== ''));
 
@@ -448,6 +494,7 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
         $switched = $layout !== null && app(HomeLayoutSwitch::class)->choose($tenant, $layout);
 
         $this->categoryIds = $ids;
+        app(SetupEditing::class)->recordChange(auth()->user(), $tenant, 'categories');
 
         $notification = Notification::make()->success()->title('Top-level categories saved');
 
@@ -472,6 +519,8 @@ class StoreDetails extends AppConfigurationPage implements EditsOneLanguageAtATi
 
         return [
             'categoriesLoaded' => $this->categoriesLoaded,
+            // Card 10.12: shown read-only while the categories step is closed.
+            'categoriesClosed' => $this->categoriesClosed(),
             'categoriesError' => $this->categoriesError,
             'categoryCollections' => $this->categoryCollections,
             'layout' => $layout->value,

@@ -10,6 +10,8 @@ use App\Models\ClientThread;
 use App\Models\Tenant;
 use App\Services\Messages\ClientRequests;
 use App\Services\Messages\MessageThread;
+use App\Services\Setup\SetupEditing;
+use App\Services\Setup\SetupStepAccess;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -17,6 +19,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
+use Livewire\Attributes\Url;
 
 /**
  * Messages (card 10.6): the client's thread with YottoCode. Every client role (owner, admin,
@@ -43,6 +46,18 @@ class Messages extends Page
     public static function canAccess(): bool
     {
         return OverviewAccess::canSeeLiveContent();
+    }
+
+    /**
+     * Card 10.12: "Ask for a change" on a Setup step sent to YottoCode opens this page with the step
+     * named (?change=branding): the message box starts with a line naming it.
+     */
+    #[Url(as: 'change', history: false)]
+    public ?string $change = null;
+
+    protected function draftMessage(): ?string
+    {
+        return is_string($this->change) && SetupEditing::lockable($this->change) ? SetupStepAccess::askLine($this->change) : null;
     }
 
     public function getSubheading(): ?string

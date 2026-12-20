@@ -46,6 +46,9 @@ class Branding extends AppConfigurationPage
 
     protected static ?int $navigationSort = 1;
 
+    /** Card 10.12: closed after submitting; the "Industry and template" section follows the template step. */
+    protected static ?string $setupStep = 'branding';
+
     public static function fields(): array
     {
         return [
@@ -98,6 +101,9 @@ class Branding extends AppConfigurationPage
         return $schema
             ->statePath('data')
             ->components([
+                // Card 10.12: closed after submitting, or reopened by YottoCode.
+                $this->setupStepNotice(),
+
                 // Card 10.3: the app name, icon and splash go into the app build.
                 NewBuildNotice::make(fn (): Tenant => $this->tenant()),
 
@@ -172,7 +178,9 @@ class Branding extends AppConfigurationPage
                     Action::make('save')
                         ->label('Save')
                         ->submit('save')
-                        ->keyBindings(['mod+s']),
+                        ->keyBindings(['mod+s'])
+                        // Card 10.12: nothing to save while Branding is closed.
+                        ->hidden(fn (): bool => $this->setupStepClosed()),
                     EditorLayout::previewAction(),
                 ])
                     ->key('form-actions')

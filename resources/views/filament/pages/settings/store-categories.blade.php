@@ -19,6 +19,8 @@
         @elseif ($categoryCollections !== [])
             <p class="text-sm text-gray-500 dark:text-gray-400">Tick the collections that become your top-level categories and use the arrows to put them in the order shoppers see them. Saving updates your store's category menu in Shopify for you: YottoCode manages that menu, so saving replaces what's in it.</p>
 
+            {{-- Card 10.12: read-only while the categories step is closed (refused on the server too). --}}
+            <fieldset @disabled($categoriesClosed) class="contents">
             <ul class="divide-y divide-gray-100 dark:divide-white/10 max-h-[28rem] overflow-y-auto" data-category-list>
                 @foreach ($categoryCollections as $collection)
                     <li wire:key="category-{{ $collection['id'] }}" class="flex items-center gap-3 py-2" data-category-id="{{ $collection['id'] }}">
@@ -48,11 +50,14 @@
                 <x-home-layout-choice :options="$layoutOptions" :selected="$layout" name="store_home_layout_mode" wire-model="homeLayoutMode" />
             </div>
 
-            <div class="pt-2">
-                <x-filament::button wire:click="saveCategories" wire:loading.attr="disabled" wire:target="saveCategories" icon="heroicon-o-check">
-                    Save top-level categories
-                </x-filament::button>
-            </div>
+            @unless ($categoriesClosed)
+                <div class="pt-2">
+                    <x-filament::button wire:click="saveCategories" wire:loading.attr="disabled" wire:target="saveCategories" icon="heroicon-o-check">
+                        Save top-level categories
+                    </x-filament::button>
+                </div>
+            @endunless
+            </fieldset>
         @endif
     </div>
 

@@ -41,10 +41,12 @@ class ClientStoreResetTest extends TestCase
      * status, which the reset puts back to Setting up, with its timeline, and (card 10.6) the
      * client's messages with YottoCode: the conversation outlives a fresh start, and (card 10.5)
      * the stuck notices sent to staff, which belong to that timeline, and (card 10.9) the store
-     * listing with its pictures: it belongs to the business, not to the store connection.
+     * listing with its pictures: it belongs to the business, not to the store connection, and
+     * (card 10.12) the Setup steps staff reopened, part of the app's history (the reset closes them).
      */
     private const KEPT_TABLES = ['users', 'subscriptions', 'tenant_addons', 'addon_purchases', 'app_submissions', 'app_platform_statuses', 'app_status_events',
-        'client_threads', 'client_messages', 'client_message_attachments', 'client_requests', 'app_stuck_notices', 'store_listings', 'store_listing_assets'];
+        'client_threads', 'client_messages', 'client_message_attachments', 'client_requests', 'app_stuck_notices', 'store_listings', 'store_listing_assets',
+        'setup_reopenings'];
 
     private FakeCommerceProvider $store;
 

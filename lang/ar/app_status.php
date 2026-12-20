@@ -153,6 +153,18 @@ return [
         'history_empty' => 'لا شيء بعد.',
         'problem_reported' => 'أُبلغ عن مشكلة',
         'store_reset' => 'إعادة ضبط المتجر',
+        // Card 10.12: خطوات الإعداد التي أعاد YottoCode فتحها بعد إرسال التطبيق، ثم أُغلقت.
+        'setup_reopened' => 'أُعيد فتحها للتعديل: :steps',
+        'setup_closed' => 'أُغلقت من جديد: :steps',
+        'setup_closed_reasons' => [
+            'answered' => 'أجبت عن طلبنا.',
+            'cancelled' => 'أغلقنا طلبنا.',
+            'sent' => 'أرسلت تعديلاتك.',
+            'staff' => 'أغلقها فريق YottoCode.',
+            'submitted' => 'أرسلت تطبيقك.',
+            'reset' => 'أُعيد ضبط متجرك.',
+        ],
+        'setup_changed' => 'ما تغيّر: :steps.',
         'test_link' => 'رابط النسخة التجريبية',
         'track' => 'تابِع تطبيقك',
         'waiting_owner' => 'بانتظار أن يجرّب مالك الحساب أو أحد المشرفين النسخة التجريبية',

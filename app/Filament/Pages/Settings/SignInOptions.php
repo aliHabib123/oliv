@@ -5,9 +5,12 @@ namespace App\Filament\Pages\Settings;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
 use App\Filament\Schemas\NewBuildNotice;
+use App\Filament\Schemas\SetupStepNotice;
 use App\Models\SignInSettings;
 use App\Models\Tenant;
 use App\Services\Push\Firebase\FirebaseFiles;
+use App\Services\Setup\SetupEditing;
+use App\Services\Setup\SetupStepClosed;
 use App\Services\SignIn\OwnSignIn;
 use App\Services\SignIn\StoreSignInCheck;
 use BackedEnum;
@@ -134,8 +137,49 @@ class SignInOptions extends Page implements HasForms
         ]);
     }
 
+    /** Card 10.12: sign-in goes into the build; closed after submitting, for the client (never staff). */
+    public function stepClosed(): bool
+    {
+        return ! NavigationGroups::isStaff() && ! app(SetupEditing::class)->mayEdit(auth()->user(), $this->tenant(), 'sign_in');
+    }
+
+    /** Card 10.12: refuses a change while the step is closed, with a notice; true when refused. */
+    private function refuseClosed(): bool
+    {
+        try {
+            app(SetupEditing::class)->guard(auth()->user(), $this->tenant(), 'sign_in');
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /** Card 10.12: every field is read-only while the step is closed. */
+    public function defaultForm(Schema $schema): Schema
+    {
+        return $schema->disabled(fn (): bool => $this->stepClosed());
+    }
+
+    /**
+     * The form is built here (InteractsWithForms builds it from getForms(), which skips defaultForm()),
+     * so the read-only rule above applies.
+     *
+     * @return array<string, Schema>
+     */
+    protected function getForms(): array
+    {
+        return ['form' => $this->form($this->defaultForm($this->makeSchema()))];
+    }
+
     public function save(): void
     {
+        if ($this->refuseClosed()) {
+            return;
+        }
+
         $settings = $this->settings();
         $path = $settings->path();
 
@@ -170,12 +214,17 @@ class SignInOptions extends Page implements HasForms
         $settings->save();
 
         $this->data['apple_private_key'] = null;
+        app(SetupEditing::class)->recordChange(auth()->user(), $this->tenant(), 'sign_in');
 
         Notification::make()->success()->title('Sign-in options saved')->send();
     }
 
     public function checkStore(): void
     {
+        if ($this->refuseClosed()) {
+            return;
+        }
+
         $signIn = app(StoreSignInCheck::class)->check($this->tenant());
         $this->settings = null;
 
@@ -192,6 +241,7 @@ class SignInOptions extends Page implements HasForms
             Action::make('checkStore')
                 ->label('Check my store again')
                 ->color('gray')
+                ->hidden(fn (): bool => $this->stepClosed())
                 ->action(fn () => $this->checkStore()),
         ];
     }
@@ -211,6 +261,8 @@ class SignInOptions extends Page implements HasForms
         }
 
         return $schema->components([
+            // Card 10.12: closed after submitting, or reopened by YottoCode.
+            SetupStepNotice::make('sign_in', fn (): Tenant => $this->tenant()),
             // Card 10.3: sign-in goes into the app build.
             NewBuildNotice::make(fn (): Tenant => $this->tenant()),
             View::make('filament.pages.settings.sign-in-status')
@@ -230,7 +282,8 @@ class SignInOptions extends Page implements HasForms
                     Action::make('save')
                         ->label('Save')
                         ->submit('save')
-                        ->keyBindings(['mod+s']),
+                        ->keyBindings(['mod+s'])
+                        ->hidden(fn (): bool => $this->stepClosed()),
                 ])->key('form-actions'),
             ]);
     }

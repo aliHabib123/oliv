@@ -7,10 +7,12 @@ use App\Enums\AppStatus;
 use App\Models\AppPlatformStatus;
 use App\Models\AppStatusEvent;
 use App\Models\AppSubmission;
+use App\Models\SetupReopening;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\AppStatusChanged;
 use App\Services\Overview\StaffOverview;
+use App\Services\Setup\SetupEditing;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
@@ -155,6 +157,8 @@ class AppStatusChanger
 
         // Card 10.3: the client submits again once they have set up their app again.
         AppSubmission::closeFor($tenant->id);
+        // Card 10.12: Setup is open again anyway; nothing reopened carries over to the next submission.
+        app(SetupEditing::class)->close($tenant, SetupReopening::CLOSED_RESET, $by);
     }
 
     /**

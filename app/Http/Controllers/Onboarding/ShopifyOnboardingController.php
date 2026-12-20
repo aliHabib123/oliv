@@ -9,6 +9,7 @@ use App\Jobs\CheckStoreSignIn;
 use App\Jobs\RegisterStoreWebhooks;
 use App\Models\Tenant;
 use App\Services\Commerce\Shopify\ShopifyGrantedScopes;
+use App\Services\Setup\SetupEditing;
 use App\Services\Shopify\ShopifyConnectException;
 use App\Services\Shopify\ShopifyConnectFlow;
 use App\Services\Shopify\ShopifyOAuthService;
@@ -162,6 +163,11 @@ class ShopifyOnboardingController extends Controller
             return $this->failRedirect($session, 'already_connected', self::ALREADY_CONNECTED);
         }
 
+        // Card 10.12: after submitting, only the same store may be connected again.
+        if (ShopifyConnectFlow::otherShopRefused($tenant, $shop, $request->user())) {
+            return $this->failRedirect($session, 'other_shop_closed', ShopifyConnectFlow::otherShopMessage($tenant));
+        }
+
         if (ShopifyConnectFlow::shopTakenByAnother($shop, $tenant)) {
             return $this->failRedirect($session, 'shop_taken', self::SHOP_TAKEN);
         }
@@ -190,6 +196,7 @@ class ShopifyOnboardingController extends Controller
         }
 
         $tenant->forceFill(['shopify_connected_at' => now(), 'shopify_client_secret' => null, 'shopify_client_id' => null])->save();
+        app(SetupEditing::class)->recordChange($request->user(), $tenant, 'shopify');
         RegisterStoreWebhooks::dispatch($tenant->id);
         CheckStoreSignIn::dispatch($tenant->id);
         CheckStoreMarkets::dispatch($tenant->id);

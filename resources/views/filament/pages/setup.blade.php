@@ -21,6 +21,30 @@
 
         @include('filament.partials.open-requests', ['requests' => $requests])
 
+        @if ($reopenings->isNotEmpty())
+            {{-- Card 10.12: steps YottoCode reopened after the app was sent; "Send changes to YottoCode" closes them. --}}
+            <div class="yc-setup-reopened" role="status" data-reopened>
+                <x-filament::icon icon="heroicon-o-lock-open" class="yc-setup-reopened-icon" />
+                <div class="yc-setup-reopened-body">
+                    <p class="yc-setup-reopened-heading">YottoCode reopened some steps for you</p>
+                    <ul class="yc-setup-reopened-list" role="list">
+                        @foreach ($reopenings as $reopening)
+                            <li>
+                                <span class="yc-setup-reopened-steps">{{ implode(', ', array_map(fn ($step) => \App\Services\Setup\SetupChecklist::title($step), $reopening->steps)) }}:</span>
+                                {{ $reopening->reason }}
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="yc-setup-reopened-note">Make your changes, then send them to us. The steps close again once you do.</p>
+                    @if ($this->sendChangesAction->isVisible())
+                        <div>{{ $this->sendChangesAction }}</div>
+                    @else
+                        <p class="yc-setup-reopened-note">Your account owner or an admin sends the changes.</p>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         @if ($notices !== [])
             <div class="yc-setup-attention" role="alert">
                 <x-filament::icon icon="heroicon-o-exclamation-triangle" class="yc-setup-attention-icon" />

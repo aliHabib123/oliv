@@ -9,9 +9,11 @@ use App\Filament\Resources\TenantResource;
 use App\Models\AppSubmission;
 use App\Models\ClientMessage;
 use App\Models\ClientRequest;
+use App\Models\SetupReopening;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\StaffEmail;
+use App\Services\Setup\SetupChecklist;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
@@ -173,6 +175,39 @@ class StaffAlerts
             "Request answered: {$tenant->name}",
             TenantResource::getUrl('messages', ['record' => $tenant], panel: 'admin'),
         );
+    }
+
+    /**
+     * Card 10.12: the client is done with the Setup steps staff reopened (answered the request they
+     * came with, or pressed "Send changes to YottoCode"). One bell listing the reopened steps and the
+     * ones the client saved.
+     *
+     * @param  list<SetupReopening>  $reopenings  the ones that just closed
+     */
+    public function clientSentSetupChanges(Tenant $tenant, User $by, array $reopenings): void
+    {
+        $titles = fn (array $steps): string => implode(', ', array_map(fn (string $step): string => SetupChecklist::title($step), array_values(array_intersect(SetupChecklist::STEPS, $steps))));
+        $reopened = array_merge(...array_map(fn (SetupReopening $reopening): array => $reopening->steps, $reopenings));
+        $changed = array_merge(...array_map(fn (SetupReopening $reopening): array => $reopening->changed_steps ?? [], $reopenings));
+
+        Log::info('Client sent Setup changes', ['tenant_id' => $tenant->id, 'reopenings' => array_map(fn (SetupReopening $reopening): int => $reopening->id, $reopenings)]);
+
+        $this->notifyStaff('setup-changes:'.$tenant->id.':'.$reopenings[0]->id, Notification::make()
+            ->title("Setup changes from {$tenant->name}")
+            ->body(sprintf(
+                '%s (%s) is done with the reopened steps (%s). %s They are closed again.',
+                $by->name,
+                $by->email,
+                $titles($reopened),
+                $changed === [] ? 'Nothing was saved on them.' : 'Changed: '.$titles($changed).'.',
+            ))
+            ->info()
+            ->actions([
+                Action::make('openClient')
+                    ->label('Open client')
+                    ->url(TenantResource::getUrl('edit', ['record' => $tenant], panel: 'admin'))
+                    ->markAsRead(),
+            ]));
     }
 
     /**

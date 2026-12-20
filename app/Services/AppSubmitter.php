@@ -5,10 +5,12 @@ namespace App\Services;
 use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
 use App\Models\AppSubmission;
+use App\Models\SetupReopening;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupEditing;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -89,6 +91,8 @@ class AppSubmitter
         });
 
         StaffOverview::forget();
+        // Card 10.12: anything staff reopened before is part of what was just sent.
+        app(SetupEditing::class)->close($submission->tenant, SetupReopening::CLOSED_SUBMITTED, $user);
         $this->alerts->clientSubmittedApp($submission->tenant, $submission);
 
         return $submission;

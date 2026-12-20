@@ -5,6 +5,7 @@ namespace App\Filament\Schemas;
 use App\Enums\ShopifyConnectionState;
 use App\Filament\Guides\Guide;
 use App\Models\Tenant;
+use App\Services\Setup\SetupEditing;
 use App\Services\Shopify\ShopifyConnectException;
 use App\Services\Shopify\ShopifyConnectFlow;
 use App\Support\ClientTime;
@@ -45,6 +46,8 @@ class ShopifyConnection
                     ->color(fn (Text $component): string => self::state($client($component))->color()),
             ])
             ->schema([
+                // Card 10.12: closed after submitting (a broken connection can still be fixed), or reopened.
+                SetupStepNotice::make('shopify', $tenant),
                 Text::make(fn (Text $component): string => self::summary($client($component))),
                 Text::make(fn (Text $component): string => self::state($client($component))->description()),
                 Text::make('Only your account owner can reconnect Shopify.')
@@ -86,6 +89,22 @@ class ShopifyConnection
     }
 
     /**
+     * Card 10.12: the store step is closed for the signed-in user (sent to YottoCode). Only the same
+     * store can be connected again, and only while its connection needs fixing.
+     */
+    public static function sameStoreOnly(?Tenant $tenant): bool
+    {
+        return $tenant !== null && ! app(SetupEditing::class)->mayEdit(auth()->user(), $tenant, 'shopify');
+    }
+
+    /** Whether "Reconnect Shopify" shows: allowed, and while closed only to fix a broken connection. */
+    private static function showsReconnect(?Tenant $tenant): bool
+    {
+        return self::mayReconnect($tenant)
+            && (! self::sameStoreOnly($tenant) || self::state($tenant) !== ShopifyConnectionState::Connected);
+    }
+
+    /**
      * @param  Closure(Component|Action): ?Tenant  $client
      */
     private static function reconnectAction(Closure $client, Closure $returnUrl): Action
@@ -97,10 +116,12 @@ class ShopifyConnection
                 default => 'Reconnect Shopify',
             })
             ->icon('heroicon-o-arrow-path')
-            ->visible(fn (Action $action): bool => self::mayReconnect($client($action)))
-            ->authorize(fn (Action $action): bool => self::mayReconnect($client($action)))
+            ->visible(fn (Action $action): bool => self::showsReconnect($client($action)))
+            ->authorize(fn (Action $action): bool => self::showsReconnect($client($action)))
             ->modalHeading(fn (Action $action): string => blank($client($action)?->shopify_shop_domain) ? 'Connect Shopify' : 'Reconnect Shopify')
-            ->modalDescription('You sign in to Shopify and approve YottoCode, then come back here. To move your app to a different store, enter that store\'s address.')
+            ->modalDescription(fn (Action $action): string => self::sameStoreOnly($client($action))
+                ? 'You sign in to Shopify and approve YottoCode, then come back here. Your app was sent to YottoCode with this store, so you can only connect the same store again.'
+                : 'You sign in to Shopify and approve YottoCode, then come back here. To move your app to a different store, enter that store\'s address.')
             ->modalSubmitActionLabel('Continue to Shopify')
             ->fillForm(fn (Action $action): array => ['shop_domain' => $client($action)?->shopify_shop_domain])
             ->schema([
@@ -115,7 +136,9 @@ class ShopifyConnection
                     ->label('Shopify store address')
                     ->placeholder('your-store.myshopify.com')
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    // Card 10.12: the same store only (ShopifyConnectFlow refuses another on the server).
+                    ->readOnly(fn (TextInput $component): bool => self::sameStoreOnly($client($component))),
             ])
             ->action(function (array $data, Action $action, LivewireComponent $livewire) use ($client, $returnUrl): void {
                 $tenant = $client($action);

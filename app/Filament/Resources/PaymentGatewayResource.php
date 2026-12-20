@@ -529,6 +529,9 @@ class PaymentGatewayResource extends Resource
                 static::testConnectionAction(),
                 static::testPaymentAction(),
                 Actions\EditAction::make(),
+                // Card 10.12: while Payments is closed the client can still look (no Edit).
+                Actions\ViewAction::make()
+                    ->hidden(fn (PaymentGateway $record): bool => (bool) auth()->user()?->can('update', $record)),
                 Actions\DeleteAction::make(),
             ])
             ->bulkActions([
@@ -594,6 +597,8 @@ class PaymentGatewayResource extends Resource
             'index' => Pages\ListPaymentGateways::route('/'),
             'create' => Pages\CreatePaymentGateway::route('/create'),
             'edit' => Pages\EditPaymentGateway::route('/{record}/edit'),
+            // Card 10.12: read-only while the client's Payments step is closed.
+            'view' => Pages\ViewPaymentGateway::route('/{record}'),
             'test-payment' => Pages\TestPayment::route('/{record}/test-payment/{run}'),
         ];
     }

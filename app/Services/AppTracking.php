@@ -6,7 +6,10 @@ use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
 use App\Models\AppPlatformStatus;
 use App\Models\AppStatusEvent;
+use App\Models\SetupReopening;
 use App\Models\Tenant;
+use App\Models\User;
+use App\Services\Setup\SetupChecklist;
 use App\Support\ClientTime;
 use Illuminate\Support\Collection;
 
@@ -70,21 +73,77 @@ class AppTracking
             'combined' => $combined,
             'selected' => (collect($tracks)->firstWhere('turn', 'client') ?? collect($tracks)->firstWhere('turn', 'owner') ?? $tracks[0])['key'],
             'tracks' => $tracks,
-            'history' => $events->take(self::HISTORY_LIMIT)->map(fn (AppStatusEvent $event): array => [
-                'kind' => $event->kind,
-                'platform' => $event->platform->label(),
-                'label' => match ($event->kind) {
-                    AppStatusEvent::KIND_PROBLEM => __('app_status.tracking.problem_reported'),
-                    AppStatusEvent::KIND_RESET => __('app_status.tracking.store_reset'),
-                    default => $event->status->label(null, $event->platform),
-                },
-                'date' => ClientTime::format($event->created_at, $timezone),
-                'who' => $this->timeline->who($event, staff: false),
-                'reason' => $event->reason,
-                'note' => $event->kind === AppStatusEvent::KIND_RESET ? null : $event->note,
-                'testLink' => $event->test_link,
-            ])->values()->all(),
+            'history' => $this->history($tenant, $events, $timezone),
         ];
+    }
+
+    /**
+     * Every change, newest first: the platforms' events and (card 10.12) the Setup steps YottoCode
+     * reopened after the app was sent, and their closing again.
+     *
+     * @param  Collection<int, AppStatusEvent>  $events  newest first
+     * @return list<array<string, mixed>>
+     */
+    private function history(Tenant $tenant, Collection $events, string $timezone): array
+    {
+        $entries = $events->take(self::HISTORY_LIMIT)->map(fn (AppStatusEvent $event): array => [
+            'at' => $event->created_at,
+            'kind' => $event->kind,
+            'platform' => $event->platform->label(),
+            'label' => match ($event->kind) {
+                AppStatusEvent::KIND_PROBLEM => __('app_status.tracking.problem_reported'),
+                AppStatusEvent::KIND_RESET => __('app_status.tracking.store_reset'),
+                default => $event->status->label(null, $event->platform),
+            },
+            'date' => ClientTime::format($event->created_at, $timezone),
+            'who' => $this->timeline->who($event, staff: false),
+            'reason' => $event->reason,
+            'note' => $event->kind === AppStatusEvent::KIND_RESET ? null : $event->note,
+            'testLink' => $event->test_link,
+        ]);
+
+        $titles = fn (?array $steps): string => implode(', ', array_map(fn (string $step): string => SetupChecklist::title($step), $steps ?? []));
+        $who = fn (?User $user): ?string => $user === null ? null : ($user->hasRole('super_admin') ? 'YottoCode' : $user->name);
+        $both = __('app_status.tracking.both');
+
+        // Newest first, as the events: a closing before its reopening.
+        foreach (SetupReopening::with(['opener.roles', 'closer.roles'])->where('tenant_id', $tenant->id)->latest('id')->limit(self::HISTORY_LIMIT)->get() as $reopening) {
+            if ($reopening->closed_at !== null) {
+                $entries->push([
+                    'at' => $reopening->closed_at,
+                    'kind' => 'setup_closed',
+                    'platform' => $both,
+                    'label' => __('app_status.tracking.setup_closed', ['steps' => $titles($reopening->steps)]),
+                    'date' => ClientTime::format($reopening->closed_at, $timezone),
+                    'who' => $who($reopening->closer),
+                    'reason' => null,
+                    'note' => trim(__('app_status.tracking.setup_closed_reasons.'.$reopening->closed_reason)
+                        .($reopening->changed_steps ? ' '.__('app_status.tracking.setup_changed', ['steps' => $titles($reopening->changed_steps)]) : '')),
+                    'testLink' => null,
+                ]);
+            }
+
+            $entries->push([
+                'at' => $reopening->created_at,
+                'kind' => 'setup_reopened',
+                'platform' => $both,
+                'label' => __('app_status.tracking.setup_reopened', ['steps' => $titles($reopening->steps)]),
+                'date' => ClientTime::format($reopening->created_at, $timezone),
+                'who' => $who($reopening->opener),
+                'reason' => $reopening->reason,
+                'note' => null,
+                'testLink' => null,
+            ]);
+        }
+
+        // Newest first; at the same moment, in the order added (each list is newest first).
+        return $entries->values()
+            ->map(fn (array $entry, int $index): array => [...$entry, 'order' => $index])
+            ->sort(fn (array $a, array $b): int => [$b['at']?->getTimestamp() ?? 0, $a['order']] <=> [$a['at']?->getTimestamp() ?? 0, $b['order']])
+            ->take(self::HISTORY_LIMIT)
+            ->map(fn (array $entry): array => array_diff_key($entry, ['at' => true, 'order' => true]))
+            ->values()
+            ->all();
     }
 
     /**

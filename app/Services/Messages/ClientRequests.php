@@ -6,9 +6,11 @@ use App\Enums\AppPlatform;
 use App\Enums\AppStatus;
 use App\Models\AppPlatformStatus;
 use App\Models\ClientRequest;
+use App\Models\SetupReopening;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AppStatusChanger;
+use App\Services\Setup\SetupEditing;
 use App\Services\StaffAlerts;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -35,8 +37,12 @@ class ClientRequests
         private StaffAlerts $alerts,
     ) {}
 
-    /** @throws InvalidArgumentException */
-    public function open(Tenant $tenant, User $staff, string $kind, string $question): ClientRequest
+    /**
+     * @param  list<string>  $reopenSteps  card 10.12: Setup steps the client may change while the request is open
+     *
+     * @throws InvalidArgumentException
+     */
+    public function open(Tenant $tenant, User $staff, string $kind, string $question, array $reopenSteps = []): ClientRequest
     {
         $question = trim($question);
 
@@ -48,7 +54,7 @@ class ClientRequests
             throw new InvalidArgumentException('Write what the client needs to send, up to '.self::MAX_LENGTH.' characters.');
         }
 
-        return DB::transaction(function () use ($tenant, $staff, $kind, $question): ClientRequest {
+        return DB::transaction(function () use ($tenant, $staff, $kind, $question, $reopenSteps): ClientRequest {
             Tenant::whereKey($tenant->id)->lockForUpdate()->first();
 
             $request = ClientRequest::create([
@@ -60,6 +66,11 @@ class ClientRequests
             ]);
 
             $this->thread->post($tenant, $staff, $question, request: $request);
+
+            // Card 10.12: the ticked Setup steps open for this client until the request is answered or closed.
+            if ($reopenSteps !== []) {
+                app(SetupEditing::class)->reopen($tenant, $reopenSteps, $question, $staff, $request);
+            }
 
             // Platforms on their way to the stores. One that another open request holds right now
             // (Needs your action with its question) stays with that request.
@@ -153,6 +164,14 @@ class ClientRequests
     {
         $request->forceFill(['status' => $status, 'closed_by' => $by->id, 'closed_at' => now()])->save();
         $tenant = Tenant::findOrFail($request->tenant_id);
+
+        // Card 10.12: the Setup steps it reopened close again (answered: staff get a bell listing what changed).
+        app(SetupEditing::class)->close(
+            $tenant,
+            $status === ClientRequest::ANSWERED ? SetupReopening::CLOSED_ANSWERED : SetupReopening::CLOSED_CANCELLED,
+            $by,
+            $request,
+        );
 
         foreach ($request->previous ?? [] as $value => $before) {
             $row = $tenant->platforms()[$value];

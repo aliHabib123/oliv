@@ -33,7 +33,13 @@ trait ShowsMessages
 
     public function mountShowsMessages(): void
     {
-        $this->form->fill();
+        $this->form->fill(['body' => $this->draftMessage()]);
+    }
+
+    /** What the message box starts with (card 10.12: "Ask for a change" names the Setup step). */
+    protected function draftMessage(): ?string
+    {
+        return null;
     }
 
     public function form(Schema $schema): Schema

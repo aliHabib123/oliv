@@ -3013,6 +3013,61 @@
         height: 1.25rem;
     }
 
+    /* Card 10.12: a Setup step closed after submitting (gray, with "Ask for a change") or reopened by YottoCode (amber). */
+    .yc-step-notice {
+        display: flex;
+        gap: 0.75rem;
+        align-items: flex-start;
+        padding: 0.875rem 1rem;
+        border-radius: 0.75rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-700);
+        background-color: var(--color-gray-50);
+        border: 1px solid var(--color-gray-200);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+            background-color: rgb(255 255 255 / 0.05);
+            border-color: rgb(255 255 255 / 0.1);
+        }
+
+        &[data-state='reopened'] {
+            color: var(--color-warning-800);
+            background-color: var(--color-warning-50);
+            border-color: var(--color-warning-200);
+
+            &:where(.dark, .dark *) {
+                color: var(--color-warning-200);
+                background-color: rgb(245 158 11 / 0.1);
+                border-color: rgb(245 158 11 / 0.3);
+            }
+        }
+    }
+
+    .yc-step-notice-icon {
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-top: 0.125rem;
+    }
+
+    .yc-step-notice-body {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+
+    .yc-step-notice-title {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
     .yc-setup-progress-count {
         font-family: var(--font-heading);
         font-size: 1.125rem;
@@ -3409,6 +3464,149 @@
 
     .yc-setup-ring-fill {
         stroke: var(--yc-blue);
+    }
+
+    /* Card 10.12, staff: the client's reopened Setup steps on the Client form. */
+    .yc-reopenings {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .yc-reopenings-heading {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-reopenings-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .yc-reopenings-row {
+        padding: 0.75rem 1rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--color-gray-200);
+        font-size: 0.875rem;
+
+        &[data-open='true'] {
+            border-color: var(--color-warning-300);
+            background-color: var(--color-warning-50);
+        }
+
+        &:where(.dark, .dark *) {
+            border-color: rgb(255 255 255 / 0.1);
+
+            &[data-open='true'] {
+                border-color: rgb(245 158 11 / 0.4);
+                background-color: rgb(245 158 11 / 0.1);
+            }
+        }
+    }
+
+    .yc-reopenings-row-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .yc-reopenings-steps {
+        font-weight: 600;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-reopenings-text {
+        margin-top: 0.25rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-reopenings-meta {
+        font-size: 0.8125rem;
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    /* Card 10.12: steps YottoCode reopened after the app was sent, with "Send changes to YottoCode". */
+    .yc-setup-reopened {
+        display: flex;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-radius: var(--radius-xl);
+        border-inline-start: 4px solid var(--color-warning-500);
+        background-color: var(--color-warning-50);
+
+        &:where(.dark, .dark *) {
+            background-color: rgb(245 158 11 / 0.1);
+        }
+    }
+
+    .yc-setup-reopened-icon {
+        flex-shrink: 0;
+        width: 1.5rem;
+        height: 1.5rem;
+        color: var(--color-warning-600);
+    }
+
+    .yc-setup-reopened-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--color-gray-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-300);
+        }
+    }
+
+    .yc-setup-reopened-heading {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        color: var(--color-gray-950);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-white);
+        }
+    }
+
+    .yc-setup-reopened-steps {
+        font-weight: 600;
+    }
+
+    .yc-setup-reopened-note {
+        color: var(--color-gray-500);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-gray-400);
+        }
+    }
+
+    .yc-setup-step-reopened-note {
+        margin-top: 0.25rem;
+        font-size: 0.8125rem;
+        color: var(--color-warning-700);
+
+        &:where(.dark, .dark *) {
+            color: var(--color-warning-300);
+        }
     }
 
     /* Overview banner: a critical step that broke after Setting up (the portal stays open). */

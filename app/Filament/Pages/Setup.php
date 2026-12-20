@@ -17,20 +17,26 @@ use App\Filament\Resources\TenantResource;
 use App\Filament\Widgets\Concerns\OverviewAccess;
 use App\Models\ClientRequest;
 use App\Models\Tenant;
+use App\Services\AppSubmitter;
 use App\Services\Overview\StaffOverview;
 use App\Services\Setup\SetupChecklist;
+use App\Services\Setup\SetupEditing;
 use App\Services\Setup\SetupLock;
 use App\Services\Setup\SetupRules;
 use App\Services\Setup\SetupStatus;
+use App\Services\Setup\SetupStepAccess;
+use App\Services\Setup\SetupStepClosed;
 use App\Services\StaffAlerts;
 use App\Services\StoreListing\StoreListings;
 use App\Support\ClientTime;
 use App\Support\Onboarding\OnboardingLink;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\HtmlString;
+use InvalidArgumentException;
 use UnitEnum;
 
 /**
@@ -167,16 +173,31 @@ class Setup extends Page
      */
     public static function stepsFor(Tenant $tenant): array
     {
+        $editing = app(SetupEditing::class);
+
         return array_map(fn (array $step): array => [
             ...$step,
-            'action' => $step['locked'] ? null : self::action($step['key'], $tenant, $step['status']),
+            // Card 10.12: closed after submitting ("Sent to YottoCode"), or reopened by YottoCode.
+            'access' => $access = $editing->access($tenant, $step['key']),
+            'action' => $step['locked'] || ! self::opens($access, $step) ? null : self::action($step['key'], $tenant, $step['status']),
             // Guides can be read ahead, even for a locked step. Firebase's guide sits next to its
             // "I've invited YottoCode" button (later its button is the guide).
             'guide' => $step['key'] === 'firebase'
                 ? ($step['status'] === SetupStatus::ToDo && Guide::Firebase->canRead() ? ['url' => Guide::Firebase->url(), 'label' => 'Guide'] : null)
                 : GuideLink::forChecklistLine($step['key']),
-            ...($step['key'] === 'app_stores' ? ['stores' => self::stores($tenant, ! $step['locked'])] : []),
+            ...($step['key'] === 'app_stores' ? ['stores' => self::stores($tenant, ! $step['locked'] && $access->open)] : []),
         ], app(SetupChecklist::class)->steps($tenant));
+    }
+
+    /**
+     * Card 10.12: whether a step's button shows: while it is open, and for a closed store step only
+     * to fix a broken connection (the same store; ShopifyConnectFlow refuses another).
+     *
+     * @param  array{key: string, status: SetupStatus}  $step
+     */
+    public static function opens(SetupStepAccess $access, array $step): bool
+    {
+        return $access->open || ($step['key'] === 'shopify' && $step['status'] === SetupStatus::NeedsAttention);
     }
 
     /**
@@ -218,7 +239,7 @@ class Setup extends Page
         $step = collect(app(SetupChecklist::class)->steps($tenant))->firstWhere('key', 'app_stores');
 
         // The button only shows on an open step while it is the client's turn; anything else is a stale page.
-        if ($step['locked'] || ! in_array(SetupChecklist::storeInvite($tenant, $store)['status'], [SetupStatus::ToDo, SetupStatus::NeedsAttention], true)) {
+        if ($step['locked'] || $this->refuseClosed($tenant, 'app_stores') || ! in_array(SetupChecklist::storeInvite($tenant, $store)['status'], [SetupStatus::ToDo, SetupStatus::NeedsAttention], true)) {
             return;
         }
 
@@ -243,6 +264,49 @@ class Setup extends Page
             ->send();
     }
 
+    /** Card 10.12: a step sent to YottoCode is refused on the server, with a notice; true when refused. */
+    private function refuseClosed(Tenant $tenant, string $step): bool
+    {
+        try {
+            app(SetupEditing::class)->guard(auth()->user(), $tenant, $step);
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Card 10.12: "Send changes to YottoCode", while YottoCode has reopened steps: they close again
+     * and staff get a bell listing what changed. The owner and admins send them, as they submit.
+     */
+    public function sendChangesAction(): Action
+    {
+        return Action::make('sendChanges')
+            ->label('Send changes to YottoCode')
+            ->icon('heroicon-m-paper-airplane')
+            ->visible(fn (): bool => self::shownToClient() && AppSubmitter::maySubmit(auth()->user(), OverviewAccess::tenant())
+                && app(SetupEditing::class)->openReopenings(OverviewAccess::tenant())->isNotEmpty())
+            ->requiresConfirmation()
+            ->modalIcon('heroicon-o-paper-airplane')
+            ->modalHeading('Send your changes to YottoCode?')
+            ->modalDescription('The reopened steps close again and we take it from here. We email you as your app moves on.')
+            ->modalSubmitActionLabel('Send changes')
+            ->action(function (): void {
+                try {
+                    app(SetupEditing::class)->sendChanges(OverviewAccess::tenant(), auth()->user());
+                } catch (InvalidArgumentException $e) {
+                    Notification::make()->warning()->title('Nothing sent')->body($e->getMessage())->send();
+
+                    return;
+                }
+
+                Notification::make()->success()->title('Changes sent')->body('Thanks. We take it from here.')->send();
+            });
+    }
+
     /**
      * "I've invited YottoCode": the client added us to their Firebase project. Recorded once (the
      * first date counts); staff get a bell notification and see the client in their attention list.
@@ -255,7 +319,7 @@ class Setup extends Page
         $step = collect(app(SetupChecklist::class)->steps($tenant))->firstWhere('key', 'firebase');
 
         // The button only shows on an open, to-do step; anything else is a stale page.
-        if ($step['locked'] || $step['status'] !== SetupStatus::ToDo) {
+        if ($step['locked'] || $this->refuseClosed($tenant, 'firebase') || $step['status'] !== SetupStatus::ToDo) {
             return;
         }
 
@@ -304,7 +368,7 @@ class Setup extends Page
     protected function getViewData(): array
     {
         if (NavigationGroups::isStaff()) {
-            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0, 'notices' => [], 'requests' => collect(), 'storeListing' => null];
+            return ['steps' => [], 'done' => 0, 'total' => 0, 'criticalLeft' => 0, 'notices' => [], 'requests' => collect(), 'storeListing' => null, 'reopenings' => collect()];
         }
 
         $steps = self::stepsFor(OverviewAccess::tenant());
@@ -318,6 +382,8 @@ class Setup extends Page
             // Card 10.6: staff's open requests, answered on Messages.
             'requests' => ClientRequest::open()->where('tenant_id', OverviewAccess::tenant()->id)->orderBy('id')->get(),
             'storeListing' => self::storeListing(OverviewAccess::tenant()),
+            // Card 10.12: steps YottoCode reopened, with the reason; "Send changes to YottoCode" closes them.
+            'reopenings' => app(SetupEditing::class)->openReopenings(OverviewAccess::tenant()),
         ];
     }
 

@@ -31,6 +31,9 @@ class Analytics extends AppConfigurationPage
 
     protected static ?int $navigationSort = 5;
 
+    /** Card 10.12: closed after submitting. */
+    protected static ?string $setupStep = 'analytics';
+
     public static function fields(): array
     {
         return ['analytics.enabled', 'analytics.ga4_property_id'];
@@ -76,6 +79,9 @@ class Analytics extends AppConfigurationPage
         return $schema
             ->statePath('data')
             ->components([
+                // Card 10.12: closed after submitting, or reopened by YottoCode.
+                $this->setupStepNotice(),
+
                 View::make('filament.pages.settings.analytics-status')
                     ->viewData(fn (): array => $this->statusViewData()),
 

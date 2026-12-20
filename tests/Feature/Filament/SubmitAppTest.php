@@ -97,7 +97,7 @@ class SubmitAppTest extends TestCase
         Livewire::test(Setup::class)
             ->assertActionEnabled('submitApp')
             ->mountAction('submitApp')
-            ->assertMountedActionModalSee(['Submit your app to YottoCode?', 'they reach your shoppers after the next update'])
+            ->assertMountedActionModalSee(['Submit your app to YottoCode?', 'Your Setup steps are then closed'])
             ->callMountedAction()
             ->assertNotified('Your app is submitted');
 

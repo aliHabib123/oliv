@@ -5,8 +5,11 @@ namespace App\Filament\Pages\Settings;
 use App\Filament\Concerns\RemembersMissingUploads;
 use App\Filament\Navigation\NavigationGroups;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\SetupStepNotice;
 use App\Models\AppConfiguration;
 use App\Models\Tenant;
+use App\Services\Setup\SetupEditing;
+use App\Services\Setup\SetupStepClosed;
 use Filament\Actions\Action;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -16,6 +19,7 @@ use Filament\Schemas\Components\Actions as SchemaActions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
 use UnitEnum;
@@ -35,6 +39,48 @@ abstract class AppConfigurationPage extends Page implements HasForms
     protected static string|UnitEnum|null $navigationGroup = NavigationGroups::SETTINGS;
 
     public ?array $data = [];
+
+    /**
+     * Card 10.12: the Setup step this page is behind (SetupChecklist::STEPS), or null. While the step
+     * is closed (SetupEditing) the form is read-only with a banner and saving is refused.
+     */
+    protected static ?string $setupStep = null;
+
+    public static function setupStep(): ?string
+    {
+        return static::$setupStep;
+    }
+
+    /** Card 10.12: the page's step is closed for the signed-in client user (never for staff). */
+    public function setupStepClosed(): bool
+    {
+        $step = static::setupStep();
+
+        return $step !== null && ! NavigationGroups::isStaff() && ! app(SetupEditing::class)->mayEdit(auth()->user(), $this->tenant(), $step);
+    }
+
+    /** Card 10.12: every field is read-only while the page's step is closed (actions keep their own rules). */
+    public function defaultForm(Schema $schema): Schema
+    {
+        return $schema->disabled(fn (): bool => $this->setupStepClosed());
+    }
+
+    /**
+     * The form is built here (InteractsWithForms builds it from getForms(), which skips defaultForm()),
+     * so the read-only rule above applies.
+     *
+     * @return array<string, Schema>
+     */
+    protected function getForms(): array
+    {
+        return ['form' => $this->form($this->defaultForm($this->makeSchema()))];
+    }
+
+    /** Card 10.12: the banner for the page's step, closed or reopened; for the top of form(). */
+    protected function setupStepNotice(): View
+    {
+        return SetupStepNotice::make((string) static::setupStep(), fn (): ?Tenant => auth()->user()?->tenant);
+    }
 
     /**
      * Dotted config keys this page owns, e.g. "basic.app_name".
@@ -128,6 +174,19 @@ abstract class AppConfigurationPage extends Page implements HasForms
             return;
         }
 
+        // Card 10.12: a step sent to YottoCode is refused on the server too, not only shown read-only.
+        $step = static::setupStep();
+
+        try {
+            if ($step !== null) {
+                app(SetupEditing::class)->guard(auth()->user(), $this->tenant(), $step);
+            }
+        } catch (SetupStepClosed $e) {
+            Notification::make()->danger()->title(SetupStepClosed::TITLE)->body($e->getMessage())->send();
+
+            return;
+        }
+
         $state = $this->prepareForStorage($this->form->getState());
 
         $configuration = $this->configuration();
@@ -153,6 +212,10 @@ abstract class AppConfigurationPage extends Page implements HasForms
         $configuration->save();
 
         $this->afterSave($state);
+
+        if ($step !== null) {
+            app(SetupEditing::class)->recordChange(auth()->user(), $this->tenant(), $step);
+        }
 
         Notification::make()
             ->title($this->savedMessage())
@@ -224,7 +287,9 @@ abstract class AppConfigurationPage extends Page implements HasForms
                     Action::make('save')
                         ->label('Save')
                         ->submit('save')
-                        ->keyBindings(['mod+s']),
+                        ->keyBindings(['mod+s'])
+                        // Card 10.12: nothing to save while the page's step is closed.
+                        ->hidden(fn (): bool => $this->setupStepClosed()),
                 ])->key('form-actions'),
             ]);
     }

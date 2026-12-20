@@ -32,7 +32,8 @@ trait SubmitsApp
             ->requiresConfirmation()
             ->modalIcon('heroicon-o-paper-airplane')
             ->modalHeading('Submit your app to YottoCode?')
-            ->modalDescription('We check your setup, build your app for the App Store and Google Play, and email you at each step. You can keep editing your Home screen and content. Changes to your app name, icon, splash screen, Firebase or sign-in after this need a new app version: they reach your shoppers after the next update.')
+            // Card 10.12: Setup closes once submitted (SetupEditing); content stays editable.
+            ->modalDescription('We check your setup, build your app for the App Store and Google Play, and email you at each step. Your Setup steps are then closed, so your app is built exactly as you sent it; if something needs to change, ask us in Messages. You can keep editing your Home screen and content.')
             ->modalSubmitActionLabel('Submit my app')
             ->action(function (): void {
                 try {

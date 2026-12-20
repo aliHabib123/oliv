@@ -12,6 +12,8 @@ use App\Services\Home\TemplateCatalog;
 use App\Services\Home\ThemeBranding;
 use App\Services\Home\ThemeSwitchPreview;
 use App\Services\Onboarding\WizardPreview;
+use App\Services\Setup\SetupEditing;
+use App\Services\Setup\SetupStepClosed;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -87,6 +89,8 @@ class ThemePicker
                     ->visible(fn (Text $component): bool => $current($component) !== null),
             ])
             ->schema([
+                // Card 10.12: closed after submitting, or reopened by YottoCode.
+                SetupStepNotice::make('template', $tenant),
                 View::make('filament.components.app-template')
                     ->viewData(fn (View $component): array => [
                         'theme' => $current($component),
@@ -99,7 +103,7 @@ class ThemePicker
                     ->label('Change industry or template')
                     ->icon('heroicon-o-arrows-right-left')
                     ->color('gray')
-                    ->visible(fn (Action $action): bool => self::mayChange(auth()->user(), $action->evaluate($tenant)))
+                    ->visible(fn (Action $action): bool => self::mayChange(auth()->user(), $action->evaluate($tenant)) && self::templateOpen($action->evaluate($tenant)))
                     ->modalHeading('Choose your industry and template')
                     ->modalDescription('Pick the kind of store you run, then a template for your Home screen. Fonts, layout and some accent colors come with the industry; your brand colors stay. You\'ll see what changes before anything is switched.')
                     ->modalIcon('heroicon-o-swatch')
@@ -203,6 +207,16 @@ class ThemePicker
                     return;
                 }
 
+                // Card 10.12: the template went into the build the client sent to YottoCode.
+                try {
+                    app(SetupEditing::class)->guard(auth()->user(), $client, 'template');
+                } catch (SetupStepClosed $e) {
+                    Notification::make()->title(SetupStepClosed::TITLE)->body($e->getMessage())->danger()->send();
+                    $action->cancelParentActions();
+
+                    return;
+                }
+
                 $changesIndustry = self::currentThemeId($client) !== $preset->theme_id;
 
                 try {
@@ -219,6 +233,7 @@ class ThemePicker
 
                 // The page re-renders with the new industry.
                 $client->unsetRelation('theme');
+                app(SetupEditing::class)->recordChange(auth()->user(), $client, 'template');
 
                 Notification::make()
                     ->title('Template changed to '.$preset->name)
@@ -329,6 +344,12 @@ class ThemePicker
     public static function isStaff(): bool
     {
         return (bool) auth()->user()?->hasRole('super_admin');
+    }
+
+    /** Card 10.12: the client's template step is open for the signed-in user (always for staff). */
+    public static function templateOpen(mixed $tenant): bool
+    {
+        return $tenant instanceof Tenant && app(SetupEditing::class)->mayEdit(auth()->user(), $tenant, 'template');
     }
 
     /** Staff may change any client's template; a client's owner or admin only their own. */

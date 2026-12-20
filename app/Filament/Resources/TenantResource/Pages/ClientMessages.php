@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TenantResource\Pages;
 
 use App\Filament\Concerns\ShowsMessages;
 use App\Filament\Resources\TenantResource;
+use App\Filament\Schemas\SetupReopenSteps;
 use App\Models\ClientRequest;
 use App\Models\ClientThread;
 use App\Models\Tenant;
@@ -86,10 +87,12 @@ class ClientMessages extends Page
                         ->rows(3)
                         ->maxLength(ClientRequests::MAX_LENGTH)
                         ->required(),
+                    // Card 10.12: after submitting, Setup is closed; these steps open until the request is answered or closed.
+                    SetupReopenSteps::field(),
                 ])
                 ->action(function (array $data): void {
                     try {
-                        app(ClientRequests::class)->open($this->threadTenant(), auth()->user(), (string) $data['kind'], (string) $data['question']);
+                        app(ClientRequests::class)->open($this->threadTenant(), auth()->user(), (string) $data['kind'], (string) $data['question'], array_values((array) ($data['reopen_steps'] ?? [])));
                     } catch (InvalidArgumentException $e) {
                         Notification::make()->danger()->title('Not sent')->body($e->getMessage())->send();
 

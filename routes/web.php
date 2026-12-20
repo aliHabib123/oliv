@@ -12,6 +12,7 @@ use App\Http\Controllers\PaymentTestRunController;
 use App\Http\Controllers\StoreListingFileController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Middleware\EnsureOnboardingOpen;
+use App\Http\Middleware\EnsureSetupStepOpen;
 use App\Http\Middleware\EnsureTemplateChosen;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -84,6 +85,8 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
     // Card 6.13: steps after Template need a saved template.
     $template = EnsureTemplateChosen::class;
     $ownerMayReconnect = EnsureOnboardingOpen::class.':'.EnsureOnboardingOpen::ALLOW_OWNER;
+    // Card 10.12: a step sent to YottoCode with the app saves nothing (Shopify: ShopifyConnectFlow).
+    $stepOpen = fn (string $step): string => EnsureSetupStepOpen::class.':'.$step;
 
     // Step 1: connect Shopify.
     Route::get('/{tenant}/shopify', [ShopifyOnboardingController::class, 'show'])
@@ -99,34 +102,34 @@ Route::prefix('onboarding')->name('onboarding.')->group(function () {
     // (card 6.13). The template staff set on the Client form (else Theme::default()) is preselected.
     Route::get('/{tenant}/template', [TemplateController::class, 'show'])
         ->name('template.show')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $stepOpen('template')]);
     Route::post('/{tenant}/template', [TemplateController::class, 'save'])
         ->name('template.save')
-        ->middleware(['signed', $open]);
+        ->middleware(['signed', $open, $stepOpen('template')]);
 
     // Step 3: branding (app name, logo, colors) — pre-filled from Shopify brand assets.
     Route::get('/{tenant}/branding', [BrandingController::class, 'show'])
         ->name('branding.show')
-        ->middleware(['signed', $open, $template]);
+        ->middleware(['signed', $open, $template, $stepOpen('branding')]);
     Route::post('/{tenant}/branding', [BrandingController::class, 'save'])
         ->name('branding.save')
-        ->middleware(['signed', $open, $template]);
+        ->middleware(['signed', $open, $template, $stepOpen('branding')]);
 
     // Step 4: categories — pick collections; builds the Shopify `flutter-menu`.
     Route::get('/{tenant}/categories', [CategoriesController::class, 'show'])
         ->name('categories.show')
-        ->middleware(['signed', $open, $template]);
+        ->middleware(['signed', $open, $template, $stepOpen('categories')]);
     Route::post('/{tenant}/categories', [CategoriesController::class, 'save'])
         ->name('categories.save')
-        ->middleware(['signed', $open, $template]);
+        ->middleware(['signed', $open, $template, $stepOpen('categories')]);
 
     // Step 5: store info — contact, social, policy URLs (all optional). Saving completes onboarding.
     Route::get('/{tenant}/store-info', [StoreInfoController::class, 'show'])
         ->name('store-info.show')
-        ->middleware(['signed', $open, $template]);
+        ->middleware(['signed', $open, $template, $stepOpen('store_details')]);
     Route::post('/{tenant}/store-info', [StoreInfoController::class, 'save'])
         ->name('store-info.save')
-        ->middleware(['signed', $open, $template]);
+        ->middleware(['signed', $open, $template, $stepOpen('store_details')]);
 
     // Step 6: finish — completion screen (read-only, so it stays reachable after completion).
     Route::get('/{tenant}/finish', [FinishController::class, 'show'])

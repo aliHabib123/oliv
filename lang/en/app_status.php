@@ -154,6 +154,18 @@ return [
         'history_empty' => 'Nothing yet.',
         'problem_reported' => 'Problem reported',
         'store_reset' => 'Store reset',
+        // Card 10.12: Setup steps YottoCode reopened after the app was sent, and closed again.
+        'setup_reopened' => 'Reopened for changes: :steps',
+        'setup_closed' => 'Closed again: :steps',
+        'setup_closed_reasons' => [
+            'answered' => 'You answered our request.',
+            'cancelled' => 'We closed our request.',
+            'sent' => 'You sent your changes.',
+            'staff' => 'Closed by YottoCode.',
+            'submitted' => 'You submitted your app.',
+            'reset' => 'Your store was reset.',
+        ],
+        'setup_changed' => 'Changed: :steps.',
         'test_link' => 'Test version link',
         'track' => 'Track your app',
         'waiting_owner' => 'Waiting for your account owner or an admin to try the test version',
